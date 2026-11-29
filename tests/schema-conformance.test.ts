@@ -153,7 +153,17 @@ describe('what an ending holds', () => {
  * Read through the compiler, because the types use `extends` and named
  * aliases, which must be resolved.
  */
-function readMnxTypes(): Map<string, Map<string, { optional: boolean; union: string[] | null }>> {
+/**
+ * What the types state about a property. leastItems is the number of items a
+ * tuple requires, 0 for an array, and null for anything else.
+ */
+interface TypedProperty {
+  optional: boolean
+  union: string[] | null
+  leastItems: number | null
+}
+
+function readMnxTypes(): Map<string, Map<string, TypedProperty>> {
   const file = fileURLToPath(new URL('../src/types/mnx.ts', import.meta.url))
   const program = ts.createProgram([file], {
     strict: true,
@@ -164,13 +174,13 @@ function readMnxTypes(): Map<string, Map<string, { optional: boolean; union: str
   const source = program.getSourceFile(file)
   if (source === undefined) throw new Error('src/types/mnx.ts did not compile.')
 
-  const found = new Map<string, Map<string, { optional: boolean; union: string[] | null }>>()
+  const found = new Map<string, Map<string, TypedProperty>>()
   ts.forEachChild(source, (node) => {
     if (!ts.isInterfaceDeclaration(node)) return
     const symbol = checker.getSymbolAtLocation(node.name)
     if (symbol === undefined) return
 
-    const properties = new Map<string, { optional: boolean; union: string[] | null }>()
+    const properties = new Map<string, TypedProperty>()
     for (const property of checker.getPropertiesOfType(checker.getDeclaredTypeOfSymbol(symbol))) {
       const type = checker.getTypeOfSymbolAtLocation(property, node)
       const parts = type.isUnion() ? type.types : [type]
@@ -180,7 +190,17 @@ function readMnxTypes(): Map<string, Map<string, { optional: boolean; union: str
       // Numbers as well as text: the schema enumerates an octave shift's
       // amount and a time signature's unit as numbers.
       const literals = stated.filter((part) => part.isStringLiteral() || part.isNumberLiteral())
+      const [only] = stated
+      const leastItems =
+        stated.length !== 1 || only === undefined
+          ? null
+          : checker.isTupleType(only)
+            ? (only as ts.TupleTypeReference).target.minLength
+            : checker.isArrayType(only)
+              ? 0
+              : null
       properties.set(property.getName(), {
+        leastItems,
         optional: (property.flags & ts.SymbolFlags.Optional) !== 0,
         union:
           literals.length === stated.length && literals.length > 0
@@ -377,6 +397,21 @@ describe('the hand-written MNX types against the schema', () => {
           wrong.push(
             `${property}: schema ${required.includes(property) ? 'requires' : 'makes optional'}`,
           )
+        }
+      }
+      expect(wrong).toEqual([])
+    },
+  )
+
+  test.each(mapped)(
+    '$name requires as many items in each list as $key',
+    ({ properties, definition }) => {
+      const wrong: string[] = []
+      for (const [property, { leastItems }] of properties) {
+        if (leastItems === null || !schemaProperties(definition).includes(property)) continue
+        const stated = resolveRef(definition.properties?.[property])?.minItems ?? 0
+        if (stated !== leastItems) {
+          wrong.push(`${property}: schema ${String(stated)}, types ${String(leastItems)}`)
         }
       }
       expect(wrong).toEqual([])

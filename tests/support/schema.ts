@@ -14,6 +14,7 @@ export interface SchemaNode {
   properties?: Record<string, SchemaNode>
   patternProperties?: Record<string, SchemaNode>
   items?: SchemaNode
+  minItems?: number
   required?: readonly string[]
   enum?: readonly (string | number)[]
   const?: string | number
