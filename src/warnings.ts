@@ -215,6 +215,10 @@ export const WARNING_CODES = Object.freeze([
   // wording only as the prefix or suffix of a dynamic mark, and each kind of
   // mark requires more than its wording, so the words are not converted.
   'unrepresentable:dynamic-wording',
+  // The words drawing a jump or a Fine that the direction's <sound> states,
+  // such as "D.C. al Fine". MNX draws a jump and a Fine from what they are,
+  // and states no wording for either, so the words are not written as text.
+  'unrepresentable:jump-wording',
   // Tuplets that cross: a stop marker numbered for a tuplet other than the
   // last opened, which MNX's nested tuplets cannot state. The stop is matched
   // to the innermost open tuplet.

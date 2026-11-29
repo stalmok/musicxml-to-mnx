@@ -1306,6 +1306,9 @@ const FORMAT_LIMITS: Readonly<Record<FormatLimit, () => boolean>> = {
           (property) => !['end', 'position', 'type'].includes(property),
         ).length > 0,
     ),
+  'unrepresentable:jump-wording': () =>
+    propertiesOf('jump').join() === 'location,type' &&
+    propertiesOf('fine').join() === 'color,location',
   // A tuplet holds what it brackets, so tuplets nest and do not cross.
   'unrepresentable:tuplet-crossing': () => refers('tuplet', 'content', 'sequence-content'),
   'unrepresentable:tuplet-span': () =>

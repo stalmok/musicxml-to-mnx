@@ -2137,7 +2137,7 @@ describe('sound navigation', () => {
     )
 
     expect(global?.jump).toEqual({ location: { num: 1, den: 4 }, type: 'dc' })
-    expect(warnings).toEqual([])
+    expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:jump-wording'])
   })
 
   // "no" says there is no jump, which loses nothing.
@@ -2168,7 +2168,7 @@ describe('sound navigation', () => {
     )
 
     expect(global?.jump?.type).toBe('dc')
-    expect(warnings).toEqual([])
+    expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:jump-wording'])
   })
 
   test('reports a <sound dacapo> whose value is neither "yes" nor "no"', () => {
@@ -2215,7 +2215,7 @@ describe('sound navigation', () => {
     expect(score.globalMeasures[0]?.jump?.type).toBe('toCoda')
     expect(score.globalMeasures[0]?.coda).toBeUndefined()
     expect(score.globalMeasures[1]?.coda).toEqual({ location: { num: 0, den: 1 } })
-    expect(warnings.list()).toEqual([])
+    expect(warnings.list().map((w) => w.code)).toEqual(['unrepresentable:jump-wording'])
   })
 
   // A coda beside a D.C. reads al Coda only where a to-coda jump has another
@@ -2527,6 +2527,45 @@ describe('words', () => {
       ])
     },
   )
+
+  // MNX draws a jump and a Fine from what they are, and states no wording
+  // for either, so the words drawing them are not written again as text.
+  test.each([
+    ['a D.C.', 'D.C. al Fine', '<sound dacapo="yes"/>'],
+    ['a Fine', 'Fine', '<sound fine="yes"/>'],
+    ['a jump written out', 'Da Capo', '<sound dacapo="yes"/>'],
+  ])('reports the words of %s, and writes no text', (_, words, sound) => {
+    const { measure, warnings } = read(
+      inMeasure(
+        note('C') +
+          `<direction><direction-type><words>${words}</words></direction-type>${sound}</direction>`,
+      ),
+    )
+
+    expect(measure?.texts).toStrictEqual([])
+    expect(warnings).toMatchObject([
+      {
+        code: 'unrepresentable:jump-wording',
+        element: 'words',
+        message:
+          `The words "${words}" draw the jump or Fine this direction states. MNX draws ` +
+          'those itself and states no wording for them, so the words are not written as text.',
+      },
+    ])
+  })
+
+  test('writes the words of a direction whose <sound> states no jump', () => {
+    const { measure, warnings } = read(
+      inMeasure(
+        '<direction><direction-type><words>Fine</words></direction-type>' +
+          '<sound tempo="60"/></direction>' +
+          note('C'),
+      ),
+    )
+
+    expect(measure?.texts.map((text) => text.chunks)).toStrictEqual([['Fine']])
+    expect(warnings.map((w) => w.code)).not.toContain('unrepresentable:jump-wording')
+  })
 
   test('reports the language of a word, which MNX text cannot state', () => {
     const { warnings } = read(inMeasure(direction('<words xml:lang="de">zart</words>') + note('C')))

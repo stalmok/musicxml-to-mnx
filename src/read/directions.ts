@@ -96,7 +96,7 @@ export function readDirection(
   const overGrace = compareFractions(at, position) === 0 ? graceAtCursor : 0
 
   // The <words> of one direction are drawn as one text, in document order.
-  const chunks: string[] = []
+  const words: Stated<string>[] = []
 
   for (const directionType of element.blocks('direction-type')) {
     // The wording is held for the whole <direction-type>: MusicXML allows
@@ -181,7 +181,7 @@ export function readDirection(
           break
         }
         case 'words':
-          readWords(directionType, found, chunks)
+          readWords(directionType, found, words)
           break
         case 'segno':
           // Read plainly, being an empty element.
@@ -216,16 +216,6 @@ export function readDirection(
     }
   }
 
-  const [first, ...rest] = chunks
-  if (first !== undefined && chunks.some((chunk) => chunk.trim() !== '')) {
-    reading.texts.push({
-      position: at,
-      chunks: [first, ...rest],
-      staff,
-      ...(placement !== undefined ? { placement } : {}),
-    })
-  }
-
   // A segno, a coda and a tempo are drawn above the staff, and MNX states no
   // side for any of them, so only one placed below loses its side. A dynamic
   // beside it takes the placement and keeps it.
@@ -255,6 +245,30 @@ export function readDirection(
     reading.undrawn.push(...soundSigns(soundReading, sound.element))
   }
 
+  // Read after the <sound>, which says whether the words draw a jump or a
+  // Fine. MNX draws those from what they are and states no wording for them.
+  const [first, ...rest] = words.map((word) => word.value)
+  const lettered = words.find((word) => word.value.trim() !== '')
+  if (first !== undefined && lettered !== undefined) {
+    if (reading.jumps.length > 0 || reading.fines.length > 0) {
+      warnings.add(
+        'unrepresentable:jump-wording',
+        `The words "${[first, ...rest].join('').trim()}" draw the jump or Fine this ` +
+          'direction states. MNX draws those itself and states no wording for them, so the ' +
+          'words are not written as text.',
+        context,
+        lettered.element,
+      )
+    } else {
+      reading.texts.push({
+        position: at,
+        chunks: [first, ...rest],
+        staff,
+        ...(placement !== undefined ? { placement } : {}),
+      })
+    }
+  }
+
   return reading
 }
 
@@ -264,11 +278,11 @@ export function readDirection(
 const WORDS_LAYOUT = ['justify', 'halign', 'valign', 'letter-spacing', 'line-height'] as const
 
 /**
- * Adds a <words> to the chunks of its <direction-type>, as written. Spacing
- * between the chunks is the source's, so a blank one is kept, and only an
- * empty one is passed over.
+ * Adds a <words> to the words of its direction, as written. Spacing between
+ * them is the source's, so a blank one is kept, and only an empty one is
+ * passed over.
  */
-function readWords(directionType: ElementReader, found: XmlElement, chunks: string[]): void {
+function readWords(directionType: ElementReader, found: XmlElement, words: Stated<string>[]): void {
   const written = text(found)
   if (written.trim() === '') {
     // Draws no letters, so nothing on it is lost.
@@ -277,7 +291,7 @@ function readWords(directionType: ElementReader, found: XmlElement, chunks: stri
     directionType.block(found)
     for (const name of WORDS_LAYOUT) attribute(found, name)
   }
-  if (written !== '') chunks.push(written)
+  if (written !== '') words.push({ value: written, element: found })
 }
 
 /**

@@ -549,12 +549,23 @@ function sourceDynamics(root: XmlElement): { marks: string[]; wordings: string[]
 }
 
 /**
- * The words of each part's measures, as "part measure: chunk". A direction
- * whose words draw no letters draws nothing, and an empty <words> is no
- * chunk.
+ * Whether a <sound> states a jump or a Fine: a dacapo of "yes", a dalsegno,
+ * a tocoda, or a fine.
  */
-function sourceWords(root: XmlElement): string[] {
+function statesJump(sound: XmlElement): boolean {
+  const { dacapo, dalsegno, tocoda, fine } = sound.attributes
+  return dacapo?.trim() === 'yes' || [dalsegno, tocoda, fine].some((v) => v !== undefined)
+}
+
+/**
+ * The words of each part's measures, as "part measure: chunk", and how many
+ * directions draw a jump or a Fine their <sound> states with their words. A
+ * direction whose words draw no letters draws nothing, and an empty <words>
+ * is no chunk.
+ */
+function sourceWords(root: XmlElement): { chunks: string[]; jumpWordings: number } {
   const found: string[] = []
+  let jumpWordings = 0
   root.children
     .filter((part) => part.name === 'part')
     .forEach((part, partIndex) => {
@@ -567,13 +578,17 @@ function sourceWords(root: XmlElement): string[] {
               .flatMap((type) => type.children.filter((c) => c.name === 'words'))
               .map((c) => c.rawText)
             if (words.every((written) => written.trim() === '')) continue
+            if (direction.children.some((c) => c.name === 'sound' && statesJump(c))) {
+              jumpWordings += 1
+              continue
+            }
             for (const written of words.filter((w) => w !== '')) {
               found.push(`${String(partIndex + 1)} ${String(index + 1)}: ${written}`)
             }
           }
         })
     })
-  return found.sort()
+  return { chunks: found.sort(), jumpWordings }
 }
 
 /** The text chunks of each part's measures, as sourceWords spells them. */
@@ -866,8 +881,14 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
     expect(carried.filter((text) => text === '')).toEqual([])
   })
 
+  // The words beside a jump or a Fine are its drawing, and are reported.
   test('carries every word the source writes, in its part and measure', () => {
-    expect(outputWords(mnx)).toEqual(sourceWords(parseXmlRoot(source)))
+    const written = sourceWords(parseXmlRoot(source))
+
+    expect(outputWords(mnx)).toEqual(written.chunks)
+    expect(warnings.filter((w) => w.code === 'unrepresentable:jump-wording')).toHaveLength(
+      written.jumpWordings,
+    )
   })
 
   // The pairing, against the source. The check below sees only that a shift
