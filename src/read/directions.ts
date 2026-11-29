@@ -15,7 +15,7 @@ import type { ReadJump, UndrawnSign } from './globalMeasures.js'
 import { writtenAt } from './collector.js'
 import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
-import { attribute, text, trimmedText } from '../xml/tree.js'
+import { attribute, peekAttribute, text, trimmedText } from '../xml/tree.js'
 import { readColor } from './color.js'
 import { divisionsInForce, wholeNotesOf } from './divisions.js'
 import type { ElementReader, Stated } from './element.js'
@@ -274,6 +274,17 @@ export function readDirection(
 // positions and fonts the sweep passes over.
 const WORDS_LAYOUT = ['justify', 'halign', 'valign', 'letter-spacing', 'line-height'] as const
 
+// The value of each attribute that draws a word as plain text, which MNX
+// text is. Any other value is reported by the sweep.
+const PLAIN_WORDS: Readonly<Record<string, (value: string) => boolean>> = {
+  enclosure: (value) => value === 'none',
+  underline: (value) => value === '0',
+  overline: (value) => value === '0',
+  'line-through': (value) => value === '0',
+  rotation: (value) => parseDecimal(value) === 0,
+  dir: (value) => value === 'ltr',
+}
+
 /**
  * Adds a <words> to the words of its direction, as written. Spacing between
  * them is the source's, so a blank one is kept, and only an empty one is
@@ -287,6 +298,9 @@ function readWords(directionType: ElementReader, found: XmlElement, words: State
   } else {
     directionType.block(found)
     for (const name of WORDS_LAYOUT) attribute(found, name)
+    for (const [name, plain] of Object.entries(PLAIN_WORDS)) {
+      if (plain(peekAttribute(found, name)?.trim() ?? '')) attribute(found, name)
+    }
   }
   if (written !== '') words.push({ value: written, element: found })
 }

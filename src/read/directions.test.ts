@@ -2580,6 +2580,24 @@ describe('words', () => {
     expect(warnings.map((w) => w.code)).not.toContain('unrepresentable:jump-wording')
   })
 
+  // These values draw the word as plain text, which MNX text is.
+  test.each([
+    ['enclosure', 'none'],
+    ['underline', '0'],
+    ['overline', '0'],
+    ['line-through', ' 0 '],
+    ['rotation', '0'],
+    ['rotation', '0.0'],
+    ['dir', 'ltr'],
+  ])('says nothing of a word whose %s is "%s"', (name, value) => {
+    const { measure, warnings } = read(
+      inMeasure(direction(`<words ${name}="${value}">dolce</words>`) + note('C')),
+    )
+
+    expect(measure?.texts[0]?.chunks).toStrictEqual(['dolce'])
+    expect(warnings).toEqual([])
+  })
+
   test('reports the language of a word, which MNX text cannot state', () => {
     const { warnings } = read(inMeasure(direction('<words xml:lang="de">zart</words>') + note('C')))
 
