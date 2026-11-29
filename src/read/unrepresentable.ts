@@ -248,6 +248,19 @@ export const NO_HOME_ATTRIBUTES: ReadonlySet<string> = new Set([
   // A fanned beam, drawn for an accelerando or ritardando. The schema's beam
   // states its events, its inner beams and a hook direction.
   'beam fan',
+  // How a word is drawn beyond its letters, and the language and direction it
+  // is written in. The schema's positioned text states its chunks, type,
+  // position, staff, placement and voice.
+  ...[
+    'color',
+    'enclosure',
+    'underline',
+    'overline',
+    'line-through',
+    'rotation',
+    'dir',
+    'xml:lang',
+  ].map((name) => `words ${name}`),
   // A metronome mark drawn in parentheses. The schema's tempo states a bpm
   // and a value, and nothing about how the mark is drawn.
   'metronome parentheses',

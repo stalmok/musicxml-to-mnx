@@ -705,6 +705,17 @@ export interface Ottava {
   readonly placement?: 'above' | 'below'
 }
 
+/** Text drawn at a point in a measure, such as a tempo or expression marking. */
+export interface MeasureText {
+  readonly position: Fraction
+  /** The pieces drawn one after another, as the source splits them. */
+  readonly chunks: readonly [string, ...string[]]
+  /** Which staff it belongs to, where the part has more than one. */
+  readonly staff: number | undefined
+  /** Which side of the staff it is drawn on, where the source states it. */
+  readonly placement?: 'above' | 'below'
+}
+
 export interface Measure {
   readonly clefs: readonly Clef[]
   /** The staves this measure starts drawing with a line count of their own. */
@@ -719,6 +730,7 @@ export interface Measure {
   readonly arpeggios: readonly Arpeggio[]
   /** Filled in once the whole part is read, because a shift spans measures. */
   readonly ottavas: Ottava[]
+  readonly texts: readonly MeasureText[]
   /**
    * A simile sign starting here: repeat the previous this-many measures.
    * A sign spanning several measures sits only on the first of them. Filled

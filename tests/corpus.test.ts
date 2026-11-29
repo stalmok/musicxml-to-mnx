@@ -548,6 +548,50 @@ function sourceDynamics(root: XmlElement): { marks: string[]; wordings: string[]
   return { marks, wordings }
 }
 
+/**
+ * The words of each part's measures, as "part measure: chunk". A
+ * <direction-type> whose words draw no letters draws nothing, and an empty
+ * <words> is no chunk.
+ */
+function sourceWords(root: XmlElement): string[] {
+  const found: string[] = []
+  root.children
+    .filter((part) => part.name === 'part')
+    .forEach((part, partIndex) => {
+      part.children
+        .filter((measure) => measure.name === 'measure')
+        .forEach((measure, index) => {
+          for (const direction of measure.children.filter((c) => c.name === 'direction')) {
+            for (const type of direction.children.filter((c) => c.name === 'direction-type')) {
+              const words = type.children.filter((c) => c.name === 'words').map((c) => c.rawText)
+              if (words.every((written) => written.trim() === '')) continue
+              for (const written of words.filter((w) => w !== '')) {
+                found.push(`${String(partIndex + 1)} ${String(index + 1)}: ${written}`)
+              }
+            }
+          }
+        })
+    })
+  return found.sort()
+}
+
+/** The text chunks of each part's measures, as sourceWords spells them. */
+function outputWords(mnx: MNXDocument): string[] {
+  return mnx.parts
+    .flatMap((part, partIndex) =>
+      part.measures.flatMap((measure, index) =>
+        (measure.text ?? []).flatMap((text) =>
+          text.text.map(
+            (chunk) =>
+              `${String(partIndex + 1)} ${String(index + 1)}: ` +
+              (chunk.type === 'smufl' ? chunk.glyphs.join() : chunk.text),
+          ),
+        ),
+      ),
+    )
+    .sort()
+}
+
 // Where the parts can open a measure in a time signature other than the
 // score's, the output does not say which one the part opened with.
 const TIME_PARTS_WAYS: ReadonlySet<string> = new Set([
@@ -821,6 +865,10 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
     expect(carried.filter((text) => text === '')).toEqual([])
   })
 
+  test('carries every word the source writes, in its part and measure', () => {
+    expect(outputWords(mnx)).toEqual(sourceWords(parseXmlRoot(source)))
+  })
+
   // The pairing, against the source. The check below sees only that a shift
   // runs forwards to a measure that exists, which a shift paired with the
   // wrong end also does.
@@ -1057,7 +1105,7 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
     expect(shown).toBe(inSource)
   })
 
-  // The position of a dynamic or tempo cannot run past the measure's length.
+  // The position of a dynamic or text cannot run past the measure's length.
   // The schema cannot check this.
   test('never places a direction past the end of its measure', () => {
     const stray: string[] = []
@@ -1071,11 +1119,15 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
         // durations. The bound is the larger of the source's measured length
         // and the time signature, because a source can overfill the bar.
         const barLength = Math.max(time.count / time.unit, lengths[partIndex]?.[index] ?? 0)
-        for (const dynamic of measure.dynamics ?? []) {
-          const at = dynamic.position.fraction[0] / dynamic.position.fraction[1]
+        const placed = [
+          ...(measure.dynamics ?? []).map((dynamic) => ['dynamic', dynamic.position] as const),
+          ...(measure.text ?? []).map((text) => ['text', text.position] as const),
+        ]
+        for (const [kind, position] of placed) {
+          const at = position === undefined ? 0 : position.fraction[0] / position.fraction[1]
           if (at > barLength + 1e-9) {
             stray.push(
-              `part ${String(partIndex + 1)} measure ${String(index + 1)}: dynamic at ${String(at)}`,
+              `part ${String(partIndex + 1)} measure ${String(index + 1)}: ${kind} at ${String(at)}`,
             )
           }
         }

@@ -432,7 +432,7 @@ describe('a sign drawn at the point of a jump', () => {
   test.each([
     ['in a direction before the <sound tocoda>', CODA + TO_CODA, []],
     ['in a direction after the <sound tocoda>', TO_CODA + CODA, []],
-    ['apart from the direction that holds the <sound tocoda>', CODA + TO_CODA_WORDS, ['words']],
+    ['apart from the direction that holds the <sound tocoda>', CODA + TO_CODA_WORDS, []],
     ['on the barline the <sound tocoda> stands at', TO_CODA + '<barline><coda/></barline>', []],
   ])('takes a coda %s as the to-coda jump', (_, marks, losses) => {
     const result = signs(score(NOTE + marks, NOTE + DA_CAPO, CODA + NOTE))

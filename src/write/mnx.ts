@@ -24,6 +24,7 @@ import type {
   FullMeasureRest,
   GlobalMeasure,
   Measure,
+  MeasureText,
   Note,
   NoteMarkings,
   NoteValue,
@@ -51,6 +52,7 @@ import type {
   MNXNoteValue,
   MNXPart,
   MNXPartMeasure,
+  MNXPositionedText,
   MNXPitch,
   MNXPositionedClef,
   MNXPositionedStaffConfig,
@@ -599,7 +601,18 @@ function writeMeasure(
           })),
         }
       : {}),
+    ...(measure.texts.length > 0 ? { text: measure.texts.map(writeText) } : {}),
     sequences: measure.sequences.map((sequence) => writeSequence(sequence, referenced)),
+  }
+}
+
+function writeText(text: MeasureText): MNXPositionedText {
+  const [first, ...rest] = text.chunks
+  return {
+    text: [{ text: first }, ...rest.map((chunk) => ({ text: chunk }))],
+    position: writePosition(text.position),
+    ...(text.staff !== undefined ? { staff: text.staff } : {}),
+    ...(text.placement !== undefined ? { placement: text.placement } : {}),
   }
 }
 

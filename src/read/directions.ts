@@ -2,20 +2,20 @@
 // that sit between the notes rather than on them.
 //
 // A <direction> holds one or more <direction-type>s and appears at wherever
-// the cursor has reached in the measure. A dynamic belongs to the part's
-// measure at that position; a metronome mark belongs to the score's measure,
+// the cursor has reached in the measure. A dynamic and a text belong to the
+// part's measure at that position; a metronome mark belongs to the score's measure,
 // since a tempo is the whole score's. Much of what a direction can carry has
 // no home in MNX, and is reported.
 
 import type { DocumentPath } from '../errors.js'
 import { addFractions, compareFractions, fraction } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
-import type { Coda, Dynamic, Fine, Segno, Tempo } from '../model/score.js'
+import type { Coda, Dynamic, Fine, MeasureText, Segno, Tempo } from '../model/score.js'
 import type { ReadJump, UndrawnSign } from './globalMeasures.js'
 import { writtenAt } from './collector.js'
 import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
-import { attribute, trimmedText } from '../xml/tree.js'
+import { attribute, text, trimmedText } from '../xml/tree.js'
 import { readColor } from './color.js'
 import { divisionsInForce, wholeNotesOf } from './divisions.js'
 import type { ElementReader, Stated } from './element.js'
@@ -38,6 +38,7 @@ import type { SoundTempo } from './sounds.js'
 /** What one <direction> was found to carry. */
 export interface DirectionReading {
   dynamics: Dynamic[]
+  texts: MeasureText[]
   tempos: Stated<Tempo>[]
   segnos: Stated<Segno>[]
   codas: Stated<Coda>[]
@@ -61,6 +62,7 @@ export function readDirection(
 ): DirectionReading {
   const reading: DirectionReading = {
     dynamics: [],
+    texts: [],
     tempos: [],
     segnos: [],
     codas: [],
@@ -99,6 +101,8 @@ export function readDirection(
     // "cresc." beside a <wedge> is the hairpin's own wording.
     const wording = new PendingWording()
     let lastMark: SuffixTarget | undefined
+    // The <words> of one <direction-type> are drawn as one text.
+    const chunks: string[] = []
     for (const found of directionType.element.children) {
       // Each case accounts for the child it handles. A type read plainly is
       // swept with the other read children. A <dynamics> and a <metronome>
@@ -175,6 +179,9 @@ export function readDirection(
           }
           break
         }
+        case 'words':
+          readWords(directionType, found, chunks)
+          break
         case 'segno':
           // Read plainly, being an empty element.
           directionType.children('segno')
@@ -195,6 +202,16 @@ export function readDirection(
           warnings.add(loss.code, `A <${found.name}> direction ${loss.ending}`, context, found)
         }
       }
+    }
+
+    const [first, ...rest] = chunks
+    if (first !== undefined && chunks.some((chunk) => chunk.trim() !== '')) {
+      reading.texts.push({
+        position: at,
+        chunks: [first, ...rest],
+        staff,
+        ...(placement !== undefined ? { placement } : {}),
+      })
     }
 
     // Wording left over closes the mark before it.
@@ -238,6 +255,28 @@ export function readDirection(
   }
 
   return reading
+}
+
+// Where a word sits against the point it is written at, and how its lines are
+// spaced. MNX places text by its staff and side alone, as it does with the
+// positions and fonts the sweep passes over.
+const WORDS_LAYOUT = ['justify', 'halign', 'valign', 'letter-spacing', 'line-height'] as const
+
+/**
+ * Adds a <words> to the chunks of its <direction-type>, as written. Spacing
+ * between the chunks is the source's, so a blank one is kept, and only an
+ * empty one is passed over.
+ */
+function readWords(directionType: ElementReader, found: XmlElement, chunks: string[]): void {
+  const written = text(found)
+  if (written.trim() === '') {
+    // Draws no letters, so nothing on it is lost.
+    directionType.readWhole(found)
+  } else {
+    directionType.block(found)
+    for (const name of WORDS_LAYOUT) attribute(found, name)
+  }
+  if (written !== '') chunks.push(written)
 }
 
 /**

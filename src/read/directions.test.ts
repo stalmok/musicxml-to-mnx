@@ -1,7 +1,7 @@
 // A <direction> sits between the notes, at wherever the cursor has reached. A
 // dynamic goes on the part's measure at that position; a metronome mark goes
 // on the score's measure, since tempo is the whole score's. What MNX cannot
-// state, like a word or a pedal, is reported.
+// state, like a pedal, is reported.
 
 import { readValid } from '../../tests/support/read.js'
 import { describe, expect, test } from 'vitest'
@@ -2137,7 +2137,7 @@ describe('sound navigation', () => {
     )
 
     expect(global?.jump).toEqual({ location: { num: 1, den: 4 }, type: 'dc' })
-    expect(warnings.map((w) => w.element)).toEqual(['words'])
+    expect(warnings).toEqual([])
   })
 
   // "no" says there is no jump, which loses nothing.
@@ -2168,7 +2168,7 @@ describe('sound navigation', () => {
     )
 
     expect(global?.jump?.type).toBe('dc')
-    expect(warnings.map((w) => w.element)).toEqual(['words'])
+    expect(warnings).toEqual([])
   })
 
   test('reports a <sound dacapo> whose value is neither "yes" nor "no"', () => {
@@ -2215,7 +2215,7 @@ describe('sound navigation', () => {
     expect(score.globalMeasures[0]?.jump?.type).toBe('toCoda')
     expect(score.globalMeasures[0]?.coda).toBeUndefined()
     expect(score.globalMeasures[1]?.coda).toEqual({ location: { num: 0, den: 1 } })
-    expect(warnings.list().map((w) => w.element)).toEqual(['words'])
+    expect(warnings.list()).toEqual([])
   })
 
   // A coda beside a D.C. reads al Coda only where a to-coda jump has another
@@ -2354,13 +2354,163 @@ describe('sound navigation', () => {
   })
 })
 
-describe('directions not converted yet', () => {
-  // MNX holds text in a measure, which the converter does not write yet.
-  test('reports a word', () => {
-    const { warnings } = read(inMeasure(direction('<words>dolce</words>') + note('C')))
+describe('words', () => {
+  test('puts a word on the measure at the cursor', () => {
+    const { measure, warnings } = read(
+      inMeasure(note('C') + direction('<words>dolce</words>') + note('D')),
+    )
 
-    expect(warnings.map((w) => w.code)).toContain('unsupported:element')
-    expect(warnings.map((w) => w.message)).toContain('A <words> direction is not converted yet.')
+    expect(measure?.texts).toStrictEqual([
+      { position: { num: 1, den: 4 }, chunks: ['dolce'], staff: undefined },
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  test('writes a word as text in the part measure', () => {
+    const { mnx, warnings } = convertValid(
+      inMeasure(note('C') + direction('<words>dolce</words>') + note('D')),
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.text).toStrictEqual([
+      { text: [{ text: 'dolce' }], position: { fraction: [1, 4] } },
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  // A source splits text where its font changes. MNX draws the chunks one
+  // after another, so the spacing the source wrote between them stays.
+  test('keeps the words of one <direction-type> as the chunks of one text', () => {
+    const { mnx } = convertValid(
+      inMeasure(
+        direction('<words>Allegro </words><words font-style="italic">ma non troppo</words>') +
+          note('C'),
+      ),
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.text).toStrictEqual([
+      {
+        text: [{ text: 'Allegro ' }, { text: 'ma non troppo' }],
+        position: { fraction: [0, 1] },
+      },
+    ])
+  })
+
+  test('makes a text of each <direction-type> that holds words', () => {
+    const { measure } = read(
+      inMeasure(
+        '<direction><direction-type><words>dolce</words></direction-type>' +
+          '<direction-type><words>espressivo</words></direction-type></direction>' +
+          note('C'),
+      ),
+    )
+
+    expect(measure?.texts.map((text) => text.chunks)).toStrictEqual([['dolce'], ['espressivo']])
+  })
+
+  test('keeps the line breaks a word is written with', () => {
+    const { measure } = read(inMeasure(direction('<words>Tempo\nprimo</words>') + note('C')))
+
+    expect(measure?.texts[0]?.chunks).toStrictEqual(['Tempo\nprimo'])
+  })
+
+  test('states the staff and the side the direction names', () => {
+    const { mnx } = convertValid(
+      inMeasure(
+        '<attributes><staves>2</staves></attributes>' +
+          '<direction placement="below"><direction-type><words>dolce</words></direction-type>' +
+          '<staff>2</staff></direction>' +
+          note('C'),
+      ),
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.text).toStrictEqual([
+      { text: [{ text: 'dolce' }], position: { fraction: [0, 1] }, staff: 2, placement: 'below' },
+    ])
+  })
+
+  test('places a word where an <offset> moves it', () => {
+    const { measure } = read(
+      inMeasure(
+        note('C') +
+          '<direction><direction-type><words>rit.</words></direction-type>' +
+          '<offset>2</offset></direction>' +
+          note('D'),
+      ),
+    )
+
+    expect(measure?.texts[0]?.position).toStrictEqual({ num: 3, den: 8 })
+  })
+
+  test('converts a word beside the tempo mark it names', () => {
+    const { mnx } = convertValid(
+      inMeasure(
+        '<direction><direction-type><words>Allegro</words></direction-type>' +
+          '<direction-type><metronome><beat-unit>quarter</beat-unit>' +
+          '<per-minute>120</per-minute></metronome></direction-type></direction>' +
+          note('C'),
+      ),
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.text?.[0]?.text).toStrictEqual([{ text: 'Allegro' }])
+    expect(mnx.global.measures[0]?.tempos).toHaveLength(1)
+  })
+
+  // An empty <words> draws nothing, so nothing is lost.
+  test.each([
+    ['empty', '<words/>'],
+    ['blank', '<words> </words>'],
+    ['empty, with attributes', '<words color="#FF0000" enclosure="rectangle"></words>'],
+  ])('writes no text for a word that is %s', (_, words) => {
+    const { measure, warnings } = read(inMeasure(direction(words) + note('C')))
+
+    expect(measure?.texts).toStrictEqual([])
+    expect(warnings).toEqual([])
+  })
+
+  test('keeps a blank word that spaces the words beside it', () => {
+    const { measure } = read(
+      inMeasure(direction('<words>poco</words><words> </words><words>rit.</words>') + note('C')),
+    )
+
+    expect(measure?.texts[0]?.chunks).toStrictEqual(['poco', ' ', 'rit.'])
+  })
+
+  // These say where the text sits against the point it is written at, and how
+  // its lines are spaced, as default-x and the font do.
+  test('says nothing of how a word is aligned and spaced', () => {
+    const { warnings } = read(
+      inMeasure(
+        direction(
+          '<words justify="left" halign="center" valign="top" letter-spacing="normal" ' +
+            'line-height="normal" default-y="20" font-size="12">dolce</words>',
+        ) + note('C'),
+      ),
+    )
+
+    expect(warnings).toEqual([])
+  })
+
+  test.each(['color', 'enclosure', 'underline', 'overline', 'line-through', 'rotation', 'dir'])(
+    'reports the %s of a word, which MNX text cannot state',
+    (name) => {
+      const value = { color: '#FF0000', enclosure: 'rectangle', dir: 'rtl' }[name] ?? '1'
+      const { measure, warnings } = read(
+        inMeasure(direction(`<words ${name}="${value}">dolce</words>`) + note('C')),
+      )
+
+      expect(measure?.texts[0]?.chunks).toStrictEqual(['dolce'])
+      expect(warnings).toMatchObject([
+        { code: 'unrepresentable:attribute', element: 'words', attribute: name },
+      ])
+    },
+  )
+
+  test('reports the language of a word, which MNX text cannot state', () => {
+    const { warnings } = read(inMeasure(direction('<words xml:lang="de">zart</words>') + note('C')))
+
+    expect(warnings).toMatchObject([
+      { code: 'unrepresentable:attribute', element: 'words', attribute: 'xml:lang' },
+    ])
   })
 })
 

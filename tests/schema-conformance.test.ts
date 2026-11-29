@@ -999,6 +999,23 @@ const ATTRIBUTE_CONCEPTS: Readonly<Record<string, Concept>> = {
     homes: ['beam', 'beam-hook-direction'],
   },
   'accidental smufl': { words: ['smufl', 'glyph'], homes: ['accidental-display'] },
+  ...Object.fromEntries(
+    (
+      [
+        ['color', ['color', 'colour']],
+        ['enclosure', ['enclosure', 'box', 'rectangle', 'circle']],
+        ['underline', ['underline', 'decoration']],
+        ['overline', ['overline', 'decoration']],
+        ['line-through', ['lineThrough', 'strikethrough', 'decoration']],
+        ['rotation', ['rotation', 'rotate', 'angle']],
+        ['dir', ['dir', 'rtl', 'ltr', 'bidi']],
+        ['xml:lang', ['lang', 'language', 'locale']],
+      ] as const
+    ).map(([name, words]) => [
+      `words ${name}`,
+      { words, homes: ['positioned-text', 'text-chunk-text'] },
+    ]),
+  ),
   'metronome parentheses': {
     words: ['parentheses', 'parenthesis', 'enclosure', 'bracket'],
     homes: ['tempo'],
@@ -1518,6 +1535,7 @@ const MNX_SPELLING: Readonly<Record<string, string>> = {
   'Tuplet.bracket': 'MNXTuplet.bracket',
   'DynamicBase.placement': 'MNXMultiStaffPlacement',
   'Ottava.placement': 'MNXPlacement',
+  'MeasureText.placement': 'MNXPlacement',
   'RolledArpeggio.direction': 'MNXArpeggio.direction',
   'Beam.direction': 'MNXBeamHookDirection',
   NoteheadShape: 'MNXNoteheadShape',
@@ -1565,6 +1583,7 @@ const NARROWER: Readonly<Record<string, { missing: readonly string[]; why: strin
   'Fermata.placement': { missing: ['auto'], why: UNSTATED_IS_UNDEFINED },
   'Tuplet.placement': { missing: ['auto'], why: UNSTATED_IS_UNDEFINED },
   'Ottava.placement': { missing: ['auto'], why: UNSTATED_IS_UNDEFINED },
+  'MeasureText.placement': { missing: ['auto'], why: UNSTATED_IS_UNDEFINED },
   'StrongAccentMarking.pointing': { missing: ['auto'], why: UNSTATED_IS_UNDEFINED },
   'Fermata.pointing': { missing: ['auto'], why: UNSTATED_IS_UNDEFINED },
   'Tuplet.bracket': { missing: ['auto'], why: UNSTATED_IS_UNDEFINED },
@@ -1656,9 +1675,11 @@ const NOT_RESTATED: Readonly<Record<string, string>> = {
   MNXFermataDuration: `MusicXML's <fermata> states a shape and a side, and says nothing about how long the pause holds, so there is nothing to read.`,
   MNXLabelRefType:
     "The writer picks which of a part's names its staff draws, from the names the part has. No source value decides it.",
-  MNXTextType: 'The converter does not read text in a measure yet.',
-  'MNXTextChunkText.type': 'The converter does not read text in a measure yet.',
-  'MNXTextChunkSmufl.type': 'The converter does not read text in a measure yet.',
+  MNXTextType:
+    "MusicXML's <words> says nothing of what kind of text it is, so the writer leaves the type out, which means general.",
+  'MNXTextChunkText.type':
+    'The writer leaves a text chunk untyped, which means text. Every chunk it writes is text.',
+  'MNXTextChunkSmufl.type': 'A <symbol> direction is not converted yet, so no chunk is a glyph.',
   'MNXImmediateDynamic.type': DYNAMIC_TAG,
   'MNXGradualDynamic.type': DYNAMIC_TAG,
   'MNXAccentDynamic.type': DYNAMIC_TAG,

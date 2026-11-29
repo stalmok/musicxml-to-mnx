@@ -21,6 +21,7 @@ import type {
   Fine,
   GroupingItem,
   Measure,
+  MeasureText,
   Part,
   Score,
   Segno,
@@ -638,6 +639,7 @@ function readMeasure(
   const staffConfigs: Stated<StaffConfig>[] = []
   const signatures = new MeasureSignatures(state, warnings, context, measurePath)
   const dynamics: Dynamic[] = []
+  const texts: MeasureText[] = []
   const tempos: Stated<Tempo>[] = []
   // Every <sound tempo> of the measure, waiting on the score's marks to say
   // whether each one echoes a mark or stands alone.
@@ -716,6 +718,7 @@ function readMeasure(
           measurePath,
         )
         dynamics.push(...reading.dynamics)
+        texts.push(...reading.texts)
         tempos.push(...reading.tempos)
         segnos.push(...reading.segnos)
         codas.push(...reading.codas)
@@ -878,6 +881,7 @@ function readMeasure(
       arpeggios: finished.arpeggios,
       // Filled in once the whole part has been read.
       ottavas: [],
+      texts,
       measureRepeat: undefined,
       sequences: finished.sequences,
     },
