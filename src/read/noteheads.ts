@@ -103,7 +103,8 @@ export function readNotehead(
   }
 
   const smufl = attribute(notehead, 'smufl')
-  const glyph = smufl === undefined || smufl === '' ? undefined : smufl
+  // An empty name names no glyph.
+  const glyph = smufl === '' ? undefined : smufl
   const shape = SHAPES[value]
   const drawn: Notehead | undefined =
     shape !== undefined
@@ -133,7 +134,6 @@ export function readNotehead(
  */
 function readFilledAsDrawn(note: XmlElement, notehead: XmlElement): void {
   const filled = peekAttribute(notehead, 'filled')
-  if (filled === undefined) return
   // The note value is read where the event is. MusicXML allows one <type>.
   const type = peeking(() => child(note, 'type'))
   if (type === undefined) return

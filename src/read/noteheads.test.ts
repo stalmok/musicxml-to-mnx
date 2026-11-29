@@ -134,6 +134,14 @@ describe('a SMuFL notehead', () => {
     })
     expect(warnings).toEqual([])
   })
+
+  test('reads an empty SMuFL name as naming no glyph', () => {
+    const shaped = convert(note('<notehead smufl="">x</notehead>'))
+    const unshaped = convert(note('<notehead smufl="">other</notehead>'))
+
+    expect(shaped.events[0]?.notes?.[0]?.notehead).toStrictEqual({ shape: 'x' })
+    expect(unshaped.warnings.map(({ code }) => code)).toEqual(['unrepresentable:notehead'])
+  })
 })
 
 describe('a notehead MNX has no shape for', () => {
