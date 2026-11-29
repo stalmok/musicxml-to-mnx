@@ -216,6 +216,33 @@ describe('a filled or open notehead', () => {
     ])
   })
 
+  // In divisions of 1/256 of a quarter, a 1024th lasts one.
+  test.each([
+    ['maxima', 'no', 8192],
+    ['long', 'no', 4096],
+    ['breve', 'no', 2048],
+    ['whole', 'no', 1024],
+    ['half', 'no', 512],
+    ['quarter', 'yes', 256],
+    ['eighth', 'yes', 128],
+    ['16th', 'yes', 64],
+    ['32nd', 'yes', 32],
+    ['64th', 'yes', 16],
+    ['128th', 'yes', 8],
+    ['256th', 'yes', 4],
+    ['512th', 'yes', 2],
+    ['1024th', 'yes', 1],
+  ])('draws a %s note with filled="%s" as MNX draws it', (type, filled, duration) => {
+    const { warnings } = convert(
+      '<note><pitch><step>C</step><octave>5</octave></pitch>' +
+        `<duration>${String(duration)}</duration><type>${type}</type>` +
+        `<notehead filled="${filled}">diamond</notehead></note>`,
+      '<divisions>256</divisions>',
+    )
+
+    expect(warnings).toEqual([])
+  })
+
   test('checks filled against the value a note with no <type> is drawn as', () => {
     const { warnings } = convert(
       note('<notehead filled="yes">normal</notehead>').replace('<type>quarter</type>', ''),
@@ -287,6 +314,17 @@ describe('a notehead on a rest', () => {
 })
 
 describe('a notehead MusicXML does not define, with a SMuFL name', () => {
+  test('still reports what else it states', () => {
+    const { warnings } = convert(
+      note('<notehead smufl="noteheadX" parentheses="yes">wobbly</notehead>'),
+    )
+
+    expect(warnings.map(({ code, attribute }) => ({ code, attribute }))).toEqual([
+      { code: 'unresolved:element-value', attribute: undefined },
+      { code: 'unrepresentable:attribute', attribute: 'parentheses' },
+    ])
+  })
+
   test('is drawn with the glyph it names, and reported', () => {
     const { events, warnings } = convert(note('<notehead smufl="noteheadX">wobbly</notehead>'))
 

@@ -144,8 +144,6 @@ export function readNotehead(
       notehead,
     )
   }
-  if (drawn === undefined) return undefined
-
   // A head drawn without parentheses states nothing.
   if (peekAttribute(notehead, 'parentheses') === 'no') attribute(notehead, 'parentheses')
   // A glyph draws its own fill. Otherwise MNX draws the fill of the note value,
