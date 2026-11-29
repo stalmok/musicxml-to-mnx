@@ -142,7 +142,7 @@ describe('part groups', () => {
       type: 'group',
       symbol: 'brace',
       barlineStyle: 'instrument',
-      label: 'Pno.',
+      labelRef: { ref: 'shortName', target: 'P1' },
       content: [
         { type: 'staff', sources: [{ part: 'P1', staff: 1 }] },
         { type: 'staff', sources: [{ part: 'P1', staff: 2 }] },
@@ -181,7 +181,7 @@ describe('part groups', () => {
       type: 'group',
       symbol: 'brace',
       barlineStyle: 'instrument',
-      label: 'Piano',
+      labelRef: { ref: 'name', target: 'P2' },
       content: [
         { type: 'staff', sources: [{ part: 'P2', staff: 1 }] },
         { type: 'staff', sources: [{ part: 'P2', staff: 2 }] },
@@ -234,7 +234,7 @@ describe('part groups', () => {
         type: 'group',
         symbol: 'brace',
         barlineStyle: 'instrument',
-        label: 'Piano',
+        labelRef: { ref: 'name', target: 'P1' },
         content: [
           { type: 'staff', sources: [{ part: 'P1', staff: 1 }] },
           { type: 'staff', sources: [{ part: 'P1', staff: 2 }] },
@@ -554,7 +554,7 @@ describe('part groups', () => {
       type: 'group',
       symbol: 'brace',
       barlineStyle: 'instrument',
-      label: 'Piano',
+      labelRef: { ref: 'name', target: 'P2' },
       content: [
         { type: 'staff', sources: [{ part: 'P2', staff: 1 }] },
         { type: 'staff', sources: [{ part: 'P2', staff: 2 }] },
@@ -589,7 +589,7 @@ describe('part groups', () => {
             type: 'group',
             symbol: 'brace',
             barlineStyle: 'instrument',
-            label: 'Piano',
+            labelRef: { ref: 'name', target: 'P2' },
             content: [
               { type: 'staff', sources: [{ part: 'P2', staff: 1 }] },
               { type: 'staff', sources: [{ part: 'P2', staff: 2 }] },

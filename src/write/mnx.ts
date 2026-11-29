@@ -74,6 +74,7 @@ import type {
   MNXGlobal,
   MNXJump,
   MNXMeasureRhythmicPosition,
+  MNXLabelRefType,
   MNXLayoutStaff,
   MNXPage,
   MNXRhythmicPosition,
@@ -255,21 +256,29 @@ function writeLayouts(score: Score): MNXSystemLayout[] | undefined {
 }
 
 /**
+ * Which of a part's names labels its staves. A renderer reads staff labels
+ * from the layout, so a staff that names none draws none. The ref is stated
+ * because an absent ref means auto.
+ */
+function labelRefType(part: Part): MNXLabelRefType | undefined {
+  if (part.name !== undefined) return 'name'
+  return part.shortName !== undefined ? 'shortName' : undefined
+}
+
+/**
  * The braced group a multi-staff part draws. MusicXML leaves the grand staff
- * implicit; MNX states it, as a braced group with the part's name. The
- * barline style is stated because the schema declares no default for it.
- * "instrument" connects the staves of one part.
+ * implicit; MNX states it, as a braced group labelled with the part's name.
+ * The barline style is stated because the schema declares no default for it.
+ * "instrument" connects the staves of one part. The label's target is stated
+ * because a group has no part of its own to fall back on.
  */
 function writeGrandStaff(part: Part, id: string): MNXStaffGroup {
+  const ref = labelRefType(part)
   return {
     type: 'group',
     symbol: 'brace',
     barlineStyle: 'instrument',
-    ...(part.name !== undefined
-      ? { label: part.name }
-      : part.shortName !== undefined
-        ? { label: part.shortName }
-        : {}),
+    ...(ref !== undefined ? { labelRef: { ref, target: id } } : {}),
     content: Array.from({ length: part.staves }, (_, index) => ({
       type: 'staff',
       sources: [{ part: id, staff: index + 1 }],
@@ -288,11 +297,7 @@ function writeGroupingItem(
     if (part === undefined) throw new Error('A layout staff points at a part the score lacks.')
     if (part.staves > 1) return [writeGrandStaff(part, item.part)]
 
-    // A renderer reads staff labels from the layout, so each staff points at
-    // its part's name with labelRef. The name stays written once, on the part.
-    // The ref is stated because an absent ref means auto.
-    const ref =
-      part.name !== undefined ? 'name' : part.shortName !== undefined ? 'shortName' : undefined
+    const ref = labelRefType(part)
     return [
       {
         type: 'staff',
@@ -304,15 +309,21 @@ function writeGroupingItem(
   // A brace group holding one multi-staff part restates the part's own grand
   // staff, and nested, a renderer draws two braces. The two fold into one
   // group, with the source group's label and barline style where it states
-  // them.
+  // them. A renderer draws both a label and a labelRef, so the group's own
+  // label replaces the part's.
   const only = item.content.length === 1 ? item.content[0] : undefined
   if (item.symbol === 'brace' && only?.kind === 'part') {
     const part = parts.get(only.part)
     if (part !== undefined && part.staves > 1) {
+      const { labelRef, ...unlabelled } = writeGrandStaff(part, only.part)
       return [
         {
-          ...writeGrandStaff(part, only.part),
-          ...(item.label !== undefined ? { label: item.label } : {}),
+          ...unlabelled,
+          ...(item.label !== undefined
+            ? { label: item.label }
+            : labelRef !== undefined
+              ? { labelRef }
+              : {}),
           ...(item.barlineStyle !== undefined ? { barlineStyle: item.barlineStyle } : {}),
         },
       ]
