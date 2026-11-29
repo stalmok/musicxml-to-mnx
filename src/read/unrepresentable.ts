@@ -57,9 +57,6 @@ export const NO_HOME_IN_MNX: ReadonlySet<string> = new Set([
   // <dashes> with a different line end, and the schema has no such line
   // either. Its only brackets are a staff symbol and a tuplet's.
   'bracket',
-  // The boxed rehearsal mark. The schema's measure holds no label or mark,
-  // and nothing else can carry one.
-  'rehearsal',
   // The mark that a note is a cue. The schema's only small note is a grace.
   'cue',
   // The ornament family. The schema's event-markings holds a tremolo and no

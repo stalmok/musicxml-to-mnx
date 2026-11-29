@@ -794,11 +794,6 @@ const ELEMENT_CONCEPTS: readonly (Concept & { readonly elements: readonly string
     words: ['dashes', 'bracket', 'brackets', 'lines', 'extender'],
     homes: ['measure-global', 'part-measure'],
   },
-  {
-    elements: ['rehearsal'],
-    words: ['rehearsal', 'label', 'mark', 'marks'],
-    homes: ['measure-global'],
-  },
   { elements: ['cue'], words: ['cue', 'size', 'small'] },
   {
     elements: [
