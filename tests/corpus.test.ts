@@ -549,9 +549,9 @@ function sourceDynamics(root: XmlElement): { marks: string[]; wordings: string[]
 }
 
 /**
- * The words of each part's measures, as "part measure: chunk". A
- * <direction-type> whose words draw no letters draws nothing, and an empty
- * <words> is no chunk.
+ * The words of each part's measures, as "part measure: chunk". A direction
+ * whose words draw no letters draws nothing, and an empty <words> is no
+ * chunk.
  */
 function sourceWords(root: XmlElement): string[] {
   const found: string[] = []
@@ -562,12 +562,13 @@ function sourceWords(root: XmlElement): string[] {
         .filter((measure) => measure.name === 'measure')
         .forEach((measure, index) => {
           for (const direction of measure.children.filter((c) => c.name === 'direction')) {
-            for (const type of direction.children.filter((c) => c.name === 'direction-type')) {
-              const words = type.children.filter((c) => c.name === 'words').map((c) => c.rawText)
-              if (words.every((written) => written.trim() === '')) continue
-              for (const written of words.filter((w) => w !== '')) {
-                found.push(`${String(partIndex + 1)} ${String(index + 1)}: ${written}`)
-              }
+            const words = direction.children
+              .filter((c) => c.name === 'direction-type')
+              .flatMap((type) => type.children.filter((c) => c.name === 'words'))
+              .map((c) => c.rawText)
+            if (words.every((written) => written.trim() === '')) continue
+            for (const written of words.filter((w) => w !== '')) {
+              found.push(`${String(partIndex + 1)} ${String(index + 1)}: ${written}`)
             }
           }
         })

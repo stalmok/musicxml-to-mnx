@@ -95,14 +95,15 @@ export function readDirection(
   const graceAtCursor = graceNotesAt(position, staff)
   const overGrace = compareFractions(at, position) === 0 ? graceAtCursor : 0
 
+  // The <words> of one direction are drawn as one text, in document order.
+  const chunks: string[] = []
+
   for (const directionType of element.blocks('direction-type')) {
     // The wording is held for the whole <direction-type>: MusicXML allows
     // the words and the mark they qualify in sibling <dynamics> blocks, and
     // "cresc." beside a <wedge> is the hairpin's own wording.
     const wording = new PendingWording()
     let lastMark: SuffixTarget | undefined
-    // The <words> of one <direction-type> are drawn as one text.
-    const chunks: string[] = []
     for (const found of directionType.element.children) {
       // Each case accounts for the child it handles. A type read plainly is
       // swept with the other read children. A <dynamics> and a <metronome>
@@ -204,16 +205,6 @@ export function readDirection(
       }
     }
 
-    const [first, ...rest] = chunks
-    if (first !== undefined && chunks.some((chunk) => chunk.trim() !== '')) {
-      reading.texts.push({
-        position: at,
-        chunks: [first, ...rest],
-        staff,
-        ...(placement !== undefined ? { placement } : {}),
-      })
-    }
-
     // Wording left over closes the mark before it.
     const trailing = wording.take()
     if (trailing !== undefined) {
@@ -223,6 +214,16 @@ export function readDirection(
         warnings,
       )
     }
+  }
+
+  const [first, ...rest] = chunks
+  if (first !== undefined && chunks.some((chunk) => chunk.trim() !== '')) {
+    reading.texts.push({
+      position: at,
+      chunks: [first, ...rest],
+      staff,
+      ...(placement !== undefined ? { placement } : {}),
+    })
   }
 
   // A segno, a coda and a tempo are drawn above the staff, and MNX states no

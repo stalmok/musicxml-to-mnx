@@ -2379,7 +2379,7 @@ describe('words', () => {
 
   // A source splits text where its font changes. MNX draws the chunks one
   // after another, so the spacing the source wrote between them stays.
-  test('keeps the words of one <direction-type> as the chunks of one text', () => {
+  test('keeps the words of one direction as the chunks of one text', () => {
     const { mnx } = convertValid(
       inMeasure(
         direction('<words>Allegro </words><words font-style="italic">ma non troppo</words>') +
@@ -2395,12 +2395,26 @@ describe('words', () => {
     ])
   })
 
-  test('makes a text of each <direction-type> that holds words', () => {
+  // A source writes "Allegro (" and ")" on either side of a metronome mark.
+  // One text keeps the words in the order they are drawn.
+  test('joins the words of every <direction-type> of a direction into one text', () => {
     const { measure } = read(
       inMeasure(
-        '<direction><direction-type><words>dolce</words></direction-type>' +
-          '<direction-type><words>espressivo</words></direction-type></direction>' +
+        '<direction><direction-type><words>Allegro (</words></direction-type>' +
+          '<direction-type><metronome><beat-unit>quarter</beat-unit>' +
+          '<per-minute>120</per-minute></metronome></direction-type>' +
+          '<direction-type><words>)</words></direction-type></direction>' +
           note('C'),
+      ),
+    )
+
+    expect(measure?.texts.map((text) => text.chunks)).toStrictEqual([['Allegro (', ')']])
+  })
+
+  test('makes a text of each direction that holds words', () => {
+    const { measure } = read(
+      inMeasure(
+        direction('<words>dolce</words>') + direction('<words>espressivo</words>') + note('C'),
       ),
     )
 
