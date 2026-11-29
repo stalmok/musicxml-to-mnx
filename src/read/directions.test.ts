@@ -2427,6 +2427,19 @@ describe('words', () => {
     expect(measure?.texts[0]?.chunks).toStrictEqual(['Tempo\nprimo'])
   })
 
+  // Space and line breaks at either end of a text draw nothing, apart from
+  // an empty line a renderer can draw under it.
+  test.each([
+    ['a word', ['\n quasi Tempo I \n'], ['quasi Tempo I']],
+    ['the first and last words', [' Allegro (\n', '\n', ')\n'], ['Allegro (\n', '\n', ')']],
+    ['blank words at either end', ['\n', 'dolce', ' ', '\n'], ['dolce']],
+  ])('trims the space at the ends of %s', (_, written, chunks) => {
+    const words = written.map((one) => `<words>${one}</words>`).join('')
+    const { measure } = read(inMeasure(direction(words) + note('C')))
+
+    expect(measure?.texts[0]?.chunks).toStrictEqual(chunks)
+  })
+
   test('states the staff and the side the direction names', () => {
     const { mnx } = convertValid(
       inMeasure(

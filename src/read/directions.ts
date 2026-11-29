@@ -247,26 +247,23 @@ export function readDirection(
 
   // Read after the <sound>, which says whether the words draw a jump or a
   // Fine. MNX draws those from what they are and states no wording for them.
-  const [first, ...rest] = words.map((word) => word.value)
-  const lettered = words.find((word) => word.value.trim() !== '')
-  if (first !== undefined && lettered !== undefined) {
-    if (reading.jumps.length > 0 || reading.fines.length > 0) {
-      warnings.add(
-        'unrepresentable:jump-wording',
-        `The words "${[first, ...rest].join('').trim()}" draw the jump or Fine this ` +
-          'direction states. MNX draws those itself and states no wording for them, so the ' +
-          'words are not written as text.',
-        context,
-        lettered.element,
-      )
-    } else {
-      reading.texts.push({
-        position: at,
-        chunks: [first, ...rest],
-        staff,
-        ...(placement !== undefined ? { placement } : {}),
-      })
-    }
+  const drawn = drawnWords(words)
+  if (drawn && (reading.jumps.length > 0 || reading.fines.length > 0)) {
+    warnings.add(
+      'unrepresentable:jump-wording',
+      `The words "${drawn.chunks.join('')}" draw the jump or Fine this direction states. ` +
+        'MNX draws those itself and states no wording for them, so the words are not ' +
+        'written as text.',
+      context,
+      drawn.element,
+    )
+  } else if (drawn) {
+    reading.texts.push({
+      position: at,
+      chunks: drawn.chunks,
+      staff,
+      ...(placement !== undefined ? { placement } : {}),
+    })
   }
 
   return reading
@@ -292,6 +289,30 @@ function readWords(directionType: ElementReader, found: XmlElement, words: State
     for (const name of WORDS_LAYOUT) attribute(found, name)
   }
   if (written !== '') words.push({ value: written, element: found })
+}
+
+/**
+ * The chunks a direction's words draw, without the space and line breaks at
+ * the two ends of the text, and the first word with letters, for a report to
+ * point at. Undefined where no word has letters.
+ */
+function drawnWords(
+  words: readonly Stated<string>[],
+): { chunks: [string, ...string[]]; element: XmlElement } | undefined {
+  const lettered = (word: Stated<string>) => word.value.trim() !== ''
+  const start = words.findIndex(lettered)
+  const opening = words[start]
+  if (opening === undefined) return undefined
+  const end = words.length - [...words].reverse().findIndex(lettered)
+  const between = words.slice(start + 1, end).map((word) => word.value)
+  const last = between.pop()
+  return {
+    chunks:
+      last === undefined
+        ? [opening.value.trim()]
+        : [opening.value.trimStart(), ...between, last.trimEnd()],
+    element: opening.element,
+  }
 }
 
 /**

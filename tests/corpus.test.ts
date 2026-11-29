@@ -558,12 +558,12 @@ function statesJump(sound: XmlElement): boolean {
 }
 
 /**
- * The words of each part's measures, as "part measure: chunk", and how many
- * directions draw a jump or a Fine their <sound> states with their words. A
- * direction whose words draw no letters draws nothing, and an empty <words>
- * is no chunk.
+ * The text each direction's words draw, joined and without the space at its
+ * ends, as "part measure: text", and how many directions draw a jump or a
+ * Fine their <sound> states with their words. A direction whose words draw
+ * no letters draws nothing.
  */
-function sourceWords(root: XmlElement): { chunks: string[]; jumpWordings: number } {
+function sourceWords(root: XmlElement): { texts: string[]; jumpWordings: number } {
   const found: string[] = []
   let jumpWordings = 0
   root.children
@@ -582,26 +582,24 @@ function sourceWords(root: XmlElement): { chunks: string[]; jumpWordings: number
               jumpWordings += 1
               continue
             }
-            for (const written of words.filter((w) => w !== '')) {
-              found.push(`${String(partIndex + 1)} ${String(index + 1)}: ${written}`)
-            }
+            found.push(`${String(partIndex + 1)} ${String(index + 1)}: ${words.join('').trim()}`)
           }
         })
     })
-  return { chunks: found.sort(), jumpWordings }
+  return { texts: found.sort(), jumpWordings }
 }
 
-/** The text chunks of each part's measures, as sourceWords spells them. */
+/** The texts of each part's measures, as sourceWords spells them. */
 function outputWords(mnx: MNXDocument): string[] {
   return mnx.parts
     .flatMap((part, partIndex) =>
       part.measures.flatMap((measure, index) =>
-        (measure.text ?? []).flatMap((text) =>
-          text.text.map(
-            (chunk) =>
-              `${String(partIndex + 1)} ${String(index + 1)}: ` +
-              (chunk.type === 'smufl' ? chunk.glyphs.join() : chunk.text),
-          ),
+        (measure.text ?? []).map(
+          (text) =>
+            `${String(partIndex + 1)} ${String(index + 1)}: ` +
+            text.text
+              .map((chunk) => (chunk.type === 'smufl' ? chunk.glyphs.join() : chunk.text))
+              .join(''),
         ),
       ),
     )
@@ -885,7 +883,7 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
   test('carries every word the source writes, in its part and measure', () => {
     const written = sourceWords(parseXmlRoot(source))
 
-    expect(outputWords(mnx)).toEqual(written.chunks)
+    expect(outputWords(mnx)).toEqual(written.texts)
     expect(warnings.filter((w) => w.code === 'unrepresentable:jump-wording')).toHaveLength(
       written.jumpWordings,
     )
