@@ -2,7 +2,7 @@
 // document names each kind of reference; each case breaks one of them.
 
 import { describe, expect, test } from 'vitest'
-import type { MNXDocument } from '../src/index.js'
+import type { MNXDocument, MNXLyricsGlobal } from '../src/index.js'
 import {
   danglingReferences,
   jumpsWithoutOneDestination,
@@ -25,8 +25,12 @@ function document(): MNXDocument {
       {
         id: 'layout',
         content: [
-          { type: 'group', content: [{ type: 'staff', sources: [{ part: 'P1' }] }] },
-          { type: 'staff', sources: [{ part: 'P2' }] },
+          {
+            type: 'group',
+            labelRef: { target: 'P1' },
+            content: [{ type: 'staff', sources: [{ part: 'P1', labelRef: { target: 'P1' } }] }],
+          },
+          { type: 'staff', labelRef: { target: 'P2' }, sources: [{ part: 'P2' }] },
         ],
       },
     ],
@@ -276,10 +280,10 @@ describe('reports a reference that leads nowhere', () => {
     [
       'a staff naming a part, outside a group',
       (mnx) => {
-        const part = mnx.parts[1]
-        if (part) part.id = 'P3'
+        const staff = mnx.layouts?.[0]?.content[1]
+        if (staff?.type === 'staff') staff.sources = [{ part: 'P3' }]
       },
-      'layout layout staff names "P2"',
+      'layout layout staff names "P3"',
     ],
     [
       'a kit note naming a component the kit lacks',
@@ -309,10 +313,36 @@ describe('reports a reference that leads nowhere', () => {
     [
       'a staff naming a part, inside a group',
       (mnx) => {
-        const part = mnx.parts[0]
-        if (part) part.id = 'P2'
+        const group = mnx.layouts?.[0]?.content[0]
+        const staff = group?.type === 'group' ? group.content[0] : undefined
+        if (staff?.type === 'staff') staff.sources = [{ part: 'P3' }]
       },
-      'layout layout staff names "P1"',
+      'layout layout staff names "P3"',
+    ],
+    [
+      'a staff group label naming a part',
+      (mnx) => {
+        const group = mnx.layouts?.[0]?.content[0]
+        if (group) group.labelRef = { target: 'P9' }
+      },
+      'layout layout group label names "P9"',
+    ],
+    [
+      'a staff label naming a part',
+      (mnx) => {
+        const staff = mnx.layouts?.[0]?.content[1]
+        if (staff) staff.labelRef = { target: 'P9' }
+      },
+      'layout layout staff label names "P9"',
+    ],
+    [
+      'a staff source label naming a part',
+      (mnx) => {
+        const group = mnx.layouts?.[0]?.content[0]
+        const source = group?.type === 'group' ? group.content[0] : undefined
+        if (source?.type === 'staff') source.sources = [{ part: 'P1', labelRef: { target: 'P9' } }]
+      },
+      'layout layout staff source label names "P9"',
     ],
     [
       'a score naming a layout',
@@ -347,7 +377,10 @@ describe('reports a reference that leads nowhere', () => {
 })
 
 describe('the verse lines a document sings and the order it gives them', () => {
-  function singing(lines: readonly string[], lineOrder?: string[]): MNXDocument {
+  function singing(
+    lines: readonly string[],
+    lineOrder?: MNXLyricsGlobal['lineOrder'],
+  ): MNXDocument {
     return {
       mnx: { version: 1 },
       global: { measures: [{}], ...(lineOrder ? { lyrics: { lineOrder } } : {}) },

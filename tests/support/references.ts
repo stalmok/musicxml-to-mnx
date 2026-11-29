@@ -21,6 +21,7 @@ export const FOLLOWED_REFERENCES = [
   'event-lyric-line-extender.target',
   'kit-component.sound',
   'kit-note.kitComponent',
+  'label-ref.target',
   'lyrics-global.lineOrder',
   'measure-rhythmic-position.measure',
   'multimeasure-rest.start',
@@ -44,6 +45,7 @@ export const READ_AT: Readonly<Record<string, readonly string[]>> = {
   'event-lyric-line-extender': ['event-lyric-line.extender'],
   'kit-component': ['part.kit'],
   'kit-note': ['event.kitNotes'],
+  'label-ref': ['staff-group.labelRef', 'staff-source.labelRef', 'staff.labelRef'],
   'lyrics-global': ['global.lyrics'],
   'measure-rhythmic-position': ['dynamic-group-gradual.end', 'ottava.end'],
   'multimeasure-rest': ['score.multimeasureRests'],
@@ -161,10 +163,15 @@ export function danglingReferences(mnx: MNXDocument): string[] {
   const fromLayout = (content: MNXSystemLayoutContent, where: string): void => {
     for (const item of content) {
       if (item.type === 'group') {
+        check(`${where} group label`, item.labelRef?.target, parts)
         fromLayout(item.content, where)
         continue
       }
-      for (const source of item.sources) check(`${where} staff`, source.part, parts)
+      check(`${where} staff label`, item.labelRef?.target, parts)
+      for (const source of item.sources) {
+        check(`${where} staff`, source.part, parts)
+        check(`${where} staff source label`, source.labelRef?.target, parts)
+      }
     }
   }
   for (const layout of mnx.layouts ?? []) fromLayout(layout.content, `layout ${layout.id ?? ''}`)

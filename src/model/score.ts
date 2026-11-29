@@ -756,7 +756,7 @@ export type GroupingItem =
 
 export interface PartGroup {
   /** Undefined where the source's symbol kind has no MNX spelling. */
-  readonly symbol: 'bracket' | 'brace' | 'noSymbol' | undefined
+  readonly symbol: 'bracket' | 'square' | 'brace' | 'noSymbol' | undefined
   /** The name drawn beside the group, where the source gives one. */
   readonly label: string | undefined
   /** How barlines run through the group, where the source says. */

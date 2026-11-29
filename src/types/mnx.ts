@@ -128,6 +128,29 @@ export interface MNXNote {
    */
   staff?: number
   markings?: MNXNoteMarkings
+  notehead?: MNXNotehead
+}
+
+export type MNXNoteheadShape =
+  | 'oval'
+  | 'x'
+  | 'diamond'
+  | 'triangle'
+  | 'triangleDown'
+  | 'slash'
+  | 'plus'
+  | 'circleX'
+  | 'circled'
+  | 'slashed'
+  | 'backSlashed'
+  | 'square'
+  | 'custom'
+
+/** How a notehead is drawn. It does not change the note's pitch or duration. */
+export interface MNXNotehead {
+  shape: MNXNoteheadShape
+  /** The SMuFL glyph to draw. Required where the shape is custom. */
+  glyph?: string
 }
 
 /** A slide into or out of one note, with no note at its other end. */
@@ -273,6 +296,8 @@ export interface MNXKitNote {
    * note of a chord that straddles two staves does.
    */
   staff?: number
+  /** Absent means the kit component's notehead. */
+  notehead?: MNXNotehead
 }
 
 /** A rest, optionally pinned to a height on the staff. */
@@ -544,7 +569,42 @@ export interface MNXPartMeasure {
   measureRepeat?: MNXMeasureRepeat
   ottavas?: MNXOttava[]
   staffConfigs?: MNXPositionedStaffConfig[]
+  text?: MNXPositionedText[]
   sequences: MNXSequence[]
+}
+
+/** Absent means general. */
+export type MNXTextType = 'general' | 'expression'
+
+export interface MNXTextChunkText {
+  /** Absent means text. */
+  type?: 'text'
+  text: string
+}
+
+export interface MNXTextChunkSmufl {
+  type: 'smufl'
+  glyphs: [string, ...string[]]
+}
+
+/** Chunks drawn together, in order. */
+export type MNXFormattedText = [
+  MNXTextChunkText | MNXTextChunkSmufl,
+  ...(MNXTextChunkText | MNXTextChunkSmufl)[],
+]
+
+/** Text at a point in a measure. */
+export interface MNXPositionedText {
+  text: MNXFormattedText
+  type?: MNXTextType
+  /** Absent means the start of the measure. */
+  position?: MNXRhythmicPosition
+  /** Absent means staff 1. */
+  staff?: number
+  /** Absent means auto. */
+  placement?: MNXPlacement
+  /** Absent means every voice. */
+  voice?: string
 }
 
 export interface MNXPart {
@@ -589,28 +649,39 @@ export interface MNXKitComponent {
   sound?: string
   /** Steps from the middle line; negative is below it. */
   staffPosition: number
+  notehead?: MNXNotehead
 }
 
-export type MNXStaffSymbol = 'bracket' | 'brace' | 'noSymbol'
+export type MNXStaffSymbol = 'bracket' | 'square' | 'brace' | 'noSymbol'
 
 export type MNXStaffGroupBarlineStyle = 'individual' | 'instrument' | 'unified' | 'mensurstrich'
 
-/** Which of the part's names a staff draws as its label. */
-export type MNXStaffLabelref = 'name' | 'shortName'
+/** Which of a part's names a label draws. Absent means auto. */
+export type MNXLabelRefType = 'auto' | 'name' | 'shortName'
+
+/** A label drawn from a part's name, so the name is written once. */
+export interface MNXLabelRef {
+  ref?: MNXLabelRefType
+  /**
+   * The id of the part whose name is drawn. Absent means the source's part on
+   * a staff source, and the first source's part on a staff.
+   */
+  target?: string
+}
 
 export interface MNXStaffSource {
   part: string
   /** Which staff of a multi-staff part, counting from 1. Absent means 1. */
   staff?: number
   label?: string
-  labelref?: MNXStaffLabelref
+  labelRef?: MNXLabelRef
 }
 
 export interface MNXLayoutStaff {
   type: 'staff'
   sources: MNXStaffSource[]
   label?: string
-  labelref?: MNXStaffLabelref
+  labelRef?: MNXLabelRef
   symbol?: MNXStaffSymbol
 }
 
@@ -618,6 +689,7 @@ export interface MNXStaffGroup {
   type: 'group'
   content: MNXSystemLayoutContent
   label?: string
+  labelRef?: MNXLabelRef
   symbol?: MNXStaffSymbol
   barlineStyle?: MNXStaffGroupBarlineStyle
 }
@@ -729,7 +801,7 @@ export interface MNXGlobalMeasure {
 
 export interface MNXLyricsGlobal {
   /** The verse lines in the order they stack under the notes. */
-  lineOrder?: string[]
+  lineOrder: [string, ...string[]]
 }
 
 export interface MNXGlobal {

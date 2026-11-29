@@ -194,10 +194,10 @@ function groupSymbolOf(group: ElementReader, warnings: WarningCollector): PartGr
   const element = group.child('group-symbol')
   if (!element) return 'noSymbol'
   const text = trimmedText(element)
-  if (text === 'bracket' || text === 'brace') return text
+  if (text === 'bracket' || text === 'square' || text === 'brace') return text
   if (text === 'none' || text === '') return 'noSymbol'
-  if (text === 'line' || text === 'square') {
-    // Real symbols with no MNX spelling: the group is kept, with no symbol
+  if (text === 'line') {
+    // A real symbol with no MNX spelling: the group is kept, with no symbol
     // stated rather than one the source did not draw.
     warnings.add(
       'unrepresentable:group-symbol',

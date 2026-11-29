@@ -1677,7 +1677,7 @@ export function sourceSlurSpans(root: XmlElement, misplaced: MisplacedVoices): S
 
 /**
  * What a layout hides. A layout can state less than the part list and stay
- * legal MNX: a staff with no label or labelref hides its part's name, and a
+ * legal MNX: a staff with no label or labelRef hides its part's name, and a
  * multi-staff part written as bare sibling staves loses its grand staff.
  * A part the layout never names is not drawn at all. This checks that the
  * layout draws every part, that every drawn part name is reachable from it,
@@ -1731,13 +1731,13 @@ export function layoutLosses(document: MNXDocument): string[] {
         if (part !== undefined && bracesWhole(item, part)) {
           braced.set(part, (braced.get(part) ?? 0) + 1)
         }
-        walk(item.content, labelled || item.label !== undefined)
+        walk(item.content, labelled || item.label !== undefined || item.labelRef !== undefined)
         continue
       }
-      const labels = item.label !== undefined || item.labelref !== undefined
+      const labels = item.label !== undefined || item.labelRef !== undefined
       for (const source of item.sources) {
         drawn.add(source.part)
-        if (labelled || labels || source.label !== undefined || source.labelref !== undefined) {
+        if (labelled || labels || source.label !== undefined || source.labelRef !== undefined) {
           named.add(source.part)
         }
       }

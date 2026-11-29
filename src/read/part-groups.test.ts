@@ -49,8 +49,8 @@ describe('part groups', () => {
             type: 'group',
             symbol: 'bracket',
             content: [
-              { type: 'staff', labelref: 'name', sources: [{ part: 'P1' }] },
-              { type: 'staff', labelref: 'name', sources: [{ part: 'P2' }] },
+              { type: 'staff', labelRef: { ref: 'name' }, sources: [{ part: 'P1' }] },
+              { type: 'staff', labelRef: { ref: 'name' }, sources: [{ part: 'P2' }] },
             ],
           },
         ],
@@ -81,7 +81,7 @@ describe('part groups', () => {
   })
 
   // A renderer that honours a layout resolves part names from it, so a staff
-  // that names none draws none. labelref points back at the part, so the name
+  // that names none draws none. labelRef points back at the part, so the name
   // is written once.
   test('labels a staff from the short name when the part draws no full name', () => {
     const { mnx, warnings } = convertValid(
@@ -99,7 +99,7 @@ describe('part groups', () => {
     if (group?.type !== 'group') throw new Error('expected a staff group')
     expect(group.content[0]).toEqual({
       type: 'staff',
-      labelref: 'shortName',
+      labelRef: { ref: 'shortName' },
       sources: [{ part: 'P1' }],
     })
     expect(warnings).toEqual([])
@@ -174,7 +174,7 @@ describe('part groups', () => {
     if (group?.type !== 'group') throw new Error('expected a staff group')
     expect(group.content[0]).toEqual({
       type: 'staff',
-      labelref: 'name',
+      labelRef: { ref: 'name' },
       sources: [{ part: 'P1' }],
     })
     expect(mnx.layouts?.[0]?.content[1]).toEqual({
@@ -207,7 +207,7 @@ describe('part groups', () => {
       {
         type: 'group',
         symbol: 'brace',
-        content: [{ type: 'staff', labelref: 'name', sources: [{ part: 'P1' }] }],
+        content: [{ type: 'staff', labelRef: { ref: 'name' }, sources: [{ part: 'P1' }] }],
       },
     ])
     expect(warnings).toEqual([])
@@ -378,8 +378,8 @@ describe('part groups', () => {
     expect(warnings).toEqual([])
   })
 
-  // MNX's staff-symbol enum has no line or square, so the kind is reported
-  // and the group is kept with no symbol.
+  // MNX's staff-symbol enum has no line, so the kind is reported and the
+  // group is kept with no symbol.
   test('keeps a line-symbol group but reports the symbol it cannot spell', () => {
     const { mnx, warnings } = convertValid(
       score(
@@ -398,8 +398,7 @@ describe('part groups', () => {
     ])
   })
 
-  // The square is the other symbol MNX cannot spell.
-  test('keeps a square-symbol group but reports the symbol it cannot spell', () => {
+  test('draws a square-symbol group with a square bracket', () => {
     const { mnx, warnings } = convertValid(
       score(
         '<part-group type="start" number="1"><group-symbol>square</group-symbol></part-group>' +
@@ -411,10 +410,8 @@ describe('part groups', () => {
 
     const group = mnx.layouts?.[0]?.content[0]
     if (group?.type !== 'group') throw new Error('expected a staff group')
-    expect('symbol' in group).toBe(false)
-    expect(warnings).toEqual([
-      expect.objectContaining({ code: 'unrepresentable:group-symbol', element: 'group-symbol' }),
-    ])
+    expect(group.symbol).toBe('square')
+    expect(warnings).toEqual([])
   })
 
   // An empty <group-symbol> states no symbol, the same as "none".
@@ -537,8 +534,7 @@ describe('part groups', () => {
     expect(warnings).toEqual([])
   })
 
-  // The braced group stands in for the part, so it takes the part's name;
-  // a group label is a plain string because MNX gives groups no labelref.
+  // The braced group stands in for the part, so it takes the part's name.
   test('names the grand-staff group after its part', () => {
     const pianoPart =
       '<part id="P2"><measure number="1">' +
@@ -588,7 +584,7 @@ describe('part groups', () => {
       {
         id: 'layout1',
         content: [
-          { type: 'staff', labelref: 'name', sources: [{ part: 'P1' }] },
+          { type: 'staff', labelRef: { ref: 'name' }, sources: [{ part: 'P1' }] },
           {
             type: 'group',
             symbol: 'brace',

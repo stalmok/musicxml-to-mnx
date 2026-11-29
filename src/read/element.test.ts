@@ -218,13 +218,13 @@ describe('the text sweep', () => {
   })
 
   test('reports the text of an element with no home as a format limit', () => {
-    const element = reader('<words>dolce</words>')
-    element.child('words')
+    const element = reader('<rehearsal>A</rehearsal>')
+    element.child('rehearsal')
     const warnings = new WarningCollector()
     element.reportUnread(warnings, { measure: 1 })
 
     expect(warnings.list().map((warning) => [warning.code, warning.message])).toEqual([
-      ['unrepresentable:element', 'The text "dolce" of a <words> cannot be expressed in MNX.'],
+      ['unrepresentable:element', 'The text "A" of a <rehearsal> cannot be expressed in MNX.'],
     ])
   })
 })

@@ -643,6 +643,7 @@ describe('the staff numbers the output check reads, against the schema', () => {
       'ottava',
       'positioned-clef',
       'positioned-staff-config',
+      'positioned-text',
       'sequence',
       'staff-source',
       'tuplet',
@@ -754,11 +755,6 @@ const ELEMENT_COLLISIONS: Readonly<Record<string, readonly string[]>> = {
 const ELEMENT_CONCEPTS: readonly (Concept & { readonly elements: readonly string[] })[] = [
   { elements: ['pedal'], words: ['pedal', 'sustain', 'sostenuto', 'unaCorda', 'damper'] },
   {
-    elements: ['words'],
-    words: ['words', 'text', 'expression', 'directions', 'instruction'],
-    homes: ['measure-global', 'part-measure', 'event'],
-  },
-  {
     elements: ['dashes', 'bracket'],
     words: ['dashes', 'bracket', 'brackets', 'lines', 'extender'],
     homes: ['measure-global', 'part-measure'],
@@ -767,11 +763,6 @@ const ELEMENT_CONCEPTS: readonly (Concept & { readonly elements: readonly string
     elements: ['rehearsal'],
     words: ['rehearsal', 'label', 'mark', 'marks'],
     homes: ['measure-global'],
-  },
-  {
-    elements: ['notehead'],
-    words: ['notehead', 'head', 'shape', 'glyph'],
-    homes: ['note', 'event', 'kit-note', 'kit-component'],
   },
   { elements: ['cue'], words: ['cue', 'size', 'small'] },
   {
@@ -1216,7 +1207,7 @@ const FORMAT_LIMITS: Readonly<Record<FormatLimit, () => boolean>> = {
   'unrepresentable:clef-sign': () => valuesOf('clef-sign').join() === 'C,F,G,P',
   'unrepresentable:non-traditional-key': () => propertiesOf('key').join() === 'color,fifths',
   'unrepresentable:group-symbol': () =>
-    valuesOf('staff-symbol').join() === 'brace,bracket,noSymbol',
+    valuesOf('staff-symbol').join() === 'brace,bracket,noSymbol,square',
   // A layout is a tree: a group holds staves and other groups.
   'unrepresentable:part-group-overlap': () =>
     refers('staff-group', 'content', 'system-layout-content') &&
@@ -1623,8 +1614,12 @@ const mnxUnions = readUnions('../src/types/mnx.ts')
 const NOT_RESTATED: Readonly<Record<string, string>> = {
   MNXTieTargetType: `The model states a tie's crossVoice as a boolean, and the writer spells the one member it can produce from that. A tie into an arpeggio or across a jump is not read.`,
   MNXFermataDuration: `MusicXML's <fermata> states a shape and a side, and says nothing about how long the pause holds, so there is nothing to read.`,
-  MNXStaffLabelref:
+  MNXLabelRefType:
     "The writer picks which of a part's names its staff draws, from the names the part has. No source value decides it.",
+  MNXNoteheadShape: 'The converter does not read a notehead shape yet.',
+  MNXTextType: 'The converter does not read text in a measure yet.',
+  'MNXTextChunkText.type': 'The converter does not read text in a measure yet.',
+  'MNXTextChunkSmufl.type': 'The converter does not read text in a measure yet.',
   'MNXImmediateDynamic.type': DYNAMIC_TAG,
   'MNXGradualDynamic.type': DYNAMIC_TAG,
   'MNXAccentDynamic.type': DYNAMIC_TAG,

@@ -391,7 +391,7 @@ function layoutDocument(
 test('a layout that states every name and brace loses nothing', () => {
   const document = layoutDocument(
     [
-      { type: 'staff', labelref: 'name', sources: [{ part: 'P1' }] },
+      { type: 'staff', labelRef: { ref: 'name' }, sources: [{ part: 'P1' }] },
       {
         type: 'group',
         symbol: 'brace',
@@ -516,7 +516,7 @@ test('a braced group that leaves its barlines unstated does not count', () => {
 
 test('a part left out of the layout loses only its place in it', () => {
   const document = layoutDocument(
-    [{ type: 'staff', labelref: 'name', sources: [{ part: 'P1' }] }],
+    [{ type: 'staff', labelRef: { ref: 'name' }, sources: [{ part: 'P1' }] }],
     [
       { id: 'P1', name: 'Voice', measures: [] },
       { id: 'P2', name: 'Piano', staves: 2, measures: [] },

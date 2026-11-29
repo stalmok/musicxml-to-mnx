@@ -1095,9 +1095,8 @@ describe('reporting what is not converted', () => {
       ),
     )
 
-    // A notehead shape has no home in MNX, so the loss is the format's.
-    expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:element'])
-    expect(warnings.map((w) => w.message)).toEqual(['<notehead> cannot be expressed in MNX.'])
+    expect(warnings.map((w) => w.code)).toEqual(['unsupported:element'])
+    expect(warnings.map((w) => w.message)).toEqual(['<notehead> is not converted yet.'])
   })
 
   // <notations> holds a mixture, and some of it is converted. Reporting the
@@ -1437,11 +1436,11 @@ describe('a part id the output cannot carry as it stands', () => {
         type: 'group',
         symbol: 'bracket',
         content: [
-          { type: 'staff', labelref: 'name', sources: [{ part: 'P1' }] },
+          { type: 'staff', labelRef: { ref: 'name' }, sources: [{ part: 'P1' }] },
           { type: 'staff', sources: [{ part: 'P2' }] },
         ],
       },
-      { type: 'staff', labelref: 'name', sources: [{ part: 'p1' }] },
+      { type: 'staff', labelRef: { ref: 'name' }, sources: [{ part: 'p1' }] },
     ])
     expect(warnings).toEqual([
       {

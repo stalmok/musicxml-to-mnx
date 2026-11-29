@@ -289,13 +289,14 @@ function writeGroupingItem(
     if (part.staves > 1) return [writeGrandStaff(part, item.part)]
 
     // A renderer reads staff labels from the layout, so each staff points at
-    // its part's name with labelref. The name stays written once, on the part.
-    const labelref =
+    // its part's name with labelRef. The name stays written once, on the part.
+    // The ref is stated because an absent ref means auto.
+    const ref =
       part.name !== undefined ? 'name' : part.shortName !== undefined ? 'shortName' : undefined
     return [
       {
         type: 'staff',
-        ...(labelref !== undefined ? { labelref } : {}),
+        ...(ref !== undefined ? { labelRef: { ref } } : {}),
         sources: [{ part: item.part }],
       },
     ]
@@ -395,8 +396,9 @@ function surveyScore(score: Score): {
 
 /** The verse lines in order, written only when there is more than one. */
 function writeLyricLines(lines: readonly string[]): Partial<Pick<MNXGlobal, 'lyrics'>> {
-  if (lines.length < 2) return {}
-  return { lyrics: { lineOrder: [...lines] } }
+  const [first, ...rest] = lines
+  if (first === undefined || rest.length === 0) return {}
+  return { lyrics: { lineOrder: [first, ...rest] } }
 }
 
 /**

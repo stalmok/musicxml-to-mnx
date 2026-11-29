@@ -155,8 +155,8 @@ export const WARNING_CODES = Object.freeze([
   // of fifths, which is all MNX can state. The signature is dropped; the
   // notes still sound right, because each carries its own alteration.
   'unrepresentable:non-traditional-key',
-  // A part group drawn with a symbol MNX's staff-symbol enum lacks (line,
-  // square). The group is kept with no symbol stated.
+  // A part group drawn with a symbol MNX's staff-symbol enum lacks: a line.
+  // The group is kept with no symbol stated.
   'unrepresentable:group-symbol',
   // Two part groups overlap, which MusicXML allows and an MNX layout, being
   // a tree, cannot hold. The group stopping mid-overlap runs to the end of

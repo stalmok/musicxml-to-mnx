@@ -2354,18 +2354,17 @@ describe('sound navigation', () => {
   })
 })
 
-describe('directions MNX cannot state', () => {
+describe('directions not converted yet', () => {
+  // MNX holds text in a measure, which the converter does not write yet.
   test('reports a word', () => {
     const { warnings } = read(inMeasure(direction('<words>dolce</words>') + note('C')))
 
-    // MNX's only free text is a dynamic's wording and the lyrics, so a text
-    // direction can never be converted.
-    expect(warnings.map((w) => w.code)).toContain('unrepresentable:element')
-    expect(warnings.map((w) => w.message)).toContain(
-      'A <words> direction cannot be expressed in MNX.',
-    )
+    expect(warnings.map((w) => w.code)).toContain('unsupported:element')
+    expect(warnings.map((w) => w.message)).toContain('A <words> direction is not converted yet.')
   })
+})
 
+describe('directions MNX cannot state', () => {
   test('reports a pedal mark', () => {
     const { warnings } = read(inMeasure(direction('<pedal type="start"/>') + note('C')))
 

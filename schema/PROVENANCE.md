@@ -5,9 +5,9 @@
 |                |                                                                                                                                                                                                      |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Source         | https://github.com/w3c-cg/mnx, `docs/mnx-schema.json`                                                                                                                                                |
-| Pinned commit  | `f2a9b5b9864f3c9bfdc74380ff2a760f74c7ce54` ("Added 'coda' object plus other jump types.", 2026-10-14)                                                                                                |
-| Retrieved      | 2026-10-24                                                                                                                                                                                           |
-| SHA-256        | `203ed196d43c64c27e6ebee60c47fece142a214b9e03a24a69544c78f7c11905`                                                                                                                                   |
+| Pinned commit  | `72d6668efd0f965229b9f90caca9bba5220a69fc` ("Replaced labelref string with a labelRef object", 2026-11-25)                                                                                           |
+| Retrieved      | 2026-11-29                                                                                                                                                                                           |
+| SHA-256        | `d806ca4f265f97512a7b8a04e19098840af6d42012b407aeaebd7a095b0e8008`                                                                                                                                   |
 | Schema dialect | JSON Schema draft 2020-12                                                                                                                                                                            |
 | Licence        | The MNX specification is a draft published by the W3C Music Notation Community Group under the [W3C Community Contributor License Agreement (CLA)](https://www.w3.org/community/about/process/cla/). |
 

@@ -50,10 +50,6 @@ export function reportHidden(
 export const NO_HOME_IN_MNX: ReadonlySet<string> = new Set([
   // Sustain, sostenuto and una corda. The schema has no pedalling of any kind.
   'pedal',
-  // A text instruction such as "dolce" or "rit.". The schema's only free text
-  // is a dynamic's prefix and suffix, and the lyrics; it has no text
-  // direction.
-  'words',
   // The dashed line that continues an instruction such as "cresc." The schema
   // has no such line; its "dashed" is a line style of a slur.
   'dashes',
@@ -64,10 +60,6 @@ export const NO_HOME_IN_MNX: ReadonlySet<string> = new Set([
   // The boxed rehearsal mark. The schema's measure holds no label or mark,
   // and nothing else can carry one.
   'rehearsal',
-  // The shape a notehead is drawn as, such as a diamond or a cross. The
-  // schema's note states pitch, accidental, staff and ties, and nothing about
-  // how the head is drawn.
-  'notehead',
   // The mark that a note is a cue. The schema's only small note is a grace.
   'cue',
   // The ornament family. The schema's event-markings holds a tremolo and no
@@ -139,7 +131,7 @@ export const NO_HOME_IN_MNX: ReadonlySet<string> = new Set([
   // staffConfigs carries: the ossia or cue marking, the per-line
   // detailing, the size, a tablature tuning and a capo. The schema's
   // staff-config states a line count and nothing else, and its staff states
-  // a label, a labelref, sources, a symbol and a type, where the type is the
+  // a label, a labelRef, sources, a symbol and a type, where the type is the
   // constant naming it a staff.
   'staff-type',
   'line-detail',
