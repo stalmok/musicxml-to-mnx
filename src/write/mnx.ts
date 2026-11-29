@@ -257,11 +257,12 @@ function writeLayouts(score: Score): MNXSystemLayout[] | undefined {
 
 /**
  * Which of a part's names labels its staves. A renderer reads staff labels
- * from the layout, so a staff that names none draws none. The ref is stated
- * because an absent ref means auto.
+ * from the layout, so a staff that names none draws none. MusicXML draws the
+ * full name on the first system and the short name after it, which MNX calls
+ * auto. The ref is stated even where it is auto.
  */
 function labelRefType(part: Part): MNXLabelRefType | undefined {
-  if (part.name !== undefined) return 'name'
+  if (part.name !== undefined) return part.shortName !== undefined ? 'auto' : 'name'
   return part.shortName !== undefined ? 'shortName' : undefined
 }
 

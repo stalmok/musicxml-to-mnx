@@ -151,9 +151,9 @@ describe('part groups', () => {
     expect(warnings).toEqual([])
   })
 
-  // A part that draws both of its names is labelled by the full one; the
-  // short name stays on the part for a renderer that wants it later.
-  test('prefers the full name over the short name on staff and group alike', () => {
+  // MusicXML draws the full name on the first system and the short name
+  // after it, which MNX calls auto.
+  test('labels a part that draws both names with either, on staff and group alike', () => {
     const pianoPart =
       '<part id="P2"><measure number="1">' +
       '<attributes><staves>2</staves></attributes>' +
@@ -174,14 +174,14 @@ describe('part groups', () => {
     if (group?.type !== 'group') throw new Error('expected a staff group')
     expect(group.content[0]).toEqual({
       type: 'staff',
-      labelRef: { ref: 'name' },
+      labelRef: { ref: 'auto' },
       sources: [{ part: 'P1' }],
     })
     expect(mnx.layouts?.[0]?.content[1]).toEqual({
       type: 'group',
       symbol: 'brace',
       barlineStyle: 'instrument',
-      labelRef: { ref: 'name', target: 'P2' },
+      labelRef: { ref: 'auto', target: 'P2' },
       content: [
         { type: 'staff', sources: [{ part: 'P2', staff: 1 }] },
         { type: 'staff', sources: [{ part: 'P2', staff: 2 }] },
