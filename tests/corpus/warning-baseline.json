@@ -3458,7 +3458,8 @@
     "dashes": 16,
     "staff-layout": 22,
     "slide": 4,
-    "wedge": 2
+    "wedge": 2,
+    "words": 2
   },
   "duchambge-guitare": {
     "midi-device": 2,
@@ -3520,7 +3521,8 @@
     "direction@system": 1,
     "sound@segno": 1,
     "dot@placement": 19,
-    "ending@print-object": 2
+    "ending@print-object": 2,
+    "words": 2
   },
   "elgar-1-like-to-the-damask-rose": {
     "midi-device": 2,
@@ -4532,7 +4534,8 @@
     "direction@system": 1,
     "trill-mark": 2,
     "wavy-line": 4,
-    "sound@dynamics": 3
+    "sound@dynamics": 3,
+    "words": 1
   },
   "gonzaga-ca-por-coisas": {
     "midi-device": 2,
@@ -4546,7 +4549,8 @@
     "measure@implicit": 4,
     "sound@segno": 1,
     "measure": 2,
-    "extend": 2
+    "extend": 2,
+    "words": 2
   },
   "gonzaga-dona-adelaide": {
     "midi-device": 2,
@@ -4586,7 +4590,8 @@
     "extend": 2,
     "ending": 1,
     "dashes": 2,
-    "note@print-object": 2
+    "note@print-object": 2,
+    "words": 1
   },
   "gounod-1-le-premier-jour-de-mai": {
     "midi-device": 2,
@@ -4797,7 +4802,8 @@
     "trill-mark": 4,
     "measure-layout": 6,
     "wavy-line": 2,
-    "stem": 1
+    "stem": 1,
+    "words": 1
   },
   "grandval-la-delaissee": {
     "midi-device": 2,
@@ -6412,7 +6418,8 @@
     "sound@dynamics": 9,
     "cue": 1,
     "pedal": 2,
-    "note@print-object": 2
+    "note@print-object": 2,
+    "words": 2
   },
   "kralik-0-einleitung": {
     "midi-device": 1,
@@ -6676,7 +6683,8 @@
     "extend": 6,
     "turn": 1,
     "pedal": 4,
-    "note@print-object": 3
+    "note@print-object": 3,
+    "words": 1
   },
   "le-beau-1-fruhlingsanfang": {
     "midi-device": 3,
@@ -7093,7 +7101,8 @@
     "extend": 77,
     "measure": 15,
     "sound@coda": 1,
-    "note@print-object": 93
+    "note@print-object": 93,
+    "words": 2
   },
   "liszt-2-pace-non-trovo": {
     "midi-device": 3,
@@ -8717,7 +8726,8 @@
     "extend": 3,
     "measure-layout": 6,
     "pedal": 16,
-    "note@print-object": 6
+    "note@print-object": 6,
+    "words": 3
   },
   "quilter-1-come-away-death": {
     "midi-device": 2,
@@ -8761,7 +8771,8 @@
     "metronome@parentheses": 1,
     "direction@system": 3,
     "sound@dynamics": 2,
-    "wedge": 2
+    "wedge": 2,
+    "words": 1
   },
   "quilter-2-o-mistress-mine": {
     "midi-device": 2,
@@ -9103,7 +9114,8 @@
     "notehead": 1,
     "note@print-object": 9,
     "ending@print-object": 2,
-    "ending": 1
+    "ending": 1,
+    "words": 1
   },
   "satie-l-omnibus-automobile": {
     "midi-device": 2,
@@ -9117,7 +9129,8 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "sound@dynamics": 2,
-    "note@print-object": 6
+    "note@print-object": 6,
+    "words": 2
   },
   "satie-la-diva-de-l-empire": {
     "midi-device": 2,
