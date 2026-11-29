@@ -6,11 +6,10 @@
 // drawn as a custom glyph. Without one, the head is reported and the note is
 // drawn with the head its note value calls for.
 
-import type { Notehead, NoteheadShape } from '../model/score.js'
+import type { Notehead, NoteheadShape, NoteValueBase } from '../model/score.js'
 import type { ReportContext, WarningCollector } from './collector.js'
 import type { ElementReader } from './element.js'
-import type { XmlElement } from '../xml/parse.js'
-import { attribute, child, peekAttribute, peeking, trimmedText } from '../xml/tree.js'
+import { attribute, peekAttribute, trimmedText } from '../xml/tree.js'
 
 type NoteheadValue =
   | 'slash'
@@ -84,11 +83,30 @@ function isNoteheadValue(value: string): value is NoteheadValue {
 
 // MusicXML fills the head of a quarter note and shorter, and leaves the longer
 // ones open. MNX draws a head the same way, from the note value.
-const OPEN_VALUES: ReadonlySet<string> = new Set(['half', 'whole', 'breve', 'long', 'maxima'])
+const OPEN: Readonly<Record<NoteValueBase, boolean>> = {
+  maxima: true,
+  longa: true,
+  breve: true,
+  whole: true,
+  half: true,
+  quarter: false,
+  eighth: false,
+  '16th': false,
+  '32nd': false,
+  '64th': false,
+  '128th': false,
+  '256th': false,
+  '512th': false,
+  '1024th': false,
+}
 
-/** The notehead a note is drawn with, where the source names one MNX can state. */
+/**
+ * The notehead a note is drawn with, where the source names one MNX can state.
+ * drawnAs is the note value MNX draws the note as, where it is known.
+ */
 export function readNotehead(
   note: ElementReader,
+  drawnAs: NoteValueBase | undefined,
   warnings: WarningCollector,
   context: ReportContext,
 ): Notehead | undefined {
@@ -96,23 +114,28 @@ export function readNotehead(
   const notehead = note.child('notehead')
   if (!notehead) return undefined
 
+  // A name of only spaces names no glyph.
+  const glyph = attribute(notehead, 'smufl')?.trim() || undefined
   const value = trimmedText(notehead)
-  if (!isNoteheadValue(value)) {
-    warnings.addUndefinedText(notehead, 'and the note is drawn with a plain head.', context)
-    return undefined
-  }
-
-  const smufl = attribute(notehead, 'smufl')
-  // An empty name names no glyph.
-  const glyph = smufl === '' ? undefined : smufl
-  const shape = SHAPES[value]
+  const defined = isNoteheadValue(value)
+  const shape = defined ? SHAPES[value] : undefined
   const drawn: Notehead | undefined =
     shape !== undefined
       ? { shape, ...(glyph !== undefined ? { glyph } : {}) }
       : glyph !== undefined
         ? { shape: 'custom', glyph }
         : undefined
-  if (drawn === undefined) {
+
+  if (!defined) {
+    warnings.addUndefinedText(
+      notehead,
+      drawn
+        ? 'and the note is drawn with the SMuFL glyph it names.'
+        : 'and the note is drawn with a plain head.',
+      context,
+      { whole: drawn === undefined },
+    )
+  } else if (drawn === undefined) {
     warnings.addWhole(
       'unrepresentable:notehead',
       `A notehead drawn as "${value}" cannot be expressed in MNX, which has no shape for it. ` +
@@ -120,23 +143,33 @@ export function readNotehead(
       context,
       notehead,
     )
-    return undefined
   }
+  if (drawn === undefined) return undefined
 
-  readFilledAsDrawn(note.element, notehead)
+  // A head drawn without parentheses states nothing.
+  if (peekAttribute(notehead, 'parentheses') === 'no') attribute(notehead, 'parentheses')
+  // A glyph draws its own fill. Otherwise MNX draws the fill of the note value,
+  // and a filled attribute that disagrees is left for the sweep to report.
+  const filled = peekAttribute(notehead, 'filled')
+  if (glyph !== undefined || (drawnAs !== undefined && filled === (OPEN[drawnAs] ? 'no' : 'yes'))) {
+    attribute(notehead, 'filled')
+  }
   return drawn
 }
 
-/**
- * Accounts for a filled attribute that agrees with the note value. One that
- * does not is left for the sweep to report, since MNX cannot fill an open head
- * or open a filled one.
- */
-function readFilledAsDrawn(note: XmlElement, notehead: XmlElement): void {
-  const filled = peekAttribute(notehead, 'filled')
-  // The note value is read where the event is. MusicXML allows one <type>.
-  const type = peeking(() => child(note, 'type'))
-  if (type === undefined) return
-  const open = OPEN_VALUES.has(peeking(() => trimmedText(type)))
-  if (filled === (open ? 'no' : 'yes')) attribute(notehead, 'filled')
+/** Reports a rest's <notehead>. MNX's rests have no notehead. */
+export function reportRestNotehead(
+  rest: ElementReader,
+  warnings: WarningCollector,
+  context: ReportContext,
+): void {
+  // MusicXML allows one <notehead> on a note.
+  const notehead = rest.child('notehead')
+  if (!notehead) return
+  warnings.addWhole(
+    'unrepresentable:notehead',
+    'A rest drawn with a <notehead> cannot be expressed in MNX, whose rests have no notehead.',
+    context,
+    notehead,
+  )
 }

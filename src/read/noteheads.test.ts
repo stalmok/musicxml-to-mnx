@@ -135,9 +135,9 @@ describe('a SMuFL notehead', () => {
     expect(warnings).toEqual([])
   })
 
-  test('reads an empty SMuFL name as naming no glyph', () => {
-    const shaped = convert(note('<notehead smufl="">x</notehead>'))
-    const unshaped = convert(note('<notehead smufl="">other</notehead>'))
+  test.each(['', '  '])('reads a SMuFL name of "%s" as naming no glyph', (smufl) => {
+    const shaped = convert(note(`<notehead smufl="${smufl}">x</notehead>`))
+    const unshaped = convert(note(`<notehead smufl="${smufl}">other</notehead>`))
 
     expect(shaped.events[0]?.notes?.[0]?.notehead).toStrictEqual({ shape: 'x' })
     expect(unshaped.warnings.map(({ code }) => code)).toEqual(['unrepresentable:notehead'])
@@ -175,8 +175,10 @@ describe('a notehead MNX has no shape for', () => {
     )
   })
 
-  test('reports a notehead MusicXML does not define', () => {
-    const { events, warnings } = convert(note('<notehead>wobbly</notehead>'))
+  test('reports a notehead MusicXML does not define once, with what it states', () => {
+    const { events, warnings } = convert(
+      note('<notehead filled="no" parentheses="yes">wobbly</notehead>'),
+    )
 
     expect(events[0]?.notes?.[0]).not.toHaveProperty('notehead')
     expect(warnings.map(({ code }) => code)).toEqual(['unresolved:element-value'])
@@ -214,14 +216,26 @@ describe('a filled or open notehead', () => {
     ])
   })
 
-  test('reports filled on a note that writes no note value to check it against', () => {
+  test('checks filled against the value a note with no <type> is drawn as', () => {
     const { warnings } = convert(
       note('<notehead filled="yes">normal</notehead>').replace('<type>quarter</type>', ''),
     )
 
-    expect(warnings.map(({ code, attribute }) => ({ code, attribute }))).toEqual([
-      { code: 'unrepresentable:attribute', attribute: 'filled' },
-    ])
+    expect(warnings).toEqual([])
+  })
+
+  test('checks filled on a chord member against the value of the chord it joins', () => {
+    const member = (filled: string) =>
+      '<note><chord/><pitch><step>E</step><octave>5</octave></pitch><duration>2</duration>' +
+      `<type>half</type><notehead filled="${filled}">diamond</notehead></note>`
+    const open = convert(note('') + member('no'))
+    const filled = convert(note('') + member('yes'))
+
+    expect(open.warnings.map(({ code, attribute }) => ({ code, attribute }))).toContainEqual({
+      code: 'unrepresentable:attribute',
+      attribute: 'filled',
+    })
+    expect(filled.warnings.filter(({ attribute }) => attribute === 'filled')).toEqual([])
   })
 })
 
@@ -233,5 +247,56 @@ describe('what a notehead states beyond its shape', () => {
     expect(warnings.map(({ code, attribute }) => ({ code, attribute }))).toEqual([
       { code: 'unrepresentable:attribute', attribute: written.split('=')[0] },
     ])
+  })
+})
+
+describe('a notehead the source draws nothing more with', () => {
+  test('accepts parentheses="no"', () => {
+    const { events, warnings } = convert(note('<notehead parentheses="no">x</notehead>'))
+
+    expect(events[0]?.notes?.[0]?.notehead).toStrictEqual({ shape: 'x' })
+    expect(warnings).toEqual([])
+  })
+
+  test('accepts any filled with a SMuFL glyph, which draws its own fill', () => {
+    const { events, warnings } = convert(
+      note('<notehead filled="yes" smufl="noteheadBlack">other</notehead>', 'half'),
+    )
+
+    expect(events[0]?.notes?.[0]?.notehead).toStrictEqual({
+      shape: 'custom',
+      glyph: 'noteheadBlack',
+    })
+    expect(warnings).toEqual([])
+  })
+})
+
+describe('a notehead on a rest', () => {
+  test('is reported, since an MNX rest has no notehead', () => {
+    const { warnings } = convert(
+      '<note><rest/><duration>2</duration><type>quarter</type><notehead>x</notehead></note>',
+    )
+
+    expect(warnings.map(({ code, element }) => ({ code, element }))).toEqual([
+      { code: 'unrepresentable:notehead', element: 'notehead' },
+    ])
+    expect(warnings[0]?.message).toBe(
+      'A rest drawn with a <notehead> cannot be expressed in MNX, whose rests have no notehead.',
+    )
+  })
+})
+
+describe('a notehead MusicXML does not define, with a SMuFL name', () => {
+  test('is drawn with the glyph it names, and reported', () => {
+    const { events, warnings } = convert(note('<notehead smufl="noteheadX">wobbly</notehead>'))
+
+    expect(events[0]?.notes?.[0]?.notehead).toStrictEqual({ shape: 'custom', glyph: 'noteheadX' })
+    expect(warnings.map(({ code, attribute }) => ({ code, attribute }))).toEqual([
+      { code: 'unresolved:element-value', attribute: undefined },
+    ])
+    expect(warnings[0]?.message).toBe(
+      'A <notehead> of "wobbly" is not one MusicXML defines, and the note is drawn with the ' +
+        'SMuFL glyph it names.',
+    )
   })
 })

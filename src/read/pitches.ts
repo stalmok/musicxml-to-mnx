@@ -10,6 +10,7 @@ import type {
   AccidentalDisplay,
   KitNote,
   Note,
+  NoteValueBase,
   Pitch,
   PitchedClefSign,
   Step,
@@ -203,6 +204,7 @@ export function readNoteAt(
   state: PartState,
   path: DocumentPath,
   staff: number | undefined,
+  drawnAs: NoteValueBase | undefined,
   warnings: WarningCollector,
   context: ReportContext,
 ): Note {
@@ -211,7 +213,7 @@ export function readNoteAt(
   // interval between them.
   const written = readPitch(pitchElement, path, warnings, context)
   const markings = readNoteMarkings(notations, warnings, context)
-  const notehead = readNotehead(element, warnings, context)
+  const notehead = readNotehead(element, drawnAs, warnings, context)
 
   return {
     id: state.ids.nextNote(),
@@ -231,13 +233,14 @@ export function readKitNoteAt(
   notations: readonly ElementReader[],
   onStaff: number | undefined,
   staff: number | undefined,
+  drawnAs: NoteValueBase | undefined,
   state: PartState,
   warnings: WarningCollector,
   context: ReportContext,
 ): KitNote {
   reportSlidesOff(notations, 'kit note', warnings, context)
   const component = kitComponent(element, unpitchedElement, onStaff, state, warnings, context)
-  const notehead = readNotehead(element, warnings, context)
+  const notehead = readNotehead(element, drawnAs, warnings, context)
   return {
     id: state.ids.nextNote(),
     component,

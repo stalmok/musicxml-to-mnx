@@ -49,6 +49,7 @@ import {
   reportDurationMismatch,
 } from './writtenValues.js'
 import { pitchHeights, readKitNoteAt, readNoteAt, restStaffPosition } from './pitches.js'
+import { reportRestNotehead } from './noteheads.js'
 import { entriesOf } from './tables.js'
 import { readSlurs, readTies } from './tiesAndSlurs.js'
 import { tiePairing } from './ties.js'
@@ -211,7 +212,10 @@ export function readNote(
 
   // MNX states a slide on a pitched note, and a rest is none. Its slides are
   // reported before any path below keeps or drops the rest.
-  if (restElement) reportSlidesOff(notations, 'rest', warnings, context)
+  if (restElement) {
+    reportSlidesOff(notations, 'rest', warnings, context)
+    reportRestNotehead(element, warnings, context)
+  }
 
   // Sources sometimes write an extra rest over a rest that already fills the
   // same voice's measure. Both are silence, so the measure rest stands and the
@@ -328,7 +332,17 @@ export function readNote(
       ? {
           kind: 'notes',
           notes: [
-            readNoteAt(element, pitchElement, notations, state, path, undefined, warnings, context),
+            readNoteAt(
+              element,
+              pitchElement,
+              notations,
+              state,
+              path,
+              undefined,
+              value.base,
+              warnings,
+              context,
+            ),
           ],
           kitNotes: [],
         }
@@ -342,6 +356,7 @@ export function readNote(
               notations,
               staff,
               undefined,
+              value.base,
               state,
               warnings,
               context,
@@ -542,14 +557,17 @@ function readChordMember(
 
   // A chord member is a pitch or an unpitched note: a rest was refused just
   // above, and a note sounding none of the three never reached here.
+  // A member is drawn as the value of the chord it joins.
+  const drawnAs = chord.last.event.value.base
   const chordNote = pitchElement
-    ? readNoteAt(element, pitchElement, notations, state, path, reaches, warnings, context)
+    ? readNoteAt(element, pitchElement, notations, state, path, reaches, drawnAs, warnings, context)
     : readKitNoteAt(
         element,
         requireChild(element.element, 'unpitched', path),
         notations,
         staff,
         reaches,
+        drawnAs,
         state,
         warnings,
         context,
