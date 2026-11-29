@@ -4680,7 +4680,7 @@
     "clef@after-barline": 3,
     "extend": 18,
     "sound@dynamics": 31,
-    "words@underline": 2
+    "words@underline": 1
   },
   "gounod-6-venise": {
     "midi-device": 2,
