@@ -1731,13 +1731,20 @@ export function layoutLosses(document: MNXDocument): string[] {
         if (part !== undefined && bracesWhole(item, part)) {
           braced.set(part, (braced.get(part) ?? 0) + 1)
         }
-        walk(item.content, labelled || item.label !== undefined || item.labelRef !== undefined)
+        // A group label reference with no target names no part.
+        if (item.labelRef?.target !== undefined) named.add(item.labelRef.target)
+        walk(item.content, labelled || item.label !== undefined)
         continue
       }
-      const labels = item.label !== undefined || item.labelRef !== undefined
+      // A label reference with no target names the staff's first source.
+      if (item.labelRef !== undefined) {
+        const target = item.labelRef.target ?? item.sources[0]?.part
+        if (target !== undefined) named.add(target)
+      }
       for (const source of item.sources) {
         drawn.add(source.part)
-        if (labelled || labels || source.label !== undefined || source.labelRef !== undefined) {
+        if (source.labelRef !== undefined) named.add(source.labelRef.target ?? source.part)
+        if (labelled || item.label !== undefined || source.label !== undefined) {
           named.add(source.part)
         }
       }

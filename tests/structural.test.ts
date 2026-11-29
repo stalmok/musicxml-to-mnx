@@ -461,6 +461,47 @@ test('a label on an enclosing group keeps the part name reachable', () => {
   expect(layoutLosses(document)).toEqual([])
 })
 
+// A label reference names the part it targets, and only that part.
+test('a group label reference names only its target', () => {
+  const document = layoutDocument(
+    [
+      {
+        type: 'group',
+        labelRef: { ref: 'name', target: 'P1' },
+        content: [
+          { type: 'staff', sources: [{ part: 'P1' }] },
+          { type: 'staff', sources: [{ part: 'P2' }] },
+        ],
+      },
+    ],
+    [
+      { id: 'P1', name: 'Soprano', measures: [] },
+      { id: 'P2', name: 'Alto', measures: [] },
+    ],
+  )
+
+  expect(layoutLosses(document)).toEqual(['part P2: name unreachable from the layout'])
+})
+
+test('a staff label reference names its target, not its source', () => {
+  const document = layoutDocument(
+    [
+      { type: 'staff', labelRef: { target: 'P2' }, sources: [{ part: 'P1' }] },
+      { type: 'staff', sources: [{ part: 'P2' }, { part: 'P3', labelRef: { target: 'P2' } }] },
+    ],
+    [
+      { id: 'P1', name: 'Soprano', measures: [] },
+      { id: 'P2', name: 'Alto', measures: [] },
+      { id: 'P3', name: 'Tenor', measures: [] },
+    ],
+  )
+
+  expect(layoutLosses(document)).toEqual([
+    'part P1: name unreachable from the layout',
+    'part P3: name unreachable from the layout',
+  ])
+})
+
 test('a multi-staff part written as bare staves loses its grand staff', () => {
   const document = layoutDocument(
     [
