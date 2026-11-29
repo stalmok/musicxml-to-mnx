@@ -973,6 +973,12 @@ const ATTRIBUTE_CONCEPTS: Readonly<Record<string, Concept>> = {
     homes: ['clef', 'positioned-clef'],
   },
   'tied line-type': { words: ['lineType', 'dashed', 'dotted', 'style'], homes: ['tie'] },
+  'notehead filled': { words: ['filled', 'fill', 'open', 'hollow'], homes: ['notehead'] },
+  'notehead parentheses': {
+    words: ['parentheses', 'enclosure', 'bracket'],
+    homes: ['notehead', 'note', 'kit-note'],
+  },
+  'notehead color': { words: ['color', 'colour'], homes: ['notehead', 'note', 'kit-note'] },
   ...Object.fromEntries(
     (
       [
@@ -1205,6 +1211,9 @@ const FORMAT_LIMITS: Readonly<Record<FormatLimit, () => boolean>> = {
   'unrepresentable:fermata': () => refers('event', 'fermata', 'fermata'),
   'unrepresentable:marking': () =>
     propertiesOf('event-markings').every((mark) => !isList('event-markings', mark)),
+  'unrepresentable:notehead': () =>
+    definitionNamed('notehead-shape').enum?.join() ===
+    'oval,x,diamond,triangle,triangleDown,slash,plus,circleX,circled,slashed,backSlashed,square,custom',
   'unrepresentable:accidental': () =>
     propertiesOf('accidental-display').join() === 'enclosure,force,show',
   'unrepresentable:ending-text': () =>
@@ -1511,6 +1520,7 @@ const MNX_SPELLING: Readonly<Record<string, string>> = {
   'Ottava.placement': 'MNXPlacement',
   'RolledArpeggio.direction': 'MNXArpeggio.direction',
   'Beam.direction': 'MNXBeamHookDirection',
+  NoteheadShape: 'MNXNoteheadShape',
 }
 
 /** A model enum MNX states as something other than a value, with what it is. */
@@ -1646,7 +1656,6 @@ const NOT_RESTATED: Readonly<Record<string, string>> = {
   MNXFermataDuration: `MusicXML's <fermata> states a shape and a side, and says nothing about how long the pause holds, so there is nothing to read.`,
   MNXLabelRefType:
     "The writer picks which of a part's names its staff draws, from the names the part has. No source value decides it.",
-  MNXNoteheadShape: 'The converter does not read a notehead shape yet.',
   MNXTextType: 'The converter does not read text in a measure yet.',
   'MNXTextChunkText.type': 'The converter does not read text in a measure yet.',
   'MNXTextChunkSmufl.type': 'The converter does not read text in a measure yet.',

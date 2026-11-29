@@ -3,6 +3,7 @@
 // or an unpitched note is written.
 
 import { readNoteMarkings, reportSlidesOff } from './marks.js'
+import { readNotehead } from './noteheads.js'
 import { MusicXMLError } from '../errors.js'
 import type { DocumentPath } from '../errors.js'
 import type {
@@ -210,6 +211,7 @@ export function readNoteAt(
   // interval between them.
   const written = readPitch(pitchElement, path, warnings, context)
   const markings = readNoteMarkings(notations, warnings, context)
+  const notehead = readNotehead(element, warnings, context)
 
   return {
     id: state.ids.nextNote(),
@@ -218,6 +220,7 @@ export function readNoteAt(
     accidentalDisplay: readAccidentalDisplay(element, pitchElement, warnings, context),
     staff,
     ...(markings ? { markings } : {}),
+    ...(notehead ? { notehead } : {}),
   }
 }
 
@@ -233,11 +236,14 @@ export function readKitNoteAt(
   context: ReportContext,
 ): KitNote {
   reportSlidesOff(notations, 'kit note', warnings, context)
+  const component = kitComponent(element, unpitchedElement, onStaff, state, warnings, context)
+  const notehead = readNotehead(element, warnings, context)
   return {
     id: state.ids.nextNote(),
-    component: kitComponent(element, unpitchedElement, onStaff, state, warnings, context),
+    component,
     ties: [],
     staff,
+    ...(notehead ? { notehead } : {}),
   }
 }
 

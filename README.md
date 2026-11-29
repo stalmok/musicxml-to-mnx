@@ -184,7 +184,7 @@ cause the converter to reject a document.
 | Area                 | Supported notation                                                                                                                                                         |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Notes and rhythm     | Notes, rests, chords, dots, multiple voices, tuplets, nested tuplets, grace groups, and tremolos.                                                                          |
-| Staff notation       | Clefs and clef changes, staff line counts, key signatures, time signatures, accidentals, and stem directions.                                                              |
+| Staff notation       | Clefs and clef changes, staff line counts, key signatures, time signatures, accidentals, noteheads, and stem directions.                                                   |
 | Connections          | Beams, secondary beams, hooks, ties, slurs, and octave shifts.                                                                                                             |
 | Expression           | Dynamics, più and meno marks, hairpins, metronome marks, articulations, bow marks, breath marks, caesuras, fermatas, rolled chords, and scoops, plops, doits and falloffs. |
 | Structure            | Barlines, repeats, endings, segno and coda signs, Fine, D.C., D.S. and to-coda jumps, measure repeats, and multi-measure rests.                                            |

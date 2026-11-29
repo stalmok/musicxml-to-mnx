@@ -2544,10 +2544,10 @@ describe('where an end with nothing to join is reported', () => {
   })
 
   // A spanner end is reported after what the note it is written on reports as
-  // the note is read, such as a notehead written before it.
+  // the note is read, such as a notehead MNX has no shape for, written before it.
   test('reports an end after the losses of its own note', () => {
     const { warnings } = read(
-      measures(DIVISIONS + note('C', '<notehead>x</notehead>' + tied('start'))),
+      measures(DIVISIONS + note('C', '<notehead>la</notehead>' + tied('start'))),
     )
 
     expect(warnings.map((w) => w.element)).toEqual(['notehead', 'tie'])

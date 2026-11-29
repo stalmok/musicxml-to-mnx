@@ -1091,12 +1091,12 @@ describe('reporting what is not converted', () => {
     const { warnings } = read(
       measure(
         '<note><pitch><step>C</step><octave>4</octave></pitch><type>whole</type>' +
-          '<notehead>diamond</notehead></note>',
+          '<notehead-text><display-text>A</display-text></notehead-text></note>',
       ),
     )
 
     expect(warnings.map((w) => w.code)).toEqual(['unsupported:element'])
-    expect(warnings.map((w) => w.message)).toEqual(['<notehead> is not converted yet.'])
+    expect(warnings.map((w) => w.message)).toEqual(['<notehead-text> is not converted yet.'])
   })
 
   // <notations> holds a mixture, and some of it is converted. Reporting the

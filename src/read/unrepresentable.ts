@@ -178,6 +178,12 @@ export const NO_HOME_ATTRIBUTES: ReadonlySet<string> = new Set([
   // The SMuFL glyph an accidental is drawn with. The schema's accidental
   // display states whether it is shown, its enclosure and force, and no glyph.
   'accidental smufl',
+  // A notehead's fill where it differs from its note value's, its
+  // parentheses and its color. The schema's notehead states a shape and a
+  // glyph, and draws the fill its note value calls for.
+  'notehead filled',
+  'notehead parentheses',
+  'notehead color',
   // The side an augmentation dot is drawn on. The schema's note value is a
   // base and a count of dots, and nothing about how they are drawn.
   'dot placement',

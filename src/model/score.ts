@@ -158,7 +158,32 @@ export interface Note extends TieTarget {
   readonly staff: number | undefined
   /** Set only where the note slides in or out. */
   readonly markings?: NoteMarkings
+  /** Set only where the source names the notehead's shape. */
+  readonly notehead?: Notehead
 }
+
+export type NoteheadShape =
+  | 'oval'
+  | 'x'
+  | 'diamond'
+  | 'triangle'
+  | 'triangleDown'
+  | 'slash'
+  | 'plus'
+  | 'circleX'
+  | 'circled'
+  | 'slashed'
+  | 'backSlashed'
+  | 'square'
+  | 'custom'
+
+/**
+ * How a notehead is drawn: a shape, and the SMuFL glyph where the source
+ * names one. A custom shape is drawn only by its glyph.
+ */
+export type Notehead =
+  | { readonly shape: Exclude<NoteheadShape, 'custom'>; readonly glyph?: string }
+  | { readonly shape: 'custom'; readonly glyph: string }
 
 /** A slide into a note from below (a scoop) or from above (a plop). */
 export type SlideIn = 'scoop' | 'plop'
@@ -200,6 +225,8 @@ export interface KitNote extends TieTarget {
    * a chord straddling two staves of one part.
    */
   readonly staff: number | undefined
+  /** Set only where the source names the notehead's shape. */
+  readonly notehead?: Notehead
 }
 
 /** A mark that states nothing beyond which side of the notes it is drawn on. */

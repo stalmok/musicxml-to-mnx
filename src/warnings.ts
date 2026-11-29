@@ -101,6 +101,10 @@ export const WARNING_CODES = Object.freeze([
   // for, such as a courtesy natural before a sharp. MNX's accidental display
   // states whether it is shown and how it is enclosed, and no glyph.
   'unrepresentable:accidental',
+  // A notehead drawn with a shape MNX has none for, such as a shape-note head,
+  // an arrow or no head, where the source names no SMuFL glyph to draw it by.
+  // The note is drawn with the head its note value calls for.
+  'unrepresentable:notehead',
   // An ending printed with text other than its numbers, such as "Pour
   // finir" or "1st and 2nd Verses". MNX's ending prints its numbers and has
   // no text. The numbers are converted.

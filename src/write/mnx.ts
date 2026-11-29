@@ -948,6 +948,7 @@ function writeKitNote(note: KitNote, referenced: ReadonlySet<string>): MNXKitNot
     kitComponent: note.component,
     ...(note.staff !== undefined ? { staff: note.staff } : {}),
     ...(note.ties.length > 0 ? { ties: writeTies(note.ties) } : {}),
+    ...(note.notehead ? { notehead: { ...note.notehead } } : {}),
   }
 }
 
@@ -962,6 +963,7 @@ function writeNote(note: Note, referenced: ReadonlySet<string>): MNXNote {
       : {}),
     ...(note.diatonicDelta !== undefined ? { written: { diatonicDelta: note.diatonicDelta } } : {}),
     ...(note.markings ? { markings: writeNoteMarkings(note.markings) } : {}),
+    ...(note.notehead ? { notehead: { ...note.notehead } } : {}),
   }
 }
 
