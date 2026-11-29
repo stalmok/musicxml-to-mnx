@@ -2460,6 +2460,7 @@ describe('words', () => {
     ['empty', '<words/>'],
     ['blank', '<words> </words>'],
     ['empty, with attributes', '<words color="#FF0000" enclosure="rectangle"></words>'],
+    ['blank, with attributes', '<words color="#FF0000"> </words>'],
   ])('writes no text for a word that is %s', (_, words) => {
     const { measure, warnings } = read(inMeasure(direction(words) + note('C')))
 
@@ -2473,6 +2474,14 @@ describe('words', () => {
     )
 
     expect(measure?.texts[0]?.chunks).toStrictEqual(['poco', ' ', 'rit.'])
+  })
+
+  test('passes over an empty word between two others', () => {
+    const { measure } = read(
+      inMeasure(direction('<words>poco</words><words/><words>rit.</words>') + note('C')),
+    )
+
+    expect(measure?.texts[0]?.chunks).toStrictEqual(['poco', 'rit.'])
   })
 
   // These say where the text sits against the point it is written at, and how
