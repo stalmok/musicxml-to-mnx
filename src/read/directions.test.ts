@@ -3746,6 +3746,58 @@ describe('hairpins', () => {
     expect(warnings).toEqual([])
   })
 
+  // Staff 2's second stop closes nothing on its staff, and staff 1's
+  // diminuendo has a stop of its own after it.
+  test("leaves another staff's hairpin to its own stop where a stop closes nothing", () => {
+    const forward = '<forward><duration>4</duration></forward>'
+    const { dynamics, warnings } = readTwoStaves(
+      staffWedge('diminuendo', '1') + staffWedge('crescendo', '2'),
+      staffWedge('stop', '2') +
+        forward +
+        staffWedge('stop', '2') +
+        forward +
+        staffWedge('stop', '1') +
+        '<backup><duration>8</duration></backup>',
+    )
+
+    expect(hairpins(dynamics[0]).map((d) => [d.wedge, d.staff, d.end, d.staffEnd])).toEqual([
+      ['decreasing', 1, { measure: 1, position: { num: 1, den: 2 } }, undefined],
+      ['increasing', 2, { measure: 1, position: { num: 0, den: 1 } }, undefined],
+    ])
+    expect(warnings.map((w) => w.message)).toEqual([
+      'A hairpin stops where none had started, and is not carried over.',
+    ])
+  })
+
+  // Staff 2's diminuendo has no stop of its own next on its staff, so staff
+  // 1's stop ends it: the next end there opens another hairpin, belongs to
+  // another number, or is on staff 1.
+  const forward = (duration: number) =>
+    `<forward><duration>${String(duration)}</duration></forward>`
+  const numberTwo = (type: string) =>
+    `<direction><direction-type><wedge type="${type}" number="2"/></direction-type>` +
+    '<staff>2</staff></direction>'
+  test.each([
+    ['a start', staffWedge('crescendo', '2') + forward(4) + staffWedge('stop', '2'), 8],
+    ['another number', numberTwo('stop'), 4],
+    ['staff 1', staffWedge('stop', '1'), 4],
+  ])('ends a hairpin on another staff where its next end there is %s', (_what, after, length) => {
+    const { dynamics } = readTwoStaves(
+      staffWedge('diminuendo', '2') + numberTwo('crescendo'),
+      staffWedge('stop', '1') +
+        forward(4) +
+        after +
+        `<backup><duration>${String(length)}</duration></backup>`,
+    )
+
+    expect(hairpins(dynamics[0])[0]).toMatchObject({
+      wedge: 'decreasing',
+      staff: 2,
+      staffEnd: 1,
+      end: { measure: 1, position: { num: 0, den: 1 } },
+    })
+  })
+
   test('pairs a hairpin with the stop on its own staff', () => {
     const { dynamics, warnings } = readTwoStaves(
       staffWedge('crescendo', '1'),
