@@ -109,6 +109,19 @@ describe('which way an octave shift goes', () => {
 })
 
 describe('where an octave shift runs', () => {
+  test('writes an octave shift restated in each voice once', () => {
+    const half = (voice: number) =>
+      '<note><pitch><step>C</step><octave>4</octave></pitch><duration>8</duration>' +
+      `<voice>${String(voice)}</voice><type>half</type></note>`
+    const inVoice = (voice: number) => shift('down') + half(voice) + half(voice) + shift('stop')
+    const { ottavas, warnings } = read(
+      inVoice(1) + '<backup><duration>16</duration></backup>' + inVoice(2),
+    )
+
+    expect(ottavas[0]).toEqual([expect.objectContaining({ value: 1 })])
+    expect(warnings).toEqual([])
+  })
+
   // MNX states the end as the place of the last event the shift covers.
   // MusicXML writes the stop after that event, so the cursor has already
   // moved past it: the stop below sits at a quarter into the second measure,

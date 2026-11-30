@@ -1275,7 +1275,8 @@ describe('dynamics', () => {
       ),
     )
 
-    expect(mnx.parts[0]?.measures[0]?.dynamics).toMatchObject([{ value: 'f' }, { value: 'f' }])
+    // Both pieces state f at one point, so the mark is written once.
+    expect(mnx.parts[0]?.measures[0]?.dynamics).toMatchObject([{ value: 'f' }])
   })
 
   test('carries only the glyphs of the pieces a mark takes', () => {
@@ -3979,6 +3980,20 @@ describe('hairpins', () => {
     `<voice>${String(voice)}</voice><type>half</type></note>`
   const BACK_TO_START = '<backup><duration>16</duration></backup>'
 
+  test('writes a hairpin restated in each voice once', () => {
+    const inVoice = (voice: number) =>
+      wedge('crescendo') + half(voice) + wedge('stop') + half(voice)
+    const { dynamics, warnings } = readMeasures(inVoice(1) + BACK_TO_START + inVoice(2))
+
+    expect(dynamics[0]).toEqual([
+      expect.objectContaining({
+        wedge: 'increasing',
+        end: { measure: 0, position: { num: 1, den: 2 } },
+      }),
+    ])
+    expect(warnings).toEqual([])
+  })
+
   // Written in the document before the restated stop, the diminuendo is no
   // hairpin of no length that the stop opens.
   test('leaves the next hairpin its start where another voice restates a stop', () => {
@@ -4362,5 +4377,90 @@ describe('hairpins', () => {
       })
       expect(warnings).toEqual([])
     })
+  })
+})
+
+describe('a mark the source states twice', () => {
+  const half = (voice: number) =>
+    '<note><pitch><step>C</step><octave>4</octave></pitch><duration>8</duration>' +
+    `<voice>${String(voice)}</voice><type>half</type></note>`
+  const inEachVoice = (marks: string) =>
+    inMeasure(
+      marks +
+        half(1) +
+        half(1) +
+        '<backup><duration>16</duration></backup>' +
+        marks +
+        half(2) +
+        half(2),
+    )
+
+  test('writes a level restated in each voice once', () => {
+    const { measure, warnings } = read(inEachVoice(direction('<dynamics><p/></dynamics>')))
+
+    expect(measure?.dynamics).toEqual([expect.objectContaining({ kind: 'immediate', value: 'p' })])
+    expect(warnings).toEqual([])
+  })
+
+  test('writes a text written twice at one point once', () => {
+    const { measure } = read(inMeasure(direction('<words>dolce</words>').repeat(2) + note('C', 4)))
+
+    expect(measure?.texts.map((text) => text.chunks)).toEqual([['dolce']])
+  })
+
+  // Each differs from the first in one thing it states.
+  test.each([
+    ['level', direction('<dynamics><mf/></dynamics>')],
+    [
+      'side',
+      '<direction placement="below"><direction-type><dynamics><p/></dynamics></direction-type></direction>',
+    ],
+  ])('keeps a mark beside one of another %s', (_what, other) => {
+    const { measure } = read(
+      inMeasure(direction('<dynamics><p/></dynamics>') + other + note('C', 4)),
+    )
+
+    expect(measure?.dynamics).toHaveLength(2)
+  })
+
+  test('keeps a mark beside one on another staff', () => {
+    const onStaff = (staff: number) =>
+      `<direction><direction-type><dynamics><p/></dynamics></direction-type><staff>${String(staff)}</staff></direction>`
+    const { measure } = read(
+      '<score-partwise><part id="P1"><measure number="1">' +
+        '<attributes><divisions>4</divisions><staves>2</staves></attributes>' +
+        onStaff(1) +
+        onStaff(2) +
+        note('C', 4) +
+        '</measure></part></score-partwise>',
+    )
+
+    expect(measure?.dynamics.map((dynamic) => dynamic.staff)).toEqual([1, 2])
+  })
+
+  test('keeps a mark at another point', () => {
+    const p = direction('<dynamics><p/></dynamics>')
+    const { measure } = read(inMeasure(p + note('C', 2) + p + note('C', 2)))
+
+    expect(measure?.dynamics).toHaveLength(2)
+  })
+
+  // Each voice states its own mark, so each is written for its voice.
+  test('keeps a level each voice names as its own', () => {
+    const named = (voice: number) =>
+      `<direction><direction-type><dynamics><p/></dynamics></direction-type><voice>${String(voice)}</voice></direction>`
+    const { measure } = read(
+      inMeasure(
+        named(1) +
+          half(1) +
+          half(1) +
+          '<backup><duration>16</duration></backup>' +
+          named(2) +
+          half(2) +
+          half(2),
+      ),
+    )
+
+    expect(measure?.dynamics.map((dynamic) => dynamic.voice)).toEqual(['1', '2'])
   })
 })

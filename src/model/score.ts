@@ -740,7 +740,11 @@ export interface Measure {
   readonly arpeggios: readonly Arpeggio[]
   /** Filled in once the whole part is read, because a shift spans measures. */
   readonly ottavas: Ottava[]
-  readonly texts: readonly MeasureText[]
+  /**
+   * Once the whole part is read, a text, dynamic or shift stated twice at
+   * one place is written once.
+   */
+  readonly texts: MeasureText[]
   /**
    * A simile sign starting here: repeat the previous this-many measures.
    * A sign spanning several measures sits only on the first of them. Filled

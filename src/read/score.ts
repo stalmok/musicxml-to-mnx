@@ -37,6 +37,7 @@ import type { MeasureRepeatReading } from './attributes.js'
 import { Endings, readBarline } from './barlines.js'
 import type { EndingStart, EndingStop } from './barlines.js'
 import { DirectionVoices, readDirection } from './directions.js'
+import { RestatedMarks } from './restatedMarks.js'
 import { readSound, soundSigns } from './sounds.js'
 import type { SoundTempo } from './sounds.js'
 import { requireDuration } from './divisions.js'
@@ -515,6 +516,7 @@ function readPart(
     state.ties,
     state.signatures,
     ...Object.values(collectors),
+    new RestatedMarks(),
     new MultimeasureRests(id),
   ]
   for (const collector of settling) collector.finish(readings, warnings)
