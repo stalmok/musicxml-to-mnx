@@ -91,8 +91,8 @@ export function readDirection(
 
   // MusicXML allows one <voice> on a direction. It names the voice of the
   // note the direction is drawn by, where MNX narrows a mark to one voice,
-  // so DirectionVoices decides which marks keep it. MNX states it on the text,
-  // the dynamic and the octave shift.
+  // so DirectionVoices decides which texts and dynamics keep it. An octave
+  // shift keeps none, so it moves every note it covers.
   const voiceElement = element.child('voice')
   const voice = voiceElement && stated(voiceNamed(voiceElement), voiceElement)
   // Whether the direction starts a hairpin, which takes the voice.
