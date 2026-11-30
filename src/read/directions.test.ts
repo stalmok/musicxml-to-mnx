@@ -4051,6 +4051,27 @@ describe('hairpins', () => {
     expect(warnings).toEqual([])
   })
 
+  test('leaves the next hairpin its start where the voice restating a stop is written first', () => {
+    const { dynamics, warnings } = readMeasures(
+      half(2) +
+        wedge('stop') +
+        half(2) +
+        BACK_TO_START +
+        wedge('crescendo') +
+        half(1) +
+        wedge('stop') +
+        wedge('diminuendo') +
+        half(1) +
+        wedge('stop'),
+    )
+
+    expect(hairpins(dynamics[0]).map((d) => [d.wedge, d.end])).toEqual([
+      ['increasing', { measure: 0, position: { num: 1, den: 2 } }],
+      ['decreasing', { measure: 0, position: { num: 1, den: 1 } }],
+    ])
+    expect(warnings).toEqual([])
+  })
+
   test('leaves the next measure its hairpin where another voice restates a stop at the barline', () => {
     const { dynamics, warnings } = readMeasures(
       wedge('crescendo') +
