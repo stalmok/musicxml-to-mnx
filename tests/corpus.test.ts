@@ -314,8 +314,16 @@ function sourceHairpins(root: XmlElement): string[] {
             noLength.add(beside)
             return
           }
-          // A restated stop closes no other staff's hairpin.
-          if (restated) return
+          // Beside such a start, a restated stop closes no other staff's
+          // hairpin whose next end there is a stop either.
+          const reached = waiting[waiting.length - 1]
+          const reachedClosedAhead =
+            reached !== undefined &&
+            inTime
+              .slice(index + 1)
+              .find((later) => later.number === reached.number && later.staff === reached.staff)
+              ?.kind === 'stop'
+          if (beside && reachedClosedAhead) return
         }
         const started = waiting.splice(sameStaff < 0 ? waiting.length - 1 : sameStaff, 1)[0]
         open.set(end.number, waiting)
@@ -456,31 +464,17 @@ function sourceOttavaSpans(root: XmlElement): string[] {
       const open = new Map<string, End[]>()
       // A shift each voice restates, or one written twice, is one shift.
       const seen = new Set<string>()
-      const closing: End[] = []
       for (const end of inTime) {
         if (end.kind === 'start') {
           open.set(end.number, [...(open.get(end.number) ?? []), end])
           continue
         }
         // The last one opened on the stop's own staff, or else the last one
-        // opened, as a hairpin pairs. A stop at the point of one that closed a
-        // shift restates it, and closes no other staff's shift.
+        // opened, as a hairpin pairs.
         const waiting = open.get(end.number) ?? []
         const sameStaff = waiting.map((one) => one.staff).lastIndexOf(end.staff)
-        const elsewhere = waiting.every(
-          (one) => one.staff !== '' && end.staff !== '' && one.staff !== end.staff,
-        )
-        const restated = closing.some(
-          (other) =>
-            other.number === end.number &&
-            other.staff === end.staff &&
-            other.measure === end.measure &&
-            other.position === end.position,
-        )
-        if (sameStaff < 0 && elsewhere && restated) continue
         const started = waiting.splice(sameStaff < 0 ? waiting.length - 1 : sameStaff, 1)[0]
         open.set(end.number, waiting)
-        if (started) closing.push(end)
         if (!started || started.value === undefined) continue
         const same = JSON.stringify([
           started.value,
