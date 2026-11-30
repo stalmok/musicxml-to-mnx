@@ -215,9 +215,9 @@ The corpus tests check schema validity, pitches by measure and voice, and
 measure lengths against the source. They distinguish conversion refusals
 from crashes and failed output checks.
 
-For files with `inconsistent:duration`, the tests skip the measure-length
-comparison. These files retain written note values that differ from source
-durations. Schema and pitch checks still run.
+Where a note has `inconsistent:duration`, the tests skip the measure-length
+comparison for its voice in that measure. The note keeps a written value that
+differs from its source duration. Schema and pitch checks still run.
 
 These comparisons run in the test suite. The library does not run them
 during conversion. The CLI's `--validate` option checks schema validity only.
