@@ -2560,6 +2560,34 @@ describe('where an end with nothing to join is reported', () => {
     expect(warnings).toEqual([])
   })
 
+  test.each([
+    [
+      'bending another way',
+      note(
+        'D',
+        '<notations><slur type="stop" number="1"/><slur type="stop" number="1" orientation="under"/></notations>',
+      ),
+    ],
+    [
+      'on the note a grace note before it ornaments',
+      note('D', slur('stop'))
+        .replace('<note>', '<note><grace/>')
+        .replace('<duration>4</duration>', '') + note('E', slur('stop')),
+    ],
+  ])('reports a second slur stop at one point %s', (_how, stops) => {
+    const { warnings } = read(
+      measures(
+        DIVISIONS +
+          note('C', '<notations><slur type="start" number="1" placement="above"/></notations>') +
+          stops,
+      ),
+    )
+
+    expect(warnings.map((w) => w.message)).toEqual([
+      'A slur ends where none had started, and is not carried over.',
+    ])
+  })
+
   test('reports a second slur stop on a later note', () => {
     const { warnings } = read(
       measures(
@@ -2808,7 +2836,7 @@ describe('the order the ends of a span are read in', () => {
       ends,
       (payload) => joined.push(payload),
       (reason) => reported.push(reason),
-      atSamePoint,
+      atSamePoint === undefined ? {} : { atSamePoint },
     )
     return { joined, reported }
   }

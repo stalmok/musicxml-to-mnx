@@ -604,14 +604,15 @@ export class TieResolver implements PartCollector {
       (reason, end) => {
         reportAt(end.where, 'unclosed:spanner', messages[reason], warnings)
       },
-      'as-written',
-      undefined,
       {
-        prefers: (start, stop) => start.line?.voice === stop.line?.voice,
-        owns,
-        reaches: (start, stop) =>
-          stop.measure - start.measure <= 1 &&
-          !(openedIn(start, stop) && soundedBetween(start, stop)),
+        atSamePoint: 'as-written',
+        claim: {
+          prefers: (start, stop) => start.line?.voice === stop.line?.voice,
+          owns,
+          reaches: (start, stop) =>
+            stop.measure - start.measure <= 1 &&
+            !(openedIn(start, stop) && soundedBetween(start, stop)),
+        },
       },
     )
     this.#tieEnds.length = 0

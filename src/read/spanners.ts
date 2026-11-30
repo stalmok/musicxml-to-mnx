@@ -267,17 +267,20 @@ export class SpannerResolver implements PartCollector {
             : `A hairpin starts where nothing ends it, and is not carried over, nor its wording ${words}.`
         reportAt(end.where, 'unclosed:spanner', message, warnings)
       },
-      'stop-first',
-      (start) => {
-        if (start.dropped) return
-        const words = wordingOf(start.payload)
-        reportAt(
-          start.where,
-          'unclosed:spanner',
-          'A hairpin stops at the point where it starts, and is not carried over' +
-            (words === '' ? '.' : `, nor its wording ${words}.`),
-          warnings,
-        )
+      {
+        noLength: (start) => {
+          if (start.dropped) return
+          const words = wordingOf(start.payload)
+          reportAt(
+            start.where,
+            'unclosed:spanner',
+            'A hairpin stops at the point where it starts, and is not carried over' +
+              (words === '' ? '.' : `, nor its wording ${words}.`),
+            warnings,
+          )
+        },
+        // Wording at a stop that closes nothing is reported below, on its own.
+        repeats: (stop, earlier) => stop.stop.niente !== true || earlier.stop.niente === true,
       },
     )
 

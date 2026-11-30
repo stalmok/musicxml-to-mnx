@@ -345,7 +345,11 @@ export class SlurResolver implements PartCollector {
       (reason, end) => {
         reportAt(end.where, 'unclosed:spanner', messages[reason], warnings)
       },
-      'as-written',
+      {
+        atSamePoint: 'as-written',
+        repeats: (stop, earlier) =>
+          stop.stop.event === earlier.stop.event && stop.stop.sideEnd === earlier.stop.sideEnd,
+      },
     )
     this.#slurEnds.length = 0
   }

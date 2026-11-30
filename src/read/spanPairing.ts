@@ -137,6 +137,18 @@ interface Claim<P extends EndPlace> {
   reaches: (start: P, stop: P) => boolean
 }
 
+/** What a span pairs by, beside the rules every span shares. */
+interface Pairing<T, S, P extends EndPlace> {
+  atSamePoint?: SamePoint
+  noLength?: (start: (StartEnd<T> | DroppedStartEnd) & P, stop: StopEnd<S> & P) => void
+  claim?: Claim<P>
+  /**
+   * Whether a stop that closes nothing states no more than the stop at its
+   * instant that closed a span. Where it does, it is not reported.
+   */
+  repeats?: (stop: StopEnd<S> & P, earlier: StopEnd<S> & P) => boolean
+}
+
 /**
  * Joins each span's two ends, in the order the music has them: by measure,
  * then by where in the measure the cursor had reached. Ends falling at the
@@ -163,9 +175,9 @@ interface Claim<P extends EndPlace> {
  *
  * A stop at the instant of one that closed a span restates it, as an
  * exporter writing each voice's own directions does. It takes no start of no
- * length written after the stop it restates and before it: that start opens
- * the next span, the way a crescendo turns into a diminuendo. Where it closes
- * nothing, it loses nothing, and is not reported.
+ * length: a start there opens the next span, the way a crescendo turns into
+ * a diminuendo. Where it closes nothing and `repeats` the stop it restates,
+ * nothing is lost, and it is not reported.
  */
 export function pairSpans<T, S, P extends EndPlace = EndPlace>(
   ends: readonly ((SpanEnd<T, S> | DroppedStopEnd) & P)[],
@@ -174,17 +186,18 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
     reason: 'orphan-stop' | 'unclosed-start' | 'backwards-stop',
     end: SpanEnd<T, S> & P,
   ) => void,
-  atSamePoint: SamePoint = 'stop-first',
-  noLength?: (start: (StartEnd<T> | DroppedStartEnd) & P, stop: StopEnd<S> & P) => void,
-  claim: Claim<P> = { prefers: () => false, owns: openedIn, reaches: () => true },
+  {
+    atSamePoint = 'stop-first',
+    noLength,
+    claim = { prefers: () => false, owns: openedIn, reaches: () => true },
+    repeats,
+  }: Pairing<T, S, P> = {},
 ): void {
   const open = new Map<string, ((StartEnd<T> | DroppedStartEnd) & P)[]>()
   const ordered = inTimeOrder(ends, atSamePoint)
-  const written = new Map<EndPlace, number>(ends.map((end, index) => [end, index]))
-  const writtenAt = (end: EndPlace): number => written.get(end) ?? 0
   const noLengthStarts = new Set<SpanEnd<T, S> | DroppedStopEnd>()
-  // The stops that closed a span, in time order.
-  const closing: EndPlace[] = []
+  // The first stop at each instant to close a span.
+  const closing = new Map<string, (StopEnd<S> | DroppedStopEnd) & P>()
 
   for (const [index, end] of ordered.entries()) {
     if (end.kind === 'start') {
@@ -199,19 +212,9 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
     // No start open on the stop's staff, and every one open names another
     // staff: none of them can be the stop's own.
     const elsewhere = waiting.every((start) => start.staff !== undefined && end.staff !== undefined)
-    // At one instant, the stops keep the order they are written in.
-    const restated = closing.find((other) => atInstantOf(other, end))
-    if (!own && elsewhere && noLength && !end.dropped) {
-      const start = startAtInstant(
-        ordered,
-        index,
-        end,
-        (later) =>
-          !noLengthStarts.has(later) &&
-          (restated === undefined ||
-            writtenAt(later) > writtenAt(end) ||
-            writtenAt(later) < writtenAt(restated)),
-      )
+    const restated = closing.get(instantOf(end))
+    if (!own && elsewhere && noLength && !end.dropped && !restated) {
+      const start = startAtInstant(ordered, index, end, noLengthStarts)
       if (start) {
         noLengthStarts.add(start)
         noLength(start, end)
@@ -221,11 +224,13 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
 
     const started = own ?? findLastOpened(waiting, (start) => claim.reaches(start, end))
     if (!started) {
-      if (!end.dropped && restated === undefined) report('orphan-stop', end)
+      const repeated =
+        restated !== undefined && !restated.dropped && !end.dropped && repeats?.(end, restated)
+      if (!end.dropped && !repeated) report('orphan-stop', end)
       continue
     }
     waiting.splice(waiting.indexOf(started), 1)
-    closing.push(end)
+    if (!closing.has(instantOf(end))) closing.set(instantOf(end), end)
     // The drop was reported where the end was read; the other end goes with it.
     if (started.dropped || end.dropped) continue
 
@@ -263,28 +268,34 @@ function findLastOpened<E>(waiting: readonly E[], keeps: (start: E) => boolean):
 
 /**
  * The first start after `index` that falls at the instant `stop` marks and
- * is `available`.
+ * is not already taken.
  */
 function startAtInstant<T, S, P extends EndPlace>(
   ordered: readonly ((SpanEnd<T, S> | DroppedStopEnd) & P)[],
   index: number,
   stop: EndPlace,
-  available: (start: (StartEnd<T> | DroppedStartEnd) & P) => boolean,
+  taken: ReadonlySet<SpanEnd<T, S> | DroppedStopEnd>,
 ): ((StartEnd<T> | DroppedStartEnd) & P) | undefined {
   for (const later of ordered.slice(index + 1)) {
-    if (later.kind === 'start' && available(later) && startsWhereStops(later, stop)) return later
+    if (later.kind === 'start' && !taken.has(later) && startsWhereStops(later, stop)) return later
   }
   return undefined
 }
 
-/** Whether two stops of one number, voice and staff are written at one point. */
-function atInstantOf(one: EndPlace, other: EndPlace): boolean {
-  return (
-    one.number === other.number &&
-    openedIn(one, other) &&
-    one.measure === other.measure &&
-    compareFractions(one.position, other.position) === 0
-  )
+/**
+ * The instant a stop is written at, with its number, voice and staff: the
+ * point and, where grace notes sit there, the one it marks.
+ */
+function instantOf(stop: EndPlace): string {
+  return JSON.stringify([
+    stop.number,
+    stop.voice,
+    stop.staff,
+    stop.measure,
+    stop.position.num,
+    stop.position.den,
+    stop.coversGraceIndex,
+  ])
 }
 
 /**
