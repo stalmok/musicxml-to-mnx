@@ -597,8 +597,8 @@ interface DynamicBase {
   /** Which side of the staff it is drawn on, where the source states it. */
   readonly placement?: 'above' | 'below'
   /**
-   * The voice it belongs to, where the source names one that a sequence of
-   * the measure it starts in has. Absent means every voice.
+   * The voice it is for, where two voices each state a mark of the same kind
+   * at the same point on one staff. Absent means every voice.
    */
   voice?: string
 }
@@ -708,11 +708,6 @@ export interface Ottava {
   readonly staff: number | undefined
   /** Which side of the staff it is drawn on, where the source states it. */
   readonly placement?: 'above' | 'below'
-  /**
-   * The voice it belongs to, where the source names one that a sequence of
-   * the measure it starts in has. Absent means every voice.
-   */
-  voice?: string
 }
 
 /** Text drawn at a point in a measure, such as a tempo or expression marking. */
@@ -725,8 +720,8 @@ export interface MeasureText {
   /** Which side of the staff it is drawn on, where the source states it. */
   readonly placement?: 'above' | 'below'
   /**
-   * The voice it belongs to, where the source names one that a sequence of
-   * the measure it starts in has. Absent means every voice.
+   * The voice it is for, where two voices each state a mark of the same kind
+   * at the same point on one staff. Absent means every voice.
    */
   voice?: string
 }

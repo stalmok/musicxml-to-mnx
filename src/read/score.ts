@@ -490,7 +490,7 @@ function readPart(
   const collectors: MeasureCollectors = {
     endings: new Endings(id),
     measureRepeats: new MeasureRepeats(id),
-    directionVoices: new DirectionVoices(id),
+    directionVoices: new DirectionVoices(),
   }
   const readings = children(element, 'measure').map((measureElement, index) =>
     readMeasure(

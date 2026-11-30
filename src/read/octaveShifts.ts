@@ -78,7 +78,6 @@ export function readOctaveShift(
   measure: number,
   staff: number | undefined,
   placement: 'above' | 'below' | undefined,
-  voice: string | undefined,
   state: PartState,
   warnings: WarningCollector,
   context: ReportContext,
@@ -113,14 +112,7 @@ export function readOctaveShift(
   }
 
   state.spanners.startOttava(
-    {
-      measure,
-      position,
-      value,
-      staff,
-      ...(placement !== undefined ? { placement } : {}),
-      ...(voice !== undefined ? { voice } : {}),
-    },
+    { measure, position, value, staff, ...(placement !== undefined ? { placement } : {}) },
     number,
     where,
   )

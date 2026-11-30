@@ -598,7 +598,6 @@ function writeMeasure(
             value: ottava.value,
             ...(ottava.staff !== undefined ? { staff: ottava.staff } : {}),
             ...(ottava.placement !== undefined ? { placement: ottava.placement } : {}),
-            ...(ottava.voice !== undefined ? { voice: ottava.voice } : {}),
           })),
         }
       : {}),

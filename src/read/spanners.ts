@@ -37,7 +37,6 @@ export interface OpenOttava {
   readonly value: OttavaAmount
   readonly staff: number | undefined
   readonly placement?: 'above' | 'below'
-  readonly voice?: string
 }
 
 /**
@@ -477,7 +476,6 @@ export class SpannerResolver implements PartCollector {
           staff: open.staff,
         }
         if (open.placement !== undefined) ottava.placement = open.placement
-        if (open.voice !== undefined) ottava.voice = open.voice
         measures[open.measure]?.ottavas.push(ottava)
       },
       (reason, end) => {

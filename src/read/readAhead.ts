@@ -35,13 +35,19 @@ export function opensMultimeasureRest(measure: XmlElement): boolean {
   )
 }
 
-/** Every voice name the notes of a part state, in any measure. */
+/**
+ * Every voice name the notes and directions of a part state, in any measure.
+ * A direction naming a voice no note is in names none of the lines the
+ * converter builds.
+ */
 export function voiceNames(part: XmlElement): Set<string> {
   return peeking(
     () =>
       new Set(
         children(part, 'measure').flatMap((measure) =>
-          children(measure, 'note').flatMap((note) => voiceNamed(child(note, 'voice')) ?? []),
+          [...children(measure, 'note'), ...children(measure, 'direction')].flatMap(
+            (found) => voiceNamed(child(found, 'voice')) ?? [],
+          ),
         ),
       ),
   )

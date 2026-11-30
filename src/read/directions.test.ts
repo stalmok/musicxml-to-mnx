@@ -2773,73 +2773,153 @@ describe('directions MNX cannot state', () => {
   })
 })
 
-// A dynamic sits under a particular hand of a piano part, and MNX states the
-// staff on the mark itself. A tempo is the whole score's, so it has no use
-// for one.
-// MNX states the voice a text, a dynamic or an octave shift belongs to, and
-// absent means every voice.
+// MusicXML names the voice of the note a direction is drawn by. MNX narrows
+// a text or a dynamic with a voice to that voice alone, so a mark keeps its
+// voice only where two voices each state a mark of the same kind at one
+// point.
 describe('the voice a direction names', () => {
-  function voiced(voice: string, step: string, quarters: number): string {
+  function voiced(voice: string, step: string, quarters: number, staff = ''): string {
     return (
       `<note><pitch><step>${step}</step><octave>4</octave></pitch>` +
       `<duration>${String(quarters * 4)}</duration><voice>${voice}</voice>` +
-      `<type>${quarters === 4 ? 'whole' : 'half'}</type></note>`
+      `<type>${quarters === 4 ? 'whole' : 'half'}</type>` +
+      (staff === '' ? '' : `<staff>${staff}</staff>`) +
+      '</note>'
     )
   }
 
-  function named(body: string, voice: string, after = ''): string {
-    return `<direction><direction-type>${body}</direction-type><voice>${voice}</voice></direction>${after}`
+  function named(body: string, voice: string): string {
+    return `<direction><direction-type>${body}</direction-type><voice>${voice}</voice></direction>`
   }
 
   // Voice 1 sounds the whole measure, and voice 2 its second half.
-  function twoVoices(directions: string): string {
+  function twoVoices(directions: string, later = ''): string {
     return inMeasure(
       directions +
         voiced('1', 'C', 4) +
         '<backup><duration>8</duration></backup>' +
+        later +
         voiced('2', 'E', 2),
     )
   }
 
-  test('writes the voice on the text, the dynamic and the octave shift it holds', () => {
+  test('writes the voice on the texts and dynamics two voices state at one point', () => {
     const { mnx, warnings } = convertValid(
       twoVoices(
-        named('<words>dolce</words>', '2') +
-          named('<dynamics><p/></dynamics>', '2') +
-          named('<octave-shift type="down" size="8"/>', '1') +
-          named('<wedge type="crescendo"/>', '1'),
-      ).replace(
-        '<backup>',
-        named('<octave-shift type="stop" size="8"/>', '1') +
-          named('<wedge type="stop"/>', '1') +
-          '<backup>',
+        named('<words>S</words>', '1') +
+          named('<words>A</words>', '2') +
+          named('<dynamics><p/></dynamics>', '1') +
+          named('<dynamics><sfz/></dynamics>', '2'),
       ),
     )
 
     const measure = mnx.parts[0]?.measures[0]
-    expect(measure?.text?.map((text) => text.voice)).toStrictEqual(['2'])
+    expect(measure?.text?.map((text) => text.voice)).toStrictEqual(['1', '2'])
     expect(measure?.dynamics?.map((dynamic) => [dynamic.type, dynamic.voice])).toStrictEqual([
-      ['immediate', '2'],
-      ['gradual', '1'],
+      ['immediate', '1'],
+      ['accent', '2'],
     ])
-    expect(measure?.ottavas?.map((ottava) => ottava.voice)).toStrictEqual(['1'])
     expect(warnings).toEqual([])
   })
 
-  test('states no voice where the direction names none', () => {
-    const { mnx } = convertValid(twoVoices(direction('<words>dolce</words>')))
+  test('writes the voice on the hairpins two voices start at one point', () => {
+    const { mnx } = convertValid(
+      twoVoices(
+        named('<wedge type="crescendo"/>', '1') +
+          named('<wedge type="diminuendo" number="2"/>', '2'),
+        named('<wedge type="stop"/>', '1') + named('<wedge type="stop" number="2"/>', '2'),
+      ),
+    )
 
-    expect(mnx.parts[0]?.measures[0]?.text?.[0]).not.toHaveProperty('voice')
+    expect(mnx.parts[0]?.measures[0]?.dynamics?.map((dynamic) => dynamic.voice)).toStrictEqual([
+      '1',
+      '2',
+    ])
   })
 
-  test('reports a voice no note of the measure is in, and states none', () => {
+  // As in "p <", where the level and the hairpin are one mark.
+  test('writes no voice on a level and a hairpin starting at one point', () => {
+    const { mnx } = convertValid(
+      twoVoices(
+        named('<wedge type="crescendo"/>', '1') + named('<dynamics><p/></dynamics>', '2'),
+        named('<wedge type="stop"/>', '1'),
+      ),
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.dynamics?.map((dynamic) => dynamic.voice)).toStrictEqual([
+      undefined,
+      undefined,
+    ])
+  })
+
+  test('writes no voice on a mark only one voice states at its point', () => {
     const { mnx, warnings } = convertValid(
-      twoVoices(named('<words>dolce</words>', '3') + named('<dynamics><f/></dynamics>', '3')),
+      twoVoices(
+        named('<words>dolce</words>', '2') +
+          named('<dynamics><p/></dynamics>', '1') +
+          named('<octave-shift type="down" size="8"/>', '1'),
+        named('<dynamics><f/></dynamics>', '2') +
+          named('<octave-shift type="stop" size="8"/>', '1'),
+      ),
+    )
+
+    const measure = mnx.parts[0]?.measures[0]
+    expect(measure?.text?.[0]).not.toHaveProperty('voice')
+    expect(measure?.dynamics?.filter((dynamic) => 'voice' in dynamic)).toStrictEqual([])
+    expect(measure?.ottavas?.[0]).not.toHaveProperty('voice')
+    expect(warnings).toEqual([])
+  })
+
+  test('writes no voice on a text and a dynamic two voices state at one point', () => {
+    const { mnx } = convertValid(
+      twoVoices(named('<words>dolce</words>', '1') + named('<dynamics><p/></dynamics>', '2')),
     )
 
     const measure = mnx.parts[0]?.measures[0]
     expect(measure?.text?.[0]).not.toHaveProperty('voice')
     expect(measure?.dynamics?.[0]).not.toHaveProperty('voice')
+  })
+
+  test('writes no voice on the marks two voices state on two staves', () => {
+    const { mnx } = convertValid(
+      inMeasure(
+        '<attributes><staves>2</staves></attributes>' +
+          '<direction><direction-type><dynamics><p/></dynamics></direction-type>' +
+          '<voice>1</voice><staff>1</staff></direction>' +
+          voiced('1', 'C', 4, '1') +
+          '<backup><duration>16</duration></backup>' +
+          '<direction><direction-type><dynamics><f/></dynamics></direction-type>' +
+          '<voice>2</voice><staff>2</staff></direction>' +
+          voiced('2', 'E', 4, '2'),
+      ),
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.dynamics?.map((dynamic) => dynamic.voice)).toStrictEqual([
+      undefined,
+      undefined,
+    ])
+  })
+
+  test('states no voice where the direction names none', () => {
+    const { mnx } = convertValid(
+      twoVoices(direction('<dynamics><p/></dynamics>') + named('<dynamics><f/></dynamics>', '2')),
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.dynamics?.map((dynamic) => dynamic.voice)).toStrictEqual([
+      undefined,
+      undefined,
+    ])
+  })
+
+  test('reports a voice no note of the measure is in, and states none', () => {
+    const { mnx, warnings } = convertValid(
+      twoVoices(named('<dynamics><p/></dynamics>', '1') + named('<dynamics><f/></dynamics>', '3')),
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.dynamics?.map((dynamic) => dynamic.voice)).toStrictEqual([
+      '1',
+      undefined,
+    ])
     expect(warnings).toMatchObject([
       {
         code: 'inconsistent:voice',
@@ -2848,7 +2928,6 @@ describe('the voice a direction names', () => {
           'This direction names voice 3, which no note of the measure is in. Its marks ' +
           'are converted for every voice.',
       },
-      { code: 'inconsistent:voice', element: 'voice' },
     ])
   })
 
@@ -2858,6 +2937,77 @@ describe('the voice a direction names', () => {
     expect(warnings).toEqual([])
   })
 
+  test.each([
+    ['converts nothing', '<pedal type="start"/>', ['unrepresentable:element']],
+    ['only stops a hairpin', '<wedge type="stop"/>', ['unclosed:spanner']],
+  ])(
+    'reports only the direction whose marks name the voice, beside one that %s',
+    (_, body, reported) => {
+      const { warnings } = convertValid(
+        twoVoices(
+          named(body, '3') +
+            named('<dynamics><f/></dynamics>', '3') +
+            named('<dynamics><p/></dynamics>', '1'),
+        ),
+      )
+
+      expect(warnings.map((w) => w.code)).toStrictEqual([...reported, 'inconsistent:voice'])
+    },
+  )
+
+  test('reports the voice in document order', () => {
+    const { warnings } = convertValid(
+      twoVoices(
+        named('<dynamics><f/></dynamics>', '3') + named('<dynamics><p/></dynamics>', '1'),
+        direction('<pedal type="start"/>'),
+      ),
+    )
+
+    expect(warnings.map((w) => w.code)).toStrictEqual([
+      'inconsistent:voice',
+      'unrepresentable:element',
+    ])
+  })
+
+  // MusicXML leaves the voice of a note out where it has only one.
+  test('states no voice, and says nothing, where the notes name none', () => {
+    const { mnx, warnings } = convertValid(
+      inMeasure(
+        named('<dynamics><p/></dynamics>', '1') +
+          named('<dynamics><f/></dynamics>', '2') +
+          note('C', 4).replace('quarter', 'whole'),
+      ),
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.dynamics?.map((dynamic) => dynamic.voice)).toStrictEqual([
+      undefined,
+      undefined,
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  // A voice sounding two lines names the second after itself, such as "1.2".
+  // That is the converter's name, not the source's.
+  test('reports a voice no note names that the converter would build', () => {
+    const { mnx, warnings } = convertValid(
+      inMeasure(
+        named('<dynamics><p/></dynamics>', '1') +
+          named('<dynamics><f/></dynamics>', '1.2') +
+          voiced('1', 'C', 4) +
+          '<backup><duration>16</duration></backup>' +
+          voiced('1', 'E', 4),
+      ),
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.dynamics?.map((dynamic) => dynamic.voice)).toStrictEqual([
+      '1',
+      undefined,
+    ])
+    expect(warnings.filter((w) => w.element === 'voice')).toMatchObject([
+      { code: 'inconsistent:voice' },
+    ])
+  })
+
   // The voice is checked in the measure the hairpin starts in, which is
   // where MNX states it.
   test('reports the voice of a hairpin that no note of its first measure is in', () => {
@@ -2865,20 +3015,28 @@ describe('the voice a direction names', () => {
       '<score-partwise><part id="P1">' +
         '<measure number="1"><attributes><divisions>4</divisions></attributes>' +
         named('<wedge type="crescendo"/>', '2') +
+        named('<wedge type="diminuendo" number="2"/>', '1') +
         voiced('1', 'C', 4) +
         '</measure><measure number="2">' +
         voiced('2', 'D', 4) +
         named('<wedge type="stop"/>', '2') +
+        named('<wedge type="stop" number="2"/>', '1') +
         '</measure></part></score-partwise>',
     )
 
-    expect(mnx.parts[0]?.measures[0]?.dynamics?.[0]).not.toHaveProperty('voice')
+    expect(mnx.parts[0]?.measures[0]?.dynamics?.map((dynamic) => dynamic.voice)).toStrictEqual([
+      undefined,
+      '1',
+    ])
     expect(warnings.map((w) => [w.code, w.context.measure])).toStrictEqual([
       ['inconsistent:voice', 1],
     ])
   })
 })
 
+// A dynamic sits under a particular hand of a piano part, and MNX states the
+// staff on the mark itself. A tempo is the whole score's, so it has no use
+// for one.
 describe('which staff a direction belongs under', () => {
   const twoStaves = '<attributes><divisions>4</divisions><staves>2</staves></attributes>'
   const noteOn = (staff: string) =>

@@ -12,8 +12,8 @@ import { addFractions, compareFractions, fraction } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { Coda, Dynamic, Fine, MeasureText, Segno, Tempo } from '../model/score.js'
 import type { ReadJump, UndrawnSign } from './globalMeasures.js'
-import { writtenAt } from './collector.js'
-import type { ReportContext, WarningCollector } from './collector.js'
+import { reportAt, writtenAt } from './collector.js'
+import type { ReportContext, WarningCollector, WrittenAt } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, peekAttribute, text, trimmedText } from '../xml/tree.js'
 import { readColor } from './color.js'
@@ -50,8 +50,8 @@ export interface DirectionReading {
   /** Each <sound tempo> the direction states. */
   soundTempos: SoundTempo[]
   undrawn: Stated<UndrawnSign>[]
-  /** The voice the direction names, which its marks are stated for. */
-  voice: Stated<string> | undefined
+  /** The voice the direction names, where it states a text or a dynamic. */
+  voice: NamedVoice | undefined
 }
 
 export function readDirection(
@@ -89,11 +89,14 @@ export function readDirection(
   // dynamic and the octave shift.
   const placement = placementOf(element.element)
 
-  // MusicXML allows one <voice> on a direction. MNX states it on the text,
+  // MusicXML allows one <voice> on a direction. It names the voice of the
+  // note the direction is drawn by, where MNX narrows a mark to one voice,
+  // so DirectionVoices decides which marks keep it. MNX states it on the text,
   // the dynamic and the octave shift.
   const voiceElement = element.child('voice')
   const voice = voiceElement && stated(voiceNamed(voiceElement), voiceElement)
-  reading.voice = voice
+  // Whether the direction starts a hairpin, which takes the voice.
+  let startsHairpin = false
 
   const at = offsetPosition(element, position, state, warnings, context)
 
@@ -156,7 +159,6 @@ export function readDirection(
             measure,
             staff,
             placement,
-            voice?.value,
             state,
             warnings,
             context,
@@ -178,6 +180,7 @@ export function readDirection(
             context,
           )
           if (wedge?.edge === 'start') {
+            startsHairpin = true
             if (voice !== undefined) wedge.hairpin.voice = voice.value
             const prefix = wording.take()
             if (prefix !== undefined) wedge.hairpin.prefix = prefix.text
@@ -306,6 +309,10 @@ export function readDirection(
   }
   if (voice !== undefined) {
     for (const dynamic of reading.dynamics) dynamic.voice = voice.value
+  }
+  // Only a direction with a mark to state it on names a voice in the measure.
+  if (voice && (reading.texts.length > 0 || reading.dynamics.length > 0 || startsHairpin)) {
+    reading.voice = { value: voice.value, where: writtenAt(voice.element, context, warnings) }
   }
 
   return reading
@@ -484,24 +491,28 @@ function readSign(
   }
 }
 
+/** A voice a direction names, and the place its warning takes in the report. */
+export interface NamedVoice {
+  readonly value: string
+  readonly where: WrittenAt
+}
+
 /**
- * Checks the voice each direction names against the measure it is in, once
- * the whole part is read and its hairpins and octave shifts have joined their
- * measures. MNX names a voice by the sequence that states it, so a voice no
- * sequence of the measure has is not stated, and its marks apply to every
- * voice.
+ * Settles the voice each direction names, once the whole part is read and
+ * its hairpins have joined their measures. MusicXML names the voice of the
+ * note a direction is drawn by, and MNX narrows a mark with a voice to that
+ * voice alone. So a text or a dynamic keeps its voice only where two voices
+ * each state a mark of the same kind at the same point on one staff, which
+ * shows each mark is for its own voice. MNX names a voice by the sequence that states it, so
+ * a voice no sequence of the measure has is reported, and its mark applies
+ * to every voice.
  */
 export class DirectionVoices implements PartCollector {
-  readonly #partId: string
   // The voices the directions of each measure name, keyed by its index in
   // the part.
-  readonly #named = new Map<number, Stated<string>[]>()
+  readonly #named = new Map<number, NamedVoice[]>()
 
-  constructor(partId: string) {
-    this.#partId = partId
-  }
-
-  add(at: number, voice: Stated<string> | undefined): void {
+  add(at: number, voice: NamedVoice | undefined): void {
     if (voice === undefined) return
     const named = this.#named.get(at)
     if (named) named.push(voice)
@@ -512,26 +523,41 @@ export class DirectionVoices implements PartCollector {
     measures.forEach(({ measure }, index) => {
       const named = this.#named.get(index)
       if (named === undefined) return
+      const marks: (MeasureText | Dynamic)[] = [...measure.texts, ...measure.dynamics]
+      // The marks naming a voice, by kind, staff and point. A level and a
+      // hairpin starting together, as in "p <", are one mark's two parts.
+      const byPoint = new Map<string, { mark: MeasureText | Dynamic; voice: string }[]>()
+      for (const mark of marks) {
+        if (mark.voice === undefined) continue
+        const kind = 'chunks' in mark ? 'text' : mark.kind === 'gradual' ? 'hairpin' : 'level'
+        const point =
+          `${kind} ${String(mark.staff)} ` +
+          `${String(mark.position.num)}/${String(mark.position.den)}`
+        const group = byPoint.get(point) ?? []
+        byPoint.set(point, [...group, { mark, voice: mark.voice }])
+      }
+
       const sequenced = new Set(measure.sequences.map((sequence) => sequence.voice))
-      const marks = [...measure.texts, ...measure.dynamics, ...measure.ottavas]
-      // A direction whose marks went unconverted, or that stops a span,
-      // states no voice in this measure.
-      const carried = new Set(marks.map((mark) => mark.voice))
-      const absent = named.filter(
-        (voice) => !sequenced.has(voice.value) && carried.has(voice.value),
-      )
-      for (const voice of absent) {
-        warnings.add(
+      const absent = new Set<string>()
+      for (const group of byPoint.values()) {
+        const own = new Set(group.map(({ voice }) => voice)).size > 1
+        for (const { mark, voice } of group) {
+          if (own && !sequenced.has(voice)) absent.add(voice)
+          if (!own || !sequenced.has(voice)) delete mark.voice
+        }
+      }
+
+      // Notes that name no voice are in the one voice the marks then apply
+      // to, so nothing is lost.
+      if (!measure.sequences.some((sequence) => sequence.voice !== undefined)) return
+      for (const voice of named.filter((one) => absent.has(one.value))) {
+        reportAt(
+          voice.where,
           'inconsistent:voice',
           `This direction names voice ${voice.value}, which no note of the measure is in. ` +
             'Its marks are converted for every voice.',
-          { part: this.#partId, measure: index + 1 },
-          voice.element,
+          warnings,
         )
-      }
-      const unknown = new Set(absent.map((voice) => voice.value))
-      for (const mark of marks) {
-        if (mark.voice !== undefined && unknown.has(mark.voice)) delete mark.voice
       }
     })
   }

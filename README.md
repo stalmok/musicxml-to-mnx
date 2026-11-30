@@ -196,7 +196,7 @@ Durations use exact fractions. The reader follows MusicXML's `<backup>` and
 
 Important limits include:
 
-- Pedal marks and unsupported ornaments produce warnings. A text direction keeps its words, staff, placement and voice. A rehearsal mark converts the same way. Their color, enclosure and text decoration produce `unrepresentable:` warnings. MNX has no box for a rehearsal mark. Words beside a jump or a Fine that the direction's `<sound>` states are that mark's drawing. They are reported, not written as text.
+- Pedal marks and unsupported ornaments produce warnings. A text direction keeps its words, staff and placement. A text or a dynamic keeps the voice its direction names only where two voices each state a mark of the same kind (two levels, two hairpins or two texts) at one point on a staff. A rehearsal mark converts the same way. Their color, enclosure and text decoration produce `unrepresentable:` warnings. MNX has no box for a rehearsal mark. Words beside a jump or a Fine that the direction's `<sound>` states are that mark's drawing. They are reported, not written as text.
 - Chord symbols and figured bass have no home in MNX. They produce `unrepresentable:` warnings.
 - Playback-only `<sound>` tempo is omitted with a warning unless a matching metronome mark already carries it.
 - A tie stated by `<tie>` with no `<tied>` on either note is not drawn in the source. It is omitted with a warning.
