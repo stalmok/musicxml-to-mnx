@@ -266,9 +266,8 @@ function sourceHairpins(root: XmlElement): string[] {
       // the same point, or the barline the stop sits on and the first beat
       // after it. Such a pair converts to nothing.
       const noLength = new Set<End>()
-      // A stop at the point of one that closed a hairpin restates it. It
-      // takes no start written between the two: that start opens the next
-      // hairpin.
+      // A stop at the point of one that closed a hairpin restates it, and
+      // takes no start of no length: a start there opens the next hairpin.
       const closing: End[] = []
       const atInstant = (start: End, stop: End) =>
         start.kind === 'start' &&
@@ -300,15 +299,10 @@ function sourceHairpins(root: XmlElement): string[] {
             other.measure === end.measure &&
             other.position === end.position,
         )
-        if (sameStaff < 0 && elsewhere) {
+        if (sameStaff < 0 && elsewhere && restated === undefined) {
           const beside = inTime
             .slice(index + 1)
-            .find(
-              (later) =>
-                !noLength.has(later) &&
-                atInstant(later, end) &&
-                (restated === undefined || later.order > end.order || later.order < restated.order),
-            )
+            .find((later) => !noLength.has(later) && atInstant(later, end))
           if (beside) {
             noLength.add(beside)
             return
@@ -566,8 +560,8 @@ function splitMark(
 
 /**
  * Where the converter puts each direction of the source: its part, its
- * measure, the point the cursor reached moved by its offset, its staff and
- * its side. Two marks alike at one place are one mark.
+ * measure, the point the cursor reached moved by its offset, its staff, its
+ * side and the voice it names. Two marks alike at one place are one mark.
  */
 function directionPlaces(root: XmlElement): Map<XmlElement, string> {
   const places = new Map<XmlElement, string>()
@@ -603,6 +597,7 @@ function directionPlaces(root: XmlElement): Map<XmlElement, string> {
                   (position + offset) / (divisions * 4),
                   childText('staff') ?? '',
                   item.attributes.placement ?? '',
+                  childText('voice') ?? '',
                 ]),
               )
             }
