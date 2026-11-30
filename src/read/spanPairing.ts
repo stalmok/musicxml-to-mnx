@@ -226,7 +226,7 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
 
     // A restated stop with nothing open on its own staff closes no other
     // staff's span: the stop it restates closed this staff's.
-    const restatesOnly = restated !== undefined && elsewhere && noLength !== undefined
+    const restatesOnly = restated !== undefined && elsewhere
     const started =
       own ??
       (restatesOnly ? undefined : findLastOpened(waiting, (start) => claim.reaches(start, end)))
