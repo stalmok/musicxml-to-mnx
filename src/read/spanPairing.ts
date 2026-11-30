@@ -157,10 +157,15 @@ interface Claim<P extends EndPlace> {
  * Where `noLength` is given, a stop with no start open that could be its own,
  * one in its voice and staff or one naming no staff, first takes a start of
  * its number, voice and staff at the same instant after it, and the two are
- * handed to `noLength`. An exporter writes
- * a span that starts and stops at one point with its stop first. Paired any
- * other way, the stop closes another staff's span, and its start takes some
- * later stop of its number.
+ * handed to `noLength`. An exporter writes a span that starts and stops at
+ * one point with its stop first. Paired any other way, the stop closes
+ * another staff's span, and its start takes some later stop of its number.
+ *
+ * A stop at the instant of one that closed a span restates it, as an
+ * exporter writing each voice's own directions does. It takes no start of no
+ * length written after the stop it restates and before it: that start opens
+ * the next span, the way a crescendo turns into a diminuendo. Where it closes
+ * nothing, it loses nothing, and is not reported.
  */
 export function pairSpans<T, S, P extends EndPlace = EndPlace>(
   ends: readonly ((SpanEnd<T, S> | DroppedStopEnd) & P)[],
@@ -175,7 +180,11 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
 ): void {
   const open = new Map<string, ((StartEnd<T> | DroppedStartEnd) & P)[]>()
   const ordered = inTimeOrder(ends, atSamePoint)
+  const written = new Map<EndPlace, number>(ends.map((end, index) => [end, index]))
+  const writtenAt = (end: EndPlace): number => written.get(end) ?? 0
   const noLengthStarts = new Set<SpanEnd<T, S> | DroppedStopEnd>()
+  // The stops that closed a span, in time order.
+  const closing: EndPlace[] = []
 
   for (const [index, end] of ordered.entries()) {
     if (end.kind === 'start') {
@@ -190,8 +199,19 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
     // No start open on the stop's staff, and every one open names another
     // staff: none of them can be the stop's own.
     const elsewhere = waiting.every((start) => start.staff !== undefined && end.staff !== undefined)
+    // At one instant, the stops keep the order they are written in.
+    const restated = closing.find((other) => atInstantOf(other, end))
     if (!own && elsewhere && noLength && !end.dropped) {
-      const start = startAtInstant(ordered, index, end, noLengthStarts)
+      const start = startAtInstant(
+        ordered,
+        index,
+        end,
+        (later) =>
+          !noLengthStarts.has(later) &&
+          (restated === undefined ||
+            writtenAt(later) > writtenAt(end) ||
+            writtenAt(later) < writtenAt(restated)),
+      )
       if (start) {
         noLengthStarts.add(start)
         noLength(start, end)
@@ -201,10 +221,11 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
 
     const started = own ?? findLastOpened(waiting, (start) => claim.reaches(start, end))
     if (!started) {
-      if (!end.dropped) report('orphan-stop', end)
+      if (!end.dropped && restated === undefined) report('orphan-stop', end)
       continue
     }
     waiting.splice(waiting.indexOf(started), 1)
+    closing.push(end)
     // The drop was reported where the end was read; the other end goes with it.
     if (started.dropped || end.dropped) continue
 
@@ -242,18 +263,28 @@ function findLastOpened<E>(waiting: readonly E[], keeps: (start: E) => boolean):
 
 /**
  * The first start after `index` that falls at the instant `stop` marks and
- * is not already taken.
+ * is `available`.
  */
 function startAtInstant<T, S, P extends EndPlace>(
   ordered: readonly ((SpanEnd<T, S> | DroppedStopEnd) & P)[],
   index: number,
   stop: EndPlace,
-  taken: ReadonlySet<SpanEnd<T, S> | DroppedStopEnd>,
+  available: (start: (StartEnd<T> | DroppedStartEnd) & P) => boolean,
 ): ((StartEnd<T> | DroppedStartEnd) & P) | undefined {
   for (const later of ordered.slice(index + 1)) {
-    if (later.kind === 'start' && !taken.has(later) && startsWhereStops(later, stop)) return later
+    if (later.kind === 'start' && available(later) && startsWhereStops(later, stop)) return later
   }
   return undefined
+}
+
+/** Whether two stops of one number, voice and staff are written at one point. */
+function atInstantOf(one: EndPlace, other: EndPlace): boolean {
+  return (
+    one.number === other.number &&
+    openedIn(one, other) &&
+    one.measure === other.measure &&
+    compareFractions(one.position, other.position) === 0
+  )
 }
 
 /**

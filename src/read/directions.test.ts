@@ -3974,6 +3974,68 @@ describe('hairpins', () => {
     expect(warnings).toEqual([])
   })
 
+  const half = (voice: number) =>
+    '<note><pitch><step>C</step><octave>4</octave></pitch><duration>8</duration>' +
+    `<voice>${String(voice)}</voice><type>half</type></note>`
+  const BACK_TO_START = '<backup><duration>16</duration></backup>'
+
+  // Written in the document before the restated stop, the diminuendo is no
+  // hairpin of no length that the stop opens.
+  test('leaves the next hairpin its start where another voice restates a stop', () => {
+    const { dynamics, warnings } = readMeasures(
+      wedge('crescendo') +
+        half(1) +
+        wedge('stop') +
+        wedge('diminuendo') +
+        half(1) +
+        wedge('stop') +
+        BACK_TO_START +
+        half(2) +
+        wedge('stop') +
+        half(2),
+    )
+
+    expect(hairpins(dynamics[0]).map((d) => [d.wedge, d.end])).toEqual([
+      ['increasing', { measure: 0, position: { num: 1, den: 2 } }],
+      ['decreasing', { measure: 0, position: { num: 1, den: 1 } }],
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  test('reports a stop of another number, or at another point, than the one that closes', () => {
+    const { dynamics, warnings } = readMeasures(
+      wedge('crescendo') +
+        half(1) +
+        wedge('stop', '2') +
+        wedge('stop') +
+        half(1) +
+        BACK_TO_START +
+        half(2) +
+        wedge('stop', '3') +
+        half(2) +
+        wedge('stop'),
+    )
+
+    expect(dynamics[0]).toEqual([expect.objectContaining({ wedge: 'increasing' })])
+    expect(warnings.map((w) => w.message)).toEqual(
+      Array<string>(3).fill('A hairpin stops where none had started, and is not carried over.'),
+    )
+  })
+
+  test('reports a stop on another staff beside the stop that closes a hairpin', () => {
+    const { dynamics, warnings } = readTwoStaves(
+      staffWedge('crescendo', '1'),
+      staffWedge('stop', '1') + staffWedge('stop', '2'),
+    )
+
+    expect(dynamics[0]).toEqual([
+      expect.objectContaining({ staff: 1, end: { measure: 1, position: { num: 0, den: 1 } } }),
+    ])
+    expect(warnings.map((w) => w.message)).toEqual([
+      'A hairpin stops where none had started, and is not carried over.',
+    ])
+  })
+
   // MNX requires a gradual dynamic to state where it ends.
   test('drops a hairpin nothing closes, and reports it', () => {
     const { dynamics, warnings } = readMeasures(wedge('crescendo') + NOTE)
