@@ -266,8 +266,9 @@ function sourceHairpins(root: XmlElement): string[] {
       // the same point, or the barline the stop sits on and the first beat
       // after it. Such a pair converts to nothing.
       const noLength = new Set<End>()
-      // A stop at the point of one that closed a hairpin restates it, and
-      // takes no start of no length: a start there opens the next hairpin.
+      // A stop at the point of one that closed a hairpin restates it. It takes
+      // a start of no length only where the next end of that start's number
+      // on its staff is not a stop.
       const closing: End[] = []
       const atInstant = (start: End, stop: End) =>
         start.kind === 'start' &&
@@ -299,11 +300,17 @@ function sourceHairpins(root: XmlElement): string[] {
             other.measure === end.measure &&
             other.position === end.position,
         )
-        if (sameStaff < 0 && elsewhere && restated === undefined) {
+        if (sameStaff < 0 && elsewhere) {
           const beside = inTime
             .slice(index + 1)
             .find((later) => !noLength.has(later) && atInstant(later, end))
-          if (beside) {
+          const closedAhead =
+            beside !== undefined &&
+            inTime
+              .slice(inTime.indexOf(beside) + 1)
+              .find((later) => later.number === beside.number && later.staff === beside.staff)
+              ?.kind === 'stop'
+          if (beside && !(restated && closedAhead)) {
             noLength.add(beside)
             return
           }
