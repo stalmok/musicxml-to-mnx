@@ -197,7 +197,7 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
   const open = new Map<string, ((StartEnd<T> | DroppedStartEnd) & P)[]>()
   const ordered = inTimeOrder(ends, atSamePoint)
   const noLengthStarts = new Set<SpanEnd<T, S> | DroppedStopEnd>()
-  // The first stop at each instant to close a span.
+  // The last stop at each instant to close a span.
   const closing = new Map<string, (StopEnd<S> | DroppedStopEnd) & P>()
 
   for (const [index, end] of ordered.entries()) {
@@ -231,7 +231,7 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
       continue
     }
     waiting.splice(waiting.indexOf(started), 1)
-    if (!closing.has(instantOf(end))) closing.set(instantOf(end), end)
+    closing.set(instantOf(end), end)
     // The drop was reported where the end was read; the other end goes with it.
     if (started.dropped || end.dropped) continue
 

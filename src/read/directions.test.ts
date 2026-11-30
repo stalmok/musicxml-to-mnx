@@ -4095,6 +4095,45 @@ describe('hairpins', () => {
     expect(warnings).toEqual([])
   })
 
+  test('reports no restated stop that states the niente of the stop it restates', () => {
+    const niente =
+      '<direction><direction-type><wedge type="stop" number="1" niente="yes"/></direction-type></direction>'
+    const { dynamics, warnings } = readMeasures(
+      wedge('diminuendo') + half(1) + niente + half(1) + BACK_TO_START + half(2) + niente + half(2),
+    )
+
+    expect(hairpins(dynamics[0]).map((d) => d.wedge)).toEqual(['decreasing'])
+    expect(warnings.map((w) => [w.code, w.attribute])).toEqual([
+      ['unrepresentable:attribute', 'niente'],
+    ])
+  })
+
+  // The stop of hairpin 2 between the diminuendo and the next start of its
+  // number closes no hairpin of the diminuendo's number.
+  test('pairs a restated stop with a start beside it that only another number closes', () => {
+    const { dynamics, warnings } = readMeasures(
+      wedge('crescendo') +
+        wedge('crescendo', '2') +
+        NOTE +
+        NOTE +
+        wedge('stop') +
+        wedge('stop') +
+        wedge('diminuendo') +
+        NOTE +
+        wedge('stop', '2') +
+        NOTE,
+      wedge('crescendo') + NOTE + wedge('stop'),
+    )
+
+    expect(hairpins(dynamics[0]).map((d) => [d.wedge, d.end])).toEqual([
+      ['increasing', { measure: 0, position: { num: 1, den: 2 } }],
+      ['increasing', { measure: 0, position: { num: 3, den: 4 } }],
+    ])
+    expect(warnings.map((w) => w.message)).toEqual([
+      'A hairpin stops at the point where it starts, and is not carried over.',
+    ])
+  })
+
   // The niente the restated stop states is no part of the stop it restates.
   test('reports a restated stop that states niente the first does not', () => {
     const { dynamics, warnings } = readMeasures(
