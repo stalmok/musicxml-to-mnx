@@ -177,11 +177,9 @@ interface Pairing<T, S, P extends EndPlace> {
  * exporter writing each voice's own directions does. It takes a start of no
  * length only where nothing else would close that start: a start with a stop
  * of its own ahead opens the next span, the way a crescendo turns into a
- * diminuendo. Where it closes nothing and `repeats` the stop it restates,
- * nothing is lost, and it is not reported.
- *
- * A stop with nothing open on its own staff passes over a span of another
- * staff whose next end on that staff is a stop: that stop is the span's own.
+ * diminuendo. Beside such a start, it closes no span of another staff
+ * either. Where it closes nothing and `repeats` the stop it restates, nothing
+ * is lost, and it is not reported.
  */
 export function pairSpans<T, S, P extends EndPlace = EndPlace>(
   ends: readonly ((SpanEnd<T, S> | DroppedStopEnd) & P)[],
@@ -217,18 +215,20 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
     // staff: none of them can be the stop's own.
     const elsewhere = waiting.every((start) => start.staff !== undefined && end.staff !== undefined)
     const restated = closing.get(instantOf(end))
+    let restatesOnly = false
     if (!own && elsewhere && noLength && !end.dropped) {
       const start = startAtInstant(ordered, index, end, noLengthStarts)
-      if (start && !(restated && closedAfter(ordered, ordered.indexOf(start), start))) {
+      restatesOnly = start !== undefined && restated !== undefined && closedAhead(ordered, start)
+      if (start && !restatesOnly) {
         noLengthStarts.add(start)
         noLength(start, end)
         continue
       }
     }
 
-    const reached = findLastOpened(waiting, (start) => claim.reaches(start, end))
-    const leftToItsOwn = elsewhere && reached !== undefined && closedAfter(ordered, index, reached)
-    const started = own ?? (leftToItsOwn ? undefined : reached)
+    const started =
+      own ??
+      (restatesOnly ? undefined : findLastOpened(waiting, (start) => claim.reaches(start, end)))
     if (!started) {
       const repeated =
         restated !== undefined && !restated.dropped && !end.dropped && repeats?.(end, restated)
@@ -289,16 +289,15 @@ function startAtInstant<T, S, P extends EndPlace>(
 }
 
 /**
- * Whether the next end of a start's number, voice and staff after `index` is
- * a stop, which would close it.
+ * Whether the next end of a start's number, voice and staff after it is a
+ * stop, which would close it.
  */
-function closedAfter<E extends EndPlace & { kind: 'start' | 'stop' }>(
+function closedAhead<E extends EndPlace & { kind: 'start' | 'stop' }>(
   ordered: readonly E[],
-  index: number,
-  start: EndPlace,
+  start: E,
 ): boolean {
   const next = ordered
-    .slice(index + 1)
+    .slice(ordered.indexOf(start) + 1)
     .find((later) => later.number === start.number && openedIn(later, start))
   return next?.kind === 'stop'
 }

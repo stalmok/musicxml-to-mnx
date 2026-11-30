@@ -377,10 +377,8 @@ describe('where an octave shift runs', () => {
     expect(warnings).toEqual([])
   })
 
-  // The second stop on staff 1 restates the first, and closes no shift of the
-  // other hand.
   // The other hand's shift has no stop of its own, so the second stop on
-  // staff 1 is its stop, not a restated one.
+  // staff 1 is its stop.
   test("ends the other hand's shift with a second stop at one point", () => {
     const hands =
       '<note><voice>1</voice><pitch><step>C</step><octave>4</octave></pitch>' +
@@ -401,31 +399,6 @@ describe('where an octave shift runs', () => {
       [-1, 2, 1],
     ])
     expect(warnings).toEqual([])
-  })
-
-  test('leaves the other hand its shift where a stop is restated', () => {
-    const hands =
-      '<note><voice>1</voice><pitch><step>C</step><octave>4</octave></pitch>' +
-      '<duration>16</duration><type>whole</type><staff>1</staff></note>' +
-      '<backup><duration>16</duration></backup>' +
-      '<note><voice>2</voice><pitch><step>C</step><octave>3</octave></pitch>' +
-      '<duration>16</duration><type>whole</type><staff>2</staff></note>'
-    const { ottavas, warnings } = read(
-      '<attributes><staves>2</staves></attributes>' +
-        shift('down', '8', '<staff>1</staff>') +
-        shift('up', '8', '<staff>2</staff>') +
-        hands,
-      hands + shift('stop', '8', '<staff>1</staff>').repeat(2),
-      hands + shift('stop', '8', '<staff>2</staff>'),
-    )
-
-    expect(ottavas[0]?.map((ottava) => [ottava.staff, ottava.end.measure])).toEqual([
-      [1, 1],
-      [2, 2],
-    ])
-    expect(warnings.map((w) => w.message)).toEqual([
-      'An octave shift stops where none had started, and is not carried over.',
-    ])
   })
 
   // A note that names no staff is on the first one, so a shift stopping on
