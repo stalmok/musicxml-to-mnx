@@ -2931,6 +2931,29 @@ describe('the voice a direction names', () => {
     ])
   })
 
+  test('reports a voice no note is in on a text', () => {
+    const { warnings } = convertValid(
+      twoVoices(named('<words>S</words>', '1') + named('<words>A</words>', '3')),
+    )
+
+    expect(warnings).toMatchObject([{ code: 'inconsistent:voice', element: 'voice' }])
+  })
+
+  // A note naming no voice beside notes that do is reported on its own.
+  test('reports a voice no note is in where only some notes name a voice', () => {
+    const { warnings } = convertValid(
+      inMeasure(
+        named('<dynamics><p/></dynamics>', '1') +
+          named('<dynamics><f/></dynamics>', '3') +
+          voiced('1', 'C', 4) +
+          '<backup><duration>16</duration></backup>' +
+          note('E', 4).replace('quarter', 'whole'),
+      ),
+    )
+
+    expect(warnings.map((w) => w.code)).toStrictEqual(['inconsistent:voice', 'missing:voice'])
+  })
+
   test('says nothing of a voice on a direction that states no mark', () => {
     const { warnings } = convertValid(twoVoices(named('<words/>', '3')))
 
