@@ -4017,6 +4017,21 @@ describe('hairpins', () => {
     expect(warnings).toEqual([])
   })
 
+  // The diminuendo is written before both stops, so it is no start the
+  // first stop wrote ahead of, and the second stop closes it at its start.
+  test('pairs a restated stop with a start written before both stops', () => {
+    const { dynamics, warnings } = readMeasures(
+      wedge('crescendo') + half(1) + wedge('diminuendo') + wedge('stop') + wedge('stop') + half(1),
+    )
+
+    expect(hairpins(dynamics[0]).map((d) => [d.wedge, d.end])).toEqual([
+      ['increasing', { measure: 0, position: { num: 1, den: 2 } }],
+    ])
+    expect(warnings.map((w) => w.message)).toEqual([
+      'A hairpin stops at the point where it starts, and is not carried over.',
+    ])
+  })
+
   test('reports a stop of another number, or at another point, than the one that closes', () => {
     const { dynamics, warnings } = readMeasures(
       wedge('crescendo') +
