@@ -228,6 +228,8 @@ export class SpannerResolver implements PartCollector {
     }
     const closed = new Map<StopEnd<WedgeStop>, GradualDynamic>()
     const built = new Map<OpenHairpin, GradualDynamic>()
+    // Each stop that closes nothing and restates one that closed a hairpin.
+    const restating = new Map<StopEnd<WedgeStop>, StopEnd<WedgeStop>>()
     pairSpans<OpenHairpin, WedgeStop>(
       this.#wedgeEnds,
       (open, stop) => {
@@ -280,7 +282,11 @@ export class SpannerResolver implements PartCollector {
           )
         },
         // Wording at a stop that closes nothing is reported below, on its own.
-        repeats: (stop, earlier) => stop.stop.niente !== true || earlier.stop.niente === true,
+        repeats: (stop, earlier) => {
+          const repeats = stop.stop.niente !== true || earlier.stop.niente === true
+          if (repeats) restating.set(stop, earlier)
+          return repeats
+        },
       },
     )
 
@@ -288,12 +294,15 @@ export class SpannerResolver implements PartCollector {
     // to that stop. It qualifies no mark where the stop closed nothing, and
     // where the hairpin already carries wording from its starting edge: the
     // source wrote both, so the closing words do not overwrite the opening.
+    // A restated stop's wording is the stop's it restates, where the two match.
     for (const end of this.#wedgeEnds) {
       if (end.kind !== 'stop' || !end.stop.wording) continue
       const wording = end.stop.wording
       const hairpin = closed.get(end)
       if (hairpin && hairpin.suffix === undefined) hairpin.suffix = wording.text
-      else reportLoneWording(wording, warnings)
+      else if (restating.get(end)?.stop.wording?.text !== wording.text) {
+        reportLoneWording(wording, warnings)
+      }
     }
 
     // Each closed hairpin goes into its measure at its slot. The ends are in

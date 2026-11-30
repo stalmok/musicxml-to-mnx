@@ -4183,6 +4183,42 @@ describe('hairpins', () => {
     ])
   })
 
+  const stopWith = (words: string) =>
+    '<direction><direction-type><wedge type="stop" number="1"/>' +
+    `<dynamics><other-dynamics>${words}</other-dynamics></dynamics></direction-type></direction>`
+
+  test('reports no wording a restated stop shares with the stop it restates', () => {
+    const { dynamics, warnings } = readMeasures(
+      wedge('crescendo') +
+        half(1) +
+        stopWith('poco') +
+        half(1) +
+        BACK_TO_START +
+        half(2) +
+        stopWith('poco') +
+        half(2),
+    )
+
+    expect(hairpins(dynamics[0]).map((d) => d.suffix)).toEqual(['poco'])
+    expect(warnings).toEqual([])
+  })
+
+  test('reports wording a restated stop does not share with the stop it restates', () => {
+    const { dynamics, warnings } = readMeasures(
+      wedge('crescendo') +
+        half(1) +
+        stopWith('poco') +
+        half(1) +
+        BACK_TO_START +
+        half(2) +
+        stopWith('smorz.') +
+        half(2),
+    )
+
+    expect(hairpins(dynamics[0]).map((d) => d.suffix)).toEqual(['poco'])
+    expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:dynamic-wording'])
+  })
+
   test('reports a stop of another number, or at another point, than the one that closes', () => {
     const { dynamics, warnings } = readMeasures(
       wedge('crescendo') +
