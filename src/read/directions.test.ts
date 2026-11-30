@@ -4219,6 +4219,27 @@ describe('hairpins', () => {
     expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:dynamic-wording'])
   })
 
+  test('reports the wording of a restated stop that states niente the first does not', () => {
+    const nienteWith = (words: string) =>
+      '<direction><direction-type><wedge type="stop" number="1" niente="yes"/>' +
+      `<dynamics><other-dynamics>${words}</other-dynamics></dynamics></direction-type></direction>`
+    const { warnings } = readMeasures(
+      wedge('diminuendo') +
+        half(1) +
+        stopWith('poco') +
+        half(1) +
+        BACK_TO_START +
+        half(2) +
+        nienteWith('poco') +
+        half(2),
+    )
+
+    expect(warnings.map((w) => w.code)).toEqual([
+      'unclosed:spanner',
+      'unrepresentable:dynamic-wording',
+    ])
+  })
+
   test('reports a stop of another number, or at another point, than the one that closes', () => {
     const { dynamics, warnings } = readMeasures(
       wedge('crescendo') +
