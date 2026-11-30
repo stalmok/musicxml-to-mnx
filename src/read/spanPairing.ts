@@ -177,7 +177,8 @@ interface Pairing<T, S, P extends EndPlace> {
  * exporter writing each voice's own directions does. It takes a start of no
  * length only where nothing else would close that start: a start with a stop
  * of its own ahead opens the next span, the way a crescendo turns into a
- * diminuendo. Where it closes nothing and `repeats` the stop it restates,
+ * diminuendo. With nothing open on its own staff, it closes no span of
+ * another staff. Where it closes nothing and `repeats` the stop it restates,
  * nothing is lost, and it is not reported.
  */
 export function pairSpans<T, S, P extends EndPlace = EndPlace>(
@@ -223,7 +224,12 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
       }
     }
 
-    const started = own ?? findLastOpened(waiting, (start) => claim.reaches(start, end))
+    // A restated stop with nothing open on its own staff closes no other
+    // staff's span: the stop it restates closed this staff's.
+    const restatesOnly = restated !== undefined && elsewhere && noLength !== undefined
+    const started =
+      own ??
+      (restatesOnly ? undefined : findLastOpened(waiting, (start) => claim.reaches(start, end)))
     if (!started) {
       const repeated =
         restated !== undefined && !restated.dropped && !end.dropped && repeats?.(end, restated)

@@ -3701,6 +3701,36 @@ describe('hairpins', () => {
     }
   }
 
+  // The second stop on staff 1 restates the first. The diminuendo beside it
+  // has a stop of its own ahead, and staff 2's crescendo is closed by staff
+  // 2's stop.
+  test('leaves another staff its hairpin where a stop is restated beside the next start', () => {
+    const forward = '<forward><duration>4</duration></forward>'
+    const { dynamics, warnings } = readTwoStaves(
+      staffWedge('crescendo', '1') + staffWedge('crescendo', '2'),
+      staffWedge('stop', '1') +
+        staffWedge('diminuendo', '1') +
+        staffWedge('stop', '1') +
+        forward +
+        staffWedge('stop', '2') +
+        forward +
+        staffWedge('stop', '1') +
+        '<backup><duration>8</duration></backup>',
+    )
+
+    expect(
+      dynamics.map((measure) => hairpins(measure).map((d) => [d.wedge, d.staff, d.end])),
+    ).toEqual([
+      [
+        ['increasing', 1, { measure: 1, position: { num: 0, den: 1 } }],
+        ['increasing', 2, { measure: 1, position: { num: 1, den: 4 } }],
+      ],
+      [['decreasing', 1, { measure: 1, position: { num: 1, den: 2 } }]],
+    ])
+    expect(hairpins(dynamics.flat()).some((d) => d.staffEnd !== undefined)).toBe(false)
+    expect(warnings).toEqual([])
+  })
+
   test('pairs a hairpin with the stop on its own staff', () => {
     const { dynamics, warnings } = readTwoStaves(
       staffWedge('crescendo', '1'),
