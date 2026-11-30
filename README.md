@@ -189,14 +189,14 @@ cause the converter to reject a document.
 | Expression           | Dynamics, più and meno marks, hairpins, metronome marks, articulations, bow marks, breath marks, caesuras, fermatas, rolled chords, and scoops, plops, doits and falloffs. |
 | Structure            | Barlines, repeats, endings, segno and coda signs, Fine, D.C., D.S. and to-coda jumps, measure repeats, and multi-measure rests.                                            |
 | Parts and layout     | Part names, staff groups, multiple staves, cross-staff events, system breaks, and page breaks.                                                                             |
-| Instruments and text | Transposing instruments, instrument names, percussion kits, lyrics by verse with extender lines, and text directions.                                                      |
+| Instruments and text | Transposing instruments, instrument names, percussion kits, lyrics by verse with extender lines, text directions, and rehearsal marks.                                     |
 
 Durations use exact fractions. The reader follows MusicXML's `<backup>` and
 `<forward>` cursor movements. Gaps in a voice become MNX spaces.
 
 Important limits include:
 
-- Pedal marks and unsupported ornaments produce warnings. A text direction keeps its words, staff and placement. Its color, enclosure and text decoration produce `unrepresentable:` warnings. Words beside a jump or a Fine that the direction's `<sound>` states are that mark's drawing. They are reported, not written as text.
+- Pedal marks and unsupported ornaments produce warnings. A text direction keeps its words, staff and placement. A rehearsal mark converts the same way. Their color, enclosure and text decoration produce `unrepresentable:` warnings. MNX has no box for a rehearsal mark. Words beside a jump or a Fine that the direction's `<sound>` states are that mark's drawing. They are reported, not written as text.
 - Chord symbols and figured bass have no home in MNX. They produce `unrepresentable:` warnings.
 - Playback-only `<sound>` tempo is omitted with a warning unless a matching metronome mark already carries it.
 - A tie stated by `<tie>` with no `<tied>` on either note is not drawn in the source. It is omitted with a warning.

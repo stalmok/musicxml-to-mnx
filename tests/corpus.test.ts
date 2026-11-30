@@ -558,10 +558,10 @@ function statesJump(sound: XmlElement): boolean {
 }
 
 /**
- * The text each direction's words draw, joined and without the space at its
- * ends, as "part measure: text", and how many directions draw a jump or a
- * Fine their <sound> states with their words. A direction whose words draw
- * no letters draws nothing.
+ * The text each direction's words draw, and the text its rehearsal marks
+ * draw, each joined and without the space at its ends, as "part measure:
+ * text", and how many directions draw a jump or a Fine their <sound> states
+ * with their words. Words or marks with no letters draw nothing.
  */
 function sourceWords(root: XmlElement): { texts: string[]; jumpWordings: number } {
   const found: string[] = []
@@ -573,16 +573,23 @@ function sourceWords(root: XmlElement): { texts: string[]; jumpWordings: number 
         .filter((measure) => measure.name === 'measure')
         .forEach((measure, index) => {
           for (const direction of measure.children.filter((c) => c.name === 'direction')) {
-            const words = direction.children
-              .filter((c) => c.name === 'direction-type')
-              .flatMap((type) => type.children.filter((c) => c.name === 'words'))
-              .map((c) => c.rawText)
-            if (words.every((written) => written.trim() === '')) continue
+            const written = (name: string) =>
+              direction.children
+                .filter((c) => c.name === 'direction-type')
+                .flatMap((type) => type.children.filter((c) => c.name === name))
+                .map((c) => c.rawText)
+                .join('')
+                .trim()
+            const at = `${String(partIndex + 1)} ${String(index + 1)}: `
+            const rehearsal = written('rehearsal')
+            if (rehearsal !== '') found.push(at + rehearsal)
+            const words = written('words')
+            if (words === '') continue
             if (direction.children.some((c) => c.name === 'sound' && statesJump(c))) {
               jumpWordings += 1
               continue
             }
-            found.push(`${String(partIndex + 1)} ${String(index + 1)}: ${words.join('').trim()}`)
+            found.push(at + words)
           }
         })
     })
@@ -880,7 +887,7 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
   })
 
   // The words beside a jump or a Fine are its drawing, and are reported.
-  test('carries every word the source writes, in its part and measure', () => {
+  test('carries every word and rehearsal mark the source writes, in its part and measure', () => {
     const written = sourceWords(parseXmlRoot(source))
 
     expect(outputWords(mnx)).toEqual(written.texts)

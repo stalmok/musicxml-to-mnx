@@ -1011,10 +1011,12 @@ const ATTRIBUTE_CONCEPTS: Readonly<Record<string, Concept>> = {
         ['dir', ['dir', 'rtl', 'ltr', 'bidi']],
         ['xml:lang', ['lang', 'language', 'locale']],
       ] as const
-    ).map(([name, words]) => [
-      `words ${name}`,
-      { words, homes: ['positioned-text', 'text-chunk-text'] },
-    ]),
+    ).flatMap(([name, words]) =>
+      ['words', 'rehearsal'].map((element) => [
+        `${element} ${name}`,
+        { words, homes: ['positioned-text', 'text-chunk-text'] },
+      ]),
+    ),
   ),
   'metronome parentheses': {
     words: ['parentheses', 'parenthesis', 'enclosure', 'bracket'],
@@ -1344,6 +1346,12 @@ const CALL_SITE_LIMITS: Readonly<
     {
       says: 'a segno, a coda or a tempo states no side',
       holds: () => ['segno', 'coda', 'tempo'].every((mark) => !has(mark, 'placement')),
+    },
+    {
+      says: 'a text states no enclosure, so a rehearsal mark loses its square',
+      holds: () =>
+        propertiesOf('positioned-text').join() === 'placement,position,staff,text,type,voice' &&
+        propertiesOf('text-chunk-text').join() === 'text,type',
     },
   ],
   'src/read/jumps.ts': [
@@ -1679,7 +1687,7 @@ const NOT_RESTATED: Readonly<Record<string, string>> = {
   MNXLabelRefType:
     "The writer picks which of a part's names its staff draws, from the names the part has. No source value decides it.",
   MNXTextType:
-    "MusicXML's <words> says nothing of what kind of text it is, so the writer leaves the type out, which means general.",
+    "MusicXML's <words> and <rehearsal> say nothing of what kind of text they are, so the writer leaves the type out, which means general.",
   'MNXTextChunkText.type':
     'The writer leaves a text chunk untyped, which means text. Every chunk it writes is text.',
   'MNXTextChunkSmufl.type': 'A <symbol> direction is not converted yet, so no chunk is a glyph.',

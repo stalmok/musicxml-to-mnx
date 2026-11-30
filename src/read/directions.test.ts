@@ -182,13 +182,13 @@ describe('dynamics', () => {
   test('reports only the mark where the direction converts nothing', () => {
     const { warnings } = read(
       inMeasure(
-        '<direction placement="below"><direction-type><rehearsal>A</rehearsal>' +
+        '<direction placement="below"><direction-type><pedal type="start"/>' +
           '</direction-type></direction>' +
           note('C'),
       ),
     )
 
-    expect(warnings.map((w) => [w.element, w.attribute])).toEqual([['rehearsal', undefined]])
+    expect(warnings.map((w) => [w.element, w.attribute])).toEqual([['pedal', undefined]])
   })
 
   test('writes the dynamic side onto schema-valid MNX', () => {
@@ -2604,6 +2604,154 @@ describe('words', () => {
     expect(warnings).toMatchObject([
       { code: 'unrepresentable:attribute', element: 'words', attribute: 'xml:lang' },
     ])
+  })
+})
+
+// MusicXML draws a rehearsal mark in a square unless it states another
+// enclosure. MNX text has no enclosure.
+describe('rehearsal', () => {
+  test('writes a rehearsal mark as text in the part measure', () => {
+    const { mnx, warnings } = convertValid(
+      inMeasure(note('C') + direction('<rehearsal enclosure="none">A</rehearsal>') + note('D')),
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.text).toStrictEqual([
+      { text: [{ text: 'A' }], position: { fraction: [1, 4] } },
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  test('reports the square a rehearsal mark is drawn in when it states no enclosure', () => {
+    const { measure, warnings } = read(inMeasure(direction('<rehearsal>B</rehearsal>') + note('C')))
+
+    expect(measure?.texts.map((text) => text.chunks)).toStrictEqual([['B']])
+    expect(warnings).toMatchObject([
+      {
+        code: 'unrepresentable:attribute',
+        element: 'rehearsal',
+        attribute: undefined,
+        message:
+          'A <rehearsal> states no enclosure, so it is drawn in a square, and MNX text ' +
+          'states no enclosure. The mark is converted without its square.',
+      },
+    ])
+  })
+
+  test.each([
+    ['enclosure', 'circle'],
+    ['color', '#FF0000'],
+    ['underline', '1'],
+    ['overline', '1'],
+    ['line-through', '1'],
+    ['rotation', '90'],
+    ['dir', 'rtl'],
+    ['xml:lang', 'de'],
+  ])('reports the %s of a rehearsal mark, which MNX text cannot state', (name, value) => {
+    const enclosure = name === 'enclosure' ? '' : ' enclosure="none"'
+    const { measure, warnings } = read(
+      inMeasure(direction(`<rehearsal${enclosure} ${name}="${value}">A</rehearsal>`) + note('C')),
+    )
+
+    expect(measure?.texts.map((text) => text.chunks)).toStrictEqual([['A']])
+    expect(warnings).toMatchObject([
+      { code: 'unrepresentable:attribute', element: 'rehearsal', attribute: name },
+    ])
+  })
+
+  test('says nothing of how a rehearsal mark is aligned, spaced and drawn plain', () => {
+    const { warnings } = read(
+      inMeasure(
+        direction(
+          '<rehearsal enclosure="none" justify="left" halign="center" valign="top" ' +
+            'letter-spacing="normal" line-height="normal" underline="0" overline="0" ' +
+            'line-through="0" rotation="0" dir="ltr" default-x="-33" font-weight="bold" ' +
+            'font-size="14">A</rehearsal>',
+        ) + note('C'),
+      ),
+    )
+
+    expect(warnings).toEqual([])
+  })
+
+  test.each([
+    ['the mark', ['rehearsal', 'words'], [['C'], ['Allegro']]],
+    ['the words', ['words', 'rehearsal'], [['Allegro'], ['C']]],
+  ])(
+    'writes the rehearsal mark and the words of one direction as two texts, %s first',
+    (_, order, texts) => {
+      const types = order.map((name) =>
+        name === 'words'
+          ? '<direction-type><words>Allegro</words></direction-type>'
+          : '<direction-type><rehearsal enclosure="none">C</rehearsal></direction-type>',
+      )
+      const { measure } = read(inMeasure(`<direction>${types.join('')}</direction>` + note('C')))
+
+      expect(measure?.texts.map((text) => text.chunks)).toStrictEqual(texts)
+    },
+  )
+
+  test('keeps the rehearsal marks of one direction as the chunks of one text', () => {
+    const { measure } = read(
+      inMeasure(
+        direction(
+          '<rehearsal enclosure="none">A</rehearsal>' +
+            '<rehearsal enclosure="none" font-size="10">1</rehearsal>',
+        ) + note('C'),
+      ),
+    )
+
+    expect(measure?.texts.map((text) => text.chunks)).toStrictEqual([['A', '1']])
+  })
+
+  test('trims the space at the ends of a rehearsal mark', () => {
+    const { measure } = read(
+      inMeasure(direction('<rehearsal enclosure="none">\n A \n</rehearsal>') + note('C')),
+    )
+
+    expect(measure?.texts[0]?.chunks).toStrictEqual(['A'])
+  })
+
+  test('states the staff and the side the direction names', () => {
+    const { mnx } = convertValid(
+      inMeasure(
+        '<attributes><staves>2</staves></attributes>' +
+          '<direction placement="above"><direction-type>' +
+          '<rehearsal enclosure="none">D</rehearsal></direction-type>' +
+          '<staff>2</staff></direction>' +
+          note('C'),
+      ),
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.text).toStrictEqual([
+      { text: [{ text: 'D' }], position: { fraction: [0, 1] }, staff: 2, placement: 'above' },
+    ])
+  })
+
+  // A rehearsal mark names a place in the score, and is not the wording of a
+  // jump the direction states.
+  test('writes a rehearsal mark beside a jump as text', () => {
+    const { measure, warnings } = read(
+      inMeasure(
+        note('C') +
+          '<direction><direction-type><rehearsal enclosure="none">E</rehearsal>' +
+          '</direction-type><sound dacapo="yes"/></direction>',
+      ),
+    )
+
+    expect(measure?.texts.map((text) => text.chunks)).toStrictEqual([['E']])
+    expect(warnings.map((w) => w.code)).not.toContain('unrepresentable:jump-wording')
+  })
+
+  // An empty mark draws nothing, so its square is not drawn either.
+  test.each([
+    ['empty', '<rehearsal/>'],
+    ['blank', '<rehearsal> </rehearsal>'],
+    ['empty, with attributes', '<rehearsal enclosure="circle" color="#FF0000"></rehearsal>'],
+  ])('writes no text for a rehearsal mark that is %s', (_, rehearsal) => {
+    const { measure, warnings } = read(inMeasure(direction(rehearsal) + note('C')))
+
+    expect(measure?.texts).toStrictEqual([])
+    expect(warnings).toEqual([])
   })
 })
 

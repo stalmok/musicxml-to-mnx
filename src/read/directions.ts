@@ -95,8 +95,11 @@ export function readDirection(
   const graceAtCursor = graceNotesAt(position, staff)
   const overGrace = compareFractions(at, position) === 0 ? graceAtCursor : 0
 
-  // The <words> of one direction are drawn as one text, in document order.
+  // The <words> of one direction are drawn as one text, in document order,
+  // and its <rehearsal> marks as another.
   const words: Stated<string>[] = []
+  const rehearsals: Stated<string>[] = []
+  const written: XmlElement[] = []
 
   for (const directionType of element.blocks('direction-type')) {
     // The wording is held for the whole <direction-type>: MusicXML allows
@@ -182,6 +185,20 @@ export function readDirection(
         }
         case 'words':
           readWords(directionType, found, words)
+          written.push(found)
+          break
+        case 'rehearsal':
+          readWords(directionType, found, rehearsals)
+          written.push(found)
+          if (peekAttribute(found, 'enclosure') === undefined && text(found).trim() !== '') {
+            warnings.add(
+              'unrepresentable:attribute',
+              'A <rehearsal> states no enclosure, so it is drawn in a square, and MNX text ' +
+                'states no enclosure. The mark is converted without its square.',
+              context,
+              found,
+            )
+          }
           break
         case 'segno':
           // Read plainly, being an empty element.
@@ -247,7 +264,9 @@ export function readDirection(
 
   // Read after the <sound>, which says whether the words draw a jump or a
   // Fine. MNX draws those from what they are and states no wording for them.
+  // A rehearsal mark names a place in the score, and is never that wording.
   const drawn = drawnWords(words)
+  const texts = [drawnWords(rehearsals)]
   if (drawn && (reading.jumps.length > 0 || reading.fines.length > 0)) {
     warnings.add(
       'unrepresentable:jump-wording',
@@ -257,10 +276,15 @@ export function readDirection(
       context,
       drawn.element,
     )
-  } else if (drawn) {
+  } else {
+    texts.push(drawn)
+  }
+  for (const { chunks } of texts
+    .filter((found) => found !== undefined)
+    .sort((a, b) => written.indexOf(a.element) - written.indexOf(b.element))) {
     reading.texts.push({
       position: at,
-      chunks: drawn.chunks,
+      chunks,
       staff,
       ...(placement !== undefined ? { placement } : {}),
     })
@@ -269,9 +293,9 @@ export function readDirection(
   return reading
 }
 
-// Where a word sits against the point it is written at, and how its lines are
-// spaced. MNX places text by its staff and side alone, as it does with the
-// positions and fonts the sweep passes over.
+// Where a word or a rehearsal mark sits against the point it is written at,
+// and how its lines are spaced. MNX places text by its staff and side alone,
+// as it does with the positions and fonts the sweep passes over.
 const WORDS_LAYOUT = ['justify', 'halign', 'valign', 'letter-spacing', 'line-height'] as const
 
 // The value of each attribute that draws a word as plain text, which MNX
@@ -286,9 +310,9 @@ const PLAIN_WORDS: Readonly<Record<string, (value: string) => boolean>> = {
 }
 
 /**
- * Adds a <words> to the words of its direction, as written. Spacing between
- * them is the source's, so a blank one is kept, and only an empty one is
- * passed over.
+ * Adds a <words> or a <rehearsal> to those of its direction, as written.
+ * Spacing between them is the source's, so a blank one is kept, and only an
+ * empty one is passed over.
  */
 function readWords(directionType: ElementReader, found: XmlElement, words: Stated<string>[]): void {
   const written = text(found)

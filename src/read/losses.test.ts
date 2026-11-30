@@ -603,18 +603,6 @@ describe('a loss the schema has no home for', () => {
     ).toEqual(['unrepresentable:element <identification> cannot be expressed in MNX.'])
   })
 
-  // A boxed rehearsal mark. A part measure's text can hold its letter.
-  test('reports <rehearsal> as not converted yet', () => {
-    expect(
-      codes(
-        measure(
-          note('') +
-            '<direction><direction-type><rehearsal>1</rehearsal></direction-type></direction>',
-        ),
-      ),
-    ).toEqual(['unsupported:element A <rehearsal> direction is not converted yet.'])
-  })
-
   // The horizontal bracket line over a passage: the same construct as
   // <dashes> with a different line end, and the schema has no such line.
   test('reports <bracket> as unrepresentable', () => {
