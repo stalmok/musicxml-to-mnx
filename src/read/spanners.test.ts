@@ -2543,6 +2543,35 @@ describe('where an end with nothing to join is reported', () => {
     ])
   })
 
+  // The stop restates the one before it, and nothing is lost.
+  test('reports no slur stop written twice on one note', () => {
+    const { events, warnings } = read(
+      measures(
+        DIVISIONS +
+          note('C', slur('start')) +
+          note(
+            'D',
+            '<notations><slur type="stop" number="1"/><slur type="stop" number="1"/></notations>',
+          ),
+      ),
+    )
+
+    expect(events[0]?.slurs).toEqual([{ target: events[1]?.id, side: undefined }])
+    expect(warnings).toEqual([])
+  })
+
+  test('reports a second slur stop on a later note', () => {
+    const { warnings } = read(
+      measures(
+        DIVISIONS + note('C', slur('start')) + note('D', slur('stop')) + note('E', slur('stop')),
+      ),
+    )
+
+    expect(warnings.map((w) => w.message)).toEqual([
+      'A slur ends where none had started, and is not carried over.',
+    ])
+  })
+
   // A spanner end is reported after what the note it is written on reports as
   // the note is read, such as a notehead MNX has no shape for, written before it.
   test('reports an end after the losses of its own note', () => {
