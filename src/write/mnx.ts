@@ -598,6 +598,7 @@ function writeMeasure(
             value: ottava.value,
             ...(ottava.staff !== undefined ? { staff: ottava.staff } : {}),
             ...(ottava.placement !== undefined ? { placement: ottava.placement } : {}),
+            ...(ottava.voice !== undefined ? { voice: ottava.voice } : {}),
           })),
         }
       : {}),
@@ -613,6 +614,7 @@ function writeText(text: MeasureText): MNXPositionedText {
     position: writePosition(text.position),
     ...(text.staff !== undefined ? { staff: text.staff } : {}),
     ...(text.placement !== undefined ? { placement: text.placement } : {}),
+    ...(text.voice !== undefined ? { voice: text.voice } : {}),
   }
 }
 
@@ -661,6 +663,7 @@ function writeDynamic(dynamic: Dynamic, names: MeasureNames): MNXDynamic {
   const where = {
     ...(dynamic.staff !== undefined ? { staff: dynamic.staff } : {}),
     ...(dynamic.placement ? { placement: dynamic.placement } : {}),
+    ...(dynamic.voice !== undefined ? { voice: dynamic.voice } : {}),
   }
   switch (dynamic.kind) {
     case 'relative':

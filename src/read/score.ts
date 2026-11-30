@@ -36,7 +36,7 @@ import { readAttributes } from './attributes.js'
 import type { MeasureRepeatReading } from './attributes.js'
 import { Endings, readBarline } from './barlines.js'
 import type { EndingStart, EndingStop } from './barlines.js'
-import { readDirection } from './directions.js'
+import { DirectionVoices, readDirection } from './directions.js'
 import { readSound, soundSigns } from './sounds.js'
 import type { SoundTempo } from './sounds.js'
 import { requireDuration } from './divisions.js'
@@ -106,6 +106,7 @@ interface MeasureExtent {
 type MeasureCollectors = {
   endings: Endings
   measureRepeats: MeasureRepeats
+  directionVoices: DirectionVoices
 }
 
 interface MeasureReading {
@@ -489,6 +490,7 @@ function readPart(
   const collectors: MeasureCollectors = {
     endings: new Endings(id),
     measureRepeats: new MeasureRepeats(id),
+    directionVoices: new DirectionVoices(id),
   }
   const readings = children(element, 'measure').map((measureElement, index) =>
     readMeasure(
@@ -726,6 +728,7 @@ function readMeasure(
         jumps.push(...reading.jumps)
         soundTempos.push(...reading.soundTempos)
         undrawn.push(...reading.undrawn)
+        collectors.directionVoices.add(index, reading.voice)
         break
       }
 

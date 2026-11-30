@@ -37,6 +37,7 @@ export interface OpenOttava {
   readonly value: OttavaAmount
   readonly staff: number | undefined
   readonly placement?: 'above' | 'below'
+  readonly voice?: string
 }
 
 /**
@@ -52,6 +53,7 @@ export interface OpenHairpin {
   readonly nienteAt?: WrittenAt
   readonly staff: number | undefined
   readonly placement?: 'above' | 'below'
+  voice?: string
   prefix?: string
   suffix?: string
   /**
@@ -251,6 +253,7 @@ export class SpannerResolver implements PartCollector {
         if (open.value !== undefined) hairpin.value = open.value
         reportNienteEnd(open, stop, warnings)
         if (open.placement !== undefined) hairpin.placement = open.placement
+        if (open.voice !== undefined) hairpin.voice = open.voice
         if (open.prefix !== undefined) hairpin.prefix = open.prefix
         if (open.suffix !== undefined) hairpin.suffix = open.suffix
         built.set(open, hairpin)
@@ -474,6 +477,7 @@ export class SpannerResolver implements PartCollector {
           staff: open.staff,
         }
         if (open.placement !== undefined) ottava.placement = open.placement
+        if (open.voice !== undefined) ottava.voice = open.voice
         measures[open.measure]?.ottavas.push(ottava)
       },
       (reason, end) => {

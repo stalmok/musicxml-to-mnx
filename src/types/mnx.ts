@@ -458,6 +458,8 @@ export interface MNXDynamicBase {
   staff?: number
   /** Which side of the staff it is drawn on. */
   placement?: MNXMultiStaffPlacement
+  /** Absent means every voice. */
+  voice?: string
   /** The glyph(s) the mark is drawn as, by SMuFL name. */
   glyphs?: string[]
 }
@@ -538,6 +540,8 @@ export interface MNXOttava {
   value: MNXOttavaAmount
   staff?: number
   placement?: MNXPlacement
+  /** Absent means every voice. */
+  voice?: string
 }
 
 /** A simile sign here: repeat the previous `number` measures. */

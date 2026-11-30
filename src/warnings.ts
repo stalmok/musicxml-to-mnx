@@ -342,6 +342,8 @@ export const WARNING_CODES = Object.freeze([
   // hymnals write two lines in one <voice>, laid over each other with
   // <backup>. Each line is kept as a sequence of its own, and only one
   // carries the voice's name: the highest, where every line sounds a pitch.
+  // Or a direction names a voice that no note of its measure is in, so its
+  // marks are converted for every voice.
   'inconsistent:voice',
   // A chord is rolled upwards by one mark and downwards by another, or marked
   // both as rolled and as struck together. The first is the one converted.

@@ -2776,6 +2776,109 @@ describe('directions MNX cannot state', () => {
 // A dynamic sits under a particular hand of a piano part, and MNX states the
 // staff on the mark itself. A tempo is the whole score's, so it has no use
 // for one.
+// MNX states the voice a text, a dynamic or an octave shift belongs to, and
+// absent means every voice.
+describe('the voice a direction names', () => {
+  function voiced(voice: string, step: string, quarters: number): string {
+    return (
+      `<note><pitch><step>${step}</step><octave>4</octave></pitch>` +
+      `<duration>${String(quarters * 4)}</duration><voice>${voice}</voice>` +
+      `<type>${quarters === 4 ? 'whole' : 'half'}</type></note>`
+    )
+  }
+
+  function named(body: string, voice: string, after = ''): string {
+    return `<direction><direction-type>${body}</direction-type><voice>${voice}</voice></direction>${after}`
+  }
+
+  // Voice 1 sounds the whole measure, and voice 2 its second half.
+  function twoVoices(directions: string): string {
+    return inMeasure(
+      directions +
+        voiced('1', 'C', 4) +
+        '<backup><duration>8</duration></backup>' +
+        voiced('2', 'E', 2),
+    )
+  }
+
+  test('writes the voice on the text, the dynamic and the octave shift it holds', () => {
+    const { mnx, warnings } = convertValid(
+      twoVoices(
+        named('<words>dolce</words>', '2') +
+          named('<dynamics><p/></dynamics>', '2') +
+          named('<octave-shift type="down" size="8"/>', '1') +
+          named('<wedge type="crescendo"/>', '1'),
+      ).replace(
+        '<backup>',
+        named('<octave-shift type="stop" size="8"/>', '1') +
+          named('<wedge type="stop"/>', '1') +
+          '<backup>',
+      ),
+    )
+
+    const measure = mnx.parts[0]?.measures[0]
+    expect(measure?.text?.map((text) => text.voice)).toStrictEqual(['2'])
+    expect(measure?.dynamics?.map((dynamic) => [dynamic.type, dynamic.voice])).toStrictEqual([
+      ['immediate', '2'],
+      ['gradual', '1'],
+    ])
+    expect(measure?.ottavas?.map((ottava) => ottava.voice)).toStrictEqual(['1'])
+    expect(warnings).toEqual([])
+  })
+
+  test('states no voice where the direction names none', () => {
+    const { mnx } = convertValid(twoVoices(direction('<words>dolce</words>')))
+
+    expect(mnx.parts[0]?.measures[0]?.text?.[0]).not.toHaveProperty('voice')
+  })
+
+  test('reports a voice no note of the measure is in, and states none', () => {
+    const { mnx, warnings } = convertValid(
+      twoVoices(named('<words>dolce</words>', '3') + named('<dynamics><f/></dynamics>', '3')),
+    )
+
+    const measure = mnx.parts[0]?.measures[0]
+    expect(measure?.text?.[0]).not.toHaveProperty('voice')
+    expect(measure?.dynamics?.[0]).not.toHaveProperty('voice')
+    expect(warnings).toMatchObject([
+      {
+        code: 'inconsistent:voice',
+        element: 'voice',
+        message:
+          'This direction names voice 3, which no note of the measure is in. Its marks ' +
+          'are converted for every voice.',
+      },
+      { code: 'inconsistent:voice', element: 'voice' },
+    ])
+  })
+
+  test('says nothing of a voice on a direction that states no mark', () => {
+    const { warnings } = convertValid(twoVoices(named('<words/>', '3')))
+
+    expect(warnings).toEqual([])
+  })
+
+  // The voice is checked in the measure the hairpin starts in, which is
+  // where MNX states it.
+  test('reports the voice of a hairpin that no note of its first measure is in', () => {
+    const { mnx, warnings } = convertValid(
+      '<score-partwise><part id="P1">' +
+        '<measure number="1"><attributes><divisions>4</divisions></attributes>' +
+        named('<wedge type="crescendo"/>', '2') +
+        voiced('1', 'C', 4) +
+        '</measure><measure number="2">' +
+        voiced('2', 'D', 4) +
+        named('<wedge type="stop"/>', '2') +
+        '</measure></part></score-partwise>',
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.dynamics?.[0]).not.toHaveProperty('voice')
+    expect(warnings.map((w) => [w.code, w.context.measure])).toStrictEqual([
+      ['inconsistent:voice', 1],
+    ])
+  })
+})
+
 describe('which staff a direction belongs under', () => {
   const twoStaves = '<attributes><divisions>4</divisions><staves>2</staves></attributes>'
   const noteOn = (staff: string) =>

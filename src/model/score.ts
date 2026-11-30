@@ -596,6 +596,11 @@ interface DynamicBase {
   readonly staff: number | undefined
   /** Which side of the staff it is drawn on, where the source states it. */
   readonly placement?: 'above' | 'below'
+  /**
+   * The voice it belongs to, where the source names one that a sequence of
+   * the measure it starts in has. Absent means every voice.
+   */
+  voice?: string
 }
 
 /** A dynamic that states a level from here on, such as f. */
@@ -703,6 +708,11 @@ export interface Ottava {
   readonly staff: number | undefined
   /** Which side of the staff it is drawn on, where the source states it. */
   readonly placement?: 'above' | 'below'
+  /**
+   * The voice it belongs to, where the source names one that a sequence of
+   * the measure it starts in has. Absent means every voice.
+   */
+  voice?: string
 }
 
 /** Text drawn at a point in a measure, such as a tempo or expression marking. */
@@ -714,6 +724,11 @@ export interface MeasureText {
   readonly staff: number | undefined
   /** Which side of the staff it is drawn on, where the source states it. */
   readonly placement?: 'above' | 'below'
+  /**
+   * The voice it belongs to, where the source names one that a sequence of
+   * the measure it starts in has. Absent means every voice.
+   */
+  voice?: string
 }
 
 export interface Measure {
