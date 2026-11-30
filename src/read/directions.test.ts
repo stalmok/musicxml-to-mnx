@@ -3784,9 +3784,10 @@ describe('hairpins', () => {
     ])
   })
 
-  // The second stop restates the first, so the diminuendo beside it is a
-  // hairpin of its own, closed by the next stop that reaches it.
-  test('reads a second stop at one point as restating the first', () => {
+  // The second stop restates the first. The diminuendo beside it has no stop
+  // of its own before the next start of its number, so the second stop is its
+  // stop, written first.
+  test('pairs a restated stop with a start beside it that nothing else closes', () => {
     const { dynamics, warnings } = readMeasures(
       wedge('crescendo') + NOTE + NOTE + wedge('stop') + wedge('stop') + wedge('diminuendo') + NOTE,
       wedge('crescendo') + NOTE + wedge('stop'),
@@ -3795,12 +3796,14 @@ describe('hairpins', () => {
 
     expect(hairpins(dynamics[0]).map((d) => [d.wedge, d.end])).toEqual([
       ['increasing', { measure: 0, position: { num: 1, den: 2 } }],
-      ['decreasing', { measure: 2, position: { num: 1, den: 4 } }],
     ])
     expect(hairpins(dynamics[1]).map((d) => [d.wedge, d.end])).toEqual([
       ['increasing', { measure: 1, position: { num: 1, den: 4 } }],
     ])
-    expect(warnings).toEqual([])
+    expect(warnings.map((w) => [w.context.measure, w.message])).toEqual([
+      [1, 'A hairpin stops at the point where it starts, and is not carried over.'],
+      [3, 'A hairpin stops where none had started, and is not carried over.'],
+    ])
   })
 
   // Each is a stop and a start at two different instants, or of two numbers,
@@ -4017,7 +4020,7 @@ describe('hairpins', () => {
     expect(warnings).toEqual([])
   })
 
-  test('leaves a start beside a restated stop open', () => {
+  test('pairs a restated stop with a start written before both stops that nothing else closes', () => {
     const { dynamics, warnings } = readMeasures(
       wedge('crescendo') + half(1) + wedge('diminuendo') + wedge('stop') + wedge('stop') + half(1),
     )
@@ -4026,7 +4029,7 @@ describe('hairpins', () => {
       ['increasing', { measure: 0, position: { num: 1, den: 2 } }],
     ])
     expect(warnings.map((w) => w.message)).toEqual([
-      'A hairpin starts where nothing ends it, and is not carried over.',
+      'A hairpin stops at the point where it starts, and is not carried over.',
     ])
   })
 

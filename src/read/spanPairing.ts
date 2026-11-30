@@ -174,9 +174,10 @@ interface Pairing<T, S, P extends EndPlace> {
  * another staff's span, and its start takes some later stop of its number.
  *
  * A stop at the instant of one that closed a span restates it, as an
- * exporter writing each voice's own directions does. It takes no start of no
- * length: a start there opens the next span, the way a crescendo turns into
- * a diminuendo. Where it closes nothing and `repeats` the stop it restates,
+ * exporter writing each voice's own directions does. It takes a start of no
+ * length only where nothing else would close that start: a start with a stop
+ * of its own ahead opens the next span, the way a crescendo turns into a
+ * diminuendo. Where it closes nothing and `repeats` the stop it restates,
  * nothing is lost, and it is not reported.
  */
 export function pairSpans<T, S, P extends EndPlace = EndPlace>(
@@ -213,9 +214,9 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
     // staff: none of them can be the stop's own.
     const elsewhere = waiting.every((start) => start.staff !== undefined && end.staff !== undefined)
     const restated = closing.get(instantOf(end))
-    if (!own && elsewhere && noLength && !end.dropped && !restated) {
+    if (!own && elsewhere && noLength && !end.dropped) {
       const start = startAtInstant(ordered, index, end, noLengthStarts)
-      if (start) {
+      if (start && !(restated && closedAhead(ordered, start))) {
         noLengthStarts.add(start)
         noLength(start, end)
         continue
@@ -280,6 +281,20 @@ function startAtInstant<T, S, P extends EndPlace>(
     if (later.kind === 'start' && !taken.has(later) && startsWhereStops(later, stop)) return later
   }
   return undefined
+}
+
+/**
+ * Whether the next end of a start's number, voice and staff after it is a
+ * stop, which would close it.
+ */
+function closedAhead<E extends EndPlace & { kind: 'start' | 'stop' }>(
+  ordered: readonly E[],
+  start: E,
+): boolean {
+  const next = ordered
+    .slice(ordered.indexOf(start) + 1)
+    .find((later) => later.number === start.number && openedIn(later, start))
+  return next?.kind === 'stop'
 }
 
 /**
