@@ -177,8 +177,8 @@ interface Pairing<T, S, P extends EndPlace> {
  * exporter writing each voice's own directions does. It takes a start of no
  * length only where nothing else would close that start: a start with a stop
  * of its own ahead opens the next span, the way a crescendo turns into a
- * diminuendo. With nothing open on its own staff, it closes no span of
- * another staff. Where it closes nothing and `repeats` the stop it restates,
+ * diminuendo. With nothing open on its own staff, it closes a span of
+ * another staff only where no stop on that staff would. Where it closes nothing and `repeats` the stop it restates,
  * nothing is lost, and it is not reported.
  */
 export function pairSpans<T, S, P extends EndPlace = EndPlace>(
@@ -224,12 +224,15 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
       }
     }
 
-    // A restated stop with nothing open on its own staff closes no other
-    // staff's span: the stop it restates closed this staff's.
-    const restatesOnly = restated !== undefined && elsewhere
-    const started =
-      own ??
-      (restatesOnly ? undefined : findLastOpened(waiting, (start) => claim.reaches(start, end)))
+    // A restated stop with nothing open on its own staff closes another
+    // staff's span only where no stop of that span's own comes after it.
+    const reached = findLastOpened(waiting, (start) => claim.reaches(start, end))
+    const restatesOnly =
+      restated !== undefined &&
+      elsewhere &&
+      reached !== undefined &&
+      stopAhead(ordered, index, reached)
+    const started = own ?? (restatesOnly ? undefined : reached)
     if (!started) {
       const repeated =
         restated !== undefined && !restated.dropped && !end.dropped && repeats?.(end, restated)
@@ -301,6 +304,19 @@ function closedAhead<E extends EndPlace & { kind: 'start' | 'stop' }>(
     .slice(ordered.indexOf(start) + 1)
     .find((later) => later.number === start.number && openedIn(later, start))
   return next?.kind === 'stop'
+}
+
+/** Whether a stop of a start's number, voice and staff comes after `index`. */
+function stopAhead<E extends EndPlace & { kind: 'start' | 'stop' }>(
+  ordered: readonly E[],
+  index: number,
+  start: EndPlace,
+): boolean {
+  return ordered
+    .slice(index + 1)
+    .some(
+      (later) => later.kind === 'stop' && later.number === start.number && openedIn(later, start),
+    )
 }
 
 /**

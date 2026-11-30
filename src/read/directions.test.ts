@@ -3731,6 +3731,21 @@ describe('hairpins', () => {
     expect(warnings).toEqual([])
   })
 
+  // Staff 2's diminuendo has no stop of its own, so the second stop on staff
+  // 1 is its stop, not a restated one.
+  test('ends a hairpin on another staff with a second stop at one point', () => {
+    const { dynamics, warnings } = readTwoStaves(
+      staffWedge('crescendo', '1') + staffWedge('diminuendo', '2'),
+      staffWedge('stop', '1') + staffWedge('stop', '1'),
+    )
+
+    expect(hairpins(dynamics[0]).map((d) => [d.wedge, d.staff, d.staffEnd])).toEqual([
+      ['increasing', 1, undefined],
+      ['decreasing', 2, 1],
+    ])
+    expect(warnings).toEqual([])
+  })
+
   test('pairs a hairpin with the stop on its own staff', () => {
     const { dynamics, warnings } = readTwoStaves(
       staffWedge('crescendo', '1'),
