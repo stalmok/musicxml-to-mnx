@@ -4119,6 +4119,19 @@ describe('hairpins', () => {
     expect(warnings).toEqual([])
   })
 
+  // Only a restated stop leaves the start beside it to a stop of its own.
+  test('pairs a stop that restates nothing with the start beside it', () => {
+    const { dynamics, warnings } = readMeasures(
+      wedge('stop') + wedge('crescendo') + half(1) + wedge('stop') + half(1),
+    )
+
+    expect(hairpins(dynamics[0])).toEqual([])
+    expect(warnings.map((w) => w.message)).toEqual([
+      'A hairpin stops at the point where it starts, and is not carried over.',
+      'A hairpin stops where none had started, and is not carried over.',
+    ])
+  })
+
   test('pairs a restated stop with a start written before both stops that nothing else closes', () => {
     const { dynamics, warnings } = readMeasures(
       wedge('crescendo') + half(1) + wedge('diminuendo') + wedge('stop') + wedge('stop') + half(1),
