@@ -185,6 +185,7 @@ function sourceHairpins(root: XmlElement): string[] {
         from: string
         number: string
         staff: string
+        placement: string
         measure: number
         position: number
         order: number
@@ -239,6 +240,7 @@ function sourceHairpins(root: XmlElement): string[] {
                 from: type === 'crescendo' && wedge.attributes.niente === 'yes' ? ' from n' : '',
                 number: wedge.attributes.number ?? '1',
                 staff: item.children.find((c) => c.name === 'staff')?.rawText.trim() ?? '',
+                placement: item.attributes.placement ?? '',
                 measure: measureIndex,
                 position: (position + offset) / (divisions * 4),
                 order: ends.length,
@@ -264,6 +266,10 @@ function sourceHairpins(root: XmlElement): string[] {
       // the same point, or the barline the stop sits on and the first beat
       // after it. Such a pair converts to nothing.
       const noLength = new Set<End>()
+      // A stop at the point of one that closed a hairpin restates it. It
+      // takes no start written between the two: that start opens the next
+      // hairpin.
+      const closing: End[] = []
       const atInstant = (start: End, stop: End) =>
         start.kind === 'start' &&
         start.number === stop.number &&
@@ -287,10 +293,22 @@ function sourceHairpins(root: XmlElement): string[] {
         const elsewhere = waiting.every(
           (one) => one.staff !== '' && end.staff !== '' && one.staff !== end.staff,
         )
+        const restated = closing.find(
+          (other) =>
+            other.number === end.number &&
+            other.staff === end.staff &&
+            other.measure === end.measure &&
+            other.position === end.position,
+        )
         if (sameStaff < 0 && elsewhere) {
           const beside = inTime
             .slice(index + 1)
-            .find((later) => !noLength.has(later) && atInstant(later, end))
+            .find(
+              (later) =>
+                !noLength.has(later) &&
+                atInstant(later, end) &&
+                (restated === undefined || later.order > end.order || later.order < restated.order),
+            )
           if (beside) {
             noLength.add(beside)
             return
@@ -298,13 +316,31 @@ function sourceHairpins(root: XmlElement): string[] {
         }
         const started = waiting.splice(sameStaff < 0 ? waiting.length - 1 : sameStaff, 1)[0]
         open.set(end.number, waiting)
-        if (started) closed.set(started.order, end)
+        if (started) {
+          closed.set(started.order, end)
+          closing.push(end)
+        }
       })
 
+      // A hairpin each voice restates, or one written twice, is one hairpin.
+      const seen = new Set<string>()
       for (const end of ends) {
         if (end.kind !== 'start') continue
         const stop = closed.get(end.order)
         if (!stop) continue
+        const same = JSON.stringify([
+          end.wedge,
+          end.from,
+          end.staff,
+          end.placement,
+          end.measure,
+          end.position,
+          stop.staff,
+          stop.measure,
+          stop.position,
+        ])
+        if (seen.has(same)) continue
+        seen.add(same)
         paired.push(
           `part ${String(partIndex + 1)} ${end.wedge}${end.from} m${String(end.measure + 1)} -> ` +
             `m${String(stop.measure + 1)}`,
@@ -347,6 +383,7 @@ function sourceOttavaSpans(root: XmlElement): string[] {
         value: number | undefined
         number: string
         staff: string
+        placement: string
         measure: number
         position: number
         order: number
@@ -397,6 +434,7 @@ function sourceOttavaSpans(root: XmlElement): string[] {
                 value: octaves.get(size)?.[type],
                 number: shift.attributes.number ?? '1',
                 staff: item.children.find((c) => c.name === 'staff')?.rawText.trim() ?? '',
+                placement: item.attributes.placement ?? '',
                 measure: measureIndex,
                 position: (position + offset) / (divisions * 4),
                 order: ends.length,
@@ -413,6 +451,8 @@ function sourceOttavaSpans(root: XmlElement): string[] {
       )
 
       const open = new Map<string, End[]>()
+      // A shift each voice restates, or one written twice, is one shift.
+      const seen = new Set<string>()
       for (const end of inTime) {
         if (end.kind === 'start') {
           open.set(end.number, [...(open.get(end.number) ?? []), end])
@@ -425,6 +465,18 @@ function sourceOttavaSpans(root: XmlElement): string[] {
         const started = waiting.splice(sameStaff < 0 ? waiting.length - 1 : sameStaff, 1)[0]
         open.set(end.number, waiting)
         if (!started || started.value === undefined) continue
+        const same = JSON.stringify([
+          started.value,
+          started.staff,
+          started.placement,
+          started.measure,
+          started.position,
+          end.staff,
+          end.measure,
+          end.position,
+        ])
+        if (seen.has(same)) continue
+        seen.add(same)
         spans.push(
           `part ${String(partIndex + 1)} ${String(started.value)} ` +
             `m${String(started.measure + 1)}@${started.position.toFixed(9)} -> ` +
@@ -513,38 +565,95 @@ function splitMark(
 }
 
 /**
+ * Where the converter puts each direction of the source: its part, its
+ * measure, the point the cursor reached moved by its offset, its staff and
+ * its side. Two marks alike at one place are one mark.
+ */
+function directionPlaces(root: XmlElement): Map<XmlElement, string> {
+  const places = new Map<XmlElement, string>()
+  root.children
+    .filter((c) => c.name === 'part')
+    .forEach((part, partIndex) => {
+      let divisions = 1
+      part.children
+        .filter((c) => c.name === 'measure')
+        .forEach((measure, measureIndex) => {
+          let position = 0
+          for (const item of measure.children) {
+            const childText = (name: string) =>
+              item.children.find((c) => c.name === name)?.rawText.trim()
+            const duration = Number(childText('duration') ?? '0')
+            if (item.name === 'attributes') {
+              const stated = childText('divisions')
+              if (stated) divisions = Number(stated)
+            } else if (item.name === 'backup') {
+              position -= duration
+            } else if (item.name === 'forward') {
+              position += duration
+            } else if (item.name === 'note') {
+              const held = item.children.some((c) => c.name === 'chord' || c.name === 'grace')
+              if (!held) position += duration
+            } else if (item.name === 'direction') {
+              const offset = Number(childText('offset') ?? '0')
+              places.set(
+                item,
+                JSON.stringify([
+                  partIndex,
+                  measureIndex,
+                  (position + offset) / (divisions * 4),
+                  childText('staff') ?? '',
+                  item.attributes.placement ?? '',
+                ]),
+              )
+            }
+          }
+        })
+    })
+  return places
+}
+
+/**
  * The mark elements of the source's direction dynamics, and every
  * <other-dynamics> wording, trimmed as the reader trims it, in document
  * order. A whitespace-only wording draws nothing and is left out. A run of
  * pieces that spells a mark is given as one wording, the letters of that
- * mark, for a converted mark to claim.
+ * mark, for a converted mark to claim. A mark alike at one place is given
+ * once.
  */
 function sourceDynamics(root: XmlElement): { marks: string[]; wordings: string[] } {
   const marks: string[] = []
   const wordings: string[] = []
+  const places = directionPlaces(root)
+  const seen = new Set<string>()
+  const once = (place: string, mark: string): boolean => {
+    const key = JSON.stringify([place, mark])
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  }
   // A piece drawn as a glyph alone draws the letters of its glyph.
   const addWording = (piece: XmlElement): void => {
     const wording = glyphLetters(piece) ?? piece.rawText.trim()
     if (wording !== '') wordings.push(wording)
   }
-  const walk = (element: XmlElement, parent: string): void => {
+  const walk = (element: XmlElement, parent: string, place: string): void => {
     if (element.name === 'dynamics' && parent === 'direction-type') {
       let joinedTo = 0
       for (const [index, piece] of element.children.entries()) {
         if (index < joinedTo) continue
         const split = splitMark(element.children, index)
         if (split !== undefined) {
-          wordings.push(split.letters)
+          if (once(place, split.letters)) wordings.push(split.letters)
           joinedTo = index + split.count
         } else if (piece.name === 'other-dynamics') addWording(piece)
-        else if (MARK_ELEMENTS.has(piece.name)) marks.push(piece.name)
+        else if (MARK_ELEMENTS.has(piece.name) && once(place, piece.name)) marks.push(piece.name)
       }
       return
     }
     if (element.name === 'other-dynamics') addWording(element)
-    for (const child of element.children) walk(child, element.name)
+    for (const child of element.children) walk(child, element.name, places.get(child) ?? place)
   }
-  walk(root, '')
+  walk(root, '', '')
   return { marks, wordings }
 }
 
@@ -561,11 +670,20 @@ function statesJump(sound: XmlElement): boolean {
  * The text each direction's words draw, and the text its rehearsal marks
  * draw, each joined and without the space at its ends, as "part measure:
  * text", and how many directions draw a jump or a Fine their <sound> states
- * with their words. Words or marks with no letters draw nothing.
+ * with their words. Words or marks with no letters draw nothing. A text
+ * alike at one place is given once.
  */
 function sourceWords(root: XmlElement): { texts: string[]; jumpWordings: number } {
   const found: string[] = []
   let jumpWordings = 0
+  const places = directionPlaces(root)
+  const seen = new Set<string>()
+  const add = (direction: XmlElement, at: string, text: string): void => {
+    const key = JSON.stringify([places.get(direction), text])
+    if (seen.has(key)) return
+    seen.add(key)
+    found.push(at + text)
+  }
   root.children
     .filter((part) => part.name === 'part')
     .forEach((part, partIndex) => {
@@ -582,14 +700,14 @@ function sourceWords(root: XmlElement): { texts: string[]; jumpWordings: number 
                 .trim()
             const at = `${String(partIndex + 1)} ${String(index + 1)}: `
             const rehearsal = written('rehearsal')
-            if (rehearsal !== '') found.push(at + rehearsal)
+            if (rehearsal !== '') add(direction, at, rehearsal)
             const words = written('words')
             if (words === '') continue
             if (direction.children.some((c) => c.name === 'sound' && statesJump(c))) {
               jumpWordings += 1
               continue
             }
-            found.push(at + words)
+            add(direction, at, words)
           }
         })
     })
