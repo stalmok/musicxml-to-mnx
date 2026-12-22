@@ -464,7 +464,7 @@ describe('the key of a part that changes instrument', () => {
 
   // The notes of each instrument are spelled by its own flip point.
   test('leaves the spelling of an instrument that does not flip', () => {
-    const { sounded } = convertParts(
+    const { mnx } = convertParts(
       FLUTE + '<score-part id="P2"><part-name>Oboe</part-name></score-part>',
       partOf('P1', [
         attributes(key(-5), IN_B_FLAT) + note('D'),
@@ -473,7 +473,10 @@ describe('the key of a part that changes instrument', () => {
       partOf('P2', [attributes(key(5)) + note('B'), note('B')]),
     )
 
-    expect(sounded[1]).toBe('- B5')
+    expect(mnx.parts[1]?.measures[1]?.sequences[0]?.content).toMatchObject([
+      { notes: [{ pitch: { step: 'B', octave: 5 } }] },
+    ])
+    expect(JSON.stringify(mnx.parts[1])).not.toContain('diatonicDelta')
   })
 
   test('is reported where another part has the key too', () => {
