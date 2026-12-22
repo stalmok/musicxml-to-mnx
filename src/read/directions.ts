@@ -10,7 +10,7 @@
 import type { DocumentPath } from '../errors.js'
 import { addFractions, compareFractions, fraction } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
-import type { Coda, Dynamic, Fine, MeasureText, Segno, Tempo } from '../model/score.js'
+import type { Coda, Dynamic, Fine, MeasureText, Segno, Tempo, TextChunk } from '../model/score.js'
 import type { ReadJump, UndrawnSign } from './globalMeasures.js'
 import { reportAt, writtenAt } from './collector.js'
 import type { ReportContext, WarningCollector, WrittenAt } from './collector.js'
@@ -112,10 +112,10 @@ export function readDirection(
   const graceAtCursor = graceNotesAt(position, staff)
   const overGrace = compareFractions(at, position) === 0 ? graceAtCursor : 0
 
-  // The <words> of one direction are drawn as one text, in document order,
-  // and its <rehearsal> marks as another.
-  const words: Stated<string>[] = []
-  const rehearsals: Stated<string>[] = []
+  // The <words> and <symbol>s of one direction are drawn as one text, in
+  // document order, and its <rehearsal> marks as another.
+  const words: Stated<TextChunk>[] = []
+  const rehearsals: Stated<TextChunk>[] = []
   const written: XmlElement[] = []
 
   for (const directionType of element.blocks('direction-type')) {
@@ -206,6 +206,10 @@ export function readDirection(
           readWords(directionType, found, words)
           written.push(found)
           break
+        case 'symbol':
+          readSymbol(directionType, found, words, warnings, context)
+          written.push(found)
+          break
         case 'rehearsal':
           readWords(directionType, found, rehearsals)
           written.push(found)
@@ -289,7 +293,7 @@ export function readDirection(
   if (drawn && (reading.jumps.length > 0 || reading.fines.length > 0)) {
     warnings.add(
       'unrepresentable:jump-wording',
-      `The words "${drawn.chunks.join('')}" draw the jump or Fine this direction states. ` +
+      `The words "${drawn.chunks.map((chunk) => (typeof chunk === 'string' ? chunk : chunk.glyph)).join('')}" draw the jump or Fine this direction states. ` +
         'MNX draws those itself and states no wording for them, so the words are not ' +
         'written as text.',
       context,
@@ -341,41 +345,75 @@ const PLAIN_WORDS: Readonly<Record<string, (value: string) => boolean>> = {
  * Spacing between them is the source's, so a blank one is kept, and only an
  * empty one is passed over.
  */
-function readWords(directionType: ElementReader, found: XmlElement, words: Stated<string>[]): void {
+function readWords(
+  directionType: ElementReader,
+  found: XmlElement,
+  words: Stated<TextChunk>[],
+): void {
   const written = text(found)
   if (written.trim() === '') {
     // Draws no letters, so nothing on it is lost.
     directionType.readWhole(found)
   } else {
-    directionType.block(found)
-    for (const name of WORDS_LAYOUT) attribute(found, name)
-    for (const [name, plain] of Object.entries(PLAIN_WORDS)) {
-      if (plain(peekAttribute(found, name)?.trim() ?? '')) attribute(found, name)
-    }
+    readPlainDrawing(directionType, found)
   }
   if (written !== '') words.push({ value: written, element: found })
 }
 
+/** Reads what a word or a symbol states that MNX text draws it with anyway. */
+function readPlainDrawing(directionType: ElementReader, found: XmlElement): void {
+  directionType.block(found)
+  for (const name of WORDS_LAYOUT) attribute(found, name)
+  for (const [name, plain] of Object.entries(PLAIN_WORDS)) {
+    if (plain(peekAttribute(found, name)?.trim() ?? '')) attribute(found, name)
+  }
+}
+
+/** The characters MusicXML allows in a glyph name. */
+const GLYPH_NAME = /^[\p{L}\p{N}._:-]+$/u
+
+/** Adds a <symbol> to the words of its direction. A blank one names no glyph. */
+function readSymbol(
+  directionType: ElementReader,
+  found: XmlElement,
+  words: Stated<TextChunk>[],
+  warnings: WarningCollector,
+  context: ReportContext,
+): void {
+  const glyph = trimmedText(found)
+  if (glyph === '') {
+    directionType.readWhole(found)
+  } else if (!GLYPH_NAME.test(glyph)) {
+    directionType.block(found)
+    warnings.addUndefinedText(found, 'and is not converted.', context, { whole: true })
+  } else {
+    readPlainDrawing(directionType, found)
+    words.push({ value: { glyph }, element: found })
+  }
+}
+
 /**
- * The chunks a direction's words draw, without the space and line breaks at
- * the two ends of the text, and the first word with letters, for a report to
- * point at. Undefined where no word has letters.
+ * The chunks a direction's words and symbols draw, without the space and line
+ * breaks at the two ends of the text, and the first of them that draws
+ * something, for a report to point at. Undefined where none does.
  */
 function drawnWords(
-  words: readonly Stated<string>[],
-): { chunks: [string, ...string[]]; element: XmlElement } | undefined {
-  const lettered = (word: Stated<string>) => word.value.trim() !== ''
-  const start = words.findIndex(lettered)
+  words: readonly Stated<TextChunk>[],
+): { chunks: [TextChunk, ...TextChunk[]]; element: XmlElement } | undefined {
+  const draws = ({ value }: Stated<TextChunk>) => typeof value !== 'string' || value.trim() !== ''
+  const start = words.findIndex(draws)
   const opening = words[start]
   if (opening === undefined) return undefined
-  const end = words.length - [...words].reverse().findIndex(lettered)
+  const end = words.length - [...words].reverse().findIndex(draws)
   const between = words.slice(start + 1, end).map((word) => word.value)
   const last = between.pop()
+  const trimStart = (chunk: TextChunk) => (typeof chunk === 'string' ? chunk.trimStart() : chunk)
+  const trimEnd = (chunk: TextChunk) => (typeof chunk === 'string' ? chunk.trimEnd() : chunk)
   return {
     chunks:
       last === undefined
-        ? [opening.value.trim()]
-        : [opening.value.trimStart(), ...between, last.trimEnd()],
+        ? [trimEnd(trimStart(opening.value))]
+        : [trimStart(opening.value), ...between, trimEnd(last)],
     element: opening.element,
   }
 }

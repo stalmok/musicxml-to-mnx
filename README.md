@@ -189,7 +189,7 @@ cause the converter to reject a document.
 | Expression           | Dynamics, più and meno marks, hairpins, metronome marks, articulations, bow marks, breath marks, caesuras, fermatas, rolled chords, and scoops, plops, doits and falloffs. |
 | Structure            | Barlines, repeats, endings, segno and coda signs, Fine, D.C., D.S. and to-coda jumps, measure repeats, and multi-measure rests.                                            |
 | Parts and layout     | Part names, staff groups, multiple staves, cross-staff events, system breaks, and page breaks.                                                                             |
-| Instruments and text | Transposing instruments, instrument names, percussion kits, lyrics by verse with extender lines, text directions, and rehearsal marks.                                     |
+| Instruments and text | Transposing instruments, instrument names, percussion kits, lyrics by verse with extender lines, text directions with symbols, and rehearsal marks.                        |
 
 Durations use exact fractions. The reader follows MusicXML's `<backup>` and
 `<forward>` cursor movements. Gaps in a voice become MNX spaces.

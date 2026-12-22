@@ -717,11 +717,18 @@ export interface Ottava {
   readonly placement?: 'above' | 'below'
 }
 
+/** A symbol drawn among the words of a text, by its SMuFL glyph name. */
+export interface GlyphChunk {
+  readonly glyph: string
+}
+
+export type TextChunk = string | GlyphChunk
+
 /** Text drawn at a point in a measure, such as a tempo or expression marking. */
 export interface MeasureText {
   readonly position: Fraction
   /** The pieces drawn one after another, as the source splits them. */
-  readonly chunks: readonly [string, ...string[]]
+  readonly chunks: readonly [TextChunk, ...TextChunk[]]
   /** Which staff it belongs to, where the part has more than one. */
   readonly staff: number | undefined
   /** Which side of the staff it is drawn on, where the source states it. */

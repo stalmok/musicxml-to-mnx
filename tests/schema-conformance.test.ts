@@ -1023,9 +1023,10 @@ const ATTRIBUTE_CONCEPTS: Readonly<Record<string, Concept>> = {
         ['xml:lang', ['lang', 'language', 'locale']],
       ] as const
     ).flatMap(([name, words]) =>
-      ['words', 'rehearsal'].map((element) => [
+      // MusicXML states no language on a symbol.
+      ['words', 'rehearsal', ...(name === 'xml:lang' ? [] : ['symbol'])].map((element) => [
         `${element} ${name}`,
-        { words, homes: ['positioned-text', 'text-chunk-text'] },
+        { words, homes: ['positioned-text', 'text-chunk-text', 'text-chunk-smufl'] },
       ]),
     ),
   ),
@@ -1706,7 +1707,8 @@ const NOT_RESTATED: Readonly<Record<string, string>> = {
     "MusicXML's <words> and <rehearsal> say nothing of what kind of text they are, so the writer leaves the type out, which means general.",
   'MNXTextChunkText.type':
     'The writer leaves a text chunk untyped, which means text. Every chunk it writes is text.',
-  'MNXTextChunkSmufl.type': 'A <symbol> direction is not converted yet, so no chunk is a glyph.',
+  'MNXTextChunkSmufl.type':
+    'The writer sets it on the chunk of a <symbol>. The model tells a glyph from words by its shape.',
   'MNXImmediateDynamic.type': DYNAMIC_TAG,
   'MNXGradualDynamic.type': DYNAMIC_TAG,
   'MNXAccentDynamic.type': DYNAMIC_TAG,

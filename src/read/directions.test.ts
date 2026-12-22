@@ -2608,6 +2608,127 @@ describe('words', () => {
   })
 })
 
+// MusicXML writes a symbol between words by its SMuFL glyph name.
+describe('symbol', () => {
+  test('writes a symbol between words as a glyph of the same text', () => {
+    const { mnx, warnings } = convertValid(
+      inMeasure(
+        note('C') +
+          direction('<words>play </words><symbol>noteQuarterUp</symbol><words> long</words>') +
+          note('D'),
+      ),
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.text).toStrictEqual([
+      {
+        text: [{ text: 'play ' }, { type: 'smufl', glyphs: ['noteQuarterUp'] }, { text: ' long' }],
+        position: { fraction: [1, 4] },
+      },
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  test('writes a symbol with no words as a text of its own', () => {
+    const { mnx, warnings } = convertValid(
+      inMeasure(direction('<symbol> gClef </symbol>') + note('C')),
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.text).toStrictEqual([
+      { text: [{ type: 'smufl', glyphs: ['gClef'] }], position: { fraction: [0, 1] } },
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  test.each([
+    ['before', '<words> </words><symbol>gClef</symbol><words> a </words>', [' a']],
+    ['after', '<words> a </words><symbol>gClef</symbol><words> </words>', ['a ']],
+  ])('trims the space at the ends of a text with a symbol %s its words', (at, source, words) => {
+    const { measure } = read(inMeasure(direction(source) + note('C')))
+
+    const glyph = { glyph: 'gClef' }
+    expect(measure?.texts.map((text) => text.chunks)).toStrictEqual([
+      at === 'before' ? [glyph, ...words] : [...words, glyph],
+    ])
+  })
+
+  test('passes over a symbol that names no glyph', () => {
+    const { measure, warnings } = read(
+      inMeasure(direction('<symbol color="#FF0000"> </symbol>') + note('C')),
+    )
+
+    expect(measure?.texts).toEqual([])
+    expect(warnings).toEqual([])
+  })
+
+  test('reports a symbol whose text is no glyph name once, and keeps the words', () => {
+    const { measure, warnings } = read(
+      inMeasure(direction('<words>a</words><symbol color="#FF0000">G clef</symbol>') + note('C')),
+    )
+
+    expect(measure?.texts.map((text) => text.chunks)).toStrictEqual([['a']])
+    expect(warnings).toMatchObject([
+      {
+        code: 'unresolved:element-value',
+        element: 'symbol',
+        message: 'A <symbol> of "G clef" is not one MusicXML defines, and is not converted.',
+      },
+    ])
+  })
+
+  test('does not write a symbol that draws a jump', () => {
+    const { measure, warnings } = read(
+      inMeasure(
+        direction('<coda/>') +
+          note('C') +
+          '<direction><direction-type><words>To </words><symbol>coda</symbol></direction-type>' +
+          '<sound tocoda="coda"/></direction>' +
+          note('D'),
+      ),
+    )
+
+    expect(measure?.texts).toEqual([])
+    expect(warnings).toMatchObject([
+      {
+        code: 'unrepresentable:jump-wording',
+        message: expect.stringContaining('The words "To coda" draw the jump or Fine') as string,
+      },
+    ])
+  })
+
+  test.each([
+    ['enclosure', 'circle'],
+    ['color', '#FF0000'],
+    ['underline', '1'],
+    ['overline', '1'],
+    ['line-through', '1'],
+    ['rotation', '90'],
+    ['dir', 'rtl'],
+  ])('reports the %s of a symbol, which MNX text cannot state', (name, value) => {
+    const { measure, warnings } = read(
+      inMeasure(direction(`<symbol ${name}="${value}">gClef</symbol>`) + note('C')),
+    )
+
+    expect(measure?.texts).toHaveLength(1)
+    expect(warnings).toMatchObject([
+      { code: 'unrepresentable:attribute', element: 'symbol', attribute: name },
+    ])
+  })
+
+  test('says nothing of how a symbol is aligned, spaced and drawn plain', () => {
+    const { warnings } = read(
+      inMeasure(
+        direction(
+          '<symbol enclosure="none" justify="left" halign="center" valign="top" ' +
+            'letter-spacing="normal" line-height="normal" underline="0" default-x="-33" ' +
+            'font-size="14">gClef</symbol>',
+        ) + note('C'),
+      ),
+    )
+
+    expect(warnings).toEqual([])
+  })
+})
+
 // MusicXML draws a rehearsal mark in a square unless it states another
 // enclosure. MNX text has no enclosure.
 describe('rehearsal', () => {

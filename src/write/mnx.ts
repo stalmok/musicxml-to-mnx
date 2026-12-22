@@ -43,6 +43,7 @@ import type {
   Sequence,
   SequenceItem,
   Tempo,
+  TextChunk,
   Tie,
 } from '../model/score.js'
 import type {
@@ -89,6 +90,8 @@ import type {
   MNXSystem,
   MNXSystemLayout,
   MNXTempo,
+  MNXTextChunkSmufl,
+  MNXTextChunkText,
   MNXTie,
 } from '../types/mnx.js'
 
@@ -613,12 +616,16 @@ function writeMeasure(
 function writeText(text: MeasureText): MNXPositionedText {
   const [first, ...rest] = text.chunks
   return {
-    text: [{ text: first }, ...rest.map((chunk) => ({ text: chunk }))],
+    text: [writeTextChunk(first), ...rest.map(writeTextChunk)],
     position: writePosition(text.position),
     ...(text.staff !== undefined ? { staff: text.staff } : {}),
     ...(text.placement !== undefined ? { placement: text.placement } : {}),
     ...(text.voice !== undefined ? { voice: text.voice } : {}),
   }
+}
+
+function writeTextChunk(chunk: TextChunk): MNXTextChunkText | MNXTextChunkSmufl {
+  return typeof chunk === 'string' ? { text: chunk } : { type: 'smufl', glyphs: [chunk.glyph] }
 }
 
 function writeArpeggios(
