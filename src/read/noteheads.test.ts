@@ -317,6 +317,28 @@ describe('a notehead on a rest', () => {
   })
 })
 
+// MNX encloses a note or a rest whatever head it draws.
+describe('parentheses around a notehead that is not converted', () => {
+  test.each([
+    ['a shape MNX lacks', note('<notehead parentheses="yes">arrow up</notehead>')],
+    [
+      'a rest',
+      '<note><rest/><duration>2</duration><type>quarter</type>' +
+        '<notehead parentheses="yes">normal</notehead></note>',
+    ],
+  ])('are reported apart from the head, on %s', (_, source) => {
+    const { warnings } = convert(source)
+
+    expect(warnings.map(({ code, attribute }) => ({ code, attribute }))).toEqual([
+      { code: 'unsupported:attribute', attribute: 'parentheses' },
+      { code: 'unrepresentable:notehead', attribute: undefined },
+    ])
+    expect(warnings[0]?.message).toBe(
+      'The "parentheses" attribute of a <notehead> is not converted yet.',
+    )
+  })
+})
+
 describe('a notehead MusicXML does not define, with a SMuFL name', () => {
   test('still reports what else it states', () => {
     const { warnings } = convert(

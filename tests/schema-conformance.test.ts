@@ -1383,9 +1383,10 @@ const CALL_SITE_LIMITS: Readonly<
       holds: () => schemaDefs['tremolo-single']?.properties?.['marks']?.minimum === 1,
     },
     {
-      says: 'a slide is stated on a pitched note, and a rest and a kit note carry none',
+      says: 'a slide and tablature are stated on a pitched note alone',
       holds: () =>
         refers('note', 'markings', 'note-markings') &&
+        heldOnlyAt('note-tablature', 'note.tab') &&
         ['rest-markings', 'kit-note-markings'].every(
           (marks) => propertiesOf(marks).join() === 'enclosure',
         ),

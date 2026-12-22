@@ -6,6 +6,7 @@
 // drawn as a custom glyph. Without one, the head is reported and the note is
 // drawn with the head its note value calls for.
 
+import type { XmlElement } from '../xml/parse.js'
 import type { Notehead, NoteheadShape, NoteValueBase } from '../model/score.js'
 import type { ReportContext, WarningCollector } from './collector.js'
 import type { ElementReader } from './element.js'
@@ -136,6 +137,7 @@ export function readNotehead(
       { whole: drawn === undefined },
     )
   } else if (drawn === undefined) {
+    reportParentheses(notehead, warnings, context)
     warnings.addWhole(
       'unrepresentable:notehead',
       `A notehead drawn as "${value}" cannot be expressed in MNX, which has no shape for it. ` +
@@ -155,6 +157,26 @@ export function readNotehead(
   return drawn
 }
 
+/**
+ * Reports the parentheses of a <notehead> another report covers whole. MNX
+ * encloses a note or a rest whatever head it draws, so they are lost apart
+ * from the head.
+ */
+function reportParentheses(
+  notehead: XmlElement,
+  warnings: WarningCollector,
+  context: ReportContext,
+): void {
+  if (peekAttribute(notehead, 'parentheses') !== 'yes') return
+  warnings.add(
+    'unsupported:attribute',
+    'The "parentheses" attribute of a <notehead> is not converted yet.',
+    context,
+    notehead,
+    'parentheses',
+  )
+}
+
 /** Reports a rest's <notehead>. MNX's rests have no notehead. */
 export function reportRestNotehead(
   rest: ElementReader,
@@ -164,6 +186,7 @@ export function reportRestNotehead(
   // MusicXML allows one <notehead> on a note.
   const notehead = rest.child('notehead')
   if (!notehead) return
+  reportParentheses(notehead, warnings, context)
   warnings.addWhole(
     'unrepresentable:notehead',
     'A rest drawn with a <notehead> cannot be expressed in MNX, whose rests have no notehead.',

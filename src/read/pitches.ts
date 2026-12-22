@@ -2,7 +2,7 @@
 // the kit component an unpitched note strikes. Also where on the staff a rest
 // or an unpitched note is written.
 
-import { readNoteMarkings, reportSlidesOff } from './marks.js'
+import { readNoteMarkings, reportPitchedOnly } from './marks.js'
 import { readNotehead } from './noteheads.js'
 import { MusicXMLError } from '../errors.js'
 import type { DocumentPath } from '../errors.js'
@@ -238,7 +238,7 @@ export function readKitNoteAt(
   warnings: WarningCollector,
   context: ReportContext,
 ): KitNote {
-  reportSlidesOff(notations, 'kit note', warnings, context)
+  reportPitchedOnly(notations, 'kit note', warnings, context)
   const component = kitComponent(element, unpitchedElement, onStaff, state, warnings, context)
   const notehead = readNotehead(element, drawnAs, warnings, context)
   return {

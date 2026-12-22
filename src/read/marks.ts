@@ -391,21 +391,40 @@ export function readNoteMarkings(
   return Object.keys(markings).length > 0 ? markings : undefined
 }
 
+/** Every <string> and <fret> a note writes, with the reader that holds it. */
+function writtenTablature(
+  notations: readonly ElementReader[],
+): { found: XmlElement; block: ElementReader }[] {
+  return notations.flatMap((notation) =>
+    notation
+      .blocks('technical')
+      .flatMap((block) =>
+        block.element.children
+          .filter(({ name }) => name === 'string' || name === 'fret')
+          .map((found) => ({ found, block })),
+      ),
+  )
+}
+
 /**
- * Reports the slides on a rest or a kit note. MNX states a slide on a pitched
- * note, and neither is one.
+ * Reports the slides and the tablature on a rest or a kit note. MNX states
+ * both on a pitched note, and neither is one.
  */
-export function reportSlidesOff(
+export function reportPitchedOnly(
   notations: readonly ElementReader[],
   carrier: 'rest' | 'kit note',
   warnings: WarningCollector,
   context: ReportContext,
 ): void {
-  for (const { found, block } of writtenSlides(notations)) {
+  const lost = [
+    ...[...writtenSlides(notations)].map((slide) => ({ ...slide, stated: 'a slide' })),
+    ...writtenTablature(notations).map((tab) => ({ ...tab, stated: 'tablature' })),
+  ]
+  for (const { found, block, stated } of lost) {
     block.readWhole(found)
     warnings.add(
       'unrepresentable:element',
-      `A <${found.name}> on a ${carrier} cannot be expressed in MNX, which states a slide on ` +
+      `A <${found.name}> on a ${carrier} cannot be expressed in MNX, which states ${stated} on ` +
         'a pitched note.',
       context,
       found,

@@ -244,6 +244,36 @@ describe('bow direction', () => {
   })
 })
 
+describe('tablature off a pitched note', () => {
+  const TAB = '<notations><technical><string>2</string><fret>3</fret></technical></notations>'
+
+  // A measure rest that no note value writes is stated on the sequence.
+  test.each([
+    ['a rest', 'rest', `<note><rest/><duration>4</duration><type>quarter</type>${TAB}</note>`],
+    ['a measure rest', 'rest', `<note><rest measure="yes"/><duration>16</duration>${TAB}</note>`],
+    [
+      'an unpitched note',
+      'kit note',
+      '<note><unpitched><display-step>C</display-step><display-octave>5</display-octave>' +
+        `</unpitched><duration>4</duration><type>quarter</type>${TAB}</note>`,
+    ],
+  ])('is reported as notation MNX cannot state on %s', (_, carrier, source) => {
+    const { warnings } = read(source)
+
+    expect(
+      warnings
+        .filter(({ element }) => element === 'string' || element === 'fret')
+        .map(({ code, message }) => [code, message]),
+    ).toEqual(
+      ['string', 'fret'].map((name) => [
+        'unrepresentable:element',
+        `A <${name}> on a ${carrier} cannot be expressed in MNX, which states tablature on a ` +
+          'pitched note.',
+      ]),
+    )
+  })
+})
+
 // A pause held over a note. MusicXML names its shape as the element's text
 // and which way it faces as its type; MNX states both on the event.
 describe('fermatas', () => {

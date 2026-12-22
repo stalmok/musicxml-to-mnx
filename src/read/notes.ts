@@ -21,7 +21,7 @@ import { describeLength, describeValue, noteLength } from './duration.js'
 import type { ElementReader } from './element.js'
 import { readEventNotations, reconcile, writtenFor } from './eventNotations.js'
 import { reportHidden } from './unrepresentable.js'
-import { readFermata, readMarkings, readStemDirection, reportSlidesOff } from './marks.js'
+import { readFermata, readMarkings, readStemDirection, reportPitchedOnly } from './marks.js'
 import { readLyrics } from './lyrics.js'
 import {
   dropRedundantRest,
@@ -210,10 +210,10 @@ export function readNote(
   }
   const note: VoicedNote = { ...statement, voice }
 
-  // MNX states a slide on a pitched note, and a rest is none. Its slides are
-  // reported before any path below keeps or drops the rest.
+  // MNX states a slide and tablature on a pitched note, and a rest is none.
+  // They are reported before any path below keeps or drops the rest.
   if (restElement) {
-    reportSlidesOff(notations, 'rest', warnings, context)
+    reportPitchedOnly(notations, 'rest', warnings, context)
     reportRestNotehead(element, warnings, context)
   }
 
