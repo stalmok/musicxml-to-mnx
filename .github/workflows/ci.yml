@@ -49,7 +49,7 @@ jobs:
       # Reads the pinned pnpm version from package.json's packageManager field.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # One Node version everywhere: .nvmrc is the single source.
           node-version-file: .nvmrc
@@ -114,7 +114,7 @@ jobs:
       # above ran on .nvmrc's. These steps come last, in this job rather than a
       # job of their own, so the install and the build are not repeated.
       # tests/node-versions.test.ts holds this version to the engines field.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22.13.0'
           # Otherwise the packageManager field turns on the pnpm cache, which
