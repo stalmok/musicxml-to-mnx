@@ -109,7 +109,7 @@ export function readDirection(
   // either way. A hairpin is drawn where the offset puts it, and grace notes
   // are counted only where that is the cursor: the source says nothing about
   // which grace note an offset falls beside, so none is named.
-  const graceAtCursor = graceNotesAt(position, state.staves > 1 ? staff : undefined)
+  const graceAtCursor = graceNotesAt(position, staff)
   const overGrace = compareFractions(at, position) === 0 ? graceAtCursor : 0
 
   // The <words> of one direction are drawn as one text, in document order,
