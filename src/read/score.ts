@@ -85,6 +85,8 @@ interface PartReading {
   place: WarningPlace
   /** What this part declared for each of its measures, by position. */
   globals: readonly ReadGlobalMeasure[]
+  /** Whether each measure writes the key in force again after its start. */
+  keyRestated: readonly boolean[]
   /** The instruments the part is split into, where it changes between them. */
   instruments: PlayedInstruments | undefined
   /** The <sound tempo> statements of each of its measures, by position. */
@@ -117,6 +119,7 @@ type MeasureCollectors = {
 interface MeasureReading {
   measure: Measure
   global: ReadGlobalMeasure
+  keyRestated: boolean
   /**
    * The <sound tempo> statements this measure made, held until every part has
    * been read and the marks the score draws are known.
@@ -240,13 +243,14 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
 
   // Held by position rather than by part id, which two parts can share.
   const keys = settleKeysAcrossParts(
-    readings.map(({ globals, part, instruments }) => ({
+    readings.map(({ globals, keyRestated, part, instruments }) => ({
       globals,
       instruments: {
         transpositions: instruments?.instruments.map(({ transposition }) => transposition) ?? [
           part.transposition,
         ],
         at: (measure: number) => instruments?.byMeasure[measure] ?? 0,
+        keyRestatedIn: (measure: number) => keyRestated[measure] === true,
       },
       strikesKit: part.kit.size > 0,
     })),
@@ -563,6 +567,7 @@ function readPart(
     element,
     place,
     globals: readings.map((reading) => reading.global),
+    keyRestated: readings.map((reading) => reading.keyRestated),
     soundTempos: readings.map((reading) => reading.soundTempos),
     undrawn: readings.map((reading) => reading.undrawn),
     extents: readings.map(({ measure, path, line }) => ({
@@ -861,7 +866,7 @@ function readMeasure(
 
   state.transposition.settleMeasure(state.staves, warnings)
   state.instruments.endMeasure(state.transposition.inForce)
-  const { key, time } = signatures.settle(builder.furthest())
+  const { key, keyRestated, time } = signatures.settle(builder.furthest())
   const jump = onePerMeasure(
     jumps,
     'jump',
@@ -922,6 +927,7 @@ function readMeasure(
       measureRepeat: undefined,
       sequences: finished.sequences,
     },
+    keyRestated,
     // Only worth carrying when it differs from where the measure sits;
     // otherwise MNX's implicit numbering already says it.
     global: {

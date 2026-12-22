@@ -62,6 +62,8 @@ interface StatedAt<T> {
 /** What a measure converts once its signatures are settled. */
 export interface SettledSignatures {
   key: Key | undefined
+  /** Whether the measure writes the key in force again after its start. */
+  keyRestated: boolean
   time: TimeSignature | undefined
 }
 
@@ -256,7 +258,9 @@ export class MeasureSignatures {
       )
     }
 
-    return { key, time }
+    const keyRestated =
+      signatures.heldKey === undefined && this.#lateKeys.at(-1)?.value !== undefined
+    return { key, keyRestated, time }
   }
 
   #statedAt<T>(groups: StatedAt<T>[], at: Fraction, first: XmlElement): StatedAt<T> {
@@ -659,6 +663,8 @@ export interface KeyedInstruments {
   readonly transpositions: readonly (Transposition | undefined)[]
   /** The instrument that plays a measure, as its place in `transpositions`. */
   readonly at: (measure: number) => number
+  /** Whether a measure writes the key in force again after its start. */
+  readonly keyRestatedIn: (measure: number) => boolean
 }
 
 /**
@@ -668,13 +674,17 @@ export interface KeyedInstruments {
  */
 function keptKeys(
   found: readonly Keyed[],
-  { transpositions, at }: KeyedInstruments,
+  { transpositions, at, keyRestatedIn }: KeyedInstruments,
 ): (Key | undefined)[] {
   let written: number | undefined
+  let sounding: Key | undefined
   return found.map((measure, index) => {
     const transposition = transpositions[at(index)]
-    if (measure.key) {
-      written = writtenFifths(measure.key.fifths, transposition)
+    sounding = measure.key ?? sounding
+    // A new signature for the same key can stand at the end of the measure
+    // before the change.
+    if (sounding && (measure.key || (index > 0 && keyRestatedIn(index - 1)))) {
+      written = writtenFifths(sounding.fifths, transposition)
       return undefined
     }
     const before = transpositions[at(Math.max(index - 1, 0))]
@@ -760,10 +770,10 @@ export function timesDisagree(
  * the score is in. A transposing part can write the enharmonic signature,
  * which reads back twelve fifths away. Settled first, it would put that
  * spelling on the score and set every concert part against it. So the
- * concert parts are settled first, in the order the source writes them, and
- * the transposing parts after them. A part with one instrument
- * that transposes is a transposing part. A part that strikes a kit comes last: its
- * key says nothing about pitch. Within each, the first stated wins.
+ * concert parts are settled first, in the order the source writes them, then
+ * the parts that change between concert pitch and another, and the
+ * transposing parts after them. A part that strikes a kit comes last: its key
+ * says nothing about pitch. Within each, the first stated wins.
  */
 export function settleKeysAcrossParts(
   parts: readonly {
@@ -776,9 +786,10 @@ export function settleKeysAcrossParts(
   const settled: KeysAcrossParts[] = []
   const rank = (index: number): number => {
     const part = parts[index]
-    if (part?.strikesKit) return 2
-    const transposes = part?.instruments.transpositions.some((one) => writtenFifths(0, one) !== 0)
-    return transposes ? 1 : 0
+    if (part?.strikesKit) return 3
+    const transposing = part?.instruments.transpositions.map((one) => writtenFifths(0, one) !== 0)
+    if (!transposing?.includes(true)) return 0
+    return transposing.includes(false) ? 1 : 2
   }
   const order = [...parts.keys()].sort((a, b) => rank(a) - rank(b))
   for (const index of order) {

@@ -397,6 +397,29 @@ describe('the key of a part that changes instrument', () => {
     expect(losses).toEqual([['unrepresentable:cross-part-key', 'key', 1]])
   })
 
+  // B major is written for a B-flat instrument in D-flat major, five flats.
+  test('is the one the part writes while it sounds as written, before a part that transposes', () => {
+    const { mnx, losses } = convertParts(
+      FLUTE + '<score-part id="P2"><part-name>Flute 1</part-name></score-part>',
+      partOf('P1', [attributes(key(-5), IN_B_FLAT) + note('D'), note('D')]),
+      partOf('P2', [attributes(key(5)) + note('B'), attributes(key(-5), IN_B_FLAT) + note('D')]),
+    )
+
+    expect(mnx.global.measures[0]?.key?.fifths).toBe(5)
+    expect(mnx.parts[0]?.transposition?.keyFifthsFlipAt).toBe(7)
+    expect(losses.filter(([, , measure]) => measure === 1)).toEqual([])
+  })
+
+  test('is not reported where the new signature stands at the end of the measure before', () => {
+    const { mnx, losses } = convert(
+      attributes(key(0)) + note('C') + attributes(key(2), IN_B_FLAT),
+      note('D'),
+    )
+
+    expect(mnx.parts).toHaveLength(2)
+    expect(losses).toEqual([])
+  })
+
   // Five sharps are written for a B-flat instrument as five flats.
   test('flips for the instrument that writes the enharmonic signature', () => {
     const { mnx, losses } = convertParts(
