@@ -2,7 +2,7 @@
 // the kit component an unpitched note strikes. Also where on the staff a rest
 // or an unpitched note is written.
 
-import { readNoteMarkings, reportPitchedOnly } from './marks.js'
+import { readNoteMarkings, readTablature, reportPitchedOnly } from './marks.js'
 import { readNotehead } from './noteheads.js'
 import { MusicXMLError } from '../errors.js'
 import type { DocumentPath } from '../errors.js'
@@ -14,7 +14,6 @@ import type {
   NoteValueBase,
   Pitch,
   PitchedClefSign,
-  Step,
 } from '../model/score.js'
 import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
@@ -23,12 +22,7 @@ import type { ElementReader } from './element.js'
 import { parseWholeNumber, readIntegerInRange } from './numbers.js'
 import type { ClefInForce, PartState } from './state.js'
 import type { PitchHeight } from './arpeggios.js'
-import { diatonicIndex } from './steps.js'
-import { recogniser } from './tables.js'
-
-// A recogniser narrows the value to the model's Step, so no cast is needed,
-// and the list and Step are checked against each other in both directions.
-const isStep = recogniser<Step>({ A: true, B: true, C: true, D: true, E: true, F: true, G: true })
+import { diatonicIndex, isStep, parseSemitones } from './steps.js'
 
 // The diatonic index of the pitch each clef sign places on its line: G4 for a
 // G clef, F3 for an F clef, C4 for a C clef.
@@ -214,6 +208,7 @@ export function readNoteAt(
   // interval between them.
   const written = readPitch(pitchElement, path, warnings, context)
   const slides = readNoteMarkings(notations, warnings, context)
+  const tablature = readTablature(notations, warnings, context)
   const { notehead, enclosure } = readNotehead(element, drawnAs, warnings, context)
 
   return {
@@ -226,6 +221,7 @@ export function readNoteAt(
       ? { markings: { ...(enclosure ? { enclosure } : {}), ...slides } }
       : {}),
     ...(notehead ? { notehead } : {}),
+    ...(tablature ? { tablature } : {}),
   }
 }
 
@@ -274,19 +270,12 @@ function readPitch(
   }
 }
 
-// A decimal as MusicXML writes one, which is what <alter> counts semitones
-// in. Stricter than Number(), for the same reason as readInteger in numbers.ts.
-const DECIMAL_SEMITONES = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/
-
 /**
  * How many semitones a note is altered by. MNX states this as a plain
  * integer, with no range, so a triple sharp goes over as readily as a sharp.
  *
- * MusicXML writes it as a decimal so that a microtone can state a quarter of
- * a semitone. MNX has no fraction of one, so such a note takes the nearest
- * whole alteration and the microtone is reported. A half-way alteration takes
- * the smaller: a three-quarter flat is drawn as a flat rather than as a
- * double flat.
+ * MNX has no fraction of one, so a note altered by a microtone takes the
+ * nearest whole alteration and the microtone is reported.
  */
 function readAlter(
   element: XmlElement,
@@ -295,24 +284,23 @@ function readAlter(
   context: ReportContext,
 ): number {
   const written = trimmedText(element)
-  const value = Number(written)
-  if (!DECIMAL_SEMITONES.test(written) || !Number.isFinite(value)) {
+  const alter = parseSemitones(written)
+  if (alter === undefined) {
     throw new MusicXMLError(`<alter> is not a number of semitones: "${written}".`, {
       path,
       line: element.line,
     })
   }
-  if (Number.isInteger(value)) return value
+  if (alter.whole) return alter.nearest
 
-  const nearest = Math.sign(value) * Math.ceil(Math.abs(value) - 0.5)
   warnings.add(
     'unrepresentable:microtone',
     `A note is altered by ${written} semitones, which MNX cannot state: its alter is a ` +
-      `whole number of them. The note is converted altered by ${String(nearest)}.`,
+      `whole number of them. The note is converted altered by ${String(alter.nearest)}.`,
     context,
     element,
   )
-  return nearest === 0 ? 0 : nearest
+  return alter.nearest
 }
 
 const ENCLOSURES = new Map<string, Enclosure>([

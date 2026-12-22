@@ -979,6 +979,9 @@ const ATTRIBUTE_CONCEPTS: Readonly<Record<string, Concept>> = {
     words: ['show', 'letter', 'number', 'display'],
     homes: ['note-tablature', 'string-config', 'staff-config'],
   },
+  'string placement': { words: ['placement', 'side'], homes: ['note-tablature'] },
+  'string color': { words: ['color', 'colour'], homes: ['note-tablature'] },
+  'fret color': { words: ['color', 'colour'], homes: ['note-tablature'] },
   'caesura placement': { words: ['placement', 'side'], homes: ['caesura'] },
   'clef after-barline': {
     words: ['afterBarline', 'barline', 'side'],
@@ -1253,6 +1256,11 @@ const FORMAT_LIMITS: Readonly<Record<FormatLimit, () => boolean>> = {
   'unrepresentable:clef': () => propertiesOf('rhythmic-position').join() === 'fraction,graceIndex',
   'unrepresentable:staff-config': () =>
     propertiesOf('rhythmic-position').join() === 'fraction,graceIndex',
+  // A part has one tuning, and nothing orders two of them at one point.
+  'unrepresentable:string-config': () =>
+    propertiesOf('positioned-string-config').join() === 'config,position' &&
+    propertiesOf('string-config').join() === 'strings' &&
+    propertiesOf('rhythmic-position').join() === 'fraction,graceIndex',
   'unrepresentable:senza-misura': () =>
     (schemaDefs['time']?.required ?? []).includes('count') &&
     usedBy('senzaMisura').length === 0 &&
@@ -1380,6 +1388,10 @@ const CALL_SITE_LIMITS: Readonly<
         ['rest-markings', 'kit-note-markings'].every(
           (marks) => propertiesOf(marks).join() === 'enclosure',
         ),
+    },
+    {
+      says: 'tablature states a string',
+      holds: () => schemaDefs['note-tablature']?.required?.join() === 'string',
     },
   ],
   'src/read/pitches.ts': [

@@ -91,6 +91,7 @@ function measureOf(...events: Event[]): Measure {
   return {
     clefs: [],
     staffConfigs: [],
+    stringConfigs: [],
     beams: [],
     dynamics: [],
     arpeggios: [],
@@ -170,6 +171,7 @@ test.each([
           },
         ],
         staffConfigs: [],
+        stringConfigs: [],
         beams: [],
         dynamics: [],
         arpeggios: [],
@@ -484,6 +486,7 @@ describe('measures', () => {
         },
       ],
       staffConfigs: [],
+      stringConfigs: [],
       beams: [],
       dynamics: [],
       arpeggios: [],
@@ -523,6 +526,7 @@ describe('measures', () => {
         },
       ],
       staffConfigs: [],
+      stringConfigs: [],
       beams: [],
       dynamics: [],
       arpeggios: [],
@@ -558,6 +562,7 @@ describe('measures', () => {
         },
       ],
       staffConfigs: [],
+      stringConfigs: [],
       beams: [],
       dynamics: [],
       arpeggios: [],
@@ -633,6 +638,7 @@ describe('ties and slurs', () => {
     return scoreOf({
       clefs: [],
       staffConfigs: [],
+      stringConfigs: [],
       beams: [],
       dynamics: [],
       arpeggios: [],
@@ -678,6 +684,7 @@ describe('ties and slurs', () => {
     const score = scoreOf({
       clefs: [],
       staffConfigs: [],
+      stringConfigs: [],
       beams: [],
       dynamics: [],
       arpeggios: [],
@@ -710,6 +717,7 @@ describe('ties and slurs', () => {
     const score = scoreOf({
       clefs: [],
       staffConfigs: [],
+      stringConfigs: [],
       beams: [],
       dynamics: [],
       arpeggios: [],
@@ -752,6 +760,7 @@ describe('beams', () => {
     return scoreOf({
       clefs: [],
       staffConfigs: [],
+      stringConfigs: [],
       beams: [{ events: ['ev1', 'ev2'], beams: [], direction: undefined }],
       dynamics: [],
       arpeggios: [],
@@ -779,6 +788,7 @@ describe('beams', () => {
     const score = scoreOf({
       clefs: [],
       staffConfigs: [],
+      stringConfigs: [],
       beams: [
         {
           events: ['ev1', 'ev2'],
@@ -821,6 +831,7 @@ describe('voices and spaces', () => {
     return scoreOf({
       clefs: [],
       staffConfigs: [],
+      stringConfigs: [],
       beams: [],
       dynamics: [],
       arpeggios: [],
@@ -898,6 +909,7 @@ describe('tuplets and grace groups', () => {
     return scoreOf({
       clefs: [],
       staffConfigs: [],
+      stringConfigs: [],
       beams: [],
       dynamics: [],
       arpeggios: [],
@@ -995,6 +1007,7 @@ describe('full-measure rests', () => {
     return scoreOf({
       clefs: [],
       staffConfigs: [],
+      stringConfigs: [],
       beams: [],
       dynamics: [],
       arpeggios: [],

@@ -163,6 +163,8 @@ export interface Note extends TieTarget {
   readonly markings?: NoteMarkings
   /** Set only where the source names the notehead's shape. */
   readonly notehead?: Notehead
+  /** Set only where the source states a string. */
+  readonly tablature?: Tablature
 }
 
 export type NoteheadShape =
@@ -199,6 +201,14 @@ export interface NoteMarkings {
   readonly enclosure?: Enclosure
   readonly slideIn?: SlideIn
   readonly slideOut?: SlideOut
+}
+
+/** Where a note is played on a string instrument. */
+export interface Tablature {
+  /** Counted from 1, the top string. */
+  readonly string: number
+  /** Counted from 0, the open string. Absent where the source states none. */
+  readonly fret?: number
 }
 
 /**
@@ -536,6 +546,17 @@ export interface StaffConfig {
 }
 
 /**
+ * How the strings of a part are tuned from a point in a measure on. MNX holds
+ * a config in force until another replaces it, so one is carried only where
+ * the tuning changes.
+ */
+export interface StringConfig {
+  /** The pitch each open string sounds, from the top string down. */
+  readonly strings: readonly [Pitch, ...Pitch[]]
+  readonly position: Fraction
+}
+
+/**
  * A beam over several events, with the secondary beams nested inside it. A
  * beam of one event is a hook, and says which way it points.
  */
@@ -746,6 +767,8 @@ export interface Measure {
   readonly clefs: readonly Clef[]
   /** The staves this measure starts drawing with a line count of their own. */
   readonly staffConfigs: readonly StaffConfig[]
+  /** The string tunings the part changes to in this measure. */
+  readonly stringConfigs: readonly StringConfig[]
   /** Stated over the measure rather than on the notes, as MNX has it. */
   readonly beams: readonly Beam[]
   /**

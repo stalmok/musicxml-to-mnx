@@ -25,9 +25,15 @@ import { attribute, children, requireChild, text, trimmedText } from '../xml/tre
 import { ElementReader } from './element.js'
 import type { Stated } from './element.js'
 import { readDivisions } from './divisions.js'
-import { readAttributeInRange, readInteger, readIntegerInRange } from './numbers.js'
+import {
+  parseWholeNumber,
+  readAttributeInRange,
+  readInteger,
+  readIntegerInRange,
+} from './numbers.js'
 import { staffLinesOf, staffPositionOfLine } from './state.js'
 import type { PartState } from './state.js'
+import { readStrings } from './stringTunings.js'
 import { recogniser } from './tables.js'
 import { elementLoss, reportHidden } from './unrepresentable.js'
 
@@ -238,6 +244,21 @@ export function readAttributes(
           element: lines,
         })
       }
+    }
+    // MusicXML allows one <staff-tuning> per line of the staff.
+    const staff = named ?? 1
+    const stated = lines && parseWholeNumber(trimmedText(lines))
+    const tuning = readStrings(details, stated ?? state.staffLines.get(staff), warnings, context)
+    if (tuning && staff > state.staves) {
+      warnings.add(
+        'inconsistent:staff',
+        `A string tuning is stated for staff ${String(staff)}, and this part is written on ` +
+          `${String(state.staves)}. It is not carried over.`,
+        context,
+        tuning.element,
+      )
+    } else if (tuning) {
+      state.tunings.add({ ...tuning, staff, position })
     }
     // <staff-size> is a percentage of the default scaling, so 100 loses
     // nothing. MusicXML allows one per <staff-details>. The sweep reports its

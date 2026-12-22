@@ -121,6 +121,11 @@ export const WARNING_CODES = Object.freeze([
   // Two staff line counts written at the same point on the same staff, where
   // MNX draws the staff one way. The last declared is the one drawn.
   'unrepresentable:staff-config',
+  // Two staves of a part whose strings are tuned apart, where MNX states one
+  // tuning for the part. The staff tuned first gives the one converted. Also
+  // two tunings of one staff at the same point, where the last is the one
+  // converted.
+  'unrepresentable:string-config',
   // A measure marked senza misura is unmetered, and MNX states meter as a
   // time signature or nothing. The measure keeps the time signature in force
   // before it, where there is one.
@@ -351,6 +356,10 @@ export const WARNING_CODES = Object.freeze([
   // staves it is written on, and the statement names one beyond them. There
   // is no staff for it to be about, so it is not carried over.
   'inconsistent:staff',
+  // The <staff-tuning>s of a staff leave a line out, tune one twice, or leave
+  // out the pitch of one. MNX names a string by its place among them, so the
+  // tuning is not converted.
+  'inconsistent:staff-tuning',
   // A tie, slur, hairpin, octave shift or lyric melisma line has only one of
   // its two ends, so there is nothing to join it to. Real scores contain these, so it is
   // reported rather than refused. A hairpin or octave shift with no end is

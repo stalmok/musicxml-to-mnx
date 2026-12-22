@@ -14,6 +14,7 @@ import type {
   NoteMarkings,
   SlideIn,
   SlideOut,
+  Tablature,
   TremoloMarking,
 } from '../model/score.js'
 import type { Draft } from './draft.js'
@@ -22,6 +23,7 @@ import type { XmlElement } from '../xml/parse.js'
 import { attribute, readWholeElement, trimmedText } from '../xml/tree.js'
 import type { ElementReader } from './element.js'
 import { reportSecondMark, writtenFor } from './eventNotations.js'
+import { parseWholeNumber } from './numbers.js'
 import type { EventNotation } from './eventNotations.js'
 import { entriesOf, recogniser } from './tables.js'
 import { TREMOLO_MARKS, tremoloBeamCount } from './tremolos.js'
@@ -404,6 +406,72 @@ function writtenTablature(
           .map((found) => ({ found, block })),
       ),
   )
+}
+
+/**
+ * The string a note is played on, and the fret it is stopped at. MNX states
+ * one of each on a note, so the first of each is kept and one that differs is
+ * reported.
+ */
+export function readTablature(
+  notations: readonly ElementReader[],
+  warnings: WarningCollector,
+  context: ReportContext,
+): Tablature | undefined {
+  const written = writtenTablature(notations)
+  const first = (name: 'string' | 'fret') => {
+    const [kept, ...others] = written.filter(({ found }) => found.name === name)
+    if (kept === undefined) return undefined
+    kept.block.read(kept.found)
+    const text = trimmedText(kept.found)
+    for (const { found, block } of others) {
+      if (trimmedText(found) === text) {
+        block.read(found)
+        continue
+      }
+      block.readWhole(found)
+      warnings.add(
+        'unrepresentable:marking',
+        `A note states more than one <${name}>, and MNX states one. The first is the one converted.`,
+        context,
+        found,
+      )
+    }
+    return { ...kept, count: parseWholeNumber(text) }
+  }
+
+  const string = first('string')
+  const fret = first('fret')
+  if (string === undefined) {
+    if (fret) {
+      fret.block.readWhole(fret.found)
+      warnings.add(
+        'unrepresentable:element',
+        'A <fret> with no <string> cannot be expressed in MNX, which counts frets on a string.',
+        context,
+        fret.found,
+      )
+    }
+    return undefined
+  }
+  if (string.count === undefined || string.count < 1) {
+    if (fret) fret.block.readWhole(fret.found)
+    warnings.addUndefinedText(
+      string.found,
+      'and the note is converted without its string and fret.',
+      context,
+      { whole: true },
+    )
+    return undefined
+  }
+  if (fret === undefined) return { string: string.count }
+  if (fret.count === undefined || fret.count < 0) {
+    warnings.addUndefinedText(fret.found, 'and the note is converted without its fret.', context, {
+      whole: true,
+    })
+    return { string: string.count }
+  }
+  return { string: string.count, fret: fret.count }
 }
 
 /**

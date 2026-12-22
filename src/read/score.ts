@@ -708,9 +708,10 @@ function readMeasure(
 
       case 'note':
         // The <attributes> before a note can state the transposition over
-        // several blocks, so the keys stated since the last note are
-        // converted here.
+        // several blocks, so the keys and the string tunings stated since the
+        // last note are converted here.
         signatures.convertKeys()
+        state.tunings.convert(state.transposition)
         readNote(reader, state, index, builder, warnings, context, measurePath)
         break
 
@@ -884,6 +885,7 @@ function readMeasure(
     measure: {
       clefs: dedupeClefs(clefs, warnings, context),
       staffConfigs: dedupeStaffConfigs(staffConfigs, warnings, context),
+      stringConfigs: state.tunings.settleMeasure(state.transposition, warnings, context),
       // Beams are stated over the measure in MNX rather than on the notes,
       // and each voice is beamed on its own.
       beams: state.openBeams.measure(finished.beamedRuns),

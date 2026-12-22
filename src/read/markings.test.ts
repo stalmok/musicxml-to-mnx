@@ -228,20 +228,6 @@ describe('bow direction', () => {
     expect(events[0]?.markings.bowDirection?.direction).toBe('up')
     expect(warnings.map((w) => w.element)).toEqual(['harmonic', 'fingering'])
   })
-
-  // MNX holds a note's string and fret as tablature, which the converter does
-  // not write yet. It holds no fingering.
-  test('reports a string and a fret as not converted yet', () => {
-    const { warnings } = read(
-      note(technical('<fingering>1</fingering><string>2</string><fret>3</fret>')),
-    )
-
-    expect(warnings.map(({ code, element }) => ({ code, element }))).toEqual([
-      { code: 'unrepresentable:element', element: 'fingering' },
-      { code: 'unsupported:element', element: 'string' },
-      { code: 'unsupported:element', element: 'fret' },
-    ])
-  })
 })
 
 describe('tablature off a pitched note', () => {

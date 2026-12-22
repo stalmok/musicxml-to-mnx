@@ -1,0 +1,341 @@
+// MusicXML writes where a note is played on a string instrument as the
+// <string> and <fret> in its <technical>, and how the strings are tuned in the
+// <staff-details> of a staff. MNX states both.
+
+import { describe, expect, test } from 'vitest'
+import { convertValid } from '../../tests/support/convert.js'
+
+function note(technical: string, step = 'C'): string {
+  return (
+    `<note><pitch><step>${step}</step><octave>4</octave></pitch><duration>1</duration>` +
+    `<type>quarter</type>${technical && `<notations><technical>${technical}</technical></notations>`}` +
+    '</note>'
+  )
+}
+
+function tuned(line: number, step: string, octave: number, alter = ''): string {
+  return (
+    `<staff-tuning line="${String(line)}"><tuning-step>${step}</tuning-step>` +
+    `${alter && `<tuning-alter>${alter}</tuning-alter>`}` +
+    `<tuning-octave>${String(octave)}</tuning-octave></staff-tuning>`
+  )
+}
+
+const BASS = [tuned(1, 'E', 2), tuned(2, 'A', 2), tuned(3, 'D', 3), tuned(4, 'G', 3)]
+
+function details(body: string, attributes = ''): string {
+  return `<staff-details${attributes}>${body}</staff-details>`
+}
+
+function convert(...measures: string[]) {
+  const { mnx, warnings } = convertValid(
+    '<score-partwise><part id="P1">' +
+      measures
+        .map(
+          (body, index) =>
+            `<measure number="${String(index + 1)}">` +
+            `${index === 0 ? '<attributes><divisions>1</divisions></attributes>' : ''}${body}</measure>`,
+        )
+        .join('') +
+      '</part></score-partwise>',
+  )
+  const written = mnx.parts[0]?.measures ?? []
+  return {
+    configs: written.map((measure) => measure.stringConfigs),
+    notes: written.flatMap((measure) =>
+      measure.sequences.flatMap(({ content }) =>
+        content.flatMap((item) => ('notes' in item ? (item.notes ?? []) : [])),
+      ),
+    ),
+    losses: warnings.map(({ code, element, attribute }) =>
+      [code, element, attribute].filter((one) => one !== undefined).join(' '),
+    ),
+    messages: warnings.map(({ message }) => message),
+  }
+}
+
+const attributes = (body: string) => `<attributes>${body}</attributes>`
+
+describe('a string and a fret on a note', () => {
+  test('are written as its tablature', () => {
+    const { notes, losses } = convert(note('<string>3</string><fret>5</fret>') + note(''))
+
+    expect(notes[0]?.tab).toStrictEqual({ string: 3, fret: 5 })
+    expect(notes[1]).not.toHaveProperty('tab')
+    expect(losses).toEqual([])
+  })
+
+  test('are written for each note of a chord', () => {
+    const { notes, losses } = convert(
+      note('<fret>0</fret><string>2</string>') +
+        note('<string>1</string><fret>3</fret>', 'G').replace('<note>', '<note><chord/>'),
+    )
+
+    expect(notes.map(({ tab }) => tab)).toStrictEqual([
+      { string: 2, fret: 0 },
+      { string: 1, fret: 3 },
+    ])
+    expect(losses).toEqual([])
+  })
+
+  test('are read from separate <technical> blocks', () => {
+    const { notes } = convert(note('<string>3</string></technical><technical><fret>5</fret>'))
+
+    expect(notes[0]?.tab).toStrictEqual({ string: 3, fret: 5 })
+  })
+
+  // MNX reads a missing fret from the string, the pitch and the tuning.
+  test('are written without the fret where the source states none', () => {
+    const { notes, losses } = convert(note('<string>3</string>'))
+
+    expect(notes[0]?.tab).toStrictEqual({ string: 3 })
+    expect(losses).toEqual([])
+  })
+
+  test('are reported where the source states no string', () => {
+    const { notes, losses, messages } = convert(note('<fret>5</fret>'))
+
+    expect(notes[0]).not.toHaveProperty('tab')
+    expect(losses).toEqual(['unrepresentable:element fret'])
+    expect(messages).toEqual([
+      'A <fret> with no <string> cannot be expressed in MNX, which counts frets on a string.',
+    ])
+  })
+
+  test.each([
+    ['<string>0</string>', 'string', undefined],
+    ['<string>top</string>', 'string', undefined],
+    ['<string>2</string><fret>-1</fret>', 'fret', { string: 2 }],
+    ['<string>2</string><fret>x</fret>', 'fret', { string: 2 }],
+  ])('are reported where %s is no count', (technical, element, tab) => {
+    const { notes, losses } = convert(note(technical))
+
+    expect(notes[0]?.tab).toStrictEqual(tab)
+    expect(losses).toEqual([`unresolved:element-value ${element}`])
+  })
+
+  test('are written once where the source states them twice', () => {
+    const { notes, losses, messages } = convert(
+      note('<string>3</string><fret>5</fret><string>3</string><string>4</string><fret>0</fret>'),
+    )
+
+    expect(notes[0]?.tab).toStrictEqual({ string: 3, fret: 5 })
+    expect(losses).toEqual(['unrepresentable:marking string', 'unrepresentable:marking fret'])
+    expect(messages[0]).toBe(
+      'A note states more than one <string>, and MNX states one. The first is the one converted.',
+    )
+  })
+
+  test('lose the side and the color they are drawn with', () => {
+    const { losses } = convert(
+      note('<string placement="above" color="#FF0000">3</string><fret color="#FF0000">5</fret>'),
+    )
+
+    expect(losses.sort()).toEqual([
+      'unrepresentable:attribute fret color',
+      'unrepresentable:attribute string color',
+      'unrepresentable:attribute string placement',
+    ])
+  })
+})
+
+describe('a string tuning', () => {
+  // MusicXML counts the lines from the bottom, and MNX the strings from the top.
+  test('is written from the top string down', () => {
+    const { configs, losses } = convert(
+      attributes(details([tuned(2, 'B', 2, '-1'), tuned(1, 'E', 2), tuned(3, 'D', 3)].join(''))) +
+        note(''),
+    )
+
+    expect(configs[0]).toStrictEqual([
+      {
+        config: {
+          strings: [
+            { pitch: { step: 'D', octave: 3 } },
+            { pitch: { step: 'B', octave: 2, alter: -1 } },
+            { pitch: { step: 'E', octave: 2 } },
+          ],
+        },
+      },
+    ])
+    expect(losses).toEqual([])
+  })
+
+  test('is written where it changes partway through a measure, and not where it is restated', () => {
+    const drop = [tuned(1, 'D', 2), ...BASS.slice(1)]
+    const { configs, losses } = convert(
+      attributes(details(BASS.join(''))) + note(''),
+      attributes(details(BASS.join(''))) + note('') + attributes(details(drop.join(''))) + note(''),
+    )
+
+    expect(configs[0]).toHaveLength(1)
+    expect(configs[1]).toMatchObject([
+      {
+        position: { fraction: [1, 4] },
+        config: { strings: [{}, {}, {}, { pitch: { step: 'D', octave: 2 } }] },
+      },
+    ])
+    expect(losses).toEqual([])
+  })
+
+  // A source writes a tuning as the player reads it, as it does a note. MNX
+  // states what sounds.
+  test.each(['before', 'after'])(
+    'is written at the pitch it sounds where a <transpose> stands %s it',
+    (where) => {
+      const tuning = details(BASS.join(''))
+      const transpose =
+        '<transpose><diatonic>0</diatonic><chromatic>0</chromatic>' +
+        '<octave-change>-1</octave-change></transpose>'
+      const { configs, losses } = convert(
+        attributes(where === 'before' ? transpose + tuning : tuning + transpose) + note(''),
+      )
+
+      expect(configs[0]?.[0]?.config.strings.map(({ pitch }) => pitch.octave)).toEqual([2, 2, 1, 1])
+      expect(losses).toEqual([])
+    },
+  )
+
+  test('does not settle the transposition its part is written out in', () => {
+    const transpose = (octaves: number) =>
+      attributes(
+        '<transpose><diatonic>0</diatonic><chromatic>0</chromatic>' +
+          `<octave-change>${String(octaves)}</octave-change></transpose>`,
+      )
+    const { losses } = convert(attributes(details(BASS.join(''))) + transpose(-1) + note(''))
+
+    expect(losses).toEqual([])
+  })
+
+  test('is written for the part where one of its two staves is tuned', () => {
+    const { configs, losses } = convert(
+      attributes('<staves>2</staves>' + details(BASS.join(''), ' number="2"')) + note(''),
+    )
+
+    expect(configs[0]?.[0]?.config.strings).toHaveLength(4)
+    expect(configs[0]?.[0]).not.toHaveProperty('staff')
+    expect(losses).toEqual([])
+  })
+
+  test('is written once where two staves share it', () => {
+    const { configs, losses } = convert(
+      attributes(
+        '<staves>2</staves>' +
+          details(BASS.join(''), ' number="1"') +
+          details(BASS.join(''), ' number="2"'),
+      ) + note(''),
+    )
+
+    expect(configs[0]).toHaveLength(1)
+    expect(losses).toEqual([])
+  })
+
+  test('is reported on a staff tuned apart from the one tuned first', () => {
+    const { configs, losses, messages } = convert(
+      attributes(
+        '<staves>2</staves>' +
+          details(BASS.join(''), ' number="1"') +
+          details(tuned(1, 'E', 2), ' number="2"'),
+      ) + note(''),
+    )
+
+    expect(configs[0]?.map(({ config }) => config.strings.length)).toEqual([4])
+    expect(losses).toEqual(['unrepresentable:string-config staff-tuning'])
+    expect(messages).toEqual([
+      'Staff 2 is tuned otherwise than staff 1, and MNX states one tuning for the part. The ' +
+        'tuning of staff 1 is the one converted.',
+    ])
+  })
+
+  test('is the last of two written at one point, and the first is reported', () => {
+    const { configs, losses, messages } = convert(
+      attributes(details(BASS.join(''))) + attributes(details(tuned(1, 'E', 2))) + note(''),
+    )
+
+    expect(configs[0]?.map(({ config }) => config.strings.length)).toEqual([1])
+    expect(losses).toEqual(['unrepresentable:string-config staff-tuning'])
+    expect(messages).toEqual([
+      'Two string tunings are written at the same point, and MNX states one there. The last is ' +
+        'the one converted.',
+    ])
+  })
+
+  test('is reported on a staff the part does not have', () => {
+    const { configs, losses } = convert(
+      attributes(details(BASS.join(''), ' number="3"')) + note(''),
+    )
+
+    expect(configs[0]).toBeUndefined()
+    expect(losses).toEqual(['inconsistent:staff staff-tuning'])
+  })
+
+  test.each([
+    ['leaves out a line below another', '', [tuned(1, 'E', 2), tuned(3, 'D', 3)]],
+    ['tunes one line twice', '', [tuned(1, 'E', 2), tuned(1, 'D', 2)]],
+    ['tunes fewer strings than its staff has lines', '<staff-lines>6</staff-lines>', BASS],
+  ])('is reported whole where it %s', (_, lines, tunings) => {
+    const { configs, losses, messages } = convert(
+      attributes(details(lines + tunings.join(''))) + note(''),
+    )
+
+    expect(configs[0]).toBeUndefined()
+    expect(losses).toEqual(['inconsistent:staff-tuning staff-tuning'])
+    expect(messages).toEqual([
+      'The <staff-tuning>s of a staff do not tune each of its lines once, so which string each ' +
+        'one tunes cannot be read. The tuning is not converted.',
+    ])
+  })
+
+  // The count holds until the source states another.
+  test('is held to the lines its staff was given in an earlier measure', () => {
+    const { configs, losses } = convert(
+      attributes(details('<staff-lines>6</staff-lines>')) + note(''),
+      attributes(details(tuned(1, 'D', 2))) + note(''),
+    )
+
+    expect(configs).toEqual([undefined, undefined])
+    expect(losses).toEqual(['inconsistent:staff-tuning staff-tuning'])
+  })
+
+  test('is written where it tunes more strings than its staff has lines', () => {
+    const { configs, losses } = convert(
+      attributes(details(`<staff-lines>3</staff-lines>${BASS.join('')}`)) + note(''),
+    )
+
+    expect(configs[0]?.[0]?.config.strings).toHaveLength(4)
+    expect(losses).toEqual([])
+  })
+
+  test.each([
+    ['a step', tuned(2, 'H', 2), 'unresolved:element-value tuning-step'],
+    ['an octave', tuned(2, 'A', 12), 'unresolved:element-value tuning-octave'],
+    ['an alteration', tuned(2, 'A', 2, 'flat'), 'unresolved:element-value tuning-alter'],
+    ['a line', tuned(0, 'A', 2), 'unresolved:attribute-value staff-tuning line'],
+    ['any line', tuned(2, 'A', 2).replace(' line="2"', ''), 'missing:attribute staff-tuning'],
+    [
+      'any step',
+      '<staff-tuning line="2"><tuning-octave>2</tuning-octave></staff-tuning>',
+      'inconsistent:staff-tuning staff-tuning',
+    ],
+  ])('is reported whole where a string does not state %s that can be read', (_, second, loss) => {
+    const { configs, losses } = convert(attributes(details(tuned(1, 'E', 2) + second)) + note(''))
+
+    expect(configs[0]).toBeUndefined()
+    expect(losses).toEqual([loss])
+  })
+
+  test('takes the nearest whole alteration of a string tuned to a microtone', () => {
+    const { configs, losses } = convert(
+      attributes(details(tuned(1, 'E', 2, '-1.5') + tuned(2, 'A', 2, '0.5'))) + note(''),
+    )
+
+    expect(configs[0]?.[0]?.config.strings.map(({ pitch }) => pitch)).toStrictEqual([
+      { step: 'A', octave: 2 },
+      { step: 'E', octave: 2, alter: -1 },
+    ])
+    expect(losses).toEqual([
+      'unrepresentable:microtone tuning-alter',
+      'unrepresentable:microtone tuning-alter',
+    ])
+  })
+})

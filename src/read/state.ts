@@ -11,6 +11,7 @@ import { PartTransposition } from './partTransposition.js'
 import { lengthOfTime, PartSignatures } from './partSignatures.js'
 import { SpannerResolver } from './spanners.js'
 import { SlurResolver } from './slurs.js'
+import { StringTunings } from './stringTunings.js'
 import { TieResolver } from './ties.js'
 import type { CarriedTupletStop } from './tuplets.js'
 
@@ -135,6 +136,8 @@ export interface PartState {
   kitKeys: Map<string, string>
   /** The instrument transposition, from the part's <transpose>. */
   transposition: PartTransposition
+  /** How the strings are tuned, from the part's <staff-tuning>s. */
+  tunings: StringTunings
   /**
    * The <tuplet> stops still to be met: a bracket the reader closed at a
    * barline, because MNX states a tuplet inside one measure, leaves the stop
@@ -194,5 +197,6 @@ export function newPartState(
     carriedTremolos: [],
     openBeams: new OpenBeams(),
     transposition: new PartTransposition(),
+    tunings: new StringTunings(),
   }
 }

@@ -229,6 +229,11 @@ export const NO_HOME_ATTRIBUTES: ReadonlySet<string> = new Set([
   // schema's tablature states a string and a fret, and not how the fret is
   // drawn.
   'staff-details show-frets',
+  // The side a string number is drawn on, and the color of it and of a fret.
+  // The schema's tablature states a string and a fret.
+  'string placement',
+  'string color',
+  'fret color',
   // The side a caesura is drawn on. The schema's caesura states a stroke
   // count and a shape.
   'caesura placement',

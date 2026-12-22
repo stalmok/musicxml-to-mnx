@@ -39,6 +39,7 @@ import type {
   Score,
   Segno,
   StaffConfig,
+  StringConfig,
   NoteValueQuantity,
   Sequence,
   SequenceItem,
@@ -59,6 +60,7 @@ import type {
   MNXPitch,
   MNXPositionedClef,
   MNXPositionedStaffConfig,
+  MNXPositionedStringConfig,
   MNXNoteValueQuantity,
   MNXSequence,
   MNXSequenceItem,
@@ -587,6 +589,9 @@ function writeMeasure(
     ...(measure.staffConfigs.length > 0
       ? { staffConfigs: measure.staffConfigs.map(writeStaffConfig) }
       : {}),
+    ...(measure.stringConfigs.length > 0
+      ? { stringConfigs: measure.stringConfigs.map(writeStringConfig) }
+      : {}),
     ...(measure.beams.length > 0 ? { beams: measure.beams.map(writeBeam) } : {}),
     ...(measure.dynamics.length > 0
       ? { dynamics: measure.dynamics.map((dynamic) => writeDynamic(dynamic, names)) }
@@ -769,6 +774,15 @@ function writeStaffConfig(config: StaffConfig): MNXPositionedStaffConfig {
     // A config taking effect at the start of the measure needs no position.
     ...(config.position.num === 0 ? {} : { position: writePosition(config.position) }),
     ...(config.staff !== undefined ? { staff: config.staff } : {}),
+  }
+}
+
+function writeStringConfig(config: StringConfig): MNXPositionedStringConfig {
+  const [top, ...rest] = config.strings
+  const tuned = (pitch: Pitch) => ({ pitch: writePitch(pitch) })
+  return {
+    config: { strings: [tuned(top), ...rest.map(tuned)] },
+    ...(config.position.num === 0 ? {} : { position: writePosition(config.position) }),
   }
 }
 
@@ -1004,6 +1018,7 @@ function writeNote(note: Note, referenced: ReadonlySet<string>): MNXNote {
     ...(note.diatonicDelta !== undefined ? { written: { diatonicDelta: note.diatonicDelta } } : {}),
     ...(note.markings ? { markings: writeNoteMarkings(note.markings) } : {}),
     ...(note.notehead ? { notehead: { ...note.notehead } } : {}),
+    ...(note.tablature ? { tab: { ...note.tablature } } : {}),
   }
 }
 

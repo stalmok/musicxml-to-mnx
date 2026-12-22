@@ -629,21 +629,13 @@ describe('a loss the schema has no home for', () => {
     ).toEqual(['unrepresentable:element <staff-size> cannot be expressed in MNX.'])
   })
 
-  // The schema's string config holds a tuning. Nothing in it holds a capo.
-  test('reports <staff-tuning> as not converted yet, and <capo> as unrepresentable', () => {
+  // The schema's string config holds a tuning and no capo.
+  test('reports <capo> as unrepresentable', () => {
     expect(
       codes(
-        measure(
-          note(''),
-          '<divisions>4</divisions><staff-details><staff-tuning line="1">' +
-            '<tuning-step>E</tuning-step><tuning-octave>2</tuning-octave></staff-tuning>' +
-            '<capo>2</capo></staff-details>',
-        ),
+        measure(note(''), '<divisions>4</divisions><staff-details><capo>2</capo></staff-details>'),
       ),
-    ).toEqual([
-      'unsupported:element <staff-tuning> is not converted yet.',
-      'unrepresentable:element <capo> cannot be expressed in MNX.',
-    ])
+    ).toEqual(['unrepresentable:element <capo> cannot be expressed in MNX.'])
   })
 
   // A size is a percentage of the work's own scaling, so a hundred percent is

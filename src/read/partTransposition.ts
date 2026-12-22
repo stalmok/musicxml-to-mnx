@@ -79,6 +79,11 @@ export class PartTransposition {
    */
   sounding(written: Pitch, warnings: WarningCollector): Pitch {
     this.#fix(warnings, this.#inForce)
+    return this.soundingNow(written)
+  }
+
+  /** The same for a pitch that is no note, such as one a string is tuned to. */
+  soundingNow(written: Pitch): Pitch {
     return this.#inForce ? soundingPitch(written, this.#inForce) : written
   }
 
