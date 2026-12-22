@@ -336,7 +336,7 @@ const KEY_LOSSES: ReadonlySet<string> = new Set([
   'unrepresentable:mid-measure-key',
   'unrepresentable:non-traditional-key',
   'unrepresentable:per-staff-transposition',
-  'unrepresentable:transposition-change',
+  'unsupported:transposition-change',
   'inconsistent:key',
 ])
 

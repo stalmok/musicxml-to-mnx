@@ -183,10 +183,10 @@ export class PartTransposition {
     if (check.change !== undefined) {
       warnings.addAt(
         check.place,
-        'unrepresentable:transposition-change',
-        'A part changes instrument partway, and MNX states one transposition for the part. ' +
-          'The one in force at the first pitched note is written out; the notes sound as each ' +
-          'instrument plays them.',
+        'unsupported:transposition-change',
+        'A part changes instrument partway. MNX gives each instrument a part of its own, and ' +
+          'splitting the part is not converted yet. The transposition in force at the first ' +
+          'pitched note is written out; the notes sound as each instrument plays them.',
         check.context,
         check.change,
       )
@@ -223,9 +223,10 @@ export class PartTransposition {
     if (differing !== undefined) {
       warnings.addAt(
         differing.place,
-        'unrepresentable:transposition-change',
-        'MNX states one transposition for a part, and this key is written in another one. ' +
-          "It is written out in the part's transposition, which gives it other fifths.",
+        'unsupported:transposition-change',
+        'This key is written for another instrument than the first pitched note is. MNX ' +
+          'gives each instrument a part of its own, and splitting the part is not converted ' +
+          "yet. The key is written out in the part's transposition, which gives it other fifths.",
         differing.context,
         differing.element,
       )

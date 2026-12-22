@@ -1197,8 +1197,6 @@ const FORMAT_LIMITS: Readonly<Record<FormatLimit, () => boolean>> = {
   'unrepresentable:per-staff-key': () => !has('key', 'staff') && !has('part-measure', 'key'),
   'unrepresentable:per-staff-transposition': () =>
     !has('part-transposition', 'staff') && !isList('part', 'transposition'),
-  'unrepresentable:transposition-change': () =>
-    !has('part-measure', 'transposition') && !has('measure-global', 'transposition'),
   'unrepresentable:per-staff-time': () => !has('time', 'staff') && !has('part-measure', 'time'),
   'unrepresentable:cross-part-key': () =>
     has('measure-global', 'key') && !has('part-measure', 'key'),
