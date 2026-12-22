@@ -727,6 +727,47 @@ function sourceWords(root: XmlElement): { texts: string[]; jumpWordings: number 
   return { texts: found.sort(), jumpWordings }
 }
 
+/**
+ * The wording of each <other-dynamics>, and of all in one <dynamics> joined,
+ * as sourceWords spells it. A source can write one word in several pieces.
+ */
+function sourceDynamicWordings(root: XmlElement): Set<string> {
+  const found = new Set<string>()
+  const walk = (element: XmlElement, at: string): void => {
+    const pieces = element.children.filter((child) => child.name === 'other-dynamics')
+    for (const piece of pieces) found.add(at + piece.rawText.trim())
+    found.add(
+      at +
+        pieces
+          .map((piece) => piece.rawText)
+          .join('')
+          .trim(),
+    )
+    for (const child of element.children) walk(child, at)
+  }
+  root.children
+    .filter((part) => part.name === 'part')
+    .forEach((part, partIndex) => {
+      part.children
+        .filter((measure) => measure.name === 'measure')
+        .forEach((measure, index) => {
+          walk(measure, `${String(partIndex + 1)} ${String(index + 1)}: `)
+        })
+    })
+  return found
+}
+
+/** What `all` holds beyond `some`, each as many times as it is left over. */
+function leftOver(all: readonly string[], some: readonly string[]): string[] {
+  const rest = [...some]
+  return all.filter((text) => {
+    const at = rest.indexOf(text)
+    if (at === -1) return true
+    rest.splice(at, 1)
+    return false
+  })
+}
+
 /** The texts of each part's measures, as sourceWords spells them. */
 function outputWords(mnx: MNXDocument): string[] {
   return asWritten(mnx)
@@ -975,9 +1016,10 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
 
   // The wording around a dynamic becomes that mark's prefix or suffix, and
   // text spelling a mark becomes the mark, as do pieces of one <dynamics>
-  // that spell a mark together. Each other mark element converts. Each
-  // wording in the source must be a mark the elements do not account for, or
-  // be in the output's wording or in a warning. A substring match for the
+  // that spell a mark together. Wording that qualifies no mark becomes text.
+  // Each other mark element converts. Each wording in the source must be a
+  // mark the elements do not account for, or be in the output's wording, in a
+  // text no <words> accounts for or in a warning. A substring match for the
   // wording, because several wordings before one mark are joined into one
   // prefix.
   test('carries or reports every dynamic mark and wording the source writes', () => {
@@ -1002,7 +1044,9 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
         }
       }
     }
-    const written = sourceDynamics(parseXmlRoot(source))
+    const root = parseXmlRoot(source)
+    const written = sourceDynamics(root)
+    const texts = leftOver(outputWords(mnx), sourceWords(root).texts)
     for (const name of written.marks) marks.set(name, (marks.get(name) ?? 0) - 1)
     // Only the quoted wording in a warning counts, not the whole message.
     const reported = warnings.flatMap((warning) =>
@@ -1015,7 +1059,7 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
         marks.set(wording, unclaimed - 1)
         return false
       }
-      return ![...carried, ...reported].some((text) => text.includes(wording))
+      return ![...carried, ...texts, ...reported].some((text) => text.includes(wording))
     })
 
     expect(lost).toEqual([])
@@ -1023,11 +1067,16 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
     expect(carried.filter((text) => text === '')).toEqual([])
   })
 
-  // The words beside a jump or a Fine are its drawing, and are reported.
+  // The words beside a jump or a Fine are its drawing, and are reported. Any
+  // other text is the wording of an <other-dynamics> in that measure.
   test('carries every word and rehearsal mark the source writes, in its part and measure', () => {
-    const written = sourceWords(parseXmlRoot(source))
+    const root = parseXmlRoot(source)
+    const written = sourceWords(root)
+    const texts = outputWords(mnx)
+    const wordings = sourceDynamicWordings(root)
 
-    expect(outputWords(mnx)).toEqual(written.texts)
+    expect(leftOver(written.texts, texts)).toEqual([])
+    expect(leftOver(texts, written.texts).filter((text) => !wordings.has(text))).toEqual([])
     expect(warnings.filter((w) => w.code === 'unrepresentable:jump-wording')).toHaveLength(
       written.jumpWordings,
     )
