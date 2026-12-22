@@ -702,15 +702,15 @@ export type MNXStaffSymbol = 'bracket' | 'square' | 'brace' | 'noSymbol'
 
 export type MNXStaffGroupBarlineStyle = 'individual' | 'instrument' | 'unified' | 'mensurstrich'
 
-/** Which of a part's names a label draws. Absent means auto. */
+/** Which name of a part or a performer a label draws. Absent means auto. */
 export type MNXLabelRefType = 'auto' | 'name' | 'shortName'
 
-/** A label drawn from a part's name, so the name is written once. */
+/** A label drawn from a part's or a performer's name, so the name is written once. */
 export interface MNXLabelRef {
   ref?: MNXLabelRefType
   /**
-   * The id of the part whose name is drawn. Absent means the source's part on
-   * a staff source, and the first source's part on a staff.
+   * The id of the part or performer whose name is drawn. Absent means the
+   * source's part on a staff source, and the first source's part on a staff.
    */
   target?: string
 }

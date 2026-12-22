@@ -780,8 +780,8 @@ function conceptFound({ words, homes }: Concept): string[] {
  */
 const ELEMENT_COLLISIONS: Readonly<Record<string, readonly string[]>> = {
   // MusicXML's <bracket> is a line drawn over a passage. The schema's brackets
-  // are a staff symbol and the one a tuplet is drawn with, and neither spans a
-  // passage.
+  // are a staff symbol, the one a tuplet is drawn with, and a pair around one
+  // note, rest or accidental, and none of them spans a passage.
   bracket: ['staff-symbol', 'tuplet'],
   // MusicXML's <system-layout> is page spacing. MNX's system-layout is the
   // arrangement of staves in a system.
@@ -1559,7 +1559,7 @@ const MNX_SPELLING: Readonly<Record<string, string>> = {
   'Tuplet.bracket': 'MNXTuplet.bracket',
   'DynamicBase.placement': 'MNXMultiStaffPlacement',
   'Ottava.placement': 'MNXPlacement',
-  'MeasureText.placement': 'MNXPlacement',
+  'MeasureText.placement': 'MNXMultiStaffPlacement',
   'RolledArpeggio.direction': 'MNXArpeggio.direction',
   'Beam.direction': 'MNXBeamHookDirection',
   NoteheadShape: 'MNXNoteheadShape',
@@ -1607,7 +1607,10 @@ const NARROWER: Readonly<Record<string, { missing: readonly string[]; why: strin
   'Fermata.placement': { missing: ['auto'], why: UNSTATED_IS_UNDEFINED },
   'Tuplet.placement': { missing: ['auto'], why: UNSTATED_IS_UNDEFINED },
   'Ottava.placement': { missing: ['auto'], why: UNSTATED_IS_UNDEFINED },
-  'MeasureText.placement': { missing: ['auto'], why: UNSTATED_IS_UNDEFINED },
+  'MeasureText.placement': {
+    missing: ['auto', 'between'],
+    why: `${UNSTATED_IS_UNDEFINED} A text written between two staves of one part is not read.`,
+  },
   'StrongAccentMarking.pointing': { missing: ['auto'], why: UNSTATED_IS_UNDEFINED },
   'Fermata.pointing': { missing: ['auto'], why: UNSTATED_IS_UNDEFINED },
   'Tuplet.bracket': { missing: ['auto'], why: UNSTATED_IS_UNDEFINED },

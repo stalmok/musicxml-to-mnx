@@ -55,7 +55,8 @@ export const NO_HOME_IN_MNX: ReadonlySet<string> = new Set([
   'dashes',
   // The horizontal bracket line over a passage: the same construct as
   // <dashes> with a different line end, and the schema has no such line
-  // either. Its only brackets are a staff symbol and a tuplet's.
+  // either. Its brackets are a staff symbol, a tuplet's, and a pair around one
+  // note, rest or accidental.
   'bracket',
   // The mark that a note is a cue. The schema's only small note is a grace.
   'cue',
