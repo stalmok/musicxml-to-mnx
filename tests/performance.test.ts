@@ -58,6 +58,51 @@ test('time scales linearly with notes per measure', () => {
   expect(timeRatio(sparse, dense)).toBeLessThan(10)
 }, 60_000)
 
+/** A part of `measures` measures, each with what `body` writes for it. */
+function partOf(measures: number, body: (index: number) => string): string {
+  const note =
+    '<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration>' +
+    '<voice>1</voice><type>whole</type></note>'
+  const written = Array.from(
+    { length: measures },
+    (_, index) => `<measure number="${String(index + 1)}">${body(index)}${note}</measure>`,
+  )
+  written[0] = written[0]?.replace('>', '><attributes><divisions>1</divisions></attributes>') ?? ''
+  return `<score-partwise><part id="P1">${written.join('')}</part></score-partwise>`
+}
+
+test('time scales linearly with changes of instrument and systems', () => {
+  const alternating = (measures: number) =>
+    partOf(
+      measures,
+      (index) =>
+        '<print new-system="yes"/><attributes><transpose><diatonic>0</diatonic>' +
+        `<chromatic>${String(-(index % 2))}</chromatic></transpose></attributes>`,
+    )
+
+  // 8x the measures: a pass over every change for every system multiplies the
+  // ratio by 8.
+  expect(timeRatio(alternating(2000), alternating(16_000))).toBeLessThan(24)
+}, 60_000)
+
+test('time scales linearly with string tunings in a measure', () => {
+  const tuned = (count: number) => {
+    const tunings = Array.from(
+      { length: count },
+      (_, index) =>
+        '<attributes><staff-details><staff-tuning line="1"><tuning-step>E</tuning-step>' +
+        `<tuning-octave>${String(2 + (index % 2))}</tuning-octave></staff-tuning>` +
+        '</staff-details></attributes><note><rest/><duration>1</duration><voice>1</voice>' +
+        '<type>quarter</type></note>',
+    )
+    return partOf(1, () => tunings.join(''))
+  }
+
+  // 8x the tunings: a pass over every tuning for every position multiplies
+  // the ratio by 8.
+  expect(timeRatio(tuned(1000), tuned(8000))).toBeLessThan(24)
+}, 60_000)
+
 test('a large score converts in bounded time', () => {
   // Four parts, a thousand measures, 40,000 notes: about ten times the longest
   // corpus songs. Observed about 2s plain and 6.5s under coverage on a dev

@@ -243,32 +243,44 @@ function measureStart(names: MeasureNames, measure: number): MNXMeasureRhythmicP
 }
 
 /**
- * The staff changes of the system that runs from measure `from` to the one
- * before `to`: each stretch of it in which a performer plays another part than
- * the first. A staff change ends with its system, so a stretch that runs on
- * is stated again in the next one.
+ * The staff changes of each system, by the measures the systems start at:
+ * each stretch in which a performer plays another part than the first. A
+ * staff change ends with its system, so a stretch that runs on is stated
+ * again in the next one.
  */
 function writeStaffChanges(
   score: Score,
   staffIds: StaffIds,
   names: MeasureNames,
-  from: number,
-  to: number,
-): MNXStaffChange[] {
-  return (score.performers ?? []).flatMap(({ parts: [first], instrumentChanges }) => {
+  systems: readonly number[],
+): MNXStaffChange[][] {
+  const written = systems.map((): MNXStaffChange[] => [])
+  const last = score.globalMeasures.length
+  for (const {
+    parts: [first],
+    instrumentChanges,
+  } of score.performers ?? []) {
     const staves = staffIds.get(first) ?? []
-    return instrumentChanges.flatMap(({ part, measure }, index) => {
-      const start = Math.max(measure, from)
-      const end = instrumentChanges[index + 1]?.measure ?? score.globalMeasures.length
-      if (part === first || start >= Math.min(end, to)) return []
-      return staves.map((staff, place) => ({
-        staff,
-        start: measureStart(names, start),
-        ...(end < to ? { end: measureStart(names, end) } : {}),
-        sources: [{ part, ...(staves.length > 1 ? { staff: place + 1 } : {}) }],
-      }))
+    let system = 0
+    instrumentChanges.forEach(({ part, measure }, index) => {
+      while ((systems[system + 1] ?? last) <= measure) system += 1
+      if (part === first) return
+      const end = instrumentChanges[index + 1]?.measure ?? last
+      for (let at = system; (systems[at] ?? last) < end; at += 1) {
+        const start = Math.max(measure, systems[at] ?? measure)
+        const runsOn = end >= (systems[at + 1] ?? last)
+        staves.forEach((staff, place) => {
+          written[at]?.push({
+            staff,
+            start: measureStart(names, start),
+            ...(runsOn ? {} : { end: measureStart(names, end) }),
+            sources: [{ part, ...(staves.length > 1 ? { staff: place + 1 } : {}) }],
+          })
+        })
+      }
     })
-  })
+  }
+  return written
 }
 
 /**
@@ -298,21 +310,19 @@ function writeScores(
   const pages: MNXPage[] = []
   const breaks = score.globalMeasures.map((measure) => measure.systemBreak || measure.pageBreak)
   if (score.performers !== undefined || breaks.includes(true)) {
+    const starts = [...breaks.keys()].filter((index) => index === 0 || breaks[index])
+    const staffChanges = writeStaffChanges(score, staffIds, names, starts)
     let systems: MNXSystem[] = []
-    score.globalMeasures.forEach((measure, index) => {
-      if (measure.pageBreak && systems.length > 0) {
+    starts.forEach((start, index) => {
+      if (score.globalMeasures[start]?.pageBreak && systems.length > 0) {
         pages.push({ systems })
         systems = []
       }
-      if (index === 0 || breaks[index]) {
-        const next = breaks.indexOf(true, index + 1)
-        const to = next === -1 ? breaks.length : next
-        const staffChanges = writeStaffChanges(score, staffIds, names, index, to)
-        systems.push({
-          measure: names.of(index),
-          ...(staffChanges.length > 0 ? { staffChanges } : {}),
-        })
-      }
+      const changes = staffChanges[index] ?? []
+      systems.push({
+        measure: names.of(start),
+        ...(changes.length > 0 ? { staffChanges: changes } : {}),
+      })
     })
     pages.push({ systems })
   }
