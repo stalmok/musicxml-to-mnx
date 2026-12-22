@@ -51,7 +51,7 @@ import { compareFractions, fraction, negate } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import { readNote } from './notes.js'
 import { readPartList } from './partList.js'
-import { opensMultimeasureRest, soundingVoices, voiceNames } from './readAhead.js'
+import { hasSeveralStaves, opensMultimeasureRest, soundingVoices, voiceNames } from './readAhead.js'
 import type { PartList } from './partList.js'
 import { readPrint } from './print.js'
 import { IdGenerator } from './idGenerator.js'
@@ -487,7 +487,12 @@ function readPart(
 
   reportUnreadText(element, warnings, { part: id })
 
-  const state = newPartState(ids, voiceNames(element), partList.soundsByInstrument.get(id))
+  const state = newPartState(
+    ids,
+    voiceNames(element),
+    hasSeveralStaves(element),
+    partList.soundsByInstrument.get(id),
+  )
   const collectors: MeasureCollectors = {
     endings: new Endings(id),
     measureRepeats: new MeasureRepeats(id),

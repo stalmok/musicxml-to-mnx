@@ -3,7 +3,7 @@
 // sweep still reports what the reader itself leaves unread.
 
 import type { XmlElement } from '../xml/parse.js'
-import { child, children, peeking } from '../xml/tree.js'
+import { child, children, peeking, trimmedText } from '../xml/tree.js'
 import { voiceNamed } from './noteStatement.js'
 
 /**
@@ -31,6 +31,19 @@ export function opensMultimeasureRest(measure: XmlElement): boolean {
       children(attributes, 'measure-style').some(
         (style) => child(style, 'multiple-rest') !== undefined,
       ),
+    ),
+  )
+}
+
+/** Whether the part is ever written on more than one staff. */
+export function hasSeveralStaves(part: XmlElement): boolean {
+  return peeking(() =>
+    children(part, 'measure').some((measure) =>
+      children(measure, 'attributes').some((attributes) => {
+        // MusicXML allows one <staves> in an <attributes>.
+        const staves = child(attributes, 'staves')
+        return staves !== undefined && Number(trimmedText(staves)) > 1
+      }),
     ),
   )
 }

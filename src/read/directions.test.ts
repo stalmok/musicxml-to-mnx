@@ -3100,6 +3100,57 @@ describe('which staff a direction belongs under', () => {
     expect(dynamics.map((d) => d.staff)).toEqual([undefined])
   })
 
+  // MNX reads a mark naming no staff as every staff's, and counts the staves
+  // once for the whole part.
+  describe('in a part with one staff in one measure and two in another', () => {
+    const marks = (staff: string) =>
+      `<direction><direction-type><words>dolce</words></direction-type>${staff}</direction>` +
+      `<direction><direction-type><dynamics><p/></dynamics></direction-type>${staff}</direction>`
+    const oneStaff = '<attributes><divisions>4</divisions><staves>1</staves></attributes>'
+
+    function stavesNamed(...bodies: readonly string[]) {
+      const { mnx } = convertValid(
+        '<score-partwise><part id="P1">' +
+          bodies.map((body, i) => `<measure number="${String(i + 1)}">${body}</measure>`).join('') +
+          '</part></score-partwise>',
+      )
+      return mnx.parts[0]?.measures.map((measure) => [
+        measure.text?.[0]?.staff,
+        measure.dynamics?.[0]?.staff,
+      ])
+    }
+
+    test.each([
+      ['naming it', '<staff>1</staff>'],
+      ['naming none', ''],
+    ])('states the first staff before a second is added, %s', (_, staff) => {
+      expect(
+        stavesNamed(oneStaff + marks(staff) + noteOn('1'), twoStaves + noteOn('1')),
+      ).toStrictEqual([
+        [1, 1],
+        [undefined, undefined],
+      ])
+    })
+
+    test('states the first staff after the second is dropped', () => {
+      expect(
+        stavesNamed(twoStaves + noteOn('1'), oneStaff + marks('') + noteOn('1')),
+      ).toStrictEqual([
+        [undefined, undefined],
+        [1, 1],
+      ])
+    })
+
+    test('states none where the part has two staves and the direction names neither', () => {
+      expect(
+        stavesNamed(twoStaves + marks('') + noteOn('1'), oneStaff + noteOn('1')),
+      ).toStrictEqual([
+        [undefined, undefined],
+        [undefined, undefined],
+      ])
+    })
+  })
+
   test('rejects a staff the part does not have', () => {
     expect(() =>
       dynamicsOf(

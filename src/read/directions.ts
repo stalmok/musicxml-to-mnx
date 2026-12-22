@@ -80,10 +80,12 @@ export function readDirection(
 
   // A direction says which staff it belongs under. A tempo is the score's,
   // but MNX states the staff on a dynamic. Stated only where the part has more
-  // than one staff.
+  // than one staff in some measure: MNX counts the staves once for the part, and
+  // reads a mark naming none as every staff's. Where the part has one staff here
+  // and more elsewhere, the direction is on the first.
   const staffElement = element.child('staff')
   const named = staffElement ? readIntegerInRange(staffElement, path, 1, state.staves) : undefined
-  const staff = state.staves > 1 ? named : undefined
+  const staff = state.severalStaves ? (named ?? (state.staves === 1 ? 1 : undefined)) : undefined
 
   // Which side of the staff the direction is drawn on. MNX states it on the
   // dynamic and the octave shift.
@@ -107,7 +109,7 @@ export function readDirection(
   // either way. A hairpin is drawn where the offset puts it, and grace notes
   // are counted only where that is the cursor: the source says nothing about
   // which grace note an offset falls beside, so none is named.
-  const graceAtCursor = graceNotesAt(position, staff)
+  const graceAtCursor = graceNotesAt(position, state.staves > 1 ? staff : undefined)
   const overGrace = compareFractions(at, position) === 0 ? graceAtCursor : 0
 
   // The <words> of one direction are drawn as one text, in document order,

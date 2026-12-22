@@ -86,6 +86,8 @@ export interface PartState {
    * part, so a staff the part drops stays in the output.
    */
   mostStaves: number
+  /** Whether the part has more than one staff in any measure, read ahead. */
+  severalStaves: boolean
   /**
    * The clef in force on each staff, keyed by staff number and updated as
    * clefs are read in document order. A rest placed by <display-step> reads
@@ -165,6 +167,7 @@ export function newPartState(
    * line steps past all of them.
    */
   voiceNames: ReadonlySet<string>,
+  severalStaves: boolean,
   sounds: ReadonlyMap<string, ResolvedSound> = new Map(),
 ): PartState {
   const ties = new TieResolver()
@@ -174,6 +177,7 @@ export function newPartState(
     time: undefined,
     staves: 1,
     mostStaves: 1,
+    severalStaves,
     clefs: new Map(),
     staffLines: new Map(),
     ids,
