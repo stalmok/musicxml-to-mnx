@@ -7,7 +7,7 @@
 // drawn with the head its note value calls for.
 
 import type { XmlElement } from '../xml/parse.js'
-import type { Notehead, NoteheadShape, NoteValueBase } from '../model/score.js'
+import type { Enclosure, Notehead, NoteheadShape, NoteValueBase } from '../model/score.js'
 import type { ReportContext, WarningCollector } from './collector.js'
 import type { ElementReader } from './element.js'
 import { attribute, peekAttribute, trimmedText } from '../xml/tree.js'
@@ -101,20 +101,30 @@ const OPEN: Readonly<Record<NoteValueBase, boolean>> = {
   '1024th': false,
 }
 
+/** The notehead a note is drawn with, and the pair around it. */
+export interface DrawnHead {
+  /** Set only where the source names a head MNX can state. */
+  readonly notehead?: Notehead
+  readonly enclosure?: Enclosure
+}
+
 /**
- * The notehead a note is drawn with, where the source names one MNX can state.
- * drawnAs is the note value MNX draws the note as, where it is known.
+ * How a note's head is drawn. drawnAs is the note value MNX draws the note as,
+ * where it is known.
  */
 export function readNotehead(
   note: ElementReader,
   drawnAs: NoteValueBase | undefined,
   warnings: WarningCollector,
   context: ReportContext,
-): Notehead | undefined {
+): DrawnHead {
   // MusicXML allows one <notehead> on a note.
   const notehead = note.child('notehead')
-  if (!notehead) return undefined
+  if (!notehead) return {}
 
+  // MNX encloses a note whatever head it draws, so the pair is read apart from
+  // the head.
+  const enclosure = readParentheses(notehead, warnings, context)
   // A name of only spaces names no glyph.
   const glyph = attribute(notehead, 'smufl')?.trim() || undefined
   const value = trimmedText(notehead)
@@ -137,7 +147,6 @@ export function readNotehead(
       { whole: drawn === undefined },
     )
   } else if (drawn === undefined) {
-    reportParentheses(notehead, warnings, context)
     warnings.addWhole(
       'unrepresentable:notehead',
       `A notehead drawn as "${value}" cannot be expressed in MNX, which has no shape for it. ` +
@@ -146,51 +155,46 @@ export function readNotehead(
       notehead,
     )
   }
-  // A head drawn without parentheses states nothing.
-  if (peekAttribute(notehead, 'parentheses') === 'no') attribute(notehead, 'parentheses')
   // A glyph draws its own fill. Otherwise MNX draws the fill of the note value,
   // and a filled attribute that disagrees is left for the sweep to report.
   const filled = peekAttribute(notehead, 'filled')
   if (glyph !== undefined || (drawnAs !== undefined && filled === (OPEN[drawnAs] ? 'no' : 'yes'))) {
     attribute(notehead, 'filled')
   }
-  return drawn
+  return { ...(drawn ? { notehead: drawn } : {}), ...(enclosure ? { enclosure } : {}) }
 }
 
-/**
- * Reports the parentheses of a <notehead> another report covers whole. MNX
- * encloses a note or a rest whatever head it draws, so they are lost apart
- * from the head.
- */
-function reportParentheses(
+function readParentheses(
   notehead: XmlElement,
   warnings: WarningCollector,
   context: ReportContext,
-): void {
-  if (peekAttribute(notehead, 'parentheses') !== 'yes') return
-  warnings.add(
-    'unsupported:attribute',
-    'The "parentheses" attribute of a <notehead> is not converted yet.',
-    context,
-    notehead,
-    'parentheses',
-  )
+): Enclosure | undefined {
+  const written = attribute(notehead, 'parentheses')
+  if (written === 'yes') return 'parentheses'
+  if (written !== undefined && written !== 'no') {
+    warnings.addUndefinedAttribute(notehead, 'parentheses', 'and is not converted.', context)
+  }
+  return undefined
 }
 
-/** Reports a rest's <notehead>. MNX's rests have no notehead. */
-export function reportRestNotehead(
+/**
+ * Reports a rest's <notehead>, and gives the parentheses it draws around the
+ * rest. MNX's rests have no notehead, and can be enclosed.
+ */
+export function readRestEnclosure(
   rest: ElementReader,
   warnings: WarningCollector,
   context: ReportContext,
-): void {
+): Enclosure | undefined {
   // MusicXML allows one <notehead> on a note.
   const notehead = rest.child('notehead')
-  if (!notehead) return
-  reportParentheses(notehead, warnings, context)
+  if (!notehead) return undefined
+  const enclosure = readParentheses(notehead, warnings, context)
   warnings.addWhole(
     'unrepresentable:notehead',
     'A rest drawn with a <notehead> cannot be expressed in MNX, whose rests have no notehead.',
     context,
     notehead,
   )
+  return enclosure
 }

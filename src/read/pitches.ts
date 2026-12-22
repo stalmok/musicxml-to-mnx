@@ -8,6 +8,7 @@ import { MusicXMLError } from '../errors.js'
 import type { DocumentPath } from '../errors.js'
 import type {
   AccidentalDisplay,
+  Enclosure,
   KitNote,
   Note,
   NoteValueBase,
@@ -212,8 +213,8 @@ export function readNoteAt(
   // sounds. They differ only for a transposing part, which states the
   // interval between them.
   const written = readPitch(pitchElement, path, warnings, context)
-  const markings = readNoteMarkings(notations, warnings, context)
-  const notehead = readNotehead(element, drawnAs, warnings, context)
+  const slides = readNoteMarkings(notations, warnings, context)
+  const { notehead, enclosure } = readNotehead(element, drawnAs, warnings, context)
 
   return {
     id: state.ids.nextNote(),
@@ -221,7 +222,9 @@ export function readNoteAt(
     ties: [],
     accidentalDisplay: readAccidentalDisplay(element, pitchElement, warnings, context),
     staff,
-    ...(markings ? { markings } : {}),
+    ...(enclosure || slides
+      ? { markings: { ...(enclosure ? { enclosure } : {}), ...slides } }
+      : {}),
     ...(notehead ? { notehead } : {}),
   }
 }
@@ -240,13 +243,13 @@ export function readKitNoteAt(
 ): KitNote {
   reportPitchedOnly(notations, 'kit note', warnings, context)
   const component = kitComponent(element, unpitchedElement, onStaff, state, warnings, context)
-  const notehead = readNotehead(element, drawnAs, warnings, context)
+  const head = readNotehead(element, drawnAs, warnings, context)
   return {
     id: state.ids.nextNote(),
     component,
     ties: [],
     staff,
-    ...(notehead ? { notehead } : {}),
+    ...head,
   }
 }
 
@@ -312,7 +315,7 @@ function readAlter(
   return nearest === 0 ? 0 : nearest
 }
 
-const ENCLOSURES = new Map<string, 'parentheses' | 'brackets'>([
+const ENCLOSURES = new Map<string, Enclosure>([
   ['parentheses', 'parentheses'],
   ['bracket', 'brackets'],
 ])
@@ -420,7 +423,7 @@ function readAccidentalDisplay(
     )
   }
 
-  let enclosure: 'parentheses' | 'brackets' | undefined
+  let enclosure: Enclosure | undefined
   for (const [source, symbol] of ENCLOSURES) {
     if (attribute(accidental, source) === 'yes') enclosure = symbol
   }

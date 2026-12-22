@@ -116,13 +116,16 @@ export interface Slur {
   readonly lineType?: LineType
 }
 
+/** The pair drawn around an accidental, a note or a rest. */
+export type Enclosure = 'parentheses' | 'brackets'
+
 /**
  * Whether a note's accidental is drawn, and how it is enclosed. Set only on
  * the notes whose accidental the source draws.
  */
 export interface AccidentalDisplay {
   readonly show: boolean
-  readonly enclosure: 'parentheses' | 'brackets' | undefined
+  readonly enclosure: Enclosure | undefined
   /** True where the accidental is forced, as a cautionary or editorial one is. */
   readonly force?: boolean
 }
@@ -156,7 +159,7 @@ export interface Note extends TieTarget {
    * a chord straddling the two hands of a piano part.
    */
   readonly staff: number | undefined
-  /** Set only where the note slides in or out. */
+  /** Set only where the note is enclosed, or slides in or out. */
   readonly markings?: NoteMarkings
   /** Set only where the source names the notehead's shape. */
   readonly notehead?: Notehead
@@ -193,6 +196,7 @@ export type SlideOut = 'falloff' | 'doit'
 
 /** What a note carries on itself rather than on its event. */
 export interface NoteMarkings {
+  readonly enclosure?: Enclosure
   readonly slideIn?: SlideIn
   readonly slideOut?: SlideOut
 }
@@ -227,6 +231,7 @@ export interface KitNote extends TieTarget {
   readonly staff: number | undefined
   /** Set only where the source names the notehead's shape. */
   readonly notehead?: Notehead
+  readonly enclosure?: Enclosure
 }
 
 /** A mark that states nothing beyond which side of the notes it is drawn on. */
@@ -344,6 +349,7 @@ export interface EventRest {
    * at its default height.
    */
   readonly staffPosition: number | undefined
+  readonly enclosure?: Enclosure
 }
 
 /**
@@ -464,6 +470,7 @@ export interface FullMeasureRest {
   readonly fermata: Fermata | undefined
   /** Its height on the staff, in steps from the middle line, where fixed. */
   readonly staffPosition: number | undefined
+  readonly enclosure?: Enclosure
 }
 
 interface SequenceBase {

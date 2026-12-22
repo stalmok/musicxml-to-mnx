@@ -164,6 +164,7 @@ export function settleCandidateRest(
     visualDuration: rest.drawn,
     fermata: event.fermata,
     staffPosition: rest.body.staffPosition,
+    ...(rest.body.enclosure ? { enclosure: rest.body.enclosure } : {}),
   })
   rest.reports.sequence?.()
 }

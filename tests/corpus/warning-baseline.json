@@ -311,8 +311,7 @@
     "extend": 35,
     "cue": 1,
     "pedal": 2,
-    "note@print-object": 4,
-    "notehead@parentheses": 1
+    "note@print-object": 4
   },
   "bantock-5-return-of-spring": {
     "midi-device": 2,
@@ -1135,8 +1134,7 @@
     "stem": 16,
     "type@size": 15,
     "non-arpeggiate": 1,
-    "note@print-object": 16,
-    "notehead@parentheses": 1
+    "note@print-object": 16
   },
   "boulanger-1-elle-etait-descendue-au-bas-de-la-prairie": {
     "midi-device": 2,
@@ -1206,8 +1204,7 @@
     "type@size": 2,
     "pedal": 8,
     "bracket": 2,
-    "note@print-object": 18,
-    "notehead@parentheses": 1
+    "note@print-object": 18
   },
   "boulanger-12-je-garde-une-medaille-d-elle": {
     "midi-device": 2,
@@ -2100,8 +2097,7 @@
     "clef": 1,
     "pedal": 4,
     "key": 1,
-    "note@print-object": 8,
-    "notehead@parentheses": 1
+    "note@print-object": 8
   },
   "butterworth-5-the-lads-in-their-hundreds": {
     "midi-device": 2,
@@ -2156,8 +2152,7 @@
     "dashes": 2,
     "measure@implicit": 2,
     "dot@placement": 6,
-    "note@print-object": 11,
-    "notehead@parentheses": 3
+    "note@print-object": 11
   },
   "cellier-oh-woman-sweet-woman": {
     "midi-device": 2,
@@ -3193,8 +3188,7 @@
     "staff-layout": 22,
     "sound@dynamics": 16,
     "stem": 1,
-    "note@print-object": 19,
-    "notehead@parentheses": 1
+    "note@print-object": 19
   },
   "debussy-2-les-cloches": {
     "midi-device": 2,
@@ -7723,8 +7717,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "sound@dynamics": 17,
-    "dashes": 6,
-    "notehead@parentheses": 1
+    "dashes": 6
   },
   "mounsey-bartholomew-3-i-can-bid-thee-now-farewell": {
     "midi-device": 2,
@@ -8626,8 +8619,7 @@
     "sound@dynamics": 23,
     "type@size": 8,
     "pedal": 8,
-    "note@print-object": 20,
-    "notehead@parentheses": 9
+    "note@print-object": 20
   },
   "poldowski-l-heure-exquise": {
     "midi-device": 2,
@@ -8644,8 +8636,7 @@
     "sound@dynamics": 8,
     "pedal": 26,
     "note@print-object": 21,
-    "notehead@filled": 1,
-    "notehead@parentheses": 2
+    "notehead@filled": 1
   },
   "poldowski-sur-l-herbe": {
     "midi-device": 2,
@@ -8663,8 +8654,7 @@
     "type@size": 6,
     "dot@placement": 1,
     "pedal": 2,
-    "note@print-object": 1,
-    "notehead@parentheses": 7
+    "note@print-object": 1
   },
   "puget-adieu-cousine": {
     "midi-device": 2,
@@ -10276,8 +10266,7 @@
     "sound@dynamics": 23,
     "extend": 5,
     "dot@placement": 3,
-    "note@print-object": 1,
-    "notehead@parentheses": 2
+    "note@print-object": 1
   },
   "thys-petit-negre": {
     "midi-device": 2,
@@ -10732,7 +10721,6 @@
     "pedal": 2,
     "dashes": 2,
     "note@print-object": 1,
-    "notehead@parentheses": 6,
     "words@enclosure": 1
   },
   "webern-1-dies-ist-ein-lied-fur-dich-allein": {

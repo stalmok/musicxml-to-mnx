@@ -1475,7 +1475,7 @@ describe('a rest filling a measure a grace note leads into', () => {
     const { warnings } = convertValid(irregular(body))
 
     expect(warnings.map((w) => [w.code, w.element, w.context.measure])).toEqual(reported)
-    expect(warnings[0]?.message).toContain('nor a fermata or a position stated on it')
+    expect(warnings[0]?.message).toContain('nor a fermata, a position or parentheses stated on it')
   })
 
   // Neither MNX's rest on the sequence nor a space carries what only an event

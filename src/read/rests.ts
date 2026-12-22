@@ -231,6 +231,7 @@ export function setMeasureRest(
   path: DocumentPath,
 ): void {
   const { element, eventNotations, voice, written, duration, staff, staffPosition } = note
+  const enclosed = note.restEnclosure ? { enclosure: note.restEnclosure } : {}
   // A beam over a rest alone is not a beam, so a source stating one says
   // nothing this loses.
   element.skip('beam')
@@ -273,6 +274,7 @@ export function setMeasureRest(
       // MNX's full-measure rest carries a staffPosition too, so a display
       // height on one is placed there rather than lost.
       staffPosition,
+      ...enclosed,
     },
     lasts,
     staff,
@@ -289,7 +291,7 @@ export function setMeasureRest(
         stemDirection: undefined,
         markings: {},
         fermata,
-        body: { kind: 'rest', staffPosition },
+        body: { kind: 'rest', staffPosition, ...enclosed },
       })),
     {
       // A tuplet or a tremolo open around the rest is refused, so nothing
@@ -328,7 +330,7 @@ export function setMeasureRest(
           'A grace note stands beside a rest that fills the measure, and no note value ' +
             'can write that rest as an event. MNX states such a rest on a sequence that ' +
             'holds nothing, so the rest is converted as a space of its length. The rest ' +
-            'is not drawn, nor a fermata or a position stated on it.',
+            'is not drawn, nor a fermata, a position or parentheses stated on it.',
           context,
           fills.rest,
         )
@@ -495,6 +497,16 @@ export function dropRedundantRest(
       )
     },
   )
+  const notehead = element.child('notehead')
+  if (note.restEnclosure && notehead && !note.hidden) {
+    warnings.add(
+      'redundant:rest',
+      `The parentheses around a rest ${description} are not converted.`,
+      context,
+      notehead,
+      'parentheses',
+    )
+  }
   if (over === 'measure rest') builder.passOver(lasts)
   else builder.passOverRepeat(lasts)
 }

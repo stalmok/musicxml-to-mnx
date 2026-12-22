@@ -1,7 +1,7 @@
 // What is read from a <note> once and shared by the modules that place it.
 
 import type { Fraction } from '../fraction.js'
-import type { NoteValue } from '../model/score.js'
+import type { Enclosure, NoteValue } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { trimmedText } from '../xml/tree.js'
 import type { ElementReader } from './element.js'
@@ -46,7 +46,11 @@ export interface NoteStatement extends Omit<RestNote, 'voice'> {
 }
 
 /** The same, once the note has the line of its voice it is written in. */
-export type VoicedNote = NoteStatement & RestNote
+export type VoicedNote = NoteStatement &
+  RestNote & {
+    /** The pair a rest is drawn in. */
+    restEnclosure: Enclosure | undefined
+  }
 
 /** The voice a <note>'s <voice> names, where it has one. An empty <voice> names none. */
 export function voiceNamed(voice: XmlElement | undefined): string | undefined {

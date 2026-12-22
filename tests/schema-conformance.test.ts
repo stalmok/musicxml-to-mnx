@@ -1539,7 +1539,7 @@ const MNX_SPELLING: Readonly<Record<string, string>> = {
   TimeUnit: 'MNXTimeSignatureUnit',
   BarlineType: 'MNXBarlineType',
   JumpType: 'MNXJumpType',
-  'AccidentalDisplay.enclosure': 'MNXBracketEnclosureSymbol',
+  Enclosure: 'MNXBracketEnclosureSymbol',
   'Event.stemDirection': 'MNXEvent.stemDirection',
   'PartGroup.symbol': 'MNXStaffSymbol',
   'PartGroup.barlineStyle': 'MNXStaffGroupBarlineStyle',

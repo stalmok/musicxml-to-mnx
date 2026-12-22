@@ -19,7 +19,9 @@ import type {
   Marking,
   Markings,
   Ending,
+  Enclosure,
   Event,
+  EventRest,
   Fermata,
   FullMeasureRest,
   GlobalMeasure,
@@ -63,6 +65,7 @@ import type {
   MNXLyricLine,
   MNXLyrics,
   MNXAccidentalDisplay,
+  MNXBracketEnclosure,
   MNXDynamic,
   MNXEventMarkings,
   MNXKitComponent,
@@ -79,6 +82,7 @@ import type {
   MNXLabelRefType,
   MNXLayoutStaff,
   MNXPage,
+  MNXRest,
   MNXRhythmicPosition,
   MNXSegno,
   MNXStaffGroup,
@@ -775,8 +779,20 @@ function writeFullMeasure(rest: FullMeasureRest): MNXFullMeasureRest {
   return {
     ...(rest.visualDuration ? { visualDuration: writeNoteValue(rest.visualDuration) } : {}),
     ...(rest.fermata ? { fermata: writeFermata(rest.fermata) } : {}),
-    ...(rest.staffPosition !== undefined ? { staffPosition: rest.staffPosition } : {}),
+    ...writeRest(rest),
   }
+}
+
+/** What a rest states whether it is an event or fills its measure. */
+function writeRest({ staffPosition, enclosure }: EventRest | FullMeasureRest): MNXRest {
+  return {
+    ...(staffPosition !== undefined ? { staffPosition } : {}),
+    ...(enclosure ? { markings: writeEnclosure(enclosure) } : {}),
+  }
+}
+
+function writeEnclosure(symbol: Enclosure): { enclosure: MNXBracketEnclosure } {
+  return { enclosure: { symbol } }
 }
 
 function writeItem(item: SequenceItem, referenced: ReadonlySet<string>): MNXSequenceItem {
@@ -838,7 +854,7 @@ function writeEvent(event: Event, referenced: ReadonlySet<string>): MNXEvent {
     // kit components, or both at once, which is a chord struck across a
     // pitched staff and a kit.
     ...(body.kind === 'rest'
-      ? { rest: body.staffPosition !== undefined ? { staffPosition: body.staffPosition } : {} }
+      ? { rest: writeRest(body) }
       : {
           ...(body.kitNotes.length === 0 || body.notes.length > 0
             ? { notes: body.notes.map((note) => writeNote(note, referenced)) }
@@ -964,6 +980,7 @@ function writeKitNote(note: KitNote, referenced: ReadonlySet<string>): MNXKitNot
     ...(note.staff !== undefined ? { staff: note.staff } : {}),
     ...(note.ties.length > 0 ? { ties: writeTies(note.ties) } : {}),
     ...(note.notehead ? { notehead: { ...note.notehead } } : {}),
+    ...(note.enclosure ? { markings: writeEnclosure(note.enclosure) } : {}),
   }
 }
 
@@ -982,8 +999,9 @@ function writeNote(note: Note, referenced: ReadonlySet<string>): MNXNote {
   }
 }
 
-function writeNoteMarkings({ slideIn, slideOut }: NoteMarkings): MNXNoteMarkings {
+function writeNoteMarkings({ enclosure, slideIn, slideOut }: NoteMarkings): MNXNoteMarkings {
   return {
+    ...(enclosure ? writeEnclosure(enclosure) : {}),
     ...(slideIn ? { slideIn: { type: slideIn } } : {}),
     ...(slideOut ? { slideOut: { type: slideOut } } : {}),
   }
@@ -1007,7 +1025,7 @@ function writeTies(ties: readonly Tie[]): MNXTie[] {
 function writeAccidental(display: AccidentalDisplay): MNXAccidentalDisplay {
   return {
     show: display.show,
-    ...(display.enclosure ? { enclosure: { symbol: display.enclosure } } : {}),
+    ...(display.enclosure ? writeEnclosure(display.enclosure) : {}),
     ...(display.force ? { force: true } : {}),
   }
 }

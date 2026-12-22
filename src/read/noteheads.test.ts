@@ -267,16 +267,12 @@ describe('a filled or open notehead', () => {
 })
 
 describe('what a notehead states beyond its shape', () => {
-  // MNX encloses a note in its markings, which the converter does not write yet.
-  test.each([
-    ['parentheses="yes"', 'unsupported:attribute'],
-    ['color="#FF0000"', 'unrepresentable:attribute'],
-  ])('reports %s', (written, code) => {
-    const { events, warnings } = convert(note(`<notehead ${written}>normal</notehead>`))
+  test('reports its color', () => {
+    const { events, warnings } = convert(note('<notehead color="#FF0000">normal</notehead>'))
 
     expect(events[0]?.notes?.[0]?.notehead).toStrictEqual({ shape: 'oval' })
     expect(warnings.map(({ code, attribute }) => ({ code, attribute }))).toEqual([
-      { code, attribute: written.split('=')[0] },
+      { code: 'unrepresentable:attribute', attribute: 'color' },
     ])
   })
 })
@@ -317,37 +313,174 @@ describe('a notehead on a rest', () => {
   })
 })
 
-// MNX encloses a note or a rest whatever head it draws.
-describe('parentheses around a notehead that is not converted', () => {
-  test.each([
-    ['a shape MNX lacks', note('<notehead parentheses="yes">arrow up</notehead>')],
-    [
-      'a rest',
-      '<note><rest/><duration>2</duration><type>quarter</type>' +
-        '<notehead parentheses="yes">normal</notehead></note>',
-    ],
-  ])('are reported apart from the head, on %s', (_, source) => {
-    const { warnings } = convert(source)
+const PARENTHESES = { enclosure: { symbol: 'parentheses' } }
 
+// MNX encloses a note or a rest whatever head it draws.
+describe('parentheses around a notehead', () => {
+  test('enclose a note', () => {
+    const { events, warnings } = convert(
+      note('<notehead parentheses="yes">normal</notehead>') + note(''),
+    )
+
+    expect(events[0]?.notes?.[0]).toMatchObject({
+      markings: PARENTHESES,
+      notehead: { shape: 'oval' },
+    })
+    expect(events[1]?.notes?.[0]).not.toHaveProperty('markings')
+    expect(warnings).toEqual([])
+  })
+
+  test('enclose only the note of a chord that states them', () => {
+    const { events, warnings } = convert(
+      note('') +
+        note('<notehead parentheses="yes">normal</notehead>')
+          .replace('<note>', '<note><chord/>')
+          .replace('<step>C', '<step>E'),
+    )
+
+    expect(events[0]?.notes?.map(({ markings }) => markings)).toStrictEqual([
+      undefined,
+      PARENTHESES,
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  test('sit beside a slide on one note', () => {
+    const { events, warnings } = convert(
+      note(
+        '<notehead parentheses="yes">normal</notehead>' +
+          '<notations><articulations><scoop/></articulations></notations>',
+      ),
+    )
+
+    expect(events[0]?.notes?.[0]?.markings).toStrictEqual({
+      ...PARENTHESES,
+      slideIn: { type: 'scoop' },
+    })
+    expect(warnings).toEqual([])
+  })
+
+  test('enclose a note struck on a kit', () => {
+    const { events, warnings } = convert(
+      struck('<notehead parentheses="yes">x</notehead>'),
+      PERCUSSION,
+    )
+
+    expect(events[0]?.kitNotes?.[0]).toMatchObject({
+      markings: PARENTHESES,
+      notehead: { shape: 'x' },
+    })
+    expect(warnings).toEqual([])
+  })
+
+  test('enclose a note whose head MNX lacks', () => {
+    const { events, warnings } = convert(note('<notehead parentheses="yes">arrow up</notehead>'))
+
+    expect(events[0]?.notes?.[0]?.markings).toStrictEqual(PARENTHESES)
     expect(warnings.map(({ code, attribute }) => ({ code, attribute }))).toEqual([
-      { code: 'unsupported:attribute', attribute: 'parentheses' },
       { code: 'unrepresentable:notehead', attribute: undefined },
     ])
-    expect(warnings[0]?.message).toBe(
-      'The "parentheses" attribute of a <notehead> is not converted yet.',
+  })
+
+  test('are reported and not converted where they are neither yes nor no', () => {
+    const { events, warnings } = convert(note('<notehead parentheses="maybe">normal</notehead>'))
+
+    expect(events[0]?.notes?.[0]).not.toHaveProperty('markings')
+    expect(warnings.map(({ code, attribute }) => ({ code, attribute }))).toEqual([
+      { code: 'unresolved:attribute-value', attribute: 'parentheses' },
+    ])
+  })
+})
+
+describe('parentheses around a rest', () => {
+  const HEAD = '<notehead parentheses="yes">normal</notehead>'
+
+  function rest(duration: number, type: string, notehead = HEAD, attributes = ''): string {
+    return (
+      `<note><rest${attributes}/><duration>${String(duration)}</duration>` +
+      `${type && `<type>${type}</type>`}${notehead}</note>`
     )
+  }
+
+  function sequences(body: string, attributes?: string) {
+    const { mnx, warnings } = convertValid(score(body, attributes))
+    return { sequences: mnx.parts[0]?.measures?.[0]?.sequences ?? [], warnings }
+  }
+
+  test('enclose a rest beside notes', () => {
+    const { events, warnings } = convert(rest(2, 'quarter') + note(''))
+
+    expect(events[0]?.rest).toStrictEqual({ markings: PARENTHESES })
+    expect(warnings.map(({ code }) => code)).toEqual(['unrepresentable:notehead'])
+  })
+
+  test.each([
+    ['with no written value', '', {}],
+    ['drawn as a whole rest', 'whole', { visualDuration: { base: 'whole' } }],
+  ])('enclose a measure rest %s', (_, type, drawn) => {
+    const { sequences: found, warnings } = sequences(
+      rest(6, type, HEAD, ' measure="yes"'),
+      '<divisions>2</divisions><time><beats>3</beats><beat-type>4</beat-type></time>',
+    )
+
+    expect(found[0]?.fullMeasure).toStrictEqual({
+      ...drawn,
+      markings: PARENTHESES,
+    })
+    expect(warnings.map(({ code }) => code)).toEqual(['unrepresentable:notehead'])
+  })
+
+  test('enclose a measure rest written as an event beside a grace note', () => {
+    const { events } = convert(
+      '<note><grace/><pitch><step>C</step><octave>5</octave></pitch><type>eighth</type></note>' +
+        rest(8, '', HEAD, ' measure="yes"'),
+      '<divisions>2</divisions><time><beats>4</beats><beat-type>4</beat-type></time>',
+    )
+
+    expect(events[0]?.rest).toStrictEqual({ markings: PARENTHESES })
+  })
+
+  test('are reported with a redundant rest that is dropped', () => {
+    const { sequences: found, warnings } = sequences(
+      rest(8, '', '', ' measure="yes"') +
+        '<backup><duration>8</duration></backup>' +
+        rest(2, 'quarter'),
+      '<divisions>2</divisions><time><beats>4</beats><beat-type>4</beat-type></time>',
+    )
+
+    expect(found[0]?.fullMeasure).not.toHaveProperty('markings')
+    expect(warnings.map(({ code, attribute }) => ({ code, attribute }))).toEqual([
+      { code: 'unrepresentable:notehead', attribute: undefined },
+      { code: 'redundant:rest', attribute: undefined },
+      { code: 'redundant:rest', attribute: 'parentheses' },
+    ])
+    expect(warnings[2]?.message).toBe(
+      'The parentheses around a rest written over a rest that already fills the measure are ' +
+        'not converted.',
+    )
+  })
+
+  test('lose nothing around a hidden redundant rest', () => {
+    const { warnings } = sequences(
+      rest(8, '', '', ' measure="yes"') +
+        '<backup><duration>8</duration></backup>' +
+        rest(2, 'quarter').replace('<note>', '<note print-object="no">'),
+      '<divisions>2</divisions><time><beats>4</beats><beat-type>4</beat-type></time>',
+    )
+
+    expect(warnings.map(({ attribute }) => attribute)).not.toContain('parentheses')
   })
 })
 
 describe('a notehead MusicXML does not define, with a SMuFL name', () => {
-  test('still reports what else it states', () => {
-    const { warnings } = convert(
+  test('keeps its parentheses', () => {
+    const { events, warnings } = convert(
       note('<notehead smufl="noteheadX" parentheses="yes">wobbly</notehead>'),
     )
 
+    expect(events[0]?.notes?.[0]?.markings).toStrictEqual(PARENTHESES)
     expect(warnings.map(({ code, attribute }) => ({ code, attribute }))).toEqual([
       { code: 'unresolved:element-value', attribute: undefined },
-      { code: 'unsupported:attribute', attribute: 'parentheses' },
     ])
   })
 

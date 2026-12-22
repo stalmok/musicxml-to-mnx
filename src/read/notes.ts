@@ -49,7 +49,7 @@ import {
   reportDurationMismatch,
 } from './writtenValues.js'
 import { pitchHeights, readKitNoteAt, readNoteAt, restStaffPosition } from './pitches.js'
-import { reportRestNotehead } from './noteheads.js'
+import { readRestEnclosure } from './noteheads.js'
 import { entriesOf } from './tables.js'
 import { readSlurs, readTies } from './tiesAndSlurs.js'
 import { tiePairing } from './ties.js'
@@ -208,14 +208,12 @@ export function readNote(
     readChordMember(statement, state, measureIndex, builder, warnings, context, path)
     return
   }
-  const note: VoicedNote = { ...statement, voice }
-
   // MNX states a slide and tablature on a pitched note, and a rest is none.
   // They are reported before any path below keeps or drops the rest.
-  if (restElement) {
-    reportPitchedOnly(notations, 'rest', warnings, context)
-    reportRestNotehead(element, warnings, context)
-  }
+  if (restElement) reportPitchedOnly(notations, 'rest', warnings, context)
+  const restEnclosure = restElement ? readRestEnclosure(element, warnings, context) : undefined
+  const enclosed = restEnclosure ? { enclosure: restEnclosure } : {}
+  const note: VoicedNote = { ...statement, voice, restEnclosure }
 
   // Sources sometimes write an extra rest over a rest that already fills the
   // same voice's measure. Both are silence, so the measure rest stands and the
@@ -322,7 +320,7 @@ export function readNote(
       ? drawnGraceValue(element, graceElement, warnings, context)
       : undefined) ??
     measuredValue(element, duration, scale, state, path)
-  const rest: EventRest | undefined = restElement && { kind: 'rest', staffPosition }
+  const rest: EventRest | undefined = restElement && { kind: 'rest', staffPosition, ...enclosed }
   // The event states this note's staff, so the note says nothing of its own.
   // A note sounding neither a rest nor a pitch was refused above, so it
   // strikes a kit.
