@@ -740,7 +740,7 @@ function readMeasure(
         // several blocks, so the keys and the string tunings stated since the
         // last note are converted here.
         signatures.convertKeys()
-        state.tunings.convert(state.transposition)
+        state.tunings.reach(state.transposition, builder.position())
         readNote(reader, state, index, builder, warnings, context, measurePath)
         break
 

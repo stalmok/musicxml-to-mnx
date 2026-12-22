@@ -41,6 +41,7 @@ function convert(...measures: string[]) {
   )
   const written = mnx.parts[0]?.measures ?? []
   return {
+    mnx,
     configs: written.map((measure) => measure.stringConfigs),
     notes: written.flatMap((measure) =>
       measure.sequences.flatMap(({ content }) =>
@@ -205,6 +206,44 @@ describe('a string tuning', () => {
     const { losses } = convert(attributes(details(BASS.join(''))) + transpose(-1) + note(''))
 
     expect(losses).toEqual([])
+  })
+
+  test('moves with the notes where the transposition changes after it', () => {
+    const lowered = attributes(
+      '<transpose><diatonic>0</diatonic><chromatic>0</chromatic>' +
+        '<octave-change>-1</octave-change></transpose>',
+    )
+    const { mnx, losses } = convert(
+      attributes(details(BASS.join(''))) + note(''),
+      note('') + note(''),
+      lowered + note(''),
+      note(''),
+    )
+
+    const lowest = mnx.parts.map(({ measures }) =>
+      measures.map(({ stringConfigs }) =>
+        stringConfigs?.map(({ config }) => config.strings.at(-1)?.pitch.octave),
+      ),
+    )
+    expect(lowest).toEqual([
+      [[2], undefined, [1], undefined],
+      [[2], undefined, [1], undefined],
+    ])
+    expect(losses).toEqual([])
+  })
+
+  test('reports a staff tuned apart once where the transposition changes after it', () => {
+    const { losses } = convert(
+      attributes(
+        '<staves>2</staves>' +
+          details(BASS.join(''), ' number="1"') +
+          details(tuned(1, 'E', 2), ' number="2"'),
+      ) + note(''),
+      attributes('<transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose>') +
+        note(''),
+    )
+
+    expect(losses).toEqual(['unrepresentable:string-config staff-tuning'])
   })
 
   test('is written for the part where one of its two staves is tuned', () => {

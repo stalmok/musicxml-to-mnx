@@ -5,7 +5,7 @@
 // it. The part takes the tuning of the staff that is tuned first.
 
 import type { ReportContext, WarningCollector } from './collector.js'
-import type { Pitch, StringConfig } from '../model/score.js'
+import type { Pitch, StringConfig, Transposition } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, child, trimmedText } from '../xml/tree.js'
 import { compareFractions } from '../fraction.js'
@@ -14,6 +14,7 @@ import type { ElementReader } from './element.js'
 import { parseWholeNumber } from './numbers.js'
 import type { PartTransposition } from './partTransposition.js'
 import { isStep, parseSemitones } from './steps.js'
+import { sameTransposition } from './transposition.js'
 
 /** The pitch of each string, from the top one down. */
 type Strings = StringConfig['strings']
@@ -25,6 +26,8 @@ interface StaffTuning {
   readonly position: Fraction
   /** The first <staff-tuning> of the staff. */
   readonly element: XmlElement
+  /** Whether a change of transposition moves the tuning, and the source does not write it again. */
+  readonly moved?: boolean
 }
 
 export class StringTunings {
@@ -33,6 +36,10 @@ export class StringTunings {
   /** The measure's tunings, at the pitches they sound. */
   #sounding: StaffTuning[] = []
   #inForce = new Map<number, Strings>()
+  /** The last tuning of each staff, at the pitches the source writes. */
+  #stated = new Map<number, StaffTuning>()
+  /** The transposition the last note was read in. */
+  #transposition: Transposition | undefined
   /** The staff whose tuning the part takes: the first one tuned. */
   #leading: number | undefined
 
@@ -46,11 +53,28 @@ export class StringTunings {
    */
   convert(transposition: PartTransposition): void {
     for (const tuning of this.#written) {
+      this.#stated.set(tuning.staff, tuning)
       const [top, ...rest] = tuning.strings
       const sounding = (pitch: Pitch) => transposition.soundingNow(pitch)
       this.#sounding.push({ ...tuning, strings: [sounding(top), ...rest.map(sounding)] })
     }
     this.#written = []
+  }
+
+  /**
+   * Takes in a note at `position`. Where the transposition has changed since
+   * the last one, a string sounds another pitch for the same written one, so
+   * the tunings in force move too.
+   */
+  reach(transposition: PartTransposition, position: Fraction): void {
+    if (!sameTransposition(this.#transposition, transposition.inForce)) {
+      const restated = new Set(this.#written.map(({ staff }) => staff))
+      for (const [staff, tuning] of this.#stated) {
+        if (!restated.has(staff)) this.#written.push({ ...tuning, position, moved: true })
+      }
+      this.#transposition = transposition.inForce
+    }
+    this.convert(transposition)
   }
 
   /**
@@ -71,8 +95,7 @@ export class StringTunings {
     if (first === undefined) return []
     this.#leading ??= first.staff
     const configs: StringConfig[] = []
-    for (const position of distinctPositions(stated)) {
-      const here = stated.filter((tuning) => compareFractions(tuning.position, position) === 0)
+    for (const [position, here] of byPosition(stated)) {
       const strings = this.#changeAt(here, this.#leading, warnings, context)
       if (strings) configs.push({ strings, position })
     }
@@ -110,7 +133,7 @@ export class StringTunings {
     const now = this.#inForce.get(leading)
     for (const [staff, strings] of this.#inForce) {
       const change = changed.get(staff) ?? changed.get(leading)
-      if (change === undefined || sameStrings(strings, now)) continue
+      if (change === undefined || change.moved || sameStrings(strings, now)) continue
       warnings.add(
         'unrepresentable:string-config',
         `Staff ${String(staff)} is tuned otherwise than staff ${String(leading)}, and MNX states ` +
@@ -123,14 +146,16 @@ export class StringTunings {
   }
 }
 
-function distinctPositions(tunings: readonly StaffTuning[]): Fraction[] {
-  return tunings
-    .map(({ position }) => position)
-    .sort(compareFractions)
-    .filter((position, index, all) => {
-      const before = all[index - 1]
-      return before === undefined || compareFractions(before, position) !== 0
-    })
+/** The tunings stated at each point, from the first point on. */
+function byPosition(tunings: readonly StaffTuning[]): [Fraction, StaffTuning[]][] {
+  const groups: [Fraction, StaffTuning[]][] = []
+  const ordered = [...tunings].sort((a, b) => compareFractions(a.position, b.position))
+  for (const tuning of ordered) {
+    const [position, here] = groups.at(-1) ?? []
+    if (position && here && compareFractions(position, tuning.position) === 0) here.push(tuning)
+    else groups.push([tuning.position, [tuning]])
+  }
+  return groups
 }
 
 function sameStrings(a: Strings | undefined, b: Strings | undefined): boolean {
