@@ -3100,6 +3100,17 @@ describe('which staff a direction belongs under', () => {
     expect(dynamics.map((d) => d.staff)).toEqual([undefined])
   })
 
+  test('leaves it unset where the part states that it has one staff', () => {
+    const { dynamics } = dynamicsOf(
+      '<attributes><divisions>4</divisions><staves>1</staves></attributes>' +
+        noteOn('1') +
+        '<direction><direction-type><dynamics><p/></dynamics></direction-type>' +
+        '<staff>1</staff></direction>',
+    )
+
+    expect(dynamics.map((d) => d.staff)).toEqual([undefined])
+  })
+
   // MNX reads a mark naming no staff as every staff's, and counts the staves
   // once for the whole part.
   describe('in a part with one staff in one measure and two in another', () => {
@@ -4704,6 +4715,20 @@ describe('hairpins', () => {
       )
 
       expect(hairpins(dynamics[0])[0]?.end).toEqual({ measure: 0, position: { num: 1, den: 2 } })
+      expect(warnings).toEqual([])
+    })
+
+    test('counts the grace notes before the part gains its second staff', () => {
+      const { dynamics, warnings } = readMeasures(
+        wedge('crescendo') + NOTE + GRACE + wedge('stop'),
+        '<attributes><staves>2</staves></attributes>' +
+          NOTE.replace('<pitch>', '<staff>1</staff><pitch>'),
+      )
+
+      expect(hairpins(dynamics[0])[0]).toMatchObject({
+        staff: 1,
+        end: { measure: 0, position: { num: 1, den: 4 }, graceIndex: 1 },
+      })
       expect(warnings).toEqual([])
     })
 
