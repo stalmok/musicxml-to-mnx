@@ -267,12 +267,16 @@ describe('a filled or open notehead', () => {
 })
 
 describe('what a notehead states beyond its shape', () => {
-  test.each(['parentheses="yes"', 'color="#FF0000"'])('reports %s', (written) => {
+  // MNX encloses a note in its markings, which the converter does not write yet.
+  test.each([
+    ['parentheses="yes"', 'unsupported:attribute'],
+    ['color="#FF0000"', 'unrepresentable:attribute'],
+  ])('reports %s', (written, code) => {
     const { events, warnings } = convert(note(`<notehead ${written}>normal</notehead>`))
 
     expect(events[0]?.notes?.[0]?.notehead).toStrictEqual({ shape: 'oval' })
     expect(warnings.map(({ code, attribute }) => ({ code, attribute }))).toEqual([
-      { code: 'unrepresentable:attribute', attribute: written.split('=')[0] },
+      { code, attribute: written.split('=')[0] },
     ])
   })
 })
@@ -321,7 +325,7 @@ describe('a notehead MusicXML does not define, with a SMuFL name', () => {
 
     expect(warnings.map(({ code, attribute }) => ({ code, attribute }))).toEqual([
       { code: 'unresolved:element-value', attribute: undefined },
-      { code: 'unrepresentable:attribute', attribute: 'parentheses' },
+      { code: 'unsupported:attribute', attribute: 'parentheses' },
     ])
   })
 

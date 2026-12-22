@@ -82,8 +82,8 @@ export const NO_HOME_IN_MNX: ReadonlySet<string> = new Set([
   // The schema's event-markings are accent, bow direction, breath, caesura,
   // soft accent, spiccato, staccatissimo, staccato, stress, strong accent,
   // tenuto, tremolo and unstress, and nothing anywhere else holds a fingering, a
-  // string, a fret, a mute or a way of plucking. Up-bow and down-bow are the
-  // two <technical> children that do have a home, and are converted.
+  // mute or a way of plucking. A note's tablature holds its string and fret, so
+  // <string> and <fret> are not listed. Up-bow and down-bow are converted.
   'harmonic',
   'open-string',
   'thumb-position',
@@ -93,8 +93,6 @@ export const NO_HOME_IN_MNX: ReadonlySet<string> = new Set([
   'triple-tongue',
   'stopped',
   'snap-pizzicato',
-  'fret',
-  'string',
   'hammer-on',
   'pull-off',
   'bend',
@@ -126,13 +124,13 @@ export const NO_HOME_IN_MNX: ReadonlySet<string> = new Set([
   'movement-number',
   // How a staff is drawn beyond its line count, which a measure's
   // staffConfigs carries: the ossia or cue marking, the per-line
-  // detailing, the size, a tablature tuning and a capo. The schema's
+  // detailing, the size and a capo. The schema's
   // staff-config states a line count and nothing else, and its staff states
   // a label, a labelRef, sources, a symbol and a type, where the type is the
-  // constant naming it a staff.
+  // constant naming it a staff. The schema's string config holds a tuning, so
+  // <staff-tuning> is not listed.
   'staff-type',
   'line-detail',
-  'staff-tuning',
   'capo',
   'staff-size',
   // The free text printed on a page, such as the title or the composer's
@@ -178,11 +176,10 @@ export const NO_HOME_ATTRIBUTES: ReadonlySet<string> = new Set([
   // The SMuFL glyph an accidental is drawn with. The schema's accidental
   // display states whether it is shown, its enclosure and force, and no glyph.
   'accidental smufl',
-  // A notehead's fill where it differs from its note value's, its
-  // parentheses and its color. The schema's notehead states a shape and a
-  // glyph, and draws the fill its note value calls for.
+  // A notehead's fill where it differs from its note value's, and its color.
+  // The schema's notehead states a shape and a glyph, and draws the fill its
+  // note value calls for.
   'notehead filled',
-  'notehead parentheses',
   'notehead color',
   // The side an augmentation dot is drawn on. The schema's note value is a
   // base and a count of dots, and nothing about how they are drawn.
@@ -227,9 +224,9 @@ export const NO_HOME_ATTRIBUTES: ReadonlySet<string> = new Set([
   // and a glyph, and has no label.
   'sound coda',
   'barline coda',
-  // Whether a tablature staff draws its fret numbers. The schema has no
-  // tablature, which is why <staff-tuning>, <capo>, <fret> and
-  // <string> are on the element list above.
+  // Whether a tablature staff draws its frets as numbers or letters. The
+  // schema's tablature states a string and a fret, and not how the fret is
+  // drawn.
   'staff-details show-frets',
   // The side a caesura is drawn on. The schema's caesura states a stroke
   // count and a shape.
@@ -267,7 +264,7 @@ export const NO_HOME_ATTRIBUTES: ReadonlySet<string> = new Set([
   // Whether an instruction prints on every system or only the top one of a
   // page. The schema's only visibility properties are an accidental's, a
   // clef's octave, a hidden clef, and a tuplet's number and value; its system
-  // holds a layout, layout changes and a measure.
+  // holds a layout, staff changes and a measure.
   'direction system',
   // A pickup or courtesy measure excluded from the numbering. The schema's
   // measure number is a plain integer override, so a measure can be
@@ -275,7 +272,7 @@ export const NO_HOME_ATTRIBUTES: ReadonlySet<string> = new Set([
   'measure implicit',
   // The page numbering, blank pages and staff spacing a <print> states. The
   // schema's page holds systems and a layout, and its system a measure, a
-  // layout and layout changes. src/read/print.ts reports these under a code
+  // layout and staff changes. src/read/print.ts reports these under a code
   // of its own.
   'print page-number',
   'print blank-page',

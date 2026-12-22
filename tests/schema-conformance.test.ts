@@ -32,7 +32,7 @@ import { TREMOLO_MARKS } from '../src/read/tremolos.js'
 import { MIDI_NUMBERS } from '../src/read/partList.js'
 import { NO_HOME_ATTRIBUTES, NO_HOME_IN_MNX } from '../src/read/unrepresentable.js'
 import type { FormatLimit } from '../src/warnings.js'
-import { FOLLOWED_REFERENCES, READ_AT, STAFF_NUMBERS } from './support/references.js'
+import { FOLLOWED_KEYS, FOLLOWED_REFERENCES, READ_AT, STAFF_NUMBERS } from './support/references.js'
 import { resolveRef, schemaDefs } from './support/schema.js'
 import type { SchemaNode } from './support/schema.js'
 
@@ -308,10 +308,14 @@ const NOT_MODELLED: Readonly<Record<string, { properties: readonly string[]; why
     why: 'A label and language for each verse line.',
   },
   MNXSystem: {
-    properties: ['layout', 'layoutChanges'],
-    why: 'A system taking its own layout, or changing layout partway.',
+    properties: ['layout', 'staffChanges'],
+    why: 'A system taking its own layout, or a staff changing its sources partway.',
   },
   MNXPage: { properties: ['layout'], why: 'A page taking its own layout.' },
+  MNXDocument: {
+    properties: ['performers'],
+    why: 'The players who each change between several parts.',
+  },
 }
 
 /** The properties a definition states, ignoring the ones every object gets. */
@@ -618,7 +622,10 @@ function placesOf(target: string): string[] {
 describe('the id references the output check follows, against the schema', () => {
   const references = idReferenceProperties()
   const followed: readonly string[] = FOLLOWED_REFERENCES
-  const holders = [...new Set(followed.map((one) => one.slice(0, one.indexOf('.'))))].sort()
+  const keys: readonly string[] = FOLLOWED_KEYS
+  const holders = [
+    ...new Set([...followed, ...keys].map((one) => one.slice(0, one.indexOf('.')))),
+  ].sort()
 
   test('follows every reference the MNX types model', () => {
     expect(references.filter((one) => typesModel(one) && !followed.includes(one))).toEqual([])
@@ -627,6 +634,15 @@ describe('the id references the output check follows, against the schema', () =>
   test('follows only references the schema states and the MNX types model', () => {
     expect(followed.filter((one) => !references.includes(one))).toEqual([])
     expect(followed.filter((one) => !typesModel(one))).toEqual([])
+  })
+
+  test('follows only keys the schema states as text and the MNX types model', () => {
+    const texts = keys.filter((one) => {
+      const [definition = '', property = ''] = one.split('.')
+      return schemaDefs[definition]?.properties?.[property]?.$ref === '#/$defs/string'
+    })
+    expect(texts).toEqual(keys)
+    expect(keys.filter((one) => !typesModel(one))).toEqual([])
   })
 
   test('says where it reads each definition that holds a reference', () => {
@@ -770,9 +786,6 @@ const ELEMENT_COLLISIONS: Readonly<Record<string, readonly string[]>> = {
   // MusicXML's <system-layout> is page spacing. MNX's system-layout is the
   // arrangement of staves in a system.
   'system-layout': ['system-layout'],
-  // MusicXML's <string> is the string a note is played on. The schema's
-  // string is the JSON text type every other definition is built from.
-  string: ['string'],
   // MusicXML's <arrow> is an arrow drawn on a note to show how it is played.
   // The schema's arrow says whether a rolled chord is drawn with an
   // arrowhead.
@@ -824,8 +837,6 @@ const ELEMENT_CONCEPTS: readonly (Concept & { readonly elements: readonly string
       'triple-tongue',
       'stopped',
       'snap-pizzicato',
-      'fret',
-      'string',
       'hammer-on',
       'pull-off',
       'bend',
@@ -852,7 +863,6 @@ const ELEMENT_CONCEPTS: readonly (Concept & { readonly elements: readonly string
       'harmonic',
       'pluck',
       'pizzicato',
-      'fret',
       'mute',
       'muted',
       'tongue',
@@ -872,9 +882,9 @@ const ELEMENT_CONCEPTS: readonly (Concept & { readonly elements: readonly string
     words: ['work', 'movement', 'title', 'composer', 'opus'],
   },
   {
-    elements: ['staff-type', 'line-detail', 'staff-tuning', 'capo', 'staff-size'],
-    words: ['ossia', 'cue', 'size', 'scale', 'tuning', 'capo', 'detail', 'details'],
-    homes: ['staff-config', 'staff'],
+    elements: ['staff-type', 'line-detail', 'capo', 'staff-size'],
+    words: ['ossia', 'cue', 'size', 'scale', 'capo', 'detail', 'details'],
+    homes: ['staff-config', 'staff', 'string-config', 'string-info', 'part-measure'],
   },
   {
     elements: ['credit'],
@@ -895,7 +905,7 @@ const ELEMENT_CONCEPTS: readonly (Concept & { readonly elements: readonly string
       'measure-numbering',
     ],
     words: ['width', 'height', 'margin', 'margins', 'scaling', 'spacing', 'distance', 'numbering'],
-    homes: ['score', 'page', 'system', 'system-layout', 'staff', 'layout-change'],
+    homes: ['score', 'page', 'system', 'system-layout', 'staff', 'staff-change'],
   },
   {
     elements: [
@@ -965,8 +975,10 @@ const ATTRIBUTE_CONCEPTS: Readonly<Record<string, Concept>> = {
   'sound coda': { words: ['name', 'label'], homes: ['coda'] },
   'barline segno': { words: ['name', 'label'], homes: ['segno'] },
   'barline coda': { words: ['name', 'label'], homes: ['coda'] },
-  // The same fact <staff-tuning>, <capo> and <fret> rest on: no tablature.
-  'staff-details show-frets': { words: ['tablature', 'tuning', 'fret', 'frets', 'capo'] },
+  'staff-details show-frets': {
+    words: ['show', 'letter', 'number', 'display'],
+    homes: ['note-tablature', 'string-config', 'staff-config'],
+  },
   'caesura placement': { words: ['placement', 'side'], homes: ['caesura'] },
   'clef after-barline': {
     words: ['afterBarline', 'barline', 'side'],
@@ -974,11 +986,10 @@ const ATTRIBUTE_CONCEPTS: Readonly<Record<string, Concept>> = {
   },
   'tied line-type': { words: ['lineType', 'dashed', 'dotted', 'style'], homes: ['tie'] },
   'notehead filled': { words: ['filled', 'fill', 'open', 'hollow'], homes: ['notehead'] },
-  'notehead parentheses': {
-    words: ['parentheses', 'enclosure', 'bracket'],
-    homes: ['notehead', 'note', 'kit-note'],
+  'notehead color': {
+    words: ['color', 'colour'],
+    homes: ['notehead', 'note', 'note-markings', 'kit-note', 'kit-note-markings'],
   },
-  'notehead color': { words: ['color', 'colour'], homes: ['notehead', 'note', 'kit-note'] },
   ...Object.fromEntries(
     (
       [
@@ -1330,7 +1341,7 @@ const FORMAT_LIMITS: Readonly<Record<FormatLimit, () => boolean>> = {
     ) && schemaDefs['positive-integer']?.minimum === 1,
   'unrepresentable:print-detail': () =>
     propertiesOf('page').join() === 'layout,systems' &&
-    propertiesOf('system').join() === 'layout,layoutChanges,measure',
+    propertiesOf('system').join() === 'layout,measure,staffChanges',
   'unrepresentable:microtone': () => schemaDefs['alter']?.type === 'integer',
 }
 
@@ -1375,8 +1386,9 @@ const CALL_SITE_LIMITS: Readonly<
       says: 'a slide is stated on a pitched note, and a rest and a kit note carry none',
       holds: () =>
         refers('note', 'markings', 'note-markings') &&
-        !propertiesOf('rest').includes('markings') &&
-        !propertiesOf('kit-note').includes('markings'),
+        ['rest-markings', 'kit-note-markings'].every(
+          (marks) => propertiesOf(marks).join() === 'enclosure',
+        ),
     },
   ],
   'src/read/pitches.ts': [
@@ -1387,9 +1399,11 @@ const CALL_SITE_LIMITS: Readonly<
   ],
   'src/read/rests.ts': [
     {
-      says: 'neither a measure rest nor a space carries a mark',
+      says: 'a measure rest carries no mark but an enclosure, and a space carries none',
       holds: () =>
-        propertiesOf('full-measure-rest').join() === 'fermata,staffPosition,visualDuration' &&
+        propertiesOf('full-measure-rest').join() ===
+          'fermata,markings,staffPosition,visualDuration' &&
+        propertiesOf('rest-markings').join() === 'enclosure' &&
         propertiesOf('space').join() === 'duration,type',
     },
   ],
@@ -1526,7 +1540,7 @@ const MNX_SPELLING: Readonly<Record<string, string>> = {
   TimeUnit: 'MNXTimeSignatureUnit',
   BarlineType: 'MNXBarlineType',
   JumpType: 'MNXJumpType',
-  'AccidentalDisplay.enclosure': 'MNXAccidentalEnclosureSymbol',
+  'AccidentalDisplay.enclosure': 'MNXBracketEnclosureSymbol',
   'Event.stemDirection': 'MNXEvent.stemDirection',
   'PartGroup.symbol': 'MNXStaffSymbol',
   'PartGroup.barlineStyle': 'MNXStaffGroupBarlineStyle',

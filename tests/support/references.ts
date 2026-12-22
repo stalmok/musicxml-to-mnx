@@ -20,7 +20,6 @@ export const FOLLOWED_REFERENCES = [
   'beam.events',
   'event-lyric-line-extender.target',
   'kit-component.sound',
-  'kit-note.kitComponent',
   'label-ref.target',
   'lyrics-global.lineOrder',
   'measure-rhythmic-position.measure',
@@ -32,6 +31,12 @@ export const FOLLOWED_REFERENCES = [
   'system.measure',
   'tie.target',
 ] as const
+
+/**
+ * The properties danglingReferences follows that the schema types as plain
+ * text, because they name an object by its key and not by its id.
+ */
+export const FOLLOWED_KEYS = ['kit-note.kitComponent'] as const
 
 /**
  * Where danglingReferences reads each definition it follows, as the schema

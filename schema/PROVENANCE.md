@@ -5,9 +5,9 @@
 |                |                                                                                                                                                                                                      |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Source         | https://github.com/w3c-cg/mnx, `docs/mnx-schema.json`                                                                                                                                                |
-| Pinned commit  | `72d6668efd0f965229b9f90caca9bba5220a69fc` ("Replaced labelref string with a labelRef object", 2026-11-25)                                                                                           |
-| Retrieved      | 2026-11-29                                                                                                                                                                                           |
-| SHA-256        | `d806ca4f265f97512a7b8a04e19098840af6d42012b407aeaebd7a095b0e8008`                                                                                                                                   |
+| Pinned commit  | `4b3b68c42ab95255d0f1877e3d670316fbc567a7` ("Added performers for instrument doublings and multi-percussion (#578)", 2026-12-19)                                                                     |
+| Retrieved      | 2026-12-21                                                                                                                                                                                           |
+| SHA-256        | `59f3ca82216fd97b02cd88d67113db54054643cdd4d8767805d6aad8036d148d`                                                                                                                                   |
 | Schema dialect | JSON Schema draft 2020-12                                                                                                                                                                            |
 | Licence        | The MNX specification is a draft published by the W3C Music Notation Community Group under the [W3C Community Contributor License Agreement (CLA)](https://www.w3.org/community/about/process/cla/). |
 

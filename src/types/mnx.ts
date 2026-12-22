@@ -93,15 +93,16 @@ export interface MNXSlur {
 /** How a slur or other line is drawn. */
 export type MNXLineType = 'dashed' | 'dotted' | 'solid' | 'wavy'
 
-export type MNXAccidentalEnclosureSymbol = 'parentheses' | 'brackets'
+export type MNXBracketEnclosureSymbol = 'parentheses' | 'brackets'
 
-export interface MNXAccidentalEnclosure {
-  symbol: MNXAccidentalEnclosureSymbol
+/** A pair of parentheses or square brackets around an accidental, note or rest. */
+export interface MNXBracketEnclosure {
+  symbol: MNXBracketEnclosureSymbol
 }
 
 export interface MNXAccidentalDisplay {
   show: boolean
-  enclosure?: MNXAccidentalEnclosure
+  enclosure?: MNXBracketEnclosure
   /** True where the accidental is forced, as a cautionary or editorial one is. */
   force?: boolean
 }
@@ -129,6 +130,15 @@ export interface MNXNote {
   staff?: number
   markings?: MNXNoteMarkings
   notehead?: MNXNotehead
+  tab?: MNXNoteTablature
+}
+
+/** Where a note is played on a string instrument. */
+export interface MNXNoteTablature {
+  /** Counted from 1, the top string, which is normally the highest-pitched. */
+  string: number
+  /** Absent means the fret follows from the string, the pitch and the string config. */
+  fret?: number
 }
 
 export type MNXNoteheadShape =
@@ -153,8 +163,9 @@ export interface MNXNotehead {
   glyph?: string
 }
 
-/** A slide into or out of one note, with no note at its other end. */
+/** What is drawn on or around one note. A slide has no note at its other end. */
 export interface MNXNoteMarkings {
+  enclosure?: MNXBracketEnclosure
   slideIn?: MNXSlideIntoNote
   slideOut?: MNXSlideOutOfNote
 }
@@ -298,12 +309,22 @@ export interface MNXKitNote {
   staff?: number
   /** Absent means the kit component's notehead. */
   notehead?: MNXNotehead
+  markings?: MNXKitNoteMarkings
+}
+
+export interface MNXKitNoteMarkings {
+  enclosure?: MNXBracketEnclosure
+}
+
+export interface MNXRestMarkings {
+  enclosure?: MNXBracketEnclosure
 }
 
 /** A rest, optionally pinned to a height on the staff. */
 export interface MNXRest {
   /** Steps from the middle line, where the source fixed the rest's height. */
   staffPosition?: number
+  markings?: MNXRestMarkings
 }
 
 export interface MNXFullMeasureRest {
@@ -311,6 +332,7 @@ export interface MNXFullMeasureRest {
   fermata?: MNXFermata
   /** Steps from the middle line, where the source fixed the rest's height. */
   staffPosition?: number
+  markings?: MNXRestMarkings
 }
 
 /** Time a voice passes over without sounding. */
@@ -564,6 +586,25 @@ export interface MNXPositionedStaffConfig {
   staff?: number
 }
 
+/** One string of a string instrument. */
+export interface MNXStringInfo {
+  /** The sounding pitch the string is tuned to. */
+  pitch: MNXPitch
+}
+
+/** How a string instrument is tuned. */
+export interface MNXStringConfig {
+  /** From the top string, which is normally the highest-pitched, to the bottom. */
+  strings: [MNXStringInfo, ...MNXStringInfo[]]
+}
+
+/** A string config, and where the instrument starts being tuned that way. */
+export interface MNXPositionedStringConfig {
+  config: MNXStringConfig
+  /** Absent means the start of the measure. */
+  position?: MNXRhythmicPosition
+}
+
 export interface MNXPartMeasure {
   clefs?: MNXPositionedClef[]
   beams?: MNXBeam[]
@@ -573,6 +614,7 @@ export interface MNXPartMeasure {
   measureRepeat?: MNXMeasureRepeat
   ottavas?: MNXOttava[]
   staffConfigs?: MNXPositionedStaffConfig[]
+  stringConfigs?: MNXPositionedStringConfig[]
   text?: MNXPositionedText[]
   sequences: MNXSequence[]
 }
@@ -603,10 +645,10 @@ export interface MNXPositionedText {
   type?: MNXTextType
   /** Absent means the start of the measure. */
   position?: MNXRhythmicPosition
-  /** Absent means staff 1. */
+  /** Absent means every staff of the part. */
   staff?: number
   /** Absent means auto. */
-  placement?: MNXPlacement
+  placement?: MNXMultiStaffPlacement
   /** Absent means every voice. */
   voice?: string
 }
