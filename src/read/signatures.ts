@@ -62,8 +62,8 @@ interface StatedAt<T> {
 /** What a measure converts once its signatures are settled. */
 export interface SettledSignatures {
   key: Key | undefined
-  /** Whether the measure writes the key in force again after its start. */
-  keyRestated: boolean
+  /** Whether the measure writes a key after its start, for the next measure. */
+  statesLateKey: boolean
   time: TimeSignature | undefined
 }
 
@@ -258,9 +258,8 @@ export class MeasureSignatures {
       )
     }
 
-    const keyRestated =
-      signatures.heldKey === undefined && this.#lateKeys.at(-1)?.value !== undefined
-    return { key, keyRestated, time }
+    const statesLateKey = this.#lateKeys.at(-1)?.value !== undefined
+    return { key, statesLateKey, time }
   }
 
   #statedAt<T>(groups: StatedAt<T>[], at: Fraction, first: XmlElement): StatedAt<T> {
@@ -663,8 +662,8 @@ export interface KeyedInstruments {
   readonly transpositions: readonly (Transposition | undefined)[]
   /** The instrument that plays a measure, as its place in `transpositions`. */
   readonly at: (measure: number) => number
-  /** Whether a measure writes the key in force again after its start. */
-  readonly keyRestatedIn: (measure: number) => boolean
+  /** Whether a measure writes a key after its start, for the next measure. */
+  readonly statesLateKeyIn: (measure: number) => boolean
 }
 
 /**
@@ -674,7 +673,7 @@ export interface KeyedInstruments {
  */
 function keptKeys(
   found: readonly Keyed[],
-  { transpositions, at, keyRestatedIn }: KeyedInstruments,
+  { transpositions, at, statesLateKeyIn }: KeyedInstruments,
 ): (Key | undefined)[] {
   let written: number | undefined
   let sounding: Key | undefined
@@ -683,7 +682,7 @@ function keptKeys(
     sounding = measure.key ?? sounding
     // A new signature for the same key can stand at the end of the measure
     // before the change.
-    if (sounding && (measure.key || (index > 0 && keyRestatedIn(index - 1)))) {
+    if (sounding && (measure.key || statesLateKeyIn(index - 1))) {
       written = writtenFifths(sounding.fifths, transposition)
       return undefined
     }

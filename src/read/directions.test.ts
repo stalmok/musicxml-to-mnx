@@ -779,20 +779,18 @@ describe('dynamics', () => {
   })
 
   // Two voices that each state a text at one point keep their voices.
-  test('keeps the voice of wording at a stop that closes nothing', () => {
-    const words = (voice: number, source: string) =>
-      `<direction><direction-type>${source}</direction-type><voice>${String(voice)}</voice></direction>`
+  const STOP = '<wedge type="stop"/>'
+  const DOLCE = '<dynamics><other-dynamics>dolce</other-dynamics></dynamics>'
+  test.each([
+    ['after', STOP + DOLCE],
+    ['before', DOLCE + STOP],
+  ])('keeps the voice of wording %s a stop that closes nothing', (_, source) => {
+    const words = (voice: number, body: string) =>
+      `<direction><direction-type>${body}</direction-type><voice>${String(voice)}</voice></direction>`
     const sung = (voice: number) =>
       note('C').replace('<type>', `<voice>${String(voice)}</voice><type>`)
     const { measure, warnings } = read(
-      inMeasure(
-        words(1, '<words>a</words>') +
-          words(
-            2,
-            '<wedge type="stop"/><dynamics><other-dynamics>dolce</other-dynamics></dynamics>',
-          ) +
-          sung(1),
-      ),
+      inMeasure(words(1, '<words>a</words>') + words(2, source) + sung(1)),
     )
 
     expect(measure?.texts.map(({ chunks, voice }) => [chunks, voice])).toStrictEqual([
@@ -890,6 +888,35 @@ describe('dynamics', () => {
         end: { measure: 0, position: { num: 1, den: 4 } },
       },
     ])
+    expect(warnings).toEqual([])
+  })
+
+  test('writes wording and a symbol of one direction in the order of the source', () => {
+    const { measure } = read(
+      inMeasure(
+        '<direction>' +
+          '<direction-type><dynamics><other-dynamics>dolce</other-dynamics></dynamics></direction-type>' +
+          '<direction-type><symbol>noteQuarterUp</symbol></direction-type>' +
+          '</direction>' +
+          note('C'),
+      ),
+    )
+
+    expect(measure?.texts.map(({ chunks }) => chunks)).toEqual([
+      ['dolce'],
+      [{ glyph: 'noteQuarterUp' }],
+    ])
+  })
+
+  // The letters of "espress" end as a dynamic is spelled.
+  test('reports no dynamic in wording that only ends in the letters of one', () => {
+    const { measure, warnings } = read(
+      inMeasure(
+        direction('<dynamics><other-dynamics>espress</other-dynamics></dynamics>') + note('C'),
+      ),
+    )
+
+    expect(measure?.texts).toEqual([lone('espress', 0, 1)])
     expect(warnings).toEqual([])
   })
 

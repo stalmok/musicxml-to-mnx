@@ -115,6 +115,15 @@ describe('a string and a fret on a note', () => {
     expect(losses).toEqual([`unresolved:element-value ${element}`])
   })
 
+  test.each([
+    ['<fret color="#FF0000">5</fret>', 'unrepresentable:element fret'],
+    ['<string placement="above">x</string>', 'unresolved:element-value string'],
+    ['<string>2</string><fret color="#FF0000">x</fret>', 'unresolved:element-value fret'],
+    ['<string>x</string><fret color="#FF0000">1</fret>', 'unresolved:element-value string'],
+  ])('are reported once with their attributes where %s is not converted', (technical, loss) => {
+    expect(convert(note(technical)).losses).toEqual([loss])
+  })
+
   test('are written once where the source states them twice', () => {
     const { notes, losses, messages } = convert(
       note('<string>3</string><fret>5</fret><string>3</string><string>4</string><fret>0</fret>'),
@@ -230,6 +239,100 @@ describe('a string tuning', () => {
       [[2], undefined, [1], undefined],
     ])
     expect(losses).toEqual([])
+  })
+
+  const DOWN_AN_OCTAVE =
+    '<transpose><diatonic>0</diatonic><chromatic>0</chromatic>' +
+    '<octave-change>-1</octave-change></transpose>'
+  const LOW_B = [tuned(1, 'B', 1), tuned(2, 'E', 2), tuned(3, 'A', 2), tuned(4, 'D', 3)]
+  const lowest = (configs: ReturnType<typeof convert>['configs']) =>
+    configs.map((each) =>
+      each?.map(({ config }) => {
+        const pitch = config.strings.at(-1)?.pitch
+        return `${pitch?.step ?? ''}${String(pitch?.octave)}`
+      }),
+    )
+
+  test('sounds as the notes before a change of transposition in its measure', () => {
+    const { configs } = convert(
+      attributes(details(BASS.join(''))) +
+        note('') +
+        attributes(DOWN_AN_OCTAVE) +
+        note('') +
+        attributes('<transpose><diatonic>0</diatonic><chromatic>0</chromatic></transpose>'),
+    )
+
+    expect(lowest(configs)).toEqual([['E2', 'E1']])
+  })
+
+  test('is the new one where the source tunes the strings and changes the transposition', () => {
+    const { configs, losses } = convert(
+      attributes(details(BASS.join(''))) + note(''),
+      attributes(DOWN_AN_OCTAVE + details(LOW_B.join(''))) + note(''),
+    )
+
+    expect(lowest(configs)).toEqual([['E2'], ['B0']])
+    expect(losses).toEqual([])
+  })
+
+  test('stands in the measure that states it after its last note', () => {
+    const { configs } = convert(note('') + attributes(details(BASS.join(''))), note(''))
+
+    expect(lowest(configs)).toEqual([['E2'], undefined])
+  })
+
+  test('is written in the order of the music where a voice goes back', () => {
+    const { configs } = convert(
+      note('') +
+        note('') +
+        attributes(details(BASS.join(''))) +
+        '<backup><duration>1</duration></backup>' +
+        attributes(details(LOW_B.join(''))) +
+        note(''),
+    )
+
+    expect(lowest(configs)).toEqual([['B1', 'E2']])
+  })
+
+  test('changes where a string is added below or altered', () => {
+    const { configs } = convert(
+      attributes(details(tuned(1, 'A', 2) + tuned(2, 'D', 3))) + note(''),
+      attributes(details(tuned(1, 'E', 2) + tuned(2, 'A', 2) + tuned(3, 'D', 3))) + note(''),
+      attributes(details(tuned(1, 'E', 2, '-1') + tuned(2, 'A', 2) + tuned(3, 'D', 3))) + note(''),
+    )
+
+    expect(configs.map((each) => each?.length)).toEqual([1, 1, 1])
+  })
+
+  test('is written where it tunes each line of its staff', () => {
+    const { configs, losses } = convert(
+      attributes(details(`<staff-lines>4</staff-lines>${BASS.join('')}`)) + note(''),
+    )
+
+    expect(lowest(configs)).toEqual([['E2']])
+    expect(losses).toEqual([])
+  })
+
+  test('takes a string from octave 0 to octave 9', () => {
+    const { configs, losses } = convert(
+      attributes(details(tuned(1, 'C', 0) + tuned(2, 'C', 9))) + note(''),
+    )
+
+    expect(lowest(configs)).toEqual([['C0']])
+    expect(losses).toEqual([])
+  })
+
+  test('is reported where only the staff tuned second is tuned again', () => {
+    const { losses } = convert(
+      attributes(
+        '<staves>2</staves>' +
+          details(BASS.join(''), ' number="1"') +
+          details(BASS.join(''), ' number="2"'),
+      ) + note(''),
+      attributes(details(LOW_B.join(''), ' number="2"')) + note(''),
+    )
+
+    expect(losses).toEqual(['unrepresentable:string-config staff-tuning'])
   })
 
   test('reports a staff tuned apart once where the transposition changes after it', () => {
@@ -348,6 +451,7 @@ describe('a string tuning', () => {
   test.each([
     ['a step', tuned(2, 'H', 2), 'unresolved:element-value tuning-step'],
     ['an octave', tuned(2, 'A', 12), 'unresolved:element-value tuning-octave'],
+    ['an octave from 0', tuned(2, 'A', -1), 'unresolved:element-value tuning-octave'],
     ['an alteration', tuned(2, 'A', 2, 'flat'), 'unresolved:element-value tuning-alter'],
     ['a line', tuned(0, 'A', 2), 'unresolved:attribute-value staff-tuning line'],
     ['any line', tuned(2, 'A', 2).replace(' line="2"', ''), 'missing:attribute staff-tuning'],

@@ -159,7 +159,7 @@ function byPosition(tunings: readonly StaffTuning[]): [Fraction, StaffTuning[]][
 }
 
 function sameStrings(a: Strings | undefined, b: Strings | undefined): boolean {
-  if (a === undefined || b === undefined) return a === b
+  if (a === undefined || b === undefined) return false
   return (
     a.length === b.length &&
     a.every((pitch, index) => {

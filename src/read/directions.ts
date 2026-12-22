@@ -264,7 +264,7 @@ export function readDirection(
         where: writtenAt(trailing.element, context, warnings),
       }
       if (closeWithWording(lastMark, wording)) {
-        if (lastMark?.kind === 'stop') marksHairpin = true
+        marksHairpin = true
       } else {
         lone.push({ text: loneWording(wording, warnings), element: trailing.element })
         written.push(trailing.element)

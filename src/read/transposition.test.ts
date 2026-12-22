@@ -1419,6 +1419,26 @@ describe('a note in a part that flips its key signature', () => {
     expect(warnings).toEqual([])
   })
 
+  // The clarinet writes D-flat major where the flute states no key yet, and
+  // again where the flute writes B major. The flute's D-flat major between
+  // them is nearer, and is another key.
+  test('reads a signature the score has no key for as it reads it where the score has one', () => {
+    const measure = (fifths: number | undefined, transpose = '') =>
+      `<measure><attributes><divisions>4</divisions>${
+        fifths === undefined ? '' : `<key><fifths>${String(fifths)}</fifths></key>`
+      }${transpose}</attributes>${NOTE}</measure>`
+    const { score, warnings } = read(
+      '<score-partwise><part-list><score-part id="P1"><part-name>Flute</part-name></score-part>' +
+        '<score-part id="P2"><part-name>Clarinet</part-name></score-part></part-list>' +
+        `<part id="P1">${measure(undefined)}${measure(-5)}${measure(5)}</part>` +
+        `<part id="P2">${measure(-5, IN_B_FLAT)}${measure(-3)}${measure(-5)}</part>` +
+        '</score-partwise>',
+    )
+
+    expect(score.globalMeasures.map(({ key }) => key?.fifths)).toEqual([5, -5, 5])
+    expect(warnings).toEqual([])
+  })
+
   test('states a grace note past the point in the score’s key', () => {
     const { pitches } = pitchesOf(
       twoParts([[5, pitched('B', 0, 3)]], [[-5, pitched('E', -1, 4, true) + pitched('D', -1, 4)]]),

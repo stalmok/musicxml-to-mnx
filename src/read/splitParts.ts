@@ -4,7 +4,6 @@
 // and string tunings stand in every part, so each part holds them all.
 
 import type {
-  Beam,
   InstrumentChange,
   KitComponent,
   Measure,
@@ -52,14 +51,9 @@ function referencesOf(measures: readonly Measure[]): References {
         }
       }
     }
-    const fromBeams = (beams: readonly Beam[]): void => {
-      for (const beam of beams) {
-        for (const id of beam.events) name(id)
-        fromBeams(beam.beams)
-      }
-    }
     for (const { content } of measure.sequences) walk(content)
-    fromBeams(measure.beams)
+    // A beam holds every event of the beams inside it.
+    for (const { events } of measure.beams) events.forEach(name)
   })
   return { held, named }
 }
@@ -73,7 +67,7 @@ export function runsOverChange(
   // same instrument is another one.
   let stretch = 0
   const stretches = byMeasure.map((place, index) => {
-    if (index > 0 && byMeasure[index - 1] !== place) stretch += 1
+    if (byMeasure[index - 1] !== place) stretch += 1
     return stretch
   })
   const apart = (from: number, to: number) => stretches[from] !== stretches[to]
@@ -129,9 +123,7 @@ export function splitParts(
     const { instruments, byMeasure, flips } = split
     const ids = instruments.map((_, place) => (place === 0 ? part.id : nextId()))
     const changes = byMeasure.flatMap((place, measure) =>
-      measure > 0 && byMeasure[measure - 1] === place
-        ? []
-        : [{ part: ids[place] as string, measure }],
+      byMeasure[measure - 1] === place ? [] : [{ part: ids[place] as string, measure }],
     )
     // A split has two instruments or more, and each plays a measure.
     performers.push({

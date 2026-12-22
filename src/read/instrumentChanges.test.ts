@@ -198,6 +198,35 @@ describe('a part that changes transposition at a barline', () => {
     ])
   })
 
+  test('states no staff change in the systems before the change', () => {
+    const { mnx } = convert(
+      note('C'),
+      '<print new-system="yes"/>' + note('D'),
+      '<print new-system="yes"/>' + attributes(IN_B_FLAT) + note('E'),
+    )
+
+    expect(
+      mnx.scores?.[0]?.pages?.[0]?.systems.map(({ measure, staffChanges }) => [
+        measure,
+        staffChanges?.map(({ start }) => start.measure),
+      ]),
+    ).toEqual([
+      ['m1', undefined],
+      ['m2', undefined],
+      ['m3', ['m3']],
+    ])
+  })
+
+  test('gives the performer the short name of the part', () => {
+    const { mnx } = convertParts(
+      '<score-part id="P1"><part-name>Flute 2</part-name>' +
+        '<part-abbreviation>Fl. 2</part-abbreviation></score-part>',
+      partOf('P1', [note('C'), attributes(IN_B_FLAT) + note('D')]),
+    )
+
+    expect(mnx.performers?.[0]?.shortName).toBe('Fl. 2')
+  })
+
   test('changes each staff of a part of two staves', () => {
     const on = (staff: number) => ({ staff: `<staff>${String(staff)}</staff>` })
     const both =
@@ -308,6 +337,43 @@ describe('a part that changes transposition at a barline', () => {
     expect(losses).toEqual([])
   })
 
+  test('is split where nothing is written after the last change', () => {
+    const { sounded, losses } = convert(note('C'), attributes(IN_B_FLAT))
+
+    expect(sounded).toHaveLength(2)
+    expect(losses).toEqual([])
+  })
+
+  test('is split where a tie stays on one instrument', () => {
+    const { sounded, losses } = convert(
+      note('C', { notations: '<tied type="start"/>' }),
+      note('C', { notations: '<tied type="stop"/>' }),
+      attributes(IN_B_FLAT) + note('D'),
+    )
+
+    expect(sounded).toEqual(['C5 C5 -', '- - C5'])
+    expect(losses).toEqual([])
+  })
+
+  test('is split where a measure repeat stays on one instrument', () => {
+    const { mnx, losses } = convert(
+      note('C'),
+      attributes('<measure-style><measure-repeat type="start">1</measure-repeat></measure-style>') +
+        REST,
+      attributes(IN_B_FLAT, '<measure-style><measure-repeat type="stop"/></measure-style>') +
+        note('D'),
+    )
+
+    expect(mnx.parts).toHaveLength(2)
+    expect(losses).toEqual([])
+  })
+
+  test('states no staff in the resting measures of a part with one', () => {
+    const { mnx } = convert(note('C'), attributes(IN_B_FLAT) + note('D'))
+
+    expect(mnx.parts[1]?.measures[0]?.sequences).toStrictEqual([{ content: [], fullMeasure: {} }])
+  })
+
   test('is split where the last instrument only rests', () => {
     const { mnx, losses } = convert(note('C'), attributes(IN_B_FLAT) + REST)
 
@@ -383,6 +449,31 @@ describe('the key of a part that changes instrument', () => {
     const { losses } = convert(attributes(key(0)) + note('C'), attributes(IN_B_FLAT) + note('D'))
 
     expect(losses).toEqual([['unrepresentable:cross-part-key', 'key', 2]])
+  })
+
+  // Two sharps on the clarinet sound as C major, and on the flute as D major.
+  test('is reported where the first instrument returns and keeps the signature of the second', () => {
+    const { losses } = convert(
+      attributes(key(0)) + note('C'),
+      attributes(key(2), IN_B_FLAT) + note('D'),
+      attributes(CONCERT) + note('E'),
+    )
+
+    expect(losses).toEqual([['unrepresentable:cross-part-key', 'key', 3]])
+  })
+
+  // The notes of each instrument are spelled by its own flip point.
+  test('leaves the spelling of an instrument that does not flip', () => {
+    const { sounded } = convertParts(
+      FLUTE + '<score-part id="P2"><part-name>Oboe</part-name></score-part>',
+      partOf('P1', [
+        attributes(key(-5), IN_B_FLAT) + note('D'),
+        attributes(key(5), CONCERT) + note('B'),
+      ]),
+      partOf('P2', [attributes(key(5)) + note('B'), note('B')]),
+    )
+
+    expect(sounded[1]).toBe('- B5')
   })
 
   test('is reported where another part has the key too', () => {
@@ -579,6 +670,16 @@ describe('a part whose notes name another <instrument>', () => {
     expect(losses).toEqual([['unsupported:element', 'instrument', 1]])
   })
 
+  test('gives the notes before the first <instrument> to that instrument', () => {
+    const { sounded, losses } = convertParts(
+      DOUBLING,
+      partOf('P1', [note('C'), note('D', { instrument: 'I1' }), note('E', { instrument: 'I2' })]),
+    )
+
+    expect(sounded).toEqual(['C5 D5 -', '- - E5'])
+    expect(losses).toEqual([])
+  })
+
   test('is not split where the notes name one instrument', () => {
     const { mnx, losses } = convertParts(
       DOUBLING,
@@ -638,6 +739,9 @@ describe('a part that cannot be split at its change of instrument', () => {
     'instruments. MNX gives each instrument a part of its own, and splitting such a part is not ' +
     'converted yet. The transposition in force at the first pitched note is written out; the ' +
     'notes sound as each instrument plays them.'
+
+  const wedge = (type: string) =>
+    `<direction><direction-type><wedge type="${type}"/></direction-type></direction>`
 
   test('is reported where a measure holds notes of both instruments', () => {
     const { mnx, losses, messages } = convert(HALF + attributes(IN_B_FLAT) + HALF, note('D'))
@@ -741,6 +845,50 @@ describe('a part that cannot be split at its change of instrument', () => {
     const { mnx, losses } = changing(33)
     expect(mnx.parts).toHaveLength(1)
     expect(losses).toHaveLength(32)
+  })
+
+  test('counts the instruments that only rest', () => {
+    const { mnx } = convert(
+      note('C'),
+      ...Array.from({ length: 33 }, (_, index) => attributes(transpose(0, -index)) + REST),
+    )
+
+    expect(mnx.parts).toHaveLength(1)
+  })
+
+  test('is split where a hairpin stops at the start of the next measure', () => {
+    const { mnx, losses } = convert(
+      wedge('crescendo') + note('C'),
+      attributes(IN_B_FLAT) + wedge('stop') + note('D'),
+    )
+
+    expect(mnx.parts).toHaveLength(2)
+    expect(losses).toEqual([])
+  })
+
+  test('is reported where a hairpin stops after a grace note of the next measure', () => {
+    const grace = note('D')
+      .replace('<note>', '<note><grace/>')
+      .replace('<duration>4</duration>', '')
+    const { mnx } = convert(
+      wedge('crescendo') + note('C'),
+      attributes(IN_B_FLAT) + grace + wedge('stop') + note('D'),
+    )
+
+    expect(mnx.parts).toHaveLength(1)
+  })
+
+  test('is reported where a measure repeat runs into the other instrument', () => {
+    const { mnx } = convert(
+      note('C'),
+      note('D'),
+      attributes('<measure-style><measure-repeat type="start">2</measure-repeat></measure-style>') +
+        REST,
+      attributes(IN_B_FLAT) + REST,
+      attributes('<measure-style><measure-repeat type="stop"/></measure-style>') + note('E'),
+    )
+
+    expect(mnx.parts).toHaveLength(1)
   })
 
   test('is reported where a measure repeat repeats the other instrument', () => {

@@ -136,9 +136,9 @@ export class InstrumentChanges {
       const played = Math.max(instruments.length, this.#named.size)
       return count !== undefined && count <= played ? [] : [element]
     }
-    if (element.name !== 'instrument-change') return []
-    // MusicXML names the instrument by an id on the element. Some editors
-    // write the <score-instrument> of the part list inside it instead.
+    // An <instrument> and an <instrument-change> name the instrument by an id.
+    // Some editors write the <score-instrument> of the part list inside the
+    // <instrument-change> instead.
     const setUp = child(element, 'score-instrument')
     const id = attribute(element, 'id') ?? (setUp && attribute(setUp, 'id'))
     if (id === undefined || !this.#named.has(id)) return [element]
