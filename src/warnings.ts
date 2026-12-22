@@ -38,7 +38,8 @@ export const WARNING_CODES = Object.freeze([
   'unsupported:attribute',
   // A part that changes instrument partway. MNX states one transposition for a
   // part, and gives each instrument one player changes between a part of its
-  // own. This converter does not split the part.
+  // own. This converter splits the part only where a barline divides the
+  // instruments and no mark runs over the change.
   'unsupported:transposition-change',
 
   // --- A format limit ---------------------------------------------------

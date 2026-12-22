@@ -33,7 +33,8 @@ import {
   misplacedMultimeasureRests,
   sequencesPastTime,
 } from './support/extents.js'
-import { jumpsWithoutOneDestination } from './support/references.js'
+import { performerFaults } from './support/performers.js'
+import { danglingReferences, jumpsWithoutOneDestination } from './support/references.js'
 import { schemaErrors } from './support/schema.js'
 import {
   crowdedMeasureRests,
@@ -126,13 +127,16 @@ function firstFailure(
   if (jumps.length > 0) return { file, kind: 'schema', detail: jumps[0] ?? '' }
 
   // MNX holds each id unique in the document, and a sequence within the time
-  // signature in force. The schema checks neither, nor where an ending or a
-  // multi-measure rest reaches.
+  // signature in force. The schema checks neither, nor where an ending, a
+  // multi-measure rest or an id reference reaches, nor the rules of a player
+  // who changes instrument.
   const misplaced = [
     ...duplicateIds(mnx),
     ...misplacedEndings(mnx),
     ...misplacedMultimeasureRests(mnx),
     ...sequencesPastTime(mnx),
+    ...danglingReferences(mnx),
+    ...performerFaults(mnx),
   ]
   if (misplaced.length > 0) return { file, kind: 'schema', detail: misplaced[0] ?? '' }
 

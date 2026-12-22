@@ -21,6 +21,7 @@ import type {
   MNXStaffGroup,
 } from '../../src/index.js'
 import type { XmlElement } from '../../src/xml/parse.js'
+import { asWritten, partPlaying } from './performers.js'
 
 // How long a written note value lasts, as a fraction of a whole note.
 // Independent of the converter's own arithmetic.
@@ -194,7 +195,8 @@ interface VoiceLines {
  */
 export function pitchesOf(document: MNXDocument): string[] {
   const lines: string[] = []
-  document.parts.forEach((part, partIndex) => {
+  const playing = partPlaying(document)
+  asWritten(document).parts.forEach((part, partIndex) => {
     part.measures.forEach((measure, measureIndex) => {
       const voices = measure.sequences.map((sequence) => {
         const found: string[] = []
@@ -213,7 +215,9 @@ export function pitchesOf(document: MNXDocument): string[] {
                   pitchKey(
                     respelled(
                       { ...note.pitch, alter: note.pitch.alter ?? 0 },
-                      part.transposition ? (note.written?.diatonicDelta ?? 0) : 0,
+                      playing(partIndex, measureIndex)?.transposition
+                        ? (note.written?.diatonicDelta ?? 0)
+                        : 0,
                     ),
                   ),
                 )
@@ -318,8 +322,9 @@ export function flipLetters(document: MNXDocument): (part: number, measure: numb
     inForce = measure.key?.fifths ?? inForce
     concertKeys.push(inForce)
   }
+  const playing = partPlaying(document)
   return (part, measure) => {
-    const transposition = document.parts[part]?.transposition
+    const transposition = playing(part, measure)?.transposition
     const flipAt = transposition?.keyFifthsFlipAt
     if (!transposition || flipAt === undefined) return 0
     const { staffDistance, halfSteps } = transposition.interval
@@ -371,12 +376,12 @@ export function drawnKeyDisagreements(
     concertKeys.push(concert)
   }
   const disagreements: string[] = []
+  const playing = partPlaying(document)
   root.children
     .filter((c) => c.name === 'part')
     .forEach((part, partIndex) => {
       const id = part.attributes['id'] ?? ''
       if (lost.has(id)) return
-      const transposition = document.parts[partIndex]?.transposition
       let stated: number | undefined
       // A key written after a note of its measure, as at the barline before a
       // change, is in force from the next measure.
@@ -399,6 +404,7 @@ export function drawnKeyDisagreements(
               else [stated, states] = [Number(fifths.rawText.trim()), true]
             }
           }
+          const transposition = playing(partIndex, measureIndex)?.transposition
           if (disagreeAt.has(measureIndex)) disagreeing = true
           if (stated === undefined) return
           let drawn = concertKeys[measureIndex] ?? concert
@@ -847,7 +853,7 @@ export function measureLengthDisagreements(
         ? time.count / time.unit
         : 0
 
-    document.parts.forEach((part, partIndex) => {
+    asWritten(document).parts.forEach((part, partIndex) => {
       const measure = part.measures[measureIndex]
       // A full-measure rest states no length of its own. The time signature
       // does.
@@ -937,7 +943,7 @@ export function holdsUnderfilledTuplet(items: readonly MNXSequenceItem[]): boole
 export function underfilledTuplets(document: MNXDocument): Set<string> {
   const found = new Set<string>()
 
-  document.parts.forEach((part, partIndex) => {
+  asWritten(document).parts.forEach((part, partIndex) => {
     part.measures?.forEach((measure, measureIndex) => {
       for (const sequence of measure.sequences ?? []) {
         if (holdsUnderfilledTuplet(sequence.content)) {
@@ -975,7 +981,7 @@ interface PlacedEvent {
 function placedEvents(document: MNXDocument): PlacedEvent[] {
   const placed: PlacedEvent[] = []
 
-  document.parts.forEach((part, partIndex) => {
+  asWritten(document).parts.forEach((part, partIndex) => {
     part.measures?.forEach((measure, measureIndex) => {
       measure.sequences?.forEach((sequence, line) => {
         const where = { part: partIndex, measure: measureIndex, voice: sequence.voice ?? '', line }
@@ -1684,7 +1690,9 @@ export function sourceSlurSpans(root: XmlElement, misplaced: MisplacedVoices): S
  * and that every multi-staff part it draws is in exactly one braced group of
  * its own staves.
  */
-export function layoutLosses(document: MNXDocument): string[] {
+export function layoutLosses(converted: MNXDocument): string[] {
+  // The later parts of a performer are drawn on the staves of the first.
+  const document = asWritten(converted)
   const layouts = document.layouts ?? []
 
   // A multi-staff part needs a layout to state its grand staff. Without this,

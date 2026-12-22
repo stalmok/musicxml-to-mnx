@@ -308,14 +308,10 @@ const NOT_MODELLED: Readonly<Record<string, { properties: readonly string[]; why
     why: 'A label and language for each verse line.',
   },
   MNXSystem: {
-    properties: ['layout', 'staffChanges'],
-    why: 'A system taking its own layout, or a staff changing its sources partway.',
+    properties: ['layout'],
+    why: 'A system taking its own layout.',
   },
   MNXPage: { properties: ['layout'], why: 'A page taking its own layout.' },
-  MNXDocument: {
-    properties: ['performers'],
-    why: 'The players who each change between several parts.',
-  },
 }
 
 /** The properties a definition states, ignoring the ones every object gets. */

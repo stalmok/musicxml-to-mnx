@@ -181,15 +181,15 @@ Check the exit code and command output as well.
 Support includes the following notation. Some forms require warnings or
 cause the converter to reject a document.
 
-| Area                 | Supported notation                                                                                                                                                                     |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Notes and rhythm     | Notes, rests, chords, dots, multiple voices, tuplets, nested tuplets, grace groups, and tremolos.                                                                                      |
-| Staff notation       | Clefs and clef changes, staff line counts, key signatures, time signatures, accidentals, noteheads, parentheses around notes and rests, and stem directions.                           |
-| Connections          | Beams, secondary beams, hooks, ties, slurs, and octave shifts.                                                                                                                         |
-| Expression           | Dynamics, più and meno marks, hairpins, metronome marks, articulations, bow marks, breath marks, caesuras, fermatas, rolled chords, and scoops, plops, doits and falloffs.             |
-| Structure            | Barlines, repeats, endings, segno and coda signs, Fine, D.C., D.S. and to-coda jumps, measure repeats, and multi-measure rests.                                                        |
-| Parts and layout     | Part names, staff groups, multiple staves, cross-staff events, system breaks, and page breaks.                                                                                         |
-| Instruments and text | Transposing instruments, instrument names, percussion kits, string tunings, strings and frets, lyrics by verse with extender lines, text directions with symbols, and rehearsal marks. |
+| Area                 | Supported notation                                                                                                                                                                                         |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Notes and rhythm     | Notes, rests, chords, dots, multiple voices, tuplets, nested tuplets, grace groups, and tremolos.                                                                                                          |
+| Staff notation       | Clefs and clef changes, staff line counts, key signatures, time signatures, accidentals, noteheads, parentheses around notes and rests, and stem directions.                                               |
+| Connections          | Beams, secondary beams, hooks, ties, slurs, and octave shifts.                                                                                                                                             |
+| Expression           | Dynamics, più and meno marks, hairpins, metronome marks, articulations, bow marks, breath marks, caesuras, fermatas, rolled chords, and scoops, plops, doits and falloffs.                                 |
+| Structure            | Barlines, repeats, endings, segno and coda signs, Fine, D.C., D.S. and to-coda jumps, measure repeats, and multi-measure rests.                                                                            |
+| Parts and layout     | Part names, staff groups, multiple staves, cross-staff events, system breaks, and page breaks.                                                                                                             |
+| Instruments and text | Transposing instruments, instrument changes, instrument names, percussion kits, string tunings, strings and frets, lyrics by verse with extender lines, text directions with symbols, and rehearsal marks. |
 
 Durations use exact fractions. The reader follows MusicXML's `<backup>` and
 `<forward>` cursor movements. Gaps in a voice become MNX spaces.
@@ -200,7 +200,7 @@ Important limits include:
 - Chord symbols and figured bass have no home in MNX. They produce `unrepresentable:` warnings.
 - Playback-only `<sound>` tempo is omitted with a warning unless a matching metronome mark already carries it.
 - A tie stated by `<tie>` with no `<tied>` on either note is not drawn in the source. It is omitted with a warning.
-- Transposition changes within a part and differing staff transpositions produce warnings.
+- A part that changes instrument becomes one MNX part for each instrument, joined by a performer. This needs a barline between the instruments, and no tie, slur or other mark over the change. Other changes produce warnings, as do differing staff transpositions.
 - Grace-note time amounts produce warnings. Grace notes with an unbracketed tuplet ratio cause a refusal.
 - Composite meters such as `3+2/8` cause a refusal.
 - A part with a different number of measures from the other parts causes a refusal.

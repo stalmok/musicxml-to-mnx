@@ -725,6 +725,8 @@ export interface MNXStaffSource {
 
 export interface MNXLayoutStaff {
   type: 'staff'
+  /** Written only where a staff change names the staff. */
+  id?: string
   sources: MNXStaffSource[]
   label?: string
   labelRef?: MNXLabelRef
@@ -874,9 +876,20 @@ export interface MNXMultimeasureRest {
   label?: string
 }
 
+/** A staff of the layout that draws other sources for part of a system. */
+export interface MNXStaffChange {
+  /** The id of the staff in the layout. */
+  staff: string
+  start: MNXMeasureRhythmicPosition
+  /** Where the staff goes back to its own sources. Absent means the end of the system. */
+  end?: MNXMeasureRhythmicPosition
+  sources: [MNXStaffSource, ...MNXStaffSource[]]
+}
+
 export interface MNXSystem {
   /** The id of the global measure the system starts at. */
   measure: string
+  staffChanges?: MNXStaffChange[]
 }
 
 export interface MNXPage {
@@ -918,15 +931,36 @@ export interface MNXFormat {
  * states, except a few the converter never writes, so a document from another
  * tool can carry properties these types do not name. The vendored schema (schema/mnx-schema.json) is the authority.
  */
+/** The point where a performer starts to play one of its parts. */
+export interface MNXInstrumentChange {
+  location: MNXMeasureRhythmicPosition
+  part: string
+}
+
+/** One player, and the parts they play. Each part is one instrument. */
+export interface MNXPerformer {
+  name?: string
+  shortName?: string
+  /** The ids of the parts: two or more, each named once. */
+  parts: [string, string, ...string[]]
+  /**
+   * Which part plays from where, in order. Absent means the parts can sound
+   * at once.
+   */
+  instrumentChanges?: [MNXInstrumentChange, MNXInstrumentChange, ...MNXInstrumentChange[]]
+}
+
 export interface MNXDocument {
   mnx: MNXFormat
   global: MNXGlobal
   /**
-   * Written only when the source draws instrument groups or a part has more
-   * than one staff.
+   * Written only when the source draws instrument groups, or a part has more
+   * than one staff or changes instrument.
    */
   layouts?: MNXSystemLayout[]
   parts: MNXPart[]
+  /** Written only when a part of the source changes instrument. */
+  performers?: MNXPerformer[]
   /**
    * Written only when the document has a layout, or the source draws a
    * multi-measure rest or states a system or page break.

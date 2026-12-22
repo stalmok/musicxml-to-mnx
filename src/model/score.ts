@@ -1015,14 +1015,37 @@ export interface InstrumentSound {
   readonly midiNumber: number | undefined
 }
 
+/**
+ * A player who changes instrument. Each instrument is a part, and one part
+ * plays at a time.
+ */
+export interface Performer {
+  readonly name: string | undefined
+  readonly shortName: string | undefined
+  /** The ids of the parts. The first part's staves draw every part. */
+  readonly parts: readonly [string, string, ...string[]]
+  /**
+   * The part played from the start of each of these measures on. The first is
+   * the first part, from the score's first measure.
+   */
+  readonly instrumentChanges: readonly [InstrumentChange, InstrumentChange, ...InstrumentChange[]]
+}
+
+export interface InstrumentChange {
+  readonly part: string
+  readonly measure: number
+}
+
 export interface Score {
   readonly globalMeasures: readonly GlobalMeasure[]
   readonly parts: readonly Part[]
+  /** The players who change between two or more of the parts. Absent where there are none. */
+  readonly performers?: readonly Performer[]
   /**
    * The instrument grouping the part list draws, empty where it draws none.
    * Ungrouped parts appear as bare items, so a non-empty grouping holds, in
    * order, every listed part the score writes, then each part the list never
-   * mentions.
+   * mentions. Of a performer's parts it holds the first.
    */
   readonly grouping: readonly GroupingItem[]
   /**

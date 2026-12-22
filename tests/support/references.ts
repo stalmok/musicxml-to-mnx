@@ -7,6 +7,7 @@ import type {
   MNXEvent,
   MNXPartMeasure,
   MNXSequenceItem,
+  MNXStaffSource,
   MNXSystemLayoutContent,
 } from '../../src/index.js'
 
@@ -19,14 +20,17 @@ export const FOLLOWED_REFERENCES = [
   'arpeggio.span',
   'beam.events',
   'event-lyric-line-extender.target',
+  'instrument-change.part',
   'kit-component.sound',
   'label-ref.target',
   'lyrics-global.lineOrder',
   'measure-rhythmic-position.measure',
   'multimeasure-rest.start',
   'non-arpeggio.span',
+  'performer.parts',
   'score.layout',
   'slur.target',
+  'staff-change.staff',
   'staff-source.part',
   'system.measure',
   'tie.target',
@@ -52,12 +56,21 @@ export const READ_AT: Readonly<Record<string, readonly string[]>> = {
   'kit-note': ['event.kitNotes'],
   'label-ref': ['staff-group.labelRef', 'staff-source.labelRef', 'staff.labelRef'],
   'lyrics-global': ['global.lyrics'],
-  'measure-rhythmic-position': ['dynamic-group-gradual.end', 'ottava.end'],
+  'instrument-change': ['performer.instrumentChanges'],
+  'measure-rhythmic-position': [
+    'dynamic-group-gradual.end',
+    'instrument-change.location',
+    'ottava.end',
+    'staff-change.end',
+    'staff-change.start',
+  ],
   'multimeasure-rest': ['score.multimeasureRests'],
   'non-arpeggio': ['part-measure.nonArpeggios'],
+  performer: ['root.performers'],
   score: ['root.scores'],
   slur: ['event.slurs'],
-  'staff-source': ['staff.sources'],
+  'staff-change': ['system.staffChanges'],
+  'staff-source': ['staff-change.sources', 'staff.sources'],
   system: ['page.systems'],
   tie: ['kit-note.ties', 'note.ties'],
 }
@@ -165,6 +178,13 @@ export function danglingReferences(mnx: MNXDocument): string[] {
     }
   }
 
+  const fromSources = (sources: readonly MNXStaffSource[], where: string): void => {
+    for (const source of sources) {
+      check(`${where} staff`, source.part, parts)
+      check(`${where} staff source label`, source.labelRef?.target, parts)
+    }
+  }
+  const layoutStaves = new Set<string>()
   const fromLayout = (content: MNXSystemLayoutContent, where: string): void => {
     for (const item of content) {
       if (item.type === 'group') {
@@ -172,11 +192,9 @@ export function danglingReferences(mnx: MNXDocument): string[] {
         fromLayout(item.content, where)
         continue
       }
+      if (item.id !== undefined) layoutStaves.add(item.id)
       check(`${where} staff label`, item.labelRef?.target, parts)
-      for (const source of item.sources) {
-        check(`${where} staff`, source.part, parts)
-        check(`${where} staff source label`, source.labelRef?.target, parts)
-      }
+      fromSources(item.sources, where)
     }
   }
   for (const layout of mnx.layouts ?? []) fromLayout(layout.content, `layout ${layout.id ?? ''}`)
@@ -188,7 +206,24 @@ export function danglingReferences(mnx: MNXDocument): string[] {
       check(`${where} multi-measure rest`, rest.start, measures)
     }
     for (const page of score.pages ?? []) {
-      for (const system of page.systems) check(`${where} system`, system.measure, measures)
+      for (const system of page.systems) {
+        check(`${where} system`, system.measure, measures)
+        for (const change of system.staffChanges ?? []) {
+          check(`${where} staff change`, change.staff, layoutStaves)
+          check(`${where} staff change start`, change.start.measure, measures)
+          check(`${where} staff change end`, change.end?.measure, measures)
+          fromSources(change.sources, `${where} staff change`)
+        }
+      }
+    }
+  }
+
+  for (const [index, performer] of (mnx.performers ?? []).entries()) {
+    const where = `performer ${String(index + 1)}`
+    for (const part of performer.parts) check(`${where} part`, part, parts)
+    for (const change of performer.instrumentChanges ?? []) {
+      check(`${where} change`, change.part, parts)
+      check(`${where} change location`, change.location.measure, measures)
     }
   }
 

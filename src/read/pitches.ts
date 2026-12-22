@@ -207,6 +207,19 @@ export function readNoteAt(
   // sounds. They differ only for a transposing part, which states the
   // interval between them.
   const written = readPitch(pitchElement, path, warnings, context)
+  // Only the first of several instruments a note names can be its part's, so
+  // the sweep reports the others.
+  const instrument = child(element.element, 'instrument')
+  if (instrument) {
+    element.readWhole(instrument)
+    state.instruments.hold(instrument, warnings, context)
+  }
+  const instrumentId = instrument && attribute(instrument, 'id')
+  state.instruments.play(
+    state.transposition.inForce,
+    instrumentId,
+    instrumentId === undefined ? undefined : state.sounds.get(instrumentId)?.name,
+  )
   const slides = readNoteMarkings(notations, warnings, context)
   const tablature = readTablature(notations, warnings, context)
   const { notehead, enclosure } = readNotehead(element, drawnAs, warnings, context)

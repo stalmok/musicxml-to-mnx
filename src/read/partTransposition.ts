@@ -5,17 +5,17 @@
 // part. Each staff keeps the last one given to it, and a staff given none
 // sounds as written. The pitches follow the first staff that is given one.
 //
-// A part that changes instrument partway keeps the first transposition in
-// force at a pitched note, and reports the change. A part with no pitched
-// note keeps the one its first key is converted with, or else the last one in
-// force. Together, the <transpose> statements before that point state where
+// A part that is not split where it changes instrument keeps the first
+// transposition in force at a pitched note, and reports each change. A part
+// with no pitched note keeps the one its first key is converted with, or else
+// the last one in force. Together, the <transpose> statements before that point state where
 // the part starts, however many <attributes> they take.
 
 import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
 import type { Pitch, Transposition } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import type { Stated } from './element.js'
-import { concertFifths, soundingPitch, writtenFifths } from './transposition.js'
+import { concertFifths, sameTransposition, soundingPitch, writtenFifths } from './transposition.js'
 
 /** One <transpose>, with the staff it names, if any. */
 export interface StatedTransposition {
@@ -72,6 +72,12 @@ export class PartTransposition {
   #every: Stated<Transposition> | undefined
   #staves = new Map<number, Stated<Transposition>>()
   #check: MeasureCheck | undefined
+  /** The measures whose change puts the part in another transposition than it is written out in. */
+  readonly #changes: { place: WarningPlace; context: ReportContext; element: XmlElement }[] = []
+
+  get inForce(): Transposition | undefined {
+    return this.#inForce
+  }
 
   /**
    * The pitch a written note sounds, by the transposition in force. The part
@@ -163,8 +169,8 @@ export class PartTransposition {
    * differs, or at the measure's first <transpose> where that staff was given
    * none here. A <transpose> that puts the part in a transposition other than
    * the one it is written out in changes instrument. The first such
-   * <transpose> of the measure is reported, even where a later one changes
-   * back.
+   * <transpose> of the measure is kept for reportChanges, even where a later
+   * one changes back.
    */
   settleMeasure(staves: number, warnings: WarningCollector): void {
     const check = this.#check
@@ -189,14 +195,23 @@ export class PartTransposition {
     }
 
     if (check.change !== undefined) {
+      this.#changes.push({ place: check.place, context: check.context, element: check.change })
+    }
+  }
+
+  /** Reports the changes of instrument of a part that is not split at them. */
+  reportChanges(warnings: WarningCollector): void {
+    for (const { place, context, element } of this.#changes) {
       warnings.addAt(
-        check.place,
+        place,
         'unsupported:transposition-change',
-        'A part changes instrument partway. MNX gives each instrument a part of its own, and ' +
-          'splitting the part is not converted yet. The transposition in force at the first ' +
-          'pitched note is written out; the notes sound as each instrument plays them.',
-        check.context,
-        check.change,
+        'A part changes instrument where it cannot be split at a barline: a measure holds notes ' +
+          'of two instruments, or a mark runs from one to the other. MNX gives each instrument a ' +
+          'part of its own, and splitting such a part is not converted yet. The transposition in ' +
+          'force at the first pitched note is written out; the notes sound as each instrument ' +
+          'plays them.',
+        context,
+        element,
       )
     }
   }
@@ -277,8 +292,4 @@ export class PartTransposition {
   #given(staves: number): (Stated<Transposition> | undefined)[] {
     return Array.from({ length: staves }, (_, i) => this.#staves.get(i + 1) ?? this.#every)
   }
-}
-
-function sameTransposition(one: Transposition, other: Transposition): boolean {
-  return one.staffDistance === other.staffDistance && one.halfSteps === other.halfSteps
 }

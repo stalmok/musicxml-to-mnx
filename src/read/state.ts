@@ -6,6 +6,7 @@ import type { PitchedClefSign, KitComponent, TimeSignature } from '../model/scor
 import type { Fraction } from '../fraction.js'
 import { IdGenerator } from './idGenerator.js'
 import { OpenBeams } from './beams.js'
+import { InstrumentChanges } from './instrumentChanges.js'
 import { PartLines } from './lines.js'
 import { PartTransposition } from './partTransposition.js'
 import { lengthOfTime, PartSignatures } from './partSignatures.js'
@@ -136,6 +137,8 @@ export interface PartState {
   kitKeys: Map<string, string>
   /** The instrument transposition, from the part's <transpose>. */
   transposition: PartTransposition
+  /** Which instrument plays each measure. */
+  instruments: InstrumentChanges
   /** How the strings are tuned, from the part's <staff-tuning>s. */
   tunings: StringTunings
   /**
@@ -197,6 +200,7 @@ export function newPartState(
     carriedTremolos: [],
     openBeams: new OpenBeams(),
     transposition: new PartTransposition(),
+    instruments: new InstrumentChanges(),
     tunings: new StringTunings(),
   }
 }

@@ -63,8 +63,8 @@ export type ReadGlobalMeasure = Omit<GlobalMeasure, keyof ReadMarks | 'tempos'> 
 
 /** A part's keys settled against the score's. */
 export interface KeysAcrossParts {
-  /** Where the part flips to the enharmonic signature, if it does. */
-  flipAt: number | undefined
+  /** Where each instrument of the part flips to the enharmonic signature, if it does. */
+  flips: readonly (number | undefined)[]
   /** Whether the part is in a different key from the score at a measure. */
   keyDisagreesAt: (index: number) => boolean
 }

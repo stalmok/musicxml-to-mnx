@@ -5,8 +5,9 @@ import type { Fine } from '../model/score.js'
 import type { ReadJump, UndrawnSign } from './globalMeasures.js'
 import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
-import { attribute } from '../xml/tree.js'
+import { attribute, children } from '../xml/tree.js'
 import type { ElementReader, Stated } from './element.js'
+import type { InstrumentChanges } from './instrumentChanges.js'
 import { parseDecimal } from './numbers.js'
 import { attributeLoss } from './unrepresentable.js'
 
@@ -66,11 +67,13 @@ export function soundSigns(sound: SoundReading, element: XmlElement): Stated<Und
  *
  * <sound fine> is a Fine, and <sound dalsegno>, <sound dacapo> and <sound
  * tocoda> are jumps. Each goes on the score's measure where the <sound> is
- * written. The rest is reported.
+ * written. An <instrument-change> is held until the part is read, because the
+ * parts of a part split there state it. The rest is reported.
  */
 export function readSound(
   sound: ElementReader,
   position: Fraction,
+  instruments: InstrumentChanges,
   warnings: WarningCollector,
   context: ReportContext,
 ): SoundReading {
@@ -143,6 +146,11 @@ export function readSound(
       sound.element,
       name,
     )
+  }
+  // MusicXML allows any number of these in a <sound>.
+  for (const change of children(sound.element, 'instrument-change')) {
+    sound.readWhole(change)
+    instruments.hold(change, warnings, context)
   }
   return { fine, jumps, marks, tempo }
 }

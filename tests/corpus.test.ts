@@ -24,6 +24,7 @@ import {
   misplacedMultimeasureRests,
   sequencesPastTime,
 } from './support/extents.js'
+import { asWritten, performerFaults } from './support/performers.js'
 import {
   danglingReferences,
   jumpsWithoutOneDestination,
@@ -728,8 +729,8 @@ function sourceWords(root: XmlElement): { texts: string[]; jumpWordings: number 
 
 /** The texts of each part's measures, as sourceWords spells them. */
 function outputWords(mnx: MNXDocument): string[] {
-  return mnx.parts
-    .flatMap((part, partIndex) =>
+  return asWritten(mnx)
+    .parts.flatMap((part, partIndex) =>
       part.measures.flatMap((measure, index) =>
         (measure.text ?? []).map(
           (text) =>
@@ -890,6 +891,12 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
     expect(sequencesPastTime(mnx).slice(0, 5)).toEqual([])
   })
 
+  // The rules MNX states for a player who changes instrument. The schema does
+  // not check them.
+  test('breaks no rule of a performer', () => {
+    expect(performerFaults(mnx).slice(0, 5)).toEqual([])
+  })
+
   // A voice may stop before the barline, but it must not run past the end.
   //
   // Measured against the source's own measure, not the time signature.
@@ -902,7 +909,7 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
     const lengths = sourceMeasureLengths(root)
     const overfull: string[] = []
 
-    mnx.parts.forEach((part, partIndex) => {
+    asWritten(mnx).parts.forEach((part, partIndex) => {
       part.measures.forEach((measure, index) => {
         const inSource = lengths[partIndex]?.[index] ?? 0
 
@@ -949,7 +956,7 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
     })
 
     const converted: string[] = []
-    mnx.parts.forEach((part, partIndex) => {
+    asWritten(mnx).parts.forEach((part, partIndex) => {
       part.measures.forEach((measure, index) => {
         for (const dynamic of measure.dynamics ?? []) {
           if (dynamic.type !== 'gradual') continue
@@ -1036,7 +1043,7 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
     })
 
     const converted: string[] = []
-    mnx.parts.forEach((part, partIndex) => {
+    asWritten(mnx).parts.forEach((part, partIndex) => {
       part.measures.forEach((measure, index) => {
         for (const ottava of measure.ottavas ?? []) {
           const endsIn = named.get(ottava.end.measure)
@@ -1065,7 +1072,7 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
     })
 
     const wrong: string[] = []
-    mnx.parts.forEach((part, partIndex) => {
+    asWritten(mnx).parts.forEach((part, partIndex) => {
       part.measures.forEach((measure, index) => {
         for (const ottava of measure.ottavas ?? []) {
           const where = `part ${String(partIndex + 1)} measure ${String(index + 1)}`
@@ -1102,7 +1109,7 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
     const misplaced = misplacedVoices(parseXmlRoot(source), warnings)
     const stray: string[] = []
 
-    mnx.parts.forEach((part, partIndex) => {
+    asWritten(mnx).parts.forEach((part, partIndex) => {
       part.measures.forEach((measure, index) => {
         if ((measure.ottavas ?? []).length === 0) return
         if (misplaced.measure(partIndex, index)) return
@@ -1136,7 +1143,7 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
     })
 
     const stray: string[] = []
-    mnx.parts.forEach((part, partIndex) => {
+    asWritten(mnx).parts.forEach((part, partIndex) => {
       part.measures.forEach((measure, index) => {
         for (const ottava of measure.ottavas ?? []) {
           const endsIn = named.get(ottava.end.measure)
@@ -1173,7 +1180,7 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
   test('never names a staff the part does not have', () => {
     const stray: string[] = []
 
-    mnx.parts.forEach((part, partIndex) => {
+    asWritten(mnx).parts.forEach((part, partIndex) => {
       const staves = part.staves ?? 1
       const check = (staff: number | undefined, where: string): void => {
         if (staff !== undefined && (staff < 1 || staff > staves)) {
@@ -1269,7 +1276,7 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
     const lengths = sourceMeasureLengths(parseXmlRoot(source))
     let time = { count: 4, unit: 4 }
 
-    mnx.parts.forEach((part, partIndex) => {
+    asWritten(mnx).parts.forEach((part, partIndex) => {
       part.measures.forEach((measure, index) => {
         time = mnx.global.measures[index]?.time ?? time
         // A direction is at a cursor position, which advances by the notes'

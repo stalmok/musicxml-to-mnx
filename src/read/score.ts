@@ -42,6 +42,8 @@ import { readSound, soundSigns } from './sounds.js'
 import type { SoundTempo } from './sounds.js'
 import { requireDuration } from './divisions.js'
 import { lyricLineOrder } from './lyrics.js'
+import type { PlayedInstruments } from './instrumentChanges.js'
+import { runsOverChange, splitParts } from './splitParts.js'
 import { respellPastFlip } from './transposition.js'
 import { describeLength, lengthOf } from './duration.js'
 import { ElementReader, reportUnreadAttributes, reportUnreadText } from './element.js'
@@ -83,6 +85,8 @@ interface PartReading {
   place: WarningPlace
   /** What this part declared for each of its measures, by position. */
   globals: readonly ReadGlobalMeasure[]
+  /** The instruments the part is split into, where it changes between them. */
+  instruments: PlayedInstruments | undefined
   /** The <sound tempo> statements of each of its measures, by position. */
   soundTempos: readonly (readonly SoundTempo[])[]
   /** The signs each of its measures marks only for playback, by position. */
@@ -236,9 +240,14 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
 
   // Held by position rather than by part id, which two parts can share.
   const keys = settleKeysAcrossParts(
-    readings.map(({ globals, part }) => ({
+    readings.map(({ globals, part, instruments }) => ({
       globals,
-      transposition: part.transposition,
+      instruments: {
+        transpositions: instruments?.instruments.map(({ transposition }) => transposition) ?? [
+          part.transposition,
+        ],
+        at: (measure: number) => instruments?.byMeasure[measure] ?? 0,
+      },
       strikesKit: part.kit.size > 0,
     })),
   )
@@ -266,7 +275,7 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
     })),
     warnings,
   )
-  const flips = keys.parts.map((part) => part.flipAt)
+  const flips = keys.parts.map((part) => part.flips)
   const globalMeasures = settleJumps(
     merged,
     readings.map((reading) => reading.undrawn),
@@ -299,8 +308,10 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
   let inForce = 0
   const concertKeys = globalMeasures.map((measure) => (inForce = measure.key?.fifths ?? inForce))
   const parts = readings.map(({ part }, index) => {
-    const flipAt = flips[index]
-    if (flipAt === undefined || !part.transposition) return part
+    const flipAt = flips[index]?.[0]
+    // The parts of a split part are spelled once it is split.
+    const split = readings[index]?.instruments !== undefined
+    if (split || flipAt === undefined || !part.transposition) return part
     return {
       ...part,
       transposition: { ...part.transposition, keyFifthsFlipAt: flipAt },
@@ -310,7 +321,7 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
   // MusicXML draws a melisma line only where a lyric states <extend>, so the
   // lines read are every line the lyrics draw.
   const lyricLines = lyricLineOrder(parts)
-  return renamePartIds(
+  const named = renamePartIds(
     {
       globalMeasures,
       parts,
@@ -325,6 +336,10 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
     readings,
     warnings,
   )
+  const splits = readings.map(
+    ({ instruments }, index) => instruments && { ...instruments, flips: flips[index] ?? [] },
+  )
+  return splitParts(named, splits, concertKeys)
 }
 
 /**
@@ -526,7 +541,16 @@ function readPart(
   ]
   for (const collector of settling) collector.finish(readings, warnings)
 
+  const measures = readings.map((reading) => reading.measure)
+  const splitBy = (played: PlayedInstruments | undefined) =>
+    played && !runsOverChange(measures, played) ? played : undefined
+  const byInstrument = splitBy(state.instruments.byInstrument())
+  const instruments = byInstrument ?? splitBy(state.instruments.byTransposition())
+  if (!byInstrument) state.instruments.reportHeld(warnings)
+  if (!instruments) state.transposition.reportChanges(warnings)
+
   return {
+    instruments,
     part: {
       id,
       name: partList.names.get(id),
@@ -534,7 +558,7 @@ function readPart(
       staves: state.mostStaves,
       kit: state.kit,
       transposition,
-      measures: readings.map((reading) => reading.measure),
+      measures,
     },
     element,
     place,
@@ -805,7 +829,7 @@ function readMeasure(
       // after the <sound> or by another part.
       case 'sound': {
         const position = builder.position()
-        const reading = readSound(reader, position, warnings, context)
+        const reading = readSound(reader, position, state.instruments, warnings, context)
         if (reading.fine) fines.push({ value: reading.fine, element: found })
         jumps.push(...reading.jumps.map((jump) => ({ value: jump, element: found })))
         if (reading.tempo) soundTempos.push(reading.tempo)
@@ -836,6 +860,7 @@ function readMeasure(
   }
 
   state.transposition.settleMeasure(state.staves, warnings)
+  state.instruments.endMeasure(state.transposition.inForce)
   const { key, time } = signatures.settle(builder.furthest())
   const jump = onePerMeasure(
     jumps,

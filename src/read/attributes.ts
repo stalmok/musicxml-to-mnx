@@ -21,7 +21,7 @@ import type {
 } from '../model/score.js'
 import { WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
-import { attribute, children, requireChild, text, trimmedText } from '../xml/tree.js'
+import { attribute, child, children, requireChild, text, trimmedText } from '../xml/tree.js'
 import { ElementReader } from './element.js'
 import type { Stated } from './element.js'
 import { readDivisions } from './divisions.js'
@@ -178,6 +178,14 @@ export function readAttributes(
     }
     // A staff the part drops loses the transposition it was given.
     state.transposition.dropStaves(state.staves)
+  }
+
+  // The count of a part's instruments. The parts of a part split at each
+  // change of instrument state it. MusicXML allows one <instruments>.
+  const instruments = child(element.element, 'instruments')
+  if (instruments) {
+    element.readWhole(instruments)
+    state.instruments.hold(instruments, warnings, context)
   }
 
   // Each statement in <staff-details> is read on its own, and the sweep

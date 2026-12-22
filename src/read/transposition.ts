@@ -17,6 +17,17 @@ import type {
 } from '../model/score.js'
 import { movedPitch } from './steps.js'
 
+/** Whether two transpositions move a pitch alike. None is concert pitch. */
+export function sameTransposition(
+  one: TranspositionInterval | undefined,
+  other: TranspositionInterval | undefined,
+): boolean {
+  return (
+    (one?.staffDistance ?? 0) === (other?.staffDistance ?? 0) &&
+    (one?.halfSteps ?? 0) === (other?.halfSteps ?? 0)
+  )
+}
+
 /**
  * The pitch a written note sounds. The staff distance settles which letter
  * the sounding note takes, and the half steps settle its alteration, so a

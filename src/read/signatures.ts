@@ -27,7 +27,13 @@ import { parseExactDecimal } from './numbers.js'
 import { KEY, lengthOfTime, reportLate, sameMeter, TIME } from './partSignatures.js'
 import type { HeldSignature, SignatureKind } from './partSignatures.js'
 import type { PartState } from './state.js'
-import { keyFifthsFlipAt, writtenFifths, writtenFifthsWithFlip } from './transposition.js'
+import {
+  concertFifths,
+  keyFifthsFlipAt,
+  sameTransposition,
+  writtenFifths,
+  writtenFifthsWithFlip,
+} from './transposition.js'
 import { writtenValueOf } from './writtenValues.js'
 
 /**
@@ -648,6 +654,35 @@ function inTwoNoteTremolo(note: XmlElement): boolean {
 /** A measure as far as its key goes. */
 type Keyed = Pick<ReadGlobalMeasure, 'key'>
 
+/** The instruments of a part, as far as its keys go. */
+export interface KeyedInstruments {
+  readonly transpositions: readonly (Transposition | undefined)[]
+  /** The instrument that plays a measure, as its place in `transpositions`. */
+  readonly at: (measure: number) => number
+}
+
+/**
+ * The key a part sounds in from each measure where it changes transposition
+ * and states no key. The source keeps the signature the part wrote before, which
+ * sounds another key on the new instrument.
+ */
+function keptKeys(
+  found: readonly Keyed[],
+  { transpositions, at }: KeyedInstruments,
+): (Key | undefined)[] {
+  let written: number | undefined
+  return found.map((measure, index) => {
+    const transposition = transpositions[at(index)]
+    if (measure.key) {
+      written = writtenFifths(measure.key.fifths, transposition)
+      return undefined
+    }
+    const before = transpositions[at(Math.max(index - 1, 0))]
+    if (written === undefined || sameTransposition(before, transposition)) return undefined
+    return { fifths: transposition ? concertFifths(written, transposition) : written }
+  })
+}
+
 interface KeyPair {
   /** The fifths the score sounds in. */
   score: number
@@ -666,14 +701,26 @@ interface KeyPair {
  * key there, so a disagreement is reported once where it starts rather than
  * once per measure it spans, and only where an earlier part has the measure,
  * since past that the key in force is this part's own.
+ *
+ * A key the part keeps through a change of instrument is compared too. Where
+ * no earlier part states a key, it is held against the last one this part
+ * states, which is the score's.
  */
-function keysInForce(target: readonly Keyed[], found: readonly Keyed[]): (KeyPair | undefined)[] {
+function keysInForce(
+  target: readonly Keyed[],
+  found: readonly Keyed[],
+  kept: readonly (Key | undefined)[],
+): (KeyPair | undefined)[] {
   let inScore: Key | undefined
   let inPart: Key | undefined
+  let own: Key | undefined
   return found.map((measure, index) => {
     const existing = target[index]
+    const keeps = kept[index]
+    own = measure.key ?? own
     inScore = existing?.key ?? inScore
-    inPart = measure.key ?? inPart
+    inPart = measure.key ?? keeps ?? inPart
+    if (keeps) return { score: (inScore ?? own ?? keeps).fifths, part: keeps.fifths }
     if (!existing || !(existing.key ?? measure.key) || !inScore || !inPart) return undefined
     return { score: inScore.fifths, part: inPart.fifths }
   })
@@ -714,13 +761,14 @@ export function timesDisagree(
  * which reads back twelve fifths away. Settled first, it would put that
  * spelling on the score and set every concert part against it. So the
  * concert parts are settled first, in the order the source writes them, and
- * the transposing parts after them. A part that strikes a kit comes last: its
+ * the transposing parts after them. A part with one instrument
+ * that transposes is a transposing part. A part that strikes a kit comes last: its
  * key says nothing about pitch. Within each, the first stated wins.
  */
 export function settleKeysAcrossParts(
   parts: readonly {
     globals: readonly Keyed[]
-    transposition: Transposition | undefined
+    instruments: KeyedInstruments
     strikesKit: boolean
   }[],
 ): { parts: KeysAcrossParts[]; keys: (Key | undefined)[] } {
@@ -729,12 +777,13 @@ export function settleKeysAcrossParts(
   const rank = (index: number): number => {
     const part = parts[index]
     if (part?.strikesKit) return 2
-    return writtenFifths(0, part?.transposition) === 0 ? 0 : 1
+    const transposes = part?.instruments.transpositions.some((one) => writtenFifths(0, one) !== 0)
+    return transposes ? 1 : 0
   }
   const order = [...parts.keys()].sort((a, b) => rank(a) - rank(b))
   for (const index of order) {
-    const { globals, transposition } = parts[index] as (typeof parts)[number]
-    const { contributed, ...keys } = settlePartKeys(score, globals, transposition)
+    const { globals, instruments } = parts[index] as (typeof parts)[number]
+    const { contributed, ...keys } = settlePartKeys(score, globals, instruments)
     contributed.forEach((key, at) => {
       score[at] = { key: score[at]?.key ?? key }
     })
@@ -756,26 +805,32 @@ function nearestPair(pairs: readonly (KeyPair | undefined)[], index: number): Ke
 function settlePartKeys(
   target: readonly Keyed[],
   found: readonly Keyed[],
-  transposition: Transposition | undefined,
+  instruments: KeyedInstruments,
 ): KeysAcrossParts & { contributed: (Key | undefined)[] } {
   // A transposing part writing the enharmonic signature reads back as a key
   // twelve fifths from the rest of the score's, which is the same key spelled
   // the other way rather than a different one. MNX states where such a part
   // flips, so the keys are settled first and only what the flip point does
   // not account for is reported.
-  const keys = keysInForce(target, found)
-  const flipAt = keyFifthsFlipAt(
-    keys.filter((pair) => pair !== undefined),
-    transposition,
+  const keys = keysInForce(target, found, keptKeys(found, instruments))
+  const flips = instruments.transpositions.map((transposition, place) =>
+    keyFifthsFlipAt(
+      keys.flatMap((pair, index) => (pair && instruments.at(index) === place ? [pair] : [])),
+      transposition,
+    ),
   )
+  const transpositionAt = (index: number) => instruments.transpositions[instruments.at(index)]
+  const flipAt = (index: number) => flips[instruments.at(index)]
 
   // What the score is in, for each key this part reads back, taken from the
   // measures where both sides state one. The first reading settled for a
   // signature is the one it keeps, as the first stated wins throughout here.
-  const spellings = new Map<number, number>()
-  for (const pair of keys) {
-    if (pair && !spellings.has(pair.part)) spellings.set(pair.part, pair.score)
-  }
+  // Each instrument writes its own signatures.
+  const spellings = instruments.transpositions.map(() => new Map<number, number>())
+  keys.forEach((pair, index) => {
+    const read = spellings[instruments.at(index)]
+    if (pair && read && !read.has(pair.part)) read.set(pair.part, pair.score)
+  })
 
   // A flipped signature reads back as the score's key in the other spelling,
   // so what such a measure contributes to the score is the score's own. The
@@ -798,16 +853,18 @@ function settlePartKeys(
   // measure and the score's key is in force, that spelling is still the
   // score's key, so it does not re-spell the parts that stated it first.
   const settled = (index: number, fifths: number): number | undefined => {
-    if (flipAt !== undefined) {
-      return keys[index]?.score ?? spellings.get(fifths) ?? nearestReading(index, fifths)
+    if (flipAt(index) !== undefined) {
+      const read = spellings[instruments.at(index)]?.get(fifths)
+      return keys[index]?.score ?? read ?? nearestReading(index, fifths)
     }
     return target[index] ? keys[index]?.score : undefined
   }
   const nearestReading = (index: number, fifths: number): number => {
     const near = nearestPair(keys, index)
+    const transposition = transpositionAt(index)
     const written = writtenFifths(fifths, transposition)
     const other = [fifths - 12, fifths + 12].find(
-      (reading) => writtenFifthsWithFlip(reading, transposition, flipAt) === written,
+      (reading) => writtenFifthsWithFlip(reading, transposition, flipAt(index)) === written,
     )
     if (near === undefined || other === undefined) return fifths
     return Math.abs(other - near.score) < Math.abs(fifths - near.score) ? other : fifths
@@ -826,19 +883,20 @@ function settlePartKeys(
   // another key.
   const keyDisagreesAt = (index: number): boolean => {
     const pair = keys[index]
+    const transposition = transpositionAt(index)
     if (pair !== undefined) {
       return (
-        writtenFifthsWithFlip(pair.score, transposition, flipAt) !==
+        writtenFifthsWithFlip(pair.score, transposition, flipAt(index)) !==
         writtenFifths(pair.part, transposition)
       )
     }
     const stated = found[index]?.key
-    if (flipAt === undefined || stated === undefined) return false
+    if (flipAt(index) === undefined || stated === undefined) return false
     const read = contributed[index] ?? stated
     return (
-      writtenFifthsWithFlip(read.fifths, transposition, flipAt) !==
+      writtenFifthsWithFlip(read.fifths, transposition, flipAt(index)) !==
       writtenFifths(stated.fifths, transposition)
     )
   }
-  return { flipAt, contributed, keyDisagreesAt }
+  return { flips, contributed, keyDisagreesAt }
 }

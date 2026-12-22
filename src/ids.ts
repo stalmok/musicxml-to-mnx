@@ -1,5 +1,6 @@
 // The ids the converter writes into an MNX document. The reader names events,
-// notes and kit components, and the writer names measures and the layout.
+// notes and kit components, and the writer names measures, the layout and its
+// staves.
 // A part or instrument id from the source can clash with a generated one. The
 // reader then renames it with renamedId, which GENERATED_ID_PATTERN never
 // matches.
@@ -16,6 +17,7 @@ const PREFIXES = {
   note: 'note',
   kitComponent: 'kit',
   measure: 'm',
+  layoutStaff: 'layoutstaff',
 } as const
 
 export type CountedId = keyof typeof PREFIXES
@@ -45,6 +47,7 @@ const NAMES: Record<CountedId | 'layout', string> = {
   note: 'notes',
   kitComponent: 'kit components',
   measure: 'measures',
+  layoutStaff: 'layout staves',
   layout: 'the layout',
 }
 

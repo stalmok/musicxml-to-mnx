@@ -292,7 +292,7 @@ export function readDirection(
   // mark waits for the end of the score, because the mark can be drawn by a
   // later <direction> at the same point, or by another part.
   for (const sound of element.blocks('sound')) {
-    const soundReading = readSound(sound, at, warnings, context)
+    const soundReading = readSound(sound, at, state.instruments, warnings, context)
     if (soundReading.fine) reading.fines.push({ value: soundReading.fine, element: sound.element })
     reading.jumps.push(
       ...soundReading.jumps.map((jump) => ({ value: jump, element: sound.element })),

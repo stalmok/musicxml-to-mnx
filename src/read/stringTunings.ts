@@ -67,10 +67,13 @@ export class StringTunings {
     const stated = this.#sounding
     this.#sounding = []
 
+    const [first] = stated
+    if (first === undefined) return []
+    this.#leading ??= first.staff
     const configs: StringConfig[] = []
     for (const position of distinctPositions(stated)) {
       const here = stated.filter((tuning) => compareFractions(tuning.position, position) === 0)
-      const strings = this.#changeAt(here, warnings, context)
+      const strings = this.#changeAt(here, this.#leading, warnings, context)
       if (strings) configs.push({ strings, position })
     }
     return configs
@@ -79,6 +82,7 @@ export class StringTunings {
   /** Takes in the tunings stated at one point. Gives the one the part changes to, if any. */
   #changeAt(
     here: readonly StaffTuning[],
+    leading: number,
     warnings: WarningCollector,
     context: ReportContext,
   ): Strings | undefined {
@@ -97,11 +101,6 @@ export class StringTunings {
       }
       changed.set(staff, tuning)
     }
-
-    const [first] = here
-    this.#leading ??= first?.staff
-    const leading = this.#leading
-    if (leading === undefined) return undefined
 
     const inForce = this.#inForce.get(leading)
     for (const [staff, { strings }] of changed) {
