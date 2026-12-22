@@ -29,8 +29,8 @@ import { placementOf } from './marks.js'
 import { measureLength } from './state.js'
 import type { PartState } from './state.js'
 import { elementLoss } from './unrepresentable.js'
-import { PendingWording, reportLoneWording } from './wording.js'
-import type { Wording } from './wording.js'
+import { PendingWording, loneWording } from './wording.js'
+import type { TextPlace, Wording } from './wording.js'
 import { readDynamics } from './dynamics.js'
 import { readMetronome } from './metronome.js'
 import { readOctaveShift } from './octaveShifts.js'
@@ -97,10 +97,17 @@ export function readDirection(
   // shift keeps none, so it moves every note it covers.
   const voiceElement = element.child('voice')
   const voice = voiceElement && stated(voiceNamed(voiceElement), voiceElement)
-  // Whether the direction starts a hairpin, which takes the voice.
-  let startsHairpin = false
+  // Whether the direction starts a hairpin, or words a hairpin's stop, which
+  // takes the voice.
+  let marksHairpin = false
 
   const at = offsetPosition(element, position, state, warnings, context)
+  const place: TextPlace = {
+    position: at,
+    staff,
+    ...(placement !== undefined ? { placement } : {}),
+    ...(voice !== undefined ? { voice: voice.value } : {}),
+  }
 
   // How many grace notes stand at the cursor and were written before this
   // direction. A span stopping there is drawn over them, so its end names the
@@ -116,6 +123,7 @@ export function readDirection(
   // document order, and its <rehearsal> marks as another.
   const words: Stated<TextChunk>[] = []
   const rehearsals: Stated<TextChunk>[] = []
+  const lone: { text: MeasureText; element: XmlElement }[] = []
   const written: XmlElement[] = []
 
   for (const directionType of element.blocks('direction-type')) {
@@ -182,7 +190,7 @@ export function readDirection(
             context,
           )
           if (wedge?.edge === 'start') {
-            startsHairpin = true
+            marksHairpin = true
             if (voice !== undefined) wedge.hairpin.voice = voice.value
             const prefix = wording.take()
             if (prefix !== undefined) wedge.hairpin.prefix = prefix.text
@@ -193,8 +201,10 @@ export function readDirection(
             // after the stop closes the same stop.
             const suffix = wording.take()
             if (suffix !== undefined) {
+              marksHairpin = true
               wedge.stop.wording = {
                 text: suffix.text,
+                place,
                 where: writtenAt(suffix.element, context, warnings),
               }
             }
@@ -248,11 +258,17 @@ export function readDirection(
     // Wording left over closes the mark before it.
     const trailing = wording.take()
     if (trailing !== undefined) {
-      closeWithWording(
-        lastMark,
-        { text: trailing.text, where: writtenAt(trailing.element, context, warnings) },
-        warnings,
-      )
+      const wording = {
+        text: trailing.text,
+        place,
+        where: writtenAt(trailing.element, context, warnings),
+      }
+      if (closeWithWording(lastMark, wording)) {
+        if (lastMark?.kind === 'stop') marksHairpin = true
+      } else {
+        lone.push({ text: loneWording(wording, warnings), element: trailing.element })
+        written.push(trailing.element)
+      }
     }
   }
 
@@ -302,22 +318,19 @@ export function readDirection(
   } else {
     texts.push(drawn)
   }
-  for (const { chunks } of texts
+  const drawnTexts = texts
     .filter((found) => found !== undefined)
-    .sort((a, b) => written.indexOf(a.element) - written.indexOf(b.element))) {
-    reading.texts.push({
-      position: at,
-      chunks,
-      staff,
-      ...(placement !== undefined ? { placement } : {}),
-      ...(voice !== undefined ? { voice: voice.value } : {}),
-    })
-  }
+    .map(({ chunks, element }) => ({ text: { ...place, chunks }, element }))
+  reading.texts.push(
+    ...[...drawnTexts, ...lone]
+      .sort((a, b) => written.indexOf(a.element) - written.indexOf(b.element))
+      .map(({ text }) => text),
+  )
   if (voice !== undefined) {
     for (const dynamic of reading.dynamics) dynamic.voice = voice.value
   }
   // Only a direction with a mark to state it on names a voice in the measure.
-  if (voice && (reading.texts.length > 0 || reading.dynamics.length > 0 || startsHairpin)) {
+  if (voice && (reading.texts.length > 0 || reading.dynamics.length > 0 || marksHairpin)) {
     reading.voice = { value: voice.value, where: writtenAt(voice.element, context, warnings) }
   }
 
@@ -495,22 +508,19 @@ type SuffixTarget =
   { kind: 'mark'; mark: Dynamic | OpenHairpin } | { kind: 'stop'; stop: WedgeStop }
 
 /**
- * Puts wording on the mark it trails, as that mark's suffix, and reports it
- * where nothing takes it.
+ * Puts wording on the mark it trails, as that mark's suffix, and tells whether
+ * a mark took it.
  *
  * The mark cannot have a suffix yet. This runs once for each
  * <direction-type>, on a mark read in it. A stop already worded on the other
  * side keeps the first wording, because the source wrote both.
  */
-function closeWithWording(
-  target: SuffixTarget | undefined,
-  wording: Wording,
-  warnings: WarningCollector,
-): void {
+function closeWithWording(target: SuffixTarget | undefined, wording: Wording): boolean {
   if (target?.kind === 'mark') target.mark.suffix = wording.text
   else if (target?.kind === 'stop' && target.stop.wording === undefined) {
     target.stop.wording = wording
-  } else reportLoneWording(wording, warnings)
+  } else return false
+  return true
 }
 
 /**

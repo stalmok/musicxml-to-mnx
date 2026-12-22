@@ -59,12 +59,12 @@ describe('a direction written before the measure starts', () => {
 })
 
 describe('dynamics', () => {
-  const lone = (text: string) => ({
-    code: 'unrepresentable:dynamic-wording',
-    element: 'other-dynamics',
-    message:
-      `The dynamic wording "${text}" qualifies no mark, and MNX states wording only on a ` +
-      'mark, so it is not converted.',
+  // Wording that qualifies no mark is drawn as expression text.
+  const lone = (text: string, num = 1, den = 4) => ({
+    position: { num, den },
+    chunks: [text],
+    staff: undefined,
+    type: 'expression',
   })
   test('places a dynamic on the measure at the cursor', () => {
     const { measure } = read(inMeasure(direction('<dynamics><f/></dynamics>') + note('C')))
@@ -448,10 +448,10 @@ describe('dynamics', () => {
     expect(measure?.dynamics[0]).toMatchObject({ prefix: 'meno', suffix: 'sempre', value: 'f' })
   })
 
-  // MNX requires an immediate dynamic to state a level, and states wording
-  // only beside one.
-  test.each(['m', 'pf', 'sp'])(
-    'reports the wording "%s" standing alone, and leaves it out',
+  // Letters that spell a dynamic MNX has no mark for are still drawn, and the
+  // level they stand for is lost.
+  test.each(['m', 'pf', 'sp', 'szr', 'np'])(
+    'writes the dynamic letters "%s" standing alone as text, and reports them',
     (text) => {
       const { measure, warnings } = read(
         inMeasure(
@@ -460,7 +460,16 @@ describe('dynamics', () => {
       )
 
       expect(measure?.dynamics).toEqual([])
-      expect(warnings).toMatchObject([lone(text)])
+      expect(measure?.texts).toEqual([lone(text, 0, 1)])
+      expect(warnings).toMatchObject([
+        {
+          code: 'unsupported:element',
+          element: 'other-dynamics',
+          message:
+            `A dynamic of "${text}" is not converted yet. Its letters are written as text, ` +
+            'which states no level.',
+        },
+      ])
     },
   )
 
@@ -706,7 +715,7 @@ describe('dynamics', () => {
     ])
   })
 
-  test('writes a measure whose only dynamic is wording onto schema-valid MNX', () => {
+  test('writes wording that qualifies no mark as expression text', () => {
     const { mnx, warnings } = convertValid(
       inMeasure(
         direction('<dynamics><other-dynamics>dolce</other-dynamics></dynamics>') + note('C'),
@@ -714,7 +723,83 @@ describe('dynamics', () => {
     )
 
     expect(mnx.parts[0]?.measures[0]?.dynamics).toBeUndefined()
-    expect(warnings).toMatchObject([lone('dolce')])
+    expect(mnx.parts[0]?.measures[0]?.text).toStrictEqual([
+      { text: [{ text: 'dolce' }], type: 'expression', position: { fraction: [0, 1] } },
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  test('writes lone wording on the staff and side of its direction', () => {
+    const { mnx, warnings } = convertValid(
+      inMeasure(
+        '<attributes><staves>2</staves></attributes>' +
+          '<direction placement="below"><direction-type><dynamics>' +
+          '<other-dynamics>dolce</other-dynamics></dynamics></direction-type>' +
+          '<staff>2</staff></direction>' +
+          note('C'),
+      ),
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.text).toStrictEqual([
+      {
+        text: [{ text: 'dolce' }],
+        type: 'expression',
+        position: { fraction: [0, 1] },
+        staff: 2,
+        placement: 'below',
+      },
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  test('writes lone wording and the words of its direction in document order', () => {
+    const { measure } = read(
+      inMeasure(
+        '<direction><direction-type><words>a</words></direction-type>' +
+          '<direction-type><dynamics><other-dynamics>dolce</other-dynamics></dynamics>' +
+          '</direction-type><direction-type><rehearsal enclosure="none">B</rehearsal>' +
+          '</direction-type></direction>' +
+          note('C'),
+      ),
+    )
+
+    expect(measure?.texts.map((text) => text.chunks)).toStrictEqual([['a'], ['dolce'], ['B']])
+  })
+
+  test('writes lone wording two voices restate at one point once', () => {
+    const { measure } = read(
+      inMeasure(
+        direction('<dynamics><other-dynamics>dolce</other-dynamics></dynamics>') +
+          direction('<dynamics><other-dynamics>dolce</other-dynamics></dynamics>') +
+          note('C'),
+      ),
+    )
+
+    expect(measure?.texts).toEqual([lone('dolce', 0, 1)])
+  })
+
+  // Two voices that each state a text at one point keep their voices.
+  test('keeps the voice of wording at a stop that closes nothing', () => {
+    const words = (voice: number, source: string) =>
+      `<direction><direction-type>${source}</direction-type><voice>${String(voice)}</voice></direction>`
+    const sung = (voice: number) =>
+      note('C').replace('<type>', `<voice>${String(voice)}</voice><type>`)
+    const { measure, warnings } = read(
+      inMeasure(
+        words(1, '<words>a</words>') +
+          words(
+            2,
+            '<wedge type="stop"/><dynamics><other-dynamics>dolce</other-dynamics></dynamics>',
+          ) +
+          sung(1),
+      ),
+    )
+
+    expect(measure?.texts.map(({ chunks, voice }) => [chunks, voice])).toStrictEqual([
+      [['a'], '1'],
+      [['dolce'], undefined],
+    ])
+    expect(warnings.map((w) => w.code)).toEqual(['unclosed:spanner', 'inconsistent:voice'])
   })
 
   // An edge that writes no number is number 1.
@@ -808,9 +893,9 @@ describe('dynamics', () => {
     expect(warnings).toEqual([])
   })
 
-  // The wording waits on the stop until the part is whole, and is reported
-  // once the pairing finds the stop closed nothing.
-  test('reports wording at a stop that closes nothing, after a <backup>', () => {
+  // The wording waits on the stop until the part is whole, and is written as
+  // text once the pairing finds the stop closed nothing.
+  test('writes wording at a stop that closes nothing as text, after a <backup>', () => {
     const { measure, warnings } = read(
       inMeasure(
         note('C') +
@@ -825,11 +910,8 @@ describe('dynamics', () => {
     )
 
     expect(measure?.dynamics).toMatchObject([{ position: { num: 1, den: 4 }, value: 'f' }])
-    expect(warnings.map((w) => w.code)).toEqual([
-      'unclosed:spanner',
-      'unrepresentable:dynamic-wording',
-    ])
-    expect(warnings[1]).toMatchObject(lone('morendo'))
+    expect(measure?.texts).toEqual([lone('morendo', 0, 1)])
+    expect(warnings.map((w) => w.code)).toEqual(['unclosed:spanner'])
   })
 
   test('carries wording after a stop wedge as the hairpin suffix', () => {
@@ -877,8 +959,8 @@ describe('dynamics', () => {
   })
 
   // A stop that matches no start closes nothing, so the wording beside it
-  // qualifies no mark. Both are reported.
-  test('reports wording beside a stray stop', () => {
+  // qualifies no mark.
+  test('writes wording beside a stray stop as text', () => {
     const { measure, warnings } = read(
       inMeasure(
         note('C') +
@@ -890,9 +972,9 @@ describe('dynamics', () => {
     )
 
     expect(measure?.dynamics).toEqual([])
-    expect(warnings).toMatchObject([
-      { message: 'A hairpin stops where none had started, and is not carried over.' },
-      lone('dim.'),
+    expect(measure?.texts).toEqual([lone('dim.')])
+    expect(warnings.map((w) => w.message)).toEqual([
+      'A hairpin stops where none had started, and is not carried over.',
     ])
   })
 
@@ -914,15 +996,15 @@ describe('dynamics', () => {
     expect(measure?.dynamics).toEqual([
       { kind: 'immediate', position: { num: 1, den: 4 }, value: 'p' },
     ])
-    expect(warnings).toMatchObject([
-      { message: 'A hairpin stops where none had started, and is not carried over.' },
-      lone('dim.'),
+    expect(measure?.texts).toEqual([lone('dim.')])
+    expect(warnings.map((w) => w.message)).toEqual([
+      'A hairpin stops where none had started, and is not carried over.',
     ])
   })
 
   // A source can word both edges of one hairpin. The suffix set where it
-  // started stays, and the closing words are reported rather than overwrite it.
-  test('reports closing wording when the hairpin already has a suffix', () => {
+  // started stays, and the closing words are a text of their own.
+  test('writes closing wording as text when the hairpin already has a suffix', () => {
     const { measure, warnings } = read(
       inMeasure(
         '<direction><direction-type>' +
@@ -946,10 +1028,11 @@ describe('dynamics', () => {
         end: { measure: 0, position: { num: 1, den: 4 } },
       },
     ])
-    expect(warnings).toMatchObject([lone('cresc.')])
+    expect(measure?.texts).toEqual([lone('cresc.')])
+    expect(warnings).toEqual([])
   })
 
-  test('reports wording after the stop when the hairpin already has a suffix', () => {
+  test('writes wording after the stop as text when the hairpin already has a suffix', () => {
     const { measure, warnings } = read(
       inMeasure(
         '<direction><direction-type>' +
@@ -973,12 +1056,13 @@ describe('dynamics', () => {
         end: { measure: 0, position: { num: 1, den: 4 } },
       },
     ])
-    expect(warnings).toMatchObject([lone('sempre')])
+    expect(measure?.texts).toEqual([lone('sempre')])
+    expect(warnings).toEqual([])
   })
 
   // A source can word both sides of one closing edge. The hairpin takes the
-  // first, since one mark carries one suffix, and the second is reported.
-  test('reports the second wording at one closing edge', () => {
+  // first, since one mark carries one suffix, and the second is a text.
+  test('writes the second wording at one closing edge as text', () => {
     const { measure, warnings } = read(
       inMeasure(
         '<direction><direction-type><wedge type="crescendo"/></direction-type></direction>' +
@@ -1000,7 +1084,8 @@ describe('dynamics', () => {
         end: { measure: 0, position: { num: 1, den: 4 } },
       },
     ])
-    expect(warnings).toMatchObject([lone('poco')])
+    expect(measure?.texts).toEqual([lone('poco')])
+    expect(warnings).toEqual([])
   })
 
   // MusicXML allows <dynamics> more than once in one <direction-type>, so
@@ -3771,6 +3856,7 @@ describe('hairpins', () => {
     )
     return {
       dynamics: (score.parts[0]?.measures ?? []).map((m) => m.dynamics),
+      texts: (score.parts[0]?.measures ?? []).map((m) => m.texts),
       warnings: warnings.list(),
     }
   }
@@ -4468,8 +4554,8 @@ describe('hairpins', () => {
     expect(warnings).toEqual([])
   })
 
-  test('reports wording a restated stop does not share with the stop it restates', () => {
-    const { dynamics, warnings } = readMeasures(
+  test('writes wording a restated stop does not share with the stop it restates as text', () => {
+    const { dynamics, texts, warnings } = readMeasures(
       wedge('crescendo') +
         half(1) +
         stopWith('poco') +
@@ -4481,14 +4567,15 @@ describe('hairpins', () => {
     )
 
     expect(hairpins(dynamics[0]).map((d) => d.suffix)).toEqual(['poco'])
-    expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:dynamic-wording'])
+    expect(texts[0]?.map(({ chunks }) => chunks)).toEqual([['smorz.']])
+    expect(warnings).toEqual([])
   })
 
-  test('reports the wording of a restated stop that states niente the first does not', () => {
+  test('writes the wording of a restated stop that states niente the first does not as text', () => {
     const nienteWith = (words: string) =>
       '<direction><direction-type><wedge type="stop" number="1" niente="yes"/>' +
       `<dynamics><other-dynamics>${words}</other-dynamics></dynamics></direction-type></direction>`
-    const { warnings } = readMeasures(
+    const { texts, warnings } = readMeasures(
       wedge('diminuendo') +
         half(1) +
         stopWith('poco') +
@@ -4499,10 +4586,8 @@ describe('hairpins', () => {
         half(2),
     )
 
-    expect(warnings.map((w) => w.code)).toEqual([
-      'unclosed:spanner',
-      'unrepresentable:dynamic-wording',
-    ])
+    expect(texts[0]?.map(({ chunks }) => chunks)).toEqual([['poco']])
+    expect(warnings.map((w) => w.code)).toEqual(['unclosed:spanner'])
   })
 
   test('reports a stop of another number, or at another point, than the one that closes', () => {

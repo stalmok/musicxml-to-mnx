@@ -1514,8 +1514,7 @@
     "sound@dynamics": 28,
     "open": 1,
     "staff-size": 1,
-    "note@print-object": 67,
-    "other-dynamics": 3
+    "note@print-object": 67
   },
   "brahms-2-geistliches-wiegenlied": {
     "midi-device": 3,
@@ -1537,8 +1536,7 @@
     "pedal": 12,
     "stem": 8,
     "staff-size": 1,
-    "note@print-object": 9,
-    "other-dynamics": 10
+    "note@print-object": 9
   },
   "brahms-2-ich-wandte-mich-und-sahe": {
     "midi-device": 2,
@@ -4056,8 +4054,7 @@
     "pedal": 76,
     "notehead": 1,
     "sound@tempo": 1,
-    "note@print-object": 4,
-    "other-dynamics": 1
+    "note@print-object": 4
   },
   "faure-vocalise-etude": {
     "midi-device": 2,
@@ -5144,7 +5141,6 @@
     "extend": 2,
     "staff-size": 1,
     "note@print-object": 13,
-    "other-dynamics": 8,
     "notehead@filled": 5
   },
   "gurney-1-orpheus": {
@@ -6939,7 +6935,6 @@
     "cue": 4,
     "stem": 4,
     "note@print-object": 6,
-    "other-dynamics": 1,
     "words@color": 1
   },
   "lehmann-bouton-de-rose": {

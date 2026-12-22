@@ -2525,8 +2525,8 @@ describe('where an end with nothing to join is reported', () => {
       ['tie'],
     ],
     [
-      'wording at a hairpin stop that closes nothing',
-      wedge('stop', '<dynamics><other-dynamics>smorz.</other-dynamics></dynamics>') + note('C'),
+      'dynamic letters at a hairpin stop that closes nothing',
+      wedge('stop', '<dynamics><other-dynamics>sp</other-dynamics></dynamics>') + note('C'),
       ['wedge', 'other-dynamics'],
     ],
   ])('reports %s before a loss in a later measure', (_what, body, elements) => {

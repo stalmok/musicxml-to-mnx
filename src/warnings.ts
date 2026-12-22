@@ -214,10 +214,6 @@ export const WARNING_CODES = Object.freeze([
   // draw the mark itself, not the words, so the wording goes over as text
   // and the glyph choice is lost.
   'unrepresentable:wording-glyph',
-  // Dynamic wording, such as "dolce", that qualifies no mark. MNX states
-  // wording only as the prefix or suffix of a dynamic mark, and each kind of
-  // mark requires more than its wording, so the words are not converted.
-  'unrepresentable:dynamic-wording',
   // The words drawing a jump or a Fine that the direction's <sound> states,
   // such as "D.C. al Fine". MNX draws a jump and a Fine from what they are,
   // and states no wording for either, so the words are not written as text.

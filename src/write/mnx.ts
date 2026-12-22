@@ -617,6 +617,7 @@ function writeText(text: MeasureText): MNXPositionedText {
   const [first, ...rest] = text.chunks
   return {
     text: [writeTextChunk(first), ...rest.map(writeTextChunk)],
+    ...(text.type !== undefined ? { type: text.type } : {}),
     position: writePosition(text.position),
     ...(text.staff !== undefined ? { staff: text.staff } : {}),
     ...(text.placement !== undefined ? { placement: text.placement } : {}),

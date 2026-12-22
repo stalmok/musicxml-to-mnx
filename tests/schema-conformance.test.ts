@@ -1309,15 +1309,6 @@ const FORMAT_LIMITS: Readonly<Record<FormatLimit, () => boolean>> = {
         .filter((property) => /glyph/i.test(property))
         .every((property) => property === 'glyphs'),
     ),
-  // Every kind of dynamic states a mark, a hairpin or a change, beside any
-  // wording.
-  'unrepresentable:dynamic-wording': () =>
-    itemsOf('dynamic-groups').every(
-      (group) =>
-        (schemaDefs[group]?.required ?? []).filter(
-          (property) => !['end', 'position', 'type'].includes(property),
-        ).length > 0,
-    ),
   'unrepresentable:jump-wording': () =>
     propertiesOf('jump').join() === 'location,type' &&
     propertiesOf('fine').join() === 'color,location',
@@ -1561,6 +1552,7 @@ const MNX_SPELLING: Readonly<Record<string, string>> = {
   'DynamicBase.placement': 'MNXMultiStaffPlacement',
   'Ottava.placement': 'MNXPlacement',
   'MeasureText.placement': 'MNXMultiStaffPlacement',
+  'MeasureText.type': 'MNXTextType',
   'RolledArpeggio.direction': 'MNXArpeggio.direction',
   'Beam.direction': 'MNXBeamHookDirection',
   NoteheadShape: 'MNXNoteheadShape',
@@ -1611,6 +1603,10 @@ const NARROWER: Readonly<Record<string, { missing: readonly string[]; why: strin
   'MeasureText.placement': {
     missing: ['auto', 'between'],
     why: `${UNSTATED_IS_UNDEFINED} A text written between two staves of one part is not read.`,
+  },
+  'MeasureText.type': {
+    missing: ['general'],
+    why: "MusicXML's <words>, <symbol> and <rehearsal> say nothing of what kind of text they are, so the type is left out, which means general.",
   },
   'StrongAccentMarking.pointing': { missing: ['auto'], why: UNSTATED_IS_UNDEFINED },
   'Fermata.pointing': { missing: ['auto'], why: UNSTATED_IS_UNDEFINED },
@@ -1703,8 +1699,6 @@ const NOT_RESTATED: Readonly<Record<string, string>> = {
   MNXFermataDuration: `MusicXML's <fermata> states a shape and a side, and says nothing about how long the pause holds, so there is nothing to read.`,
   MNXLabelRefType:
     "The writer picks which of a part's names its staff draws, from the names the part has. No source value decides it.",
-  MNXTextType:
-    "MusicXML's <words> and <rehearsal> say nothing of what kind of text they are, so the writer leaves the type out, which means general.",
   'MNXTextChunkText.type':
     'The writer leaves a text chunk untyped, which means text. Every chunk it writes is text.',
   'MNXTextChunkSmufl.type':

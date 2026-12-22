@@ -1,30 +1,45 @@
 // Dynamic wording: text such as "cresc." or "poco" written beside a dynamic
-// mark. MNX states it only as the prefix or suffix of a mark.
+// mark. MNX states it as the prefix or suffix of the mark, or as expression
+// text where it qualifies none.
 
+import type { MeasureText } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { text } from '../xml/tree.js'
 import { reportAt } from './collector.js'
 import type { WarningCollector, WrittenAt } from './collector.js'
 
+/** Where a direction draws its text, and the voice it names. */
+export type TextPlace = Pick<MeasureText, 'position' | 'staff' | 'placement' | 'voice'>
+
 /** Dynamic wording, and where it is written so a report can point at it. */
 export interface Wording {
   text: string
+  /** Where it is drawn if it qualifies no mark. */
+  place: TextPlace
   where: WrittenAt
 }
 
+/** The letters dynamic marks are spelled with. */
+const DYNAMIC_LETTERS = /^[fmnprsz]+$/
+
 /**
- * Reports wording that qualifies no mark. MNX states wording only as the
- * prefix or suffix of a dynamic mark, and each kind of mark requires more
- * than its wording.
+ * The text that draws wording qualifying no mark. Letters that spell a dynamic
+ * the converter reads as no mark are reported, because text states no level.
  */
-export function reportLoneWording(wording: Wording, warnings: WarningCollector): void {
-  reportAt(
-    wording.where,
-    'unrepresentable:dynamic-wording',
-    `The dynamic wording "${wording.text}" qualifies no mark, and MNX states wording ` +
-      'only on a mark, so it is not converted.',
-    warnings,
-  )
+export function loneWording(
+  { text, place, where }: Wording,
+  warnings: WarningCollector,
+): MeasureText {
+  if (DYNAMIC_LETTERS.test(text)) {
+    reportAt(
+      where,
+      'unsupported:element',
+      `A dynamic of "${text}" is not converted yet. Its letters are written as text, which ` +
+        'states no level.',
+      warnings,
+    )
+  }
+  return { ...place, chunks: [text], type: 'expression' }
 }
 
 /**
@@ -33,7 +48,7 @@ export function reportLoneWording(wording: Wording, warnings: WarningCollector):
  * blocks or beside the <wedge> the words qualify, so the text is held for
  * the whole <direction-type> until the mark it opens arrives and becomes
  * that mark's prefix. Anything still held once the marks run out closes the
- * last one instead, as its suffix, or is reported where no mark takes it.
+ * last one instead, as its suffix, or is written as text where no mark takes it.
  * The element of each piece is held with it, so a report points at the
  * wording.
  *

@@ -729,6 +729,8 @@ export interface MeasureText {
   readonly position: Fraction
   /** The pieces drawn one after another, as the source splits them. */
   readonly chunks: readonly [TextChunk, ...TextChunk[]]
+  /** Set only on text the source writes as dynamic wording. */
+  readonly type?: 'expression'
   /** Which staff it belongs to, where the part has more than one. */
   readonly staff: number | undefined
   /** Which side of the staff it is drawn on, where the source states it. */

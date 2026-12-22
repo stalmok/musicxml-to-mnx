@@ -19,7 +19,7 @@ import type { CoveredEvent, EventTimeline } from './timeline.js'
 import { reportAt } from './collector.js'
 import type { WarningCollector, WrittenAt } from './collector.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
-import { reportLoneWording } from './wording.js'
+import { loneWording } from './wording.js'
 import type { Wording } from './wording.js'
 import { pairSpans } from './spanPairing.js'
 import type { EndPlace, SpanEnd, StopEnd } from './spanPairing.js'
@@ -281,7 +281,7 @@ export class SpannerResolver implements PartCollector {
             warnings,
           )
         },
-        // Wording at a stop that closes nothing is reported below, on its own.
+        // Wording at a stop that closes nothing is written as text below.
         repeats: (stop, earlier) => {
           const repeats = stop.stop.niente !== true || earlier.stop.niente === true
           if (repeats) restating.set(stop, earlier)
@@ -294,6 +294,7 @@ export class SpannerResolver implements PartCollector {
     // to that stop. It qualifies no mark where the stop closed nothing, and
     // where the hairpin already carries wording from its starting edge: the
     // source wrote both, so the closing words do not overwrite the opening.
+    // Such wording is a text where the stop is written.
     // A restated stop's wording is the stop's it restates, where the two match.
     for (const end of this.#wedgeEnds) {
       if (end.kind !== 'stop' || !end.stop.wording) continue
@@ -301,7 +302,7 @@ export class SpannerResolver implements PartCollector {
       const hairpin = closed.get(end)
       if (hairpin && hairpin.suffix === undefined) hairpin.suffix = wording.text
       else if (restating.get(end)?.stop.wording?.text !== wording.text) {
-        reportLoneWording(wording, warnings)
+        measures[end.measure]?.texts.push(loneWording(wording, warnings))
       }
     }
 
