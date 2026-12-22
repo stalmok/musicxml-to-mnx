@@ -1191,6 +1191,26 @@ describe('a part stating more than one transposition', () => {
     ])
   })
 
+  test('sounds a note after a second change in a measure by that change', () => {
+    const { part } = read(
+      '<score-partwise><part id="P1">' +
+        `<measure number="1"><attributes><divisions>4</divisions>${IN_B_FLAT}</attributes>` +
+        `${NOTE}</measure>` +
+        '<measure number="2"><attributes>' +
+        '<transpose><diatonic>-2</diatonic><chromatic>-3</chromatic></transpose>' +
+        `</attributes>${NOTE}<attributes>${IN_B_FLAT}</attributes>${NOTE}</measure>` +
+        '</part></score-partwise>',
+    )
+
+    const sounded = part?.measures[1]?.sequences[0]?.content.map((item) =>
+      item.kind === 'event' ? notesOf(item)[0]?.pitch : undefined,
+    )
+    expect(sounded).toEqual([
+      { step: 'A', octave: 3, alter: 0 },
+      { step: 'B', octave: 3, alter: -1 },
+    ])
+  })
+
   test('reports a change of instrument at the staff that changes, not one restated before it', () => {
     const { warnings } = read(
       '<score-partwise><part id="P1">' +

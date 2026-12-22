@@ -141,7 +141,10 @@ export class PartTransposition {
     // A <staves> earlier in the measure may have opened the check.
     if (check.stated.size === 0) check.element = opening.element
     for (const { element } of stated) check.stated.add(element)
-    check.change ??= this.#follow(staves, opening.element)
+    // Followed even where the measure has a change already, because the notes
+    // after this block sound by it.
+    const change = this.#follow(staves, opening.element)
+    check.change ??= change
   }
 
   /**
