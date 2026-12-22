@@ -15,6 +15,7 @@ import type { ReportContext, WarningCollector, WarningPlace } from './collector.
 import type { Pitch, Transposition } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import type { Stated } from './element.js'
+import { MOST_INSTRUMENTS } from './instrumentChanges.js'
 import { concertFifths, sameTransposition, soundingPitch, writtenFifths } from './transposition.js'
 
 /** One <transpose>, with the staff it names, if any. */
@@ -206,10 +207,10 @@ export class PartTransposition {
         place,
         'unsupported:transposition-change',
         'A part changes instrument where it cannot be split at a barline: a measure holds notes ' +
-          'of two instruments, or a mark runs from one to the other. MNX gives each instrument a ' +
-          'part of its own, and splitting such a part is not converted yet. The transposition in ' +
-          'force at the first pitched note is written out; the notes sound as each instrument ' +
-          'plays them.',
+          'of two instruments, a mark runs from one to the other, or the part has more than ' +
+          `${String(MOST_INSTRUMENTS)} instruments. MNX gives each instrument a part of its own, ` +
+          'and splitting such a part is not converted yet. The transposition in force at the ' +
+          'first pitched note is written out; the notes sound as each instrument plays them.',
         context,
         element,
       )

@@ -894,7 +894,7 @@
   },
   "bishop-home-sweet-home": {
     "midi-device": 3,
-    "instrument-sound": 3,
+    "instrument-sound": 4,
     "midi-channel": 3,
     "midi-program": 3,
     "volume": 3,

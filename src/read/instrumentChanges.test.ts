@@ -295,6 +295,19 @@ describe('a part that changes transposition at a barline', () => {
     expect(mnx.performers?.[0]?.instrumentChanges?.[1]?.location.measure).toBe('m3')
   })
 
+  test('changes after a measure that rests before its <transpose>', () => {
+    const { mnx, losses } = convert(
+      attributes(key(0)) + note('C'),
+      REST + attributes(IN_B_FLAT),
+      attributes(key(2)) + note('D'),
+    )
+
+    expect(mnx.performers?.[0]?.instrumentChanges?.map(({ location }) => location.measure)).toEqual(
+      ['m1', 'm3'],
+    )
+    expect(losses).toEqual([])
+  })
+
   test('is split where the last instrument only rests', () => {
     const { mnx, losses } = convert(note('C'), attributes(IN_B_FLAT) + REST)
 
@@ -460,6 +473,19 @@ describe('a part whose notes name another <instrument>', () => {
     expect(losses).toEqual([])
   })
 
+  test('reports its instruments in the order the source writes them', () => {
+    const { losses } = convertParts(
+      DOUBLING,
+      partOf('P1', [
+        note('C', { instrument: 'I1' }),
+        '<sound><midi-instrument id="I3"/><instrument-change id="I3"/></sound>' +
+          note('D', { instrument: 'I2' }),
+      ]),
+    )
+
+    expect(losses.map(([, element]) => element)).toEqual(['midi-instrument', 'instrument-change'])
+  })
+
   test('is split where the transposition stays the same', () => {
     const { sounded, losses } = convertParts(
       DOUBLING,
@@ -474,17 +500,67 @@ describe('a part whose notes name another <instrument>', () => {
     expect(losses).toEqual([])
   })
 
+  test('reports the sound its <instrument-change> gives the instrument', () => {
+    const sound = '<instrument-sound>wind.reed.english-horn</instrument-sound>'
+    const played = (body: string) =>
+      convertParts(
+        DOUBLING,
+        partOf('P1', [
+          note('C', { instrument: 'I1' }),
+          `<sound>${body}</sound>` + note('D', { instrument: 'I2' }),
+        ]),
+      ).losses
+    const lost = [['unrepresentable:element', 'instrument-sound', 2]]
+
+    expect(played(`<instrument-change id="I2">${sound}</instrument-change>`)).toEqual(lost)
+    expect(
+      played(
+        '<instrument-change><score-instrument id="I2"><instrument-name>Cor Anglais' +
+          `</instrument-name>${sound}</score-instrument></instrument-change>`,
+      ),
+    ).toEqual(lost)
+  })
+
+  test.each([
+    ['an <instrument-change> to an instrument no note names', change('I3'), 'instrument-change'],
+    [
+      'an <instrument-change> that names no instrument',
+      '<sound><instrument-change/></sound>',
+      'instrument-change',
+    ],
+    ['more <instruments> than it plays', attributes('<instruments>3</instruments>'), 'instruments'],
+  ])('reports %s', (_, body, element) => {
+    const { mnx, losses } = convertParts(
+      DOUBLING,
+      partOf('P1', [note('C', { instrument: 'I1' }), body + note('D', { instrument: 'I2' })]),
+    )
+
+    expect(mnx.parts).toHaveLength(2)
+    expect(losses).toEqual([['unsupported:element', element, 2]])
+  })
+
+  test('reports an <instrument-change> where the notes name no <instrument>', () => {
+    const { mnx, losses } = convertParts(
+      DOUBLING,
+      partOf('P1', [note('C'), change('I2') + attributes(IN_F) + note('D')]),
+    )
+
+    expect(mnx.parts).toHaveLength(2)
+    expect(losses).toEqual([['unsupported:element', 'instrument-change', 2]])
+  })
+
   // Editors set up an instrument again each time the player returns to it.
   test('goes back to the part of an instrument with the same name', () => {
-    const { mnx, sounded } = convertParts(
+    const { mnx, sounded, losses } = convertParts(
       DOUBLING,
       partOf('P1', [
-        note('C', { instrument: 'I1' }),
+        attributes('<instruments>3</instruments>') + note('C', { instrument: 'I1' }),
         note('D', { instrument: 'I2' }),
         note('E', { instrument: 'I3' }),
       ]),
     )
 
+    expect(losses).toEqual([])
     expect(sounded).toEqual(['C5 - E5', '- D5 -'])
     expect(mnx.performers?.[0]?.instrumentChanges?.map(({ part }) => part)).toEqual([
       'P1',
@@ -558,9 +634,10 @@ describe('a part whose notes name another <instrument>', () => {
 describe('a part that cannot be split at its change of instrument', () => {
   const MESSAGE =
     'A part changes instrument where it cannot be split at a barline: a measure holds notes of ' +
-    'two instruments, or a mark runs from one to the other. MNX gives each instrument a part of ' +
-    'its own, and splitting such a part is not converted yet. The transposition in force at the ' +
-    'first pitched note is written out; the notes sound as each instrument plays them.'
+    'two instruments, a mark runs from one to the other, or the part has more than 32 ' +
+    'instruments. MNX gives each instrument a part of its own, and splitting such a part is not ' +
+    'converted yet. The transposition in force at the first pitched note is written out; the ' +
+    'notes sound as each instrument plays them.'
 
   test('is reported where a measure holds notes of both instruments', () => {
     const { mnx, losses, messages } = convert(HALF + attributes(IN_B_FLAT) + HALF, note('D'))
@@ -647,6 +724,23 @@ describe('a part that cannot be split at its change of instrument', () => {
 
     expect(mnx.parts).toHaveLength(2)
     expect(losses).toEqual([])
+  })
+
+  // Each part holds every measure, so the parts of a part that changes to a
+  // new instrument in each measure would grow with the square of its length.
+  test('is reported where it changes between more than 32 instruments', () => {
+    const changing = (count: number) =>
+      convert(
+        ...Array.from(
+          { length: count },
+          (_, index) => attributes(transpose(0, -index)) + note('C'),
+        ),
+      )
+
+    expect(changing(32).mnx.parts).toHaveLength(32)
+    const { mnx, losses } = changing(33)
+    expect(mnx.parts).toHaveLength(1)
+    expect(losses).toHaveLength(32)
   })
 
   test('is reported where a measure repeat repeats the other instrument', () => {

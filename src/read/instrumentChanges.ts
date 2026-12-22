@@ -5,11 +5,19 @@
 // gives each instrument a part of its own, so the part is split where a
 // barline divides its instruments.
 
-import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
+import type { HeldPlace, ReportContext, WarningCollector } from './collector.js'
 import type { Transposition } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
+import { attribute, child, trimmedText } from '../xml/tree.js'
+import { parseWholeNumber } from './numbers.js'
 import { sameTransposition } from './transposition.js'
 import { elementLoss } from './unrepresentable.js'
+
+/**
+ * The most instruments a part is split into. The part of each instrument
+ * holds every measure, so the output grows with their number.
+ */
+export const MOST_INSTRUMENTS = 32
 
 /** One instrument of a part. */
 export interface PlayedInstrument {
@@ -35,20 +43,24 @@ interface PlayedNote {
 
 interface PlayedMeasure {
   readonly notes: readonly PlayedNote[]
-  /** The transposition in force at the end of the measure. */
+  /** The transposition in force at its first note or rest, or at its end where it has none. */
   readonly inForce: Transposition | undefined
 }
 
 export class InstrumentChanges {
   #measures: PlayedMeasure[] = []
   #notes: PlayedNote[] = []
+  /** The transposition at the measure's first note or rest, once it is reached. */
+  #opening: { inForce: Transposition | undefined } | undefined
+  /** The ids of the instruments the notes name. */
+  readonly #named = new Set<string>()
   #last: Pick<PlayedNote, 'name' | 'identity'> | undefined
   /** What states an instrument, reported where the part is not split by it. */
-  readonly #held: { place: WarningPlace; context: ReportContext; element: XmlElement }[] = []
+  readonly #held: { at: HeldPlace; context: ReportContext; element: XmlElement }[] = []
 
   /** Holds the report of an element that states an instrument until the part is read. */
   hold(element: XmlElement, warnings: WarningCollector, context: ReportContext): void {
-    this.#held.push({ place: warnings.reserve(), context, element })
+    this.#held.push({ at: warnings.hold(element), context, element })
   }
 
   /**
@@ -60,7 +72,10 @@ export class InstrumentChanges {
     id: string | undefined,
     name: string | undefined,
   ): void {
-    if (id !== undefined) this.#last = { name, identity: name ?? id }
+    if (id !== undefined) {
+      this.#last = { name, identity: name ?? id }
+      this.#named.add(id)
+    }
     this.#notes.push({
       transposition,
       name: this.#last?.name,
@@ -68,9 +83,15 @@ export class InstrumentChanges {
     })
   }
 
+  /** Takes in a note or a rest, with the transposition it is written in. */
+  reach(inForce: Transposition | undefined): void {
+    this.#opening ??= { inForce }
+  }
+
   endMeasure(inForce: Transposition | undefined): void {
-    this.#measures.push({ notes: this.#notes, inForce })
+    this.#measures.push({ notes: this.#notes, inForce: (this.#opening ?? { inForce }).inForce })
     this.#notes = []
+    this.#opening = undefined
   }
 
   /**
@@ -97,11 +118,33 @@ export class InstrumentChanges {
     }))
   }
 
-  reportHeld(warnings: WarningCollector): void {
-    for (const { place, context, element } of this.#held) {
-      const loss = elementLoss(element.name)
-      warnings.addAt(place, loss.code, `<${element.name}> ${loss.ending}`, context, element)
+  /** Reports what the source states of its instruments and the parts of `split` do not. */
+  reportHeld(split: PlayedInstruments | undefined, warnings: WarningCollector): void {
+    for (const { at, context, element } of this.#held) {
+      for (const lost of split ? this.#unstated(element, split) : [element]) {
+        const loss = elementLoss(lost.name)
+        warnings.addAt(at.place, loss.code, `<${lost.name}> ${loss.ending}`, context, lost)
+      }
     }
+  }
+
+  /** What a held element says that the parts of a split part do not: all of it, or some of its children. */
+  #unstated(element: XmlElement, { instruments }: PlayedInstruments): readonly XmlElement[] {
+    if (element.name === 'instruments') {
+      // Editors count an instrument again each time the player returns to it.
+      const count = parseWholeNumber(trimmedText(element))
+      const played = Math.max(instruments.length, this.#named.size)
+      return count !== undefined && count <= played ? [] : [element]
+    }
+    if (element.name !== 'instrument-change') return []
+    // MusicXML names the instrument by an id on the element. Some editors
+    // write the <score-instrument> of the part list inside it instead.
+    const setUp = child(element, 'score-instrument')
+    const id = attribute(element, 'id') ?? (setUp && attribute(setUp, 'id'))
+    if (id === undefined || !this.#named.has(id)) return [element]
+    return [...element.children, ...(setUp?.children ?? [])].filter(
+      ({ name }) => name !== 'score-instrument' && name !== 'instrument-name',
+    )
   }
 
   #played(read: (note: PlayedNote) => PlayedNote): PlayedInstruments | undefined {
@@ -114,7 +157,7 @@ export class InstrumentChanges {
     const byNotes: (number | undefined)[] = []
     for (const { notes } of this.#measures) {
       const [place, ...others] = new Set(notes.map((note) => placeOf(read(note))))
-      if (others.length > 0) return undefined
+      if (others.length > 0 || instruments.length > MOST_INSTRUMENTS) return undefined
       byNotes.push(place)
     }
 
@@ -130,7 +173,7 @@ export class InstrumentChanges {
       following[index] ??= following[index + 1]
     }
     const byMeasure: number[] = []
-    this.#measures.forEach(({ inForce }, index) => {
+    for (const [index, { inForce }] of this.#measures.entries()) {
       const next = following[index]
       const before = byMeasure[index - 1]
       const reads = (place: number | undefined): place is number =>
@@ -139,8 +182,9 @@ export class InstrumentChanges {
         (index < start ? next : byNotes[index]) ??
         [before, next, ...instruments.keys()].find(reads) ??
         placeOf({ transposition: inForce, name: undefined, identity: undefined })
+      if (instruments.length > MOST_INSTRUMENTS) return undefined
       byMeasure.push(place)
-    })
+    }
     return instruments.length > 1 ? { instruments, byMeasure } : undefined
   }
 }

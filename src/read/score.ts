@@ -550,7 +550,7 @@ function readPart(
     played && !runsOverChange(measures, played) ? played : undefined
   const byInstrument = splitBy(state.instruments.byInstrument())
   const instruments = byInstrument ?? splitBy(state.instruments.byTransposition())
-  if (!byInstrument) state.instruments.reportHeld(warnings)
+  state.instruments.reportHeld(byInstrument, warnings)
   if (!instruments) state.transposition.reportChanges(warnings)
 
   return {
@@ -741,6 +741,7 @@ function readMeasure(
         // last note are converted here.
         signatures.convertKeys()
         state.tunings.reach(state.transposition, builder.position())
+        state.instruments.reach(state.transposition.inForce)
         readNote(reader, state, index, builder, warnings, context, measurePath)
         break
 
