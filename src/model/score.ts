@@ -748,6 +748,8 @@ export type OttavaAmount = 1 | 2 | 3 | -1 | -2 | -3
 
 export interface Ottava {
   readonly position: Fraction
+  /** Set where it starts after the grace notes at its position. See SpanStop. */
+  readonly graceIndex?: number
   /** Where the shift stops. */
   readonly end: SpanStop
   readonly value: OttavaAmount

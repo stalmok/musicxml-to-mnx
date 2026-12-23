@@ -854,7 +854,7 @@ function writeMeasure(
     ...(measure.ottavas.length > 0
       ? {
           ottavas: measure.ottavas.map((ottava) => ({
-            position: writePosition(ottava.position),
+            position: writePosition(ottava.position, ottava.graceIndex),
             end: writeMeasurePosition(names, ottava.end),
             value: ottava.value,
             ...(ottava.staff !== undefined ? { staff: ottava.staff } : {}),

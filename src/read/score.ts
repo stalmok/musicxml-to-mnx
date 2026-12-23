@@ -42,7 +42,8 @@ import { readSound, soundSigns } from './sounds.js'
 import { requireDuration } from './divisions.js'
 import { lyricLineOrder } from './lyrics.js'
 import type { PlayedInstruments } from './instrumentChanges.js'
-import { canSplit, splitParts } from './splitParts.js'
+import { splitAt, splitParts } from './splitParts.js'
+import { Stretches } from './stretches.js'
 import { respellPastFlip } from './transposition.js'
 import { describeLength, lengthOf } from './duration.js'
 import { ElementReader, reportUnreadAttributes, reportUnreadText } from './element.js'
@@ -626,8 +627,7 @@ function readPart(
   for (const collector of settling) collector.finish(readings, warnings)
 
   const measures = readings.map((reading) => reading.measure)
-  const splitBy = (played: PlayedInstruments | undefined) =>
-    played && canSplit(measures, played) ? played : undefined
+  const splitBy = (played: PlayedInstruments | undefined) => played && splitAt(measures, played)
   const byInstrument = splitBy(state.instruments.byInstrument())
   const instruments = byInstrument ?? splitBy(state.instruments.byTransposition())
   state.instruments.reportHeld(byInstrument, warnings)

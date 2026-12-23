@@ -8,6 +8,7 @@ import {
   compareFractions,
   divideFractions,
   fraction,
+  isZero,
   multiplyFractions,
 } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
@@ -51,7 +52,8 @@ type Report = (kind: keyof typeof MESSAGES, stretch: number) => void
 /** An event of the part, and where it is. */
 interface PlacedEvent {
   readonly at: SpanStop
-  readonly staff: number
+  /** The staves its notes stand on, or its own where it rests. */
+  readonly staves: ReadonlySet<number>
 }
 
 /** The measures with each mark over a change cut there, and the change reported. */
@@ -71,7 +73,7 @@ export function cutMarks(
     warnings.addAt(start.place, code, message, start.context, start.element)
   }
 
-  const { events, measureOf } = placeEvents(measures, stretches)
+  const { events, measureOf, ends } = placeEvents(measures, stretches)
   const beams = measures.map((): Beam[] => [])
   const dynamics = measures.map((): Dynamic[] => [])
   const ottavas = measures.map((): Ottava[] => [])
@@ -89,7 +91,7 @@ export function cutMarks(
     for (const dynamic of measure.dynamics) {
       const pieces: [number, Dynamic][] =
         dynamic.kind === 'gradual'
-          ? cutHairpin(dynamic, index, stretches, report)
+          ? cutHairpin(dynamic, index, ends[index], stretches, report)
           : [[index, dynamic]]
       for (const [at, piece] of pieces) dynamics[at]?.push(piece)
     }
@@ -107,19 +109,37 @@ export function cutMarks(
   }))
 }
 
-/** The events of each stretch, and the measure of each event by its id. */
+/**
+ * The events of each stretch, the measure of each event by its id, and the
+ * point each measure's notes and rests end at. A rest that fills its measure
+ * states no length.
+ */
 function placeEvents(
   measures: readonly Measure[],
   stretches: Stretches,
-): { events: PlacedEvent[][]; measureOf: ReadonlyMap<string, number> } {
+): {
+  events: PlacedEvent[][]
+  measureOf: ReadonlyMap<string, number>
+  ends: (Fraction | undefined)[]
+} {
   const events: PlacedEvent[][] = []
   const measureOf = new Map<string, number>()
+  const ends = measures.map(({ sequences }) => {
+    if (sequences.some(({ fullMeasure }) => fullMeasure !== undefined)) return undefined
+    const lengths = sequences.map(({ content }) =>
+      content.reduce((sum, item) => addFractions(sum, itemLength(item)), fraction(0)),
+    )
+    return lengths.reduce(
+      (one, other) => (compareFractions(one, other) > 0 ? one : other),
+      fraction(0),
+    )
+  })
   measures.forEach(({ sequences }, measure) => {
     for (const { content, staff: ofVoice = 1 } of sequences) {
       const place = (event: Event, stretch: number, position: Fraction, grace?: number) => {
         measureOf.set(event.id, measure)
         const at = { measure, position, ...(grace !== undefined ? { graceIndex: grace } : {}) }
-        ;(events[stretch] ??= []).push({ at, staff: event.staff ?? ofVoice })
+        ;(events[stretch] ??= []).push({ at, staves: stavesOf(event, event.staff ?? ofVoice) })
       }
       // `scale` is the time an item takes for the time it is written with.
       const walk = (
@@ -146,7 +166,13 @@ function placeEvents(
       walk(content, fraction(0), fraction(1))
     }
   })
-  return { events, measureOf }
+  return { events, measureOf, ends }
+}
+
+/** The staves the notes of an event stand on, where the event is on `staff`. */
+function stavesOf(event: Event, staff: number): Set<number> {
+  if (event.body.kind === 'rest') return new Set([staff])
+  return new Set([...event.body.notes, ...event.body.kitNotes].map((note) => note.staff ?? staff))
 }
 
 /** The time the content of a bracket takes for the time it is written with. */
@@ -196,12 +222,14 @@ function narrowed(beam: Beam, kept: ReadonlySet<string>): Beam {
 function cutHairpin(
   hairpin: GradualDynamic,
   index: number,
+  measureEnd: Fraction | undefined,
   stretches: Stretches,
   report: Report,
 ): [number, GradualDynamic][] {
   const { end } = hairpin
-  const first = stretches.at(index, hairpin.position, hairpin.graceIndex)
-  let last = stretches.at(end.measure, end.position, end.graceIndex)
+  let first = stretches.ofMark(index, hairpin)
+  let start: SpanStop = { measure: index, ...placeOf(hairpin) }
+  let last = stretches.ofMark(end.measure, end)
   // One that ends where the next instrument starts ends with the one before.
   const { measure, position } = stretches.get(last)
   if (
@@ -211,21 +239,31 @@ function cutHairpin(
   ) {
     last -= 1
   }
-  if (last <= first) return [[index, hairpin]]
+  // One written at the barline the next instrument starts at starts with it.
+  const next = first < last ? stretches.get(first + 1) : undefined
+  if (
+    next?.measure === index + 1 &&
+    isZero(next.position) &&
+    next.graceIndex === undefined &&
+    measureEnd !== undefined &&
+    compareFractions(hairpin.position, measureEnd) >= 0
+  ) {
+    first += 1
+    start = startOf(next)
+  }
+  if (last <= first) return [[start.measure, { ...hairpin, ...placeOf(start) }]]
 
-  const { value, prefix, suffix, staffEnd, graceIndex, ...drawn } = hairpin
+  const { value, prefix, suffix, staffEnd, ...drawn } = hairpin
   const pieces: [number, GradualDynamic][] = []
   for (let stretch = first; stretch <= last; stretch += 1) {
     const opens = stretches.get(stretch)
     if (stretch > first) report('hairpin', stretch)
-    const from =
-      stretch === first ? { measure: index, position: hairpin.position, graceIndex } : opens
+    const from = stretch === first ? start : startOf(opens)
     pieces.push([
       from.measure,
       {
         ...drawn,
-        position: from.position,
-        ...(from.graceIndex !== undefined ? { graceIndex: from.graceIndex } : {}),
+        ...placeOf(from),
         ...(stretch === first
           ? {
               ...(value !== undefined ? { value } : {}),
@@ -245,10 +283,16 @@ function cutHairpin(
   return pieces
 }
 
-const startOf = ({ measure, position, graceIndex }: InstrumentStretch): SpanStop => ({
-  measure,
+type Place = Pick<SpanStop, 'position' | 'graceIndex'>
+
+const placeOf = ({ position, graceIndex }: Place): Place => ({
   position,
   ...(graceIndex !== undefined ? { graceIndex } : {}),
+})
+
+const startOf = (stretch: InstrumentStretch): SpanStop => ({
+  measure: stretch.measure,
+  ...placeOf(stretch),
 })
 
 /** The pieces of an octave shift, one for each stretch it covers an event of, with their measures. */
@@ -260,14 +304,14 @@ function cutOttava(
   report: Report,
 ): [number, Ottava][] {
   const start = { measure: index, position: ottava.position }
-  const first = stretches.at(index, ottava.position)
+  const first = stretches.ofMark(index, ottava)
   const last = stretches.at(ottava.end.measure, ottava.end.position, ottava.end.graceIndex)
   if (first === last) return [[index, ottava]]
 
   const pieces: [number, Ottava][] = []
   for (let stretch = first; stretch <= last; stretch += 1) {
     const covered = (events[stretch] ?? [])
-      .filter(({ staff }) => staff === (ottava.staff ?? 1))
+      .filter(({ staves }) => staves.has(ottava.staff ?? 1))
       .map(({ at }) => at)
       .filter((at) => stretch > first || comparePlaces(at, start) >= 0)
       .sort((one, other) => comparePlaces(one, other) || graceOrder(one, other))
@@ -275,13 +319,23 @@ function cutOttava(
     const closes = covered.at(-1)
     if (opens === undefined || closes === undefined) continue
     if (pieces.length > 0) report('ottava', stretch)
-    const from = stretch === first ? start : opens
+    const change = startOf(stretches.get(stretch))
+    const from =
+      stretch === first
+        ? start
+        : { position: opens.position, ...(comparePlaces(opens, change) === 0 ? change : {}) }
+    const at = stretch === first ? index : opens.measure
     // Grace notes stand before the last event, so the end has to say which it is.
     const onGraced = covered.some(
       (at) => at !== closes && comparePlaces(at, closes) === 0 && at.graceIndex !== undefined,
     )
     const end = stretch === last ? ottava.end : onGraced ? { graceIndex: 0, ...closes } : closes
-    pieces.push([from.measure, { ...ottava, position: from.position, end }])
+    pieces.push([at, { ...ottava, ...placeOf(from), end }])
+  }
+  // Over no event of its staff, it is kept where it starts and draws nothing.
+  if (pieces.length === 0) {
+    report('ottava', last)
+    return [[index, { ...ottava, end: start }]]
   }
   return pieces
 }

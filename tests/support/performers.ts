@@ -194,7 +194,9 @@ const isSilent = (item: MNXSequenceItem): boolean =>
  * what MNX lets stand in any part, each as the time it takes.
  */
 function musicIn(measure: MNXPartMeasure): { from: Point; to: number }[] {
-  const { sequences, clefs, staffConfigs, stringConfigs, beams, ...marks } = measure
+  // A beam and an arpeggio name their events and notes, and the check of
+  // references holds those to the part.
+  const { sequences, clefs, staffConfigs, stringConfigs, beams, arpeggios, ...marks } = measure
   const music: { from: Point; to: number }[] = []
   for (const { content } of sequences) {
     let at = 0
@@ -207,8 +209,8 @@ function musicIn(measure: MNXPartMeasure): { from: Point; to: number }[] {
   }
   for (const mark of Object.values(marks).flat() as { position?: MNXRhythmicPosition }[]) {
     // A mark with no position stands for the whole measure, at its start.
-    const { fraction } = mark.position ? pointOf(mark.position) : START
-    music.push({ from: { fraction, afterGrace: true }, to: fraction })
+    const from = mark.position ? pointOf(mark.position) : START
+    music.push({ from, to: from.fraction })
   }
   return music
 }
@@ -322,7 +324,15 @@ export function performerFaults(document: MNXDocument): string[] {
           ),
         )
         if (!alone) faults.push(`${place} holds music while another plays`)
-        for (const { active, from } of stretches) {
+        // A staff can change what it draws where no stretch starts.
+        const within = staves
+          .flatMap(({ changes }) => changes.map(({ to }) => to))
+          .filter((to) => to.measure === measureIndex)
+          .map((from) => ({
+            from,
+            active: stretches.filter((one) => comparePoints(one.from, from) <= 0).at(-1)?.active,
+          }))
+        for (const { active, from } of [...stretches, ...within]) {
           const drawn = stavesDrawing(id, { measure: measureIndex, ...from })
           if (drawn !== (active ? (part.staves ?? 1) : 0)) {
             faults.push(`${place} is drawn on ${String(drawn)} staves`)

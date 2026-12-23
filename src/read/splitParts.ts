@@ -18,42 +18,78 @@ import type { Fraction } from '../fraction.js'
 import { renamedId } from '../ids.js'
 import type { WarningCollector } from './collector.js'
 import { cutMarks } from './cutMarks.js'
-import type { PlayedInstruments } from './instrumentChanges.js'
+import type { InstrumentStretch, PlayedInstruments } from './instrumentChanges.js'
 import { itemLength, notesIn } from './sequenceItems.js'
 import { Stretches } from './stretches.js'
 import { respellPastFlip } from './transposition.js'
 
 /**
- * Whether each item and each measure repeat stays on one instrument. A tuplet
- * with notes has to end before the next instrument starts.
+ * The stretches a part is split at, or nothing where it cannot be split. Each
+ * item and each measure repeat has to stay on one instrument, and a tuplet with
+ * notes has to stand inside the stretch of its instrument. A stretch whose
+ * first note is in a tuplet starts where the tuplet does, which can be on a
+ * rest.
  */
-export function canSplit(measures: readonly Measure[], played: PlayedInstruments): boolean {
+export function splitAt(
+  measures: readonly Measure[],
+  played: PlayedInstruments,
+): PlayedInstruments | undefined {
   const stretches = new Stretches(played)
-  return measures.every(({ sequences, measureRepeat = 0 }, index) => {
+  const starts = new Map<number, Fraction>()
+  const spans: {
+    stretch: number
+    measure: number
+    from: Fraction
+    to: Fraction
+    grace: boolean
+  }[] = []
+  const stay = measures.every(({ sequences, measureRepeat = 0 }, measure) => {
     if (
       measureRepeat > 0 &&
-      stretches.opening(index - measureRepeat) !== stretches.closing(index + measureRepeat - 1)
+      stretches.opening(measure - measureRepeat) !== stretches.closing(measure + measureRepeat - 1)
     ) {
       return false
     }
-    if (stretches.opening(index) === stretches.closing(index)) return true
+    if (stretches.opening(measure) === stretches.closing(measure)) return true
     return sequences.every(({ content }) => {
-      let position = fraction(0)
+      let to = fraction(0)
       return content.every((item) => {
-        position = addFractions(position, itemLength(item))
+        const from = to
+        to = addFractions(from, itemLength(item))
         const [stretch, ...others] = new Set(
-          notesIn(item).map(({ id }) => played.stretchOf.get(id)),
+          notesIn(item).map(({ id }) => played.stretchOf.get(id) as number),
         )
-        if (others.length > 0) return false
-        const next = stretch === undefined ? undefined : played.stretches[stretch + 1]
-        return (
-          item.kind === 'event' ||
-          next?.measure !== index ||
-          compareFractions(position, next.position) <= 0
-        )
+        if (stretch === undefined) return true
+        spans.push({ stretch, measure, from, to, grace: item.kind === 'grace' })
+        const start = starts.get(stretch) ?? stretches.get(stretch).position
+        if (stretches.get(stretch).measure === measure && compareFractions(from, start) < 0) {
+          starts.set(stretch, from)
+        }
+        return others.length === 0
       })
     })
   })
+  if (!stay) return undefined
+
+  const settled = played.stretches.map((stretch, index): InstrumentStretch => {
+    const position = starts.get(index)
+    if (position === undefined) return stretch
+    const { instrument, measure, start } = stretch
+    // The grace notes of the instrument before can stand where the tuplet starts.
+    const afterGrace = spans.some(
+      (span) =>
+        span.grace &&
+        span.stretch === index - 1 &&
+        span.measure === measure &&
+        compareFractions(span.from, position) === 0,
+    )
+    return { instrument, measure, position, start, ...(afterGrace ? { graceIndex: 0 } : {}) }
+  })
+  const inside = spans.every(({ stretch, measure, to }) => {
+    const next = settled[stretch + 1]
+    return next?.measure !== measure || compareFractions(to, next.position) <= 0
+  })
+  return inside ? { ...played, stretches: settled } : undefined
 }
 
 /** How one part of the score is split, or nothing where it is not. */
@@ -137,8 +173,7 @@ function measureOf(
   for (let stretch = opening; stretch <= closing; stretch += 1) playsHere ||= plays(stretch)
   if (!playsHere) return restingMeasure(measure, staves)
 
-  const stands = (mark: { readonly position: Fraction; readonly graceIndex?: number }) =>
-    plays(stretches.at(index, mark.position, mark.graceIndex))
+  const stands = (mark: Parameters<Stretches['ofMark']>[1]) => plays(stretches.ofMark(index, mark))
   return {
     ...measure,
     sequences: measure.sequences.flatMap((sequence): Sequence[] => {
@@ -149,7 +184,7 @@ function measureOf(
     }),
     beams: measure.beams.filter(({ events: [first] }) => plays(stretches.ofEvent(first as string))),
     dynamics: measure.dynamics.filter(stands),
-    arpeggios: measure.arpeggios.filter(stands),
+    arpeggios: measure.arpeggios.filter(({ span }) => plays(stretches.ofNote(span.start))),
     ottavas: measure.ottavas.filter(stands),
     texts: measure.texts.filter(stands),
   }
