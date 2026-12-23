@@ -13,7 +13,7 @@
 import type { Fraction } from '../fraction.js'
 import type { BarlineType, Coda, Fermata, RepeatEnd, Segno } from '../model/score.js'
 import type { ReportContext, WarningCollector } from './collector.js'
-import { sameRepeatEnd } from './globalMeasures.js'
+import { restatesColor, sameNumbers, sameRepeatEnd } from './globalMeasures.js'
 import type { ReadGlobalMeasure } from './globalMeasures.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
 import type { XmlElement } from '../xml/parse.js'
@@ -54,6 +54,8 @@ const BAR_STYLES = new Map<string, BarlineType>(
 export interface EndingStart {
   numbers: readonly number[]
   color: string | undefined
+  /** Whether it belongs to the measure across the edge it is written on. */
+  acrossEdge: boolean
   element: XmlElement
 }
 
@@ -61,6 +63,8 @@ export interface EndingStart {
 export interface EndingStop {
   open: boolean
   color: string | undefined
+  /** Whether it belongs to the measure across the edge it is written on. */
+  acrossEdge: boolean
   element: XmlElement
 }
 
@@ -144,7 +148,7 @@ export function readBarline(
     ...NOTHING,
     ...repeat,
     barline: stated(readBarStyle(element, atStart, repeat, warnings, context), element.element),
-    ...readEnding(element, warnings, context),
+    ...readEnding(element, atStart, neighbors, warnings, context),
     fermata: atStart
       ? reportOpeningFermata(element, warnings, context)
       : fermata && stated(readFermataAt(fermatas, warnings, context), fermata),
@@ -259,6 +263,7 @@ function readBarStyle(
   // and a repeat end. Any other style beside the repeat is reported below.
   if (atStart && repeatStart && type === 'heavyLight') return undefined
   if (atStart && acrossEdge && type === 'final') return undefined
+  if (!atStart && acrossEdge && type === 'heavyLight') return undefined
 
   if (atStart) {
     warnings.add(
@@ -447,6 +452,8 @@ function readTimes(
 
 function readEnding(
   element: ElementReader,
+  atStart: boolean,
+  neighbors: Neighbors,
   warnings: WarningCollector,
   context: ReportContext,
 ): {
@@ -470,7 +477,12 @@ function readEnding(
     const numbers = endingNumbers(ending, warnings, context)
     reportEndingText(ending, numbers, warnings, context)
     return {
-      endingStart: { numbers, color, element: ending },
+      endingStart: {
+        numbers,
+        color,
+        acrossEdge: !atStart && neighbors.next,
+        element: ending,
+      },
       endingStop: undefined,
     }
   }
@@ -479,7 +491,12 @@ function readEnding(
   if (type === 'stop' || type === 'discontinue') {
     return {
       endingStart: undefined,
-      endingStop: { open: type === 'discontinue', color, element: ending },
+      endingStop: {
+        open: type === 'discontinue',
+        color,
+        acrossEdge: atStart && neighbors.previous,
+        element: ending,
+      },
     }
   }
 
@@ -584,6 +601,20 @@ function printedNumbers(text: string, most: number): number[] | undefined {
   return numbers
 }
 
+/** Whether a second start says nothing against the first. One with no color does not. */
+export function restatesStart(first: EndingStart, second: EndingStart): boolean {
+  return sameNumbers(first.numbers, second.numbers) && restatesColor(first, second)
+}
+
+/** The same, for a stop. */
+export function restatesStop(first: EndingStop, second: EndingStop): boolean {
+  return first.open === second.open && restatesColor(first, second)
+}
+
+function addTo<T>(map: Map<number, T[]>, at: number, found: T): void {
+  map.set(at, [...(map.get(at) ?? []), found])
+}
+
 /**
  * The ends of every ending in a part, joined once the part is read. MNX
  * states an ending on the measure where it begins, as the number of measures
@@ -595,25 +626,39 @@ function printedNumbers(text: string, most: number): number[] | undefined {
  */
 export class Endings implements PartCollector {
   readonly #partId: string
-  // The edges of each measure stating any, keyed by its index in the part.
-  readonly #ends = new Map<
-    number,
-    { start: EndingStart | undefined; stop: EndingStop | undefined }
-  >()
+  // The starts and the stops, keyed by the index of the measure each belongs to.
+  readonly #starts = new Map<number, EndingStart[]>()
+  readonly #stops = new Map<number, EndingStop[]>()
 
   constructor(partId: string) {
     this.#partId = partId
   }
 
   add(at: number, start: EndingStart | undefined, stop: EndingStop | undefined): void {
-    if (start || stop) this.#ends.set(at, { start, stop })
+    if (start) addTo(this.#starts, start.acrossEdge ? at + 1 : at, start)
+    if (stop) addTo(this.#stops, stop.acrossEdge ? at - 1 : at, stop)
   }
 
   finish(measures: readonly PartMeasure[], warnings: WarningCollector): void {
     let open: { at: number; measure: PartMeasure; start: EndingStart } | undefined
 
     measures.forEach((measure, at) => {
-      const { start, stop } = this.#ends.get(at) ?? {}
+      const [start, ...laterStarts] = this.#starts.get(at) ?? []
+      const [stop, ...laterStops] = this.#stops.get(at) ?? []
+      for (const [name, differing] of [
+        ['start', laterStarts.filter((one) => start && !restatesStart(start, one))],
+        ['stop', laterStops.filter((one) => stop && !restatesStop(stop, one))],
+      ] as const) {
+        for (const { element, acrossEdge } of differing) {
+          warnings.add(
+            'inconsistent:barline',
+            `Two barlines of this measure state different ending ${name}s. The first is the one ` +
+              'converted.',
+            { part: this.#partId, measure: name === 'stop' && acrossEdge ? at + 2 : at + 1 },
+            element,
+          )
+        }
+      }
       if (start) {
         if (open) {
           warnings.add(

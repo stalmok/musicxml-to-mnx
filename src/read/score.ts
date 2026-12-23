@@ -35,7 +35,7 @@ import { attribute, children, descendants, peekAttribute, requireAttribute } fro
 import { readAttributes } from './attributes.js'
 import type { MeasureRepeatReading } from './attributes.js'
 import { Endings, RepeatsAcrossEdges, readBarline } from './barlines.js'
-import type { EndingStart, EndingStop, Neighbors } from './barlines.js'
+import type { Neighbors } from './barlines.js'
 import { DirectionVoices, readDirection, readNoteDynamics } from './directions.js'
 import type { DirectionReading } from './directions.js'
 import { GraceMarks } from './graceMarks.js'
@@ -68,7 +68,7 @@ import type { HiddenStaves } from './hiddenStaves.js'
 import { LyricLines } from './lyricLines.js'
 import { readPrint } from './print.js'
 import { IdGenerator } from './idGenerator.js'
-import { mergeGlobalMeasures, sameFermata, sameNumbers, sameRepeatEnd } from './globalMeasures.js'
+import { mergeGlobalMeasures, sameFermata, restatesColor, sameRepeatEnd } from './globalMeasures.js'
 import type { KeysAcrossParts, ReadGlobalMeasure, ReadJump, UndrawnSign } from './globalMeasures.js'
 import { drawingOf, settleJumps } from './jumps.js'
 import { writtenLengthOf } from './tuplets.js'
@@ -752,8 +752,6 @@ function readMeasure(
   let barline: Stated<BarlineType> | undefined
   let repeatStart = false
   let repeatEnd: Stated<RepeatEnd> | undefined
-  let endingStart: EndingStart | undefined
-  let endingStop: EndingStop | undefined
   let fermata: Stated<Fermata> | undefined
 
   const builder = new MeasureBuilder(
@@ -875,19 +873,11 @@ function readMeasure(
         reportSecond('repeat', repeatEnd, reading.repeatEnd, (a, b) =>
           sameRepeatEnd(a.value, b.value),
         )
-        reportSecond(
-          'ending start',
-          endingStart,
-          reading.endingStart,
-          (a, b) => sameNumbers(a.numbers, b.numbers) && a.color === b.color,
-        )
-        reportSecond('ending stop', endingStop, reading.endingStop, (a, b) => a.open === b.open)
         reportSecond('fermata', fermata, reading.fermata, (a, b) => sameFermata(a.value, b.value))
         barline ??= reading.barline
         repeatStart ||= reading.repeatStart
         repeatEnd ??= reading.repeatEnd
-        endingStart ??= reading.endingStart
-        endingStop ??= reading.endingStop
+        collectors.endings.add(index, reading.endingStart, reading.endingStop)
         fermata ??= reading.fermata
         // Collected with the signs the directions read, so a sign stated
         // twice over is settled in one place for both forms.
@@ -985,7 +975,6 @@ function readMeasure(
   )
   state.carriedTupletStops = finished.carriedTupletStops
   state.carriedTremolos = finished.carriedTremolos
-  collectors.endings.add(index, endingStart, endingStop)
   collectors.measureRepeats.add(index, measureRepeats)
 
   return {
@@ -1046,7 +1035,7 @@ function readMeasure(
         warnings,
         context,
         // A second statement with no color says nothing against the first's.
-        (first, other) => other.color !== undefined && other.color !== first.color,
+        (first, other) => !restatesColor(first, other),
       ),
       jump,
       multimeasureRest: oneMultimeasureRest(multimeasureRests, warnings, context),

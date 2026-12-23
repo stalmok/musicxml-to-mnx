@@ -268,7 +268,7 @@ function sameEnding(a: Ending, b: Ending): boolean {
   return (
     a.duration === b.duration &&
     a.open === b.open &&
-    a.color === b.color &&
+    restatesColor(a, b) &&
     sameNumbers(a.numbers, b.numbers)
   )
 }
@@ -282,7 +282,15 @@ export function sameFermata(a: Fermata, b: Fermata): boolean {
 }
 
 function sameFine(a: Fine, b: Fine): boolean {
-  return compareFractions(a.location, b.location) === 0 && a.color === b.color
+  return compareFractions(a.location, b.location) === 0 && restatesColor(a, b)
+}
+
+/** Whether a second statement of a mark says nothing against the color of the first. */
+export function restatesColor(
+  first: { readonly color?: string | undefined },
+  second: { readonly color?: string | undefined },
+): boolean {
+  return second.color === undefined || second.color === first.color
 }
 
 function sameJump(a: ReadJump, b: ReadJump): boolean {

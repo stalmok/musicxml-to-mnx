@@ -260,6 +260,21 @@ describe('repeat signs', () => {
     expect(warnings).toEqual([])
   })
 
+  test('reads a repeat each way on one right edge', () => {
+    const { globals, warnings } = read(
+      NOTE +
+        right('<bar-style>light-heavy</bar-style><repeat direction="backward"/>') +
+        right('<bar-style>heavy-light</bar-style><repeat direction="forward"/>'),
+      NOTE,
+    )
+
+    expect(globals.map((g) => [g.barline, g.repeatStart, g.repeatEnd !== undefined])).toEqual([
+      [undefined, false, true],
+      [undefined, true, false],
+    ])
+    expect(warnings).toEqual([])
+  })
+
   test('keeps a line at the end of a measure that the moved repeat does not draw', () => {
     const { globals, warnings } = read(
       NOTE + right('<bar-style>light-light</bar-style><repeat direction="forward"/>'),
@@ -488,6 +503,98 @@ describe('first and second time endings', () => {
     expect(globals[0]?.ending).toEqual({ duration: 3, numbers: [1], open: false })
     expect(globals[2]?.ending).toBeUndefined()
     expect(warnings).toEqual([])
+  })
+
+  // As with a repeat sign, a bracket's end facing away from its measure
+  // belongs to the measure across the edge.
+  test('ends with the measure before where its stop is on a left edge', () => {
+    const { globals, warnings } = read(
+      left('<ending number="1" type="start"/>') + NOTE,
+      left('<ending number="1" type="stop"/><repeat direction="backward"/>') +
+        left('<ending number="2" type="start"/>') +
+        NOTE +
+        right('<ending number="2" type="stop"/>'),
+    )
+
+    expect(globals.map((g) => [g.ending?.duration, g.ending?.numbers])).toEqual([
+      [1, [1]],
+      [1, [2]],
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  test('starts with the next measure where its start is on a right edge', () => {
+    const { globals, warnings } = read(
+      NOTE + right('<ending number="1" type="start"/><repeat direction="forward"/>'),
+      NOTE + right('<ending number="1" type="stop"/>'),
+    )
+
+    expect(globals.map((g) => g.ending?.duration)).toEqual([undefined, 1])
+    expect(warnings).toEqual([])
+  })
+
+  test('starts and stops where it is written at the two ends of the part', () => {
+    const { globals } = read(
+      left('<ending number="1" type="start"/>') + left('<ending number="1" type="stop"/>') + NOTE,
+    )
+    const last = read(
+      NOTE + right('<ending number="1" type="start"/>') + right('<ending number="1" type="stop"/>'),
+    )
+
+    expect(globals[0]?.ending?.duration).toBe(1)
+    expect(last.globals[0]?.ending?.duration).toBe(1)
+  })
+
+  test.each([
+    ['restates', '', []],
+    ['differs from', ' color="#FF0000"', [['inconsistent:barline', 'ending', 2]]],
+  ])('is reported where a stop moved to its measure %s the one there', (_, color, expected) => {
+    const { globals, warnings } = read(
+      left('<ending number="1" type="start"/>') + NOTE + right('<ending number="1" type="stop"/>'),
+      left(`<ending number="1" type="stop"${color}/>`) + NOTE,
+    )
+
+    expect(globals[0]?.ending?.duration).toBe(1)
+    expect(warnings.map((w) => [w.code, w.element, w.context.measure])).toEqual(expected)
+  })
+
+  test('is reported where a second stop at one edge states a color the first does not', () => {
+    const { warnings } = read(
+      left('<ending number="1" type="start"/>') +
+        NOTE +
+        right('<ending number="1" type="stop"/>') +
+        right('<ending number="1" type="stop" color="#FF0000"/>'),
+    )
+
+    expect(warnings.map((w) => w.code)).toEqual(['inconsistent:barline'])
+  })
+
+  test.each([
+    ['says nothing of a part that restates it with no color', '#FF0000', undefined, []],
+    [
+      'reports a part that colors it otherwise',
+      '#FF0000',
+      '#00FF00',
+      ['unrepresentable:cross-part-mark'],
+    ],
+    [
+      'reports a part that colors it where the first does not',
+      undefined,
+      '#00FF00',
+      ['unrepresentable:cross-part-mark'],
+    ],
+  ])('%s', (_, first, second, codes) => {
+    const part = (id: string, color: string | undefined) =>
+      `<part id="${id}"><measure number="1"><attributes><divisions>4</divisions></attributes>` +
+      left(`<ending number="1" type="start"${color === undefined ? '' : ` color="${color}"`}/>`) +
+      NOTE +
+      right('<ending number="1" type="stop"/>') +
+      '</measure></part>'
+    const { warnings } = convertValid(
+      `<score-partwise>${part('P1', first)}${part('P2', second)}</score-partwise>`,
+    )
+
+    expect(warnings.map((w) => w.code)).toEqual(codes)
   })
 
   test('states the color of the start, in lower case', () => {
