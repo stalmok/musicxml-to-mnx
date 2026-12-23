@@ -14,6 +14,7 @@ import type {
   Clef,
   Dynamic,
   Lyric,
+  Key,
   KitComponent,
   KitNote,
   Marking,
@@ -74,6 +75,7 @@ import type {
   MNXBracketEnclosure,
   MNXDynamic,
   MNXEventMarkings,
+  MNXKey,
   MNXKitComponent,
   MNXKitNote,
   MNXMarking,
@@ -569,7 +571,7 @@ function writeGlobalMeasure(measure: GlobalMeasure, id: string | undefined): MNX
     // does.
     ...(id !== undefined ? { id } : {}),
     ...(measure.number !== undefined ? { number: measure.number } : {}),
-    ...(measure.key ? { key: { fifths: measure.key.fifths } } : {}),
+    ...(measure.key ? { key: writeKey(measure.key) } : {}),
     ...(measure.time
       ? {
           time: {
@@ -870,6 +872,10 @@ function writeBeam(beam: Beam): MNXBeam {
   }
 }
 
+function writeKey({ fifths, color }: Key): MNXKey {
+  return { fifths, ...(color !== undefined ? { color } : {}) }
+}
+
 function writeClef(clef: Clef): MNXPositionedClef {
   return {
     clef: {
@@ -881,6 +887,7 @@ function writeClef(clef: Clef): MNXPositionedClef {
         ? { octave: clef.octave.amount, showOctave: clef.octave.shown }
         : {}),
       ...(clef.hide ? { hide: true } : {}),
+      ...(clef.color !== undefined ? { color: clef.color } : {}),
     },
     // A clef at the start of the measure needs no position.
     ...(clef.position.num === 0 ? {} : { position: writePosition(clef.position) }),

@@ -1120,15 +1120,16 @@ function dedupeStaffConfigs(
 }
 
 /**
- * The sign, where it sits on the staff, how it is transposed, and whether the
- * transposition is drawn.
+ * The sign, where it sits on the staff, how it is transposed, whether the
+ * transposition is drawn, and the color.
  */
 function sameClef(a: Clef, b: Clef): boolean {
   return (
     a.sign === b.sign &&
     a.staffPosition === b.staffPosition &&
     a.octave?.amount === b.octave?.amount &&
-    a.octave?.shown === b.octave?.shown
+    a.octave?.shown === b.octave?.shown &&
+    a.color === b.color
   )
 }
 

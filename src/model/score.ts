@@ -524,6 +524,8 @@ export interface Clef {
   readonly octave: ClefOctave | undefined
   /** True where the clef is not drawn, and takes no space. */
   readonly hide: boolean
+  /** The color it is drawn in, as six lower-case hex digits with no alpha. */
+  readonly color?: string
 }
 
 export interface ClefOctave {
@@ -858,6 +860,8 @@ export interface PartGroup {
 
 export interface Key {
   readonly fifths: number
+  /** The color it is drawn in, as six hex digits with no alpha. */
+  readonly color?: string
 }
 
 /**

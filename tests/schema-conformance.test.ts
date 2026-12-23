@@ -280,8 +280,8 @@ const NOT_MODELLED: Readonly<Record<string, { properties: readonly string[]; why
     why: 'Whether a voice is the upper or the lower one. MusicXML states no such thing.',
   },
   MNXClef: {
-    properties: ['color', 'glyph'],
-    why: 'The colour a clef is drawn in, and a glyph in place of its sign.',
+    properties: ['glyph'],
+    why: 'A glyph in place of its sign.',
   },
   MNXImmediateDynamic: { properties: ['visuallyContinues', 'voice'], why: DYNAMIC_NOT_MODELLED },
   MNXGradualDynamic: { properties: ['visuallyContinues', 'voice'], why: DYNAMIC_NOT_MODELLED },
@@ -300,7 +300,6 @@ const NOT_MODELLED: Readonly<Record<string, { properties: readonly string[]; why
     properties: ['stem', 'voice'],
     why: 'Drawing one voice of a part on a staff, with its stems forced one way.',
   },
-  MNXKey: { properties: ['color'], why: 'The colour a key signature is drawn in.' },
   MNXFine: { properties: ['color'], why: 'The colour a Fine is drawn in.' },
   MNXEnding: { properties: ['color'], why: 'The colour an ending bracket is drawn in.' },
   MNXLyricsGlobal: {
@@ -1359,6 +1358,13 @@ const CALL_SITE_LIMITS: Readonly<
         propertiesOf('text-chunk-text').join() === 'text,type',
     },
   ],
+  'src/read/globalMeasures.ts': [
+    {
+      says: 'the score states one key at a measure, in one color',
+      holds: () =>
+        !isList('measure-global', 'key') && !has('part-measure', 'key') && !isList('key', 'color'),
+    },
+  ],
   'src/read/jumps.ts': [
     {
       says: 'a jump names no coda, so a to-coda jump goes to the score’s one coda',
@@ -1410,6 +1416,12 @@ const CALL_SITE_LIMITS: Readonly<
     {
       says: 'a measure states one of each mark',
       holds: () => GLOBAL_MARKS.every((mark) => !isList('measure-global', mark)),
+    },
+  ],
+  'src/read/signatures.ts': [
+    {
+      says: 'a key names no staff, so the staves share its color',
+      holds: () => propertiesOf('key').join() === 'color,fifths',
     },
   ],
   'src/read/spanners.ts': [

@@ -413,6 +413,8 @@ export interface MNXClef {
   showOctave?: boolean
   /** True where the clef is not drawn, and takes no space. */
   hide?: boolean
+  /** Written #rrggbb, in lower case. */
+  color?: string
 }
 
 export interface MNXPositionedClef {
@@ -751,6 +753,7 @@ export interface MNXSystemLayout {
 
 export interface MNXKey {
   fifths: number
+  color?: string
 }
 
 export interface MNXTime {

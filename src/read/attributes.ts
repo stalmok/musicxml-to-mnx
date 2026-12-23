@@ -20,6 +20,7 @@ import type {
   Transposition,
 } from '../model/score.js'
 import { WarningCollector } from './collector.js'
+import { readColor } from './color.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, child, children, requireChild, text, trimmedText } from '../xml/tree.js'
 import { ElementReader } from './element.js'
@@ -496,7 +497,11 @@ function readKey(
 
   // Beyond eleven fifths a key signature cannot be written, so a larger
   // value is a corrupt file.
-  return { fifths: readIntegerInRange(fifths, path, -11, 11) }
+  const color = readColor(element.element, warnings, context)
+  return {
+    fifths: readIntegerInRange(fifths, path, -11, 11),
+    ...(color !== undefined ? { color } : {}),
+  }
 }
 
 /**
@@ -680,6 +685,8 @@ function readClef(
   }
 
   const lineElement = element.child('line')
+  const color = readColor(element.element, warnings, context)?.toLowerCase()
+  const colored = color !== undefined ? { color } : {}
 
   if (!pitched) {
     // Held in force so that whatever the staff places by <display-step> is
@@ -712,6 +719,7 @@ function readClef(
         position,
         octave: readClefOctave(element, warnings, context, path),
         hide,
+        ...colored,
       }
     }
 
@@ -750,7 +758,7 @@ function readClef(
   // its one clef is held under staff 1.
   state.clefs.set(staff ?? 1, { sign, staffPosition, octave: octave?.amount ?? 0 })
 
-  return { sign, staffPosition, staff, position, octave, hide }
+  return { sign, staffPosition, staff, position, octave, hide, ...colored }
 }
 
 /**

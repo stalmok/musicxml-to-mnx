@@ -131,8 +131,9 @@ export class WarningCollector {
     message: string,
     context: ReportContext,
     element: 'key' | 'time',
+    attribute?: string,
   ): void {
-    this.#push(this.reserve(), { code, message, element, attribute: undefined, context })
+    this.#push(this.reserve(), { code, message, element, attribute, context })
   }
 
   /**

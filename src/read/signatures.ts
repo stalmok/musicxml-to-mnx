@@ -201,6 +201,7 @@ export class MeasureSignatures {
     // stands beside the staves the blocks around it state.
     for (const group of this.#keyGroups) {
       settleStated(KEY, group, this.#key, state.staves, signatures.staffKeys, warnings, context)
+      reportKeyColors(group, warnings, context)
     }
     for (const group of this.#timeGroups) {
       settleStated(TIME, group, this.#time, state.staves, signatures.staffTimes, warnings, context)
@@ -454,6 +455,31 @@ function settleStated<T>(
   if (restated) {
     reportSecondAtStart(kind, converted, restated, warnings, context, group.place)
   }
+}
+
+/**
+ * Reports staves in one key that draw it in different colors. A key stated
+ * twice for one staff is reported as that.
+ */
+function reportKeyColors(
+  { statements, place }: StatedAt<Key>,
+  warnings: WarningCollector,
+  context: ReportContext,
+): void {
+  const first = statements.find(({ value }) => value !== undefined)?.value
+  const other = statements.find(
+    ({ value }) => value && KEY.agrees(value, first) && !KEY.same(value, first),
+  )
+  if (!other || other === restatement(statements)) return
+  warnings.addAt(
+    place,
+    'unrepresentable:attribute',
+    'The staves of this part draw the key in different colors, and MNX states one key ' +
+      'for the score. The first color stated is the one converted.',
+    context,
+    other.element,
+    'color',
+  )
 }
 
 /**

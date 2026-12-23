@@ -19,9 +19,9 @@ export interface SignatureKind<T> {
   /** Whether a statement says what another says, down to how it is drawn. */
   same: (a: T, b: T | undefined) => boolean
   /**
-   * Whether two staves are in the same signature. Looser than `same` for a
-   * time signature: 4/4 as a C and 4/4 as numbers are one meter drawn two
-   * ways, which is not the staves disagreeing about the meter.
+   * Whether two staves are in the same signature. Looser than `same`: 4/4 as
+   * a C and 4/4 as numbers are one meter drawn two ways, which is not the
+   * staves disagreeing about the meter.
    */
   agrees: (a: T, b: T | undefined) => boolean
 }
@@ -41,10 +41,13 @@ function sameTime(a: TimeSignature, b: TimeSignature | undefined): boolean {
 
 const sameFifths = (a: Key, b: Key | undefined): boolean => b !== undefined && a.fifths === b.fifths
 
+const sameKey = (a: Key, b: Key | undefined): boolean =>
+  b !== undefined && sameFifths(a, b) && a.color === b.color
+
 export const KEY: SignatureKind<Key> = {
   element: 'key',
   name: 'key',
-  same: sameFifths,
+  same: sameKey,
   agrees: sameFifths,
 }
 
