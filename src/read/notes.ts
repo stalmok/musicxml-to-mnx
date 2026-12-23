@@ -214,6 +214,8 @@ export function readNote(
   if (restElement) reportPitchedOnly(notations, 'rest', warnings, context)
   // A hidden rest draws no notehead, so one it states loses nothing.
   if (restElement && hidden) element.skip('notehead')
+  // A rest sounds no instrument.
+  if (restElement) element.skip('instrument')
   const restEnclosure =
     restElement && !hidden ? readRestEnclosure(element, warnings, context) : undefined
   const enclosed = restEnclosure ? { enclosure: restEnclosure } : {}
@@ -640,6 +642,17 @@ function readChordMember(
     context,
     event.lyrics,
   ).lyrics
+  readSlurs(
+    notations,
+    placed,
+    chord.voice.name,
+    measureIndex,
+    state,
+    warnings,
+    context,
+    joinsGrace,
+    true,
+  )
   // Exporters write a chord's marks, fermata, tremolo and tuplet bracket on
   // every note of it. What restates the chord's own is passed over: a
   // tuplet stop read again would close a bracket nothing opened.

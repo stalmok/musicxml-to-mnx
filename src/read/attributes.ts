@@ -185,7 +185,10 @@ export function readAttributes(
   const instruments = child(element.element, 'instruments')
   if (instruments) {
     element.readWhole(instruments)
-    state.instruments.hold(instruments, warnings, context)
+    // A part is played by one instrument unless it states otherwise.
+    if (parseWholeNumber(trimmedText(instruments)) !== 1) {
+      state.instruments.hold(instruments, warnings, context)
+    }
   }
 
   // Each statement in <staff-details> is read on its own, and the sweep

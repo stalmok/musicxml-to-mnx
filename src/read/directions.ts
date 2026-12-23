@@ -337,11 +337,6 @@ export function readDirection(
   return reading
 }
 
-// Where a word or a rehearsal mark sits against the point it is written at,
-// and how its lines are spaced. MNX places text by its staff and side alone,
-// as it does with the positions and fonts the sweep passes over.
-const WORDS_LAYOUT = ['justify', 'halign', 'valign', 'letter-spacing', 'line-height'] as const
-
 // The value of each attribute that draws a word as plain text, which MNX
 // text is. Any other value is reported by the sweep.
 const PLAIN_WORDS: Readonly<Record<string, (value: string) => boolean>> = {
@@ -376,7 +371,6 @@ function readWords(
 /** Reads what a word or a symbol states that MNX text draws it with anyway. */
 function readPlainDrawing(directionType: ElementReader, found: XmlElement): void {
   directionType.block(found)
-  for (const name of WORDS_LAYOUT) attribute(found, name)
   for (const [name, plain] of Object.entries(PLAIN_WORDS)) {
     if (plain(peekAttribute(found, name)?.trim() ?? '')) attribute(found, name)
   }
@@ -445,6 +439,10 @@ function offsetPosition(
 ): Fraction {
   const offset = element.child('offset')
   if (!offset) return position
+
+  // Says whether a <sound> beside the mark plays where the mark is drawn. The
+  // output holds no <sound>, and an MNX mark plays where it stands.
+  attribute(offset, 'sound')
 
   const written = trimmedText(offset)
   // MusicXML measures an offset in divisions and allows a fractional one. One

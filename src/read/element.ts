@@ -19,13 +19,16 @@ import {
 import { attributeLoss, elementLoss } from './unrepresentable.js'
 
 // Attributes that state where or how something is drawn rather than what it
-// is: positions, curve geometry, fonts, spacing, identity, and the format
-// version. The sweep does not report them.
+// is: positions, alignment, curve geometry, fonts, spacing, identity, and the
+// format version. The sweep does not report them.
 const PRESENTATION_ATTRIBUTES: ReadonlySet<string> = new Set([
   'default-x',
   'default-y',
   'relative-x',
   'relative-y',
+  'justify',
+  'halign',
+  'valign',
   'bezier-x',
   'bezier-y',
   'bezier-x2',
@@ -36,6 +39,8 @@ const PRESENTATION_ATTRIBUTES: ReadonlySet<string> = new Set([
   'font-style',
   'font-size',
   'font-weight',
+  'letter-spacing',
+  'line-height',
   'width',
   // The vertical size of a hairpin's open end, in tenths.
   'spread',

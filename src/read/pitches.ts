@@ -212,13 +212,16 @@ export function readNoteAt(
   // interval between them.
   const written = readPitch(pitchElement, path, warnings, context)
   // Only the first of several instruments a note names can be its part's, so
-  // the sweep reports the others.
+  // the sweep reports the others. The one instrument a part sets up plays
+  // every note of it, named or not.
   const instrument = child(element.element, 'instrument')
+  const instrumentId = instrument && attribute(instrument, 'id')
   if (instrument) {
     element.readWhole(instrument)
-    state.instruments.hold(instrument, warnings, context)
+    const alone =
+      state.sounds.size === 1 && instrumentId !== undefined && state.sounds.has(instrumentId)
+    if (!alone) state.instruments.hold(instrument, warnings, context)
   }
-  const instrumentId = instrument && attribute(instrument, 'id')
   state.instruments.play(
     state.transposition.inForce,
     instrumentId,

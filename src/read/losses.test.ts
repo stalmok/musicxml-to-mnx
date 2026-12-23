@@ -48,8 +48,10 @@ describe('a note that joins the chord before it', () => {
     expect(lost(chord('<lyric number="1"><text>sung</text></lyric>'))).toEqual([])
   })
 
-  test('reports a slur starting on it, which is not carried over', () => {
-    expect(lost(chord('<notations><slur type="start" number="1"/></notations>'))).toContain('slur')
+  test('reads a slur starting on it, and reports that nothing ends it', () => {
+    const { warnings } = read(chord('<notations><slur type="start" number="1"/></notations>'))
+
+    expect(warnings.map((w) => [w.code, w.element])).toEqual([['unclosed:spanner', 'slur']])
   })
 
   test('says nothing about its stem or beams, which are the chord it joins', () => {
@@ -523,10 +525,10 @@ describe('a note stating both kinds of tie', () => {
 })
 
 describe('a cursor move', () => {
-  test('reports the voice it names, which the model cannot yet express', () => {
+  test('says nothing about the voice it names', () => {
     const source = measure(note('') + '<backup><duration>4</duration><voice>1</voice></backup>')
 
-    expect(lost(source)).toEqual(['voice'])
+    expect(lost(source)).toEqual([])
   })
 })
 

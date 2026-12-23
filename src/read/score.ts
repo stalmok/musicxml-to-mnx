@@ -844,11 +844,11 @@ function readMeasure(
       }
 
       // Both only move the cursor: <backup> against the flow of the measure,
-      // <forward> with it. A <voice> or <staff> on one says which voice the
-      // skipped time belongs to, which the model cannot yet express, so it
-      // stays unread and is reported.
+      // <forward> with it. The skipped time draws nothing, so the <voice> and
+      // the <staff> it is in lose nothing.
       case 'backup':
       case 'forward': {
+        reader.skip('voice', 'staff')
         const by = requireDuration(reader, state, warnings, context, measurePath)
         builder.shift(found.name === 'backup' ? negate(by) : by, warnings, context, found)
         break

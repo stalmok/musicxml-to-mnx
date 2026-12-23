@@ -15,7 +15,7 @@ import type { BarlineType, Coda, Fermata, RepeatEnd, Segno } from '../model/scor
 import type { ReportContext, WarningCollector } from './collector.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
 import type { XmlElement } from '../xml/parse.js'
-import { attribute, text, trimmedText } from '../xml/tree.js'
+import { attribute, peekAttribute, text, trimmedText } from '../xml/tree.js'
 import { readColor } from './color.js'
 import { stated } from './element.js'
 import type { ElementReader, Stated } from './element.js'
@@ -258,6 +258,8 @@ function readRepeat(
 ): { repeatStart: boolean; repeatEnd: Stated<RepeatEnd> | undefined } {
   const repeat = element.child('repeat')
   if (!repeat) return { repeatStart: false, repeatEnd: undefined }
+
+  if (peekAttribute(repeat, 'winged') === 'none') attribute(repeat, 'winged')
 
   const direction = attribute(repeat, 'direction')
   if ((direction === 'forward' && !atStart) || (direction === 'backward' && atStart)) {

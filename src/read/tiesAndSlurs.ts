@@ -6,7 +6,7 @@ import type { CurveSide, LineType, TieTarget } from '../model/score.js'
 import { writtenAt } from './collector.js'
 import type { ReportContext, WarningCollector, WrittenAt } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
-import { attribute } from '../xml/tree.js'
+import { attribute, readWholeElement } from '../xml/tree.js'
 import type { ElementReader } from './element.js'
 import type { PartState } from './state.js'
 import { recogniser } from './tables.js'
@@ -133,6 +133,8 @@ function tieEdges(
 function startTiedSide(tieds: readonly XmlElement[]): CurveSide | undefined {
   let side: CurveSide | undefined
   for (const tied of tieds) {
+    // A tie joins notes of one pitch, so its number tells it from no other.
+    attribute(tied, 'number')
     const stated = curveSide(tied)
     const type = attribute(tied, 'type')
     if (side === undefined && (type === 'start' || type === 'continue')) side = stated
@@ -146,6 +148,9 @@ function startTiedSide(tieds: readonly XmlElement[]): CurveSide | undefined {
  * Each end records where it stands, because the pairing runs once the whole
  * part is read rather than as the ends are met: a <backup> can write a stop
  * before the start the music puts first.
+ *
+ * MNX states a slur on the event, so one on a note that joins a chord is the
+ * chord's. An end the chord states already is the same slur written again.
  */
 export function readSlurs(
   notations: readonly ElementReader[],
@@ -156,6 +161,7 @@ export function readSlurs(
   warnings: WarningCollector,
   context: ReportContext,
   grace: boolean,
+  joinsChord = false,
 ): void {
   const slurs = notations.flatMap((block) => block.children('slur'))
   if (slurs.length === 0) return
@@ -166,6 +172,10 @@ export function readSlurs(
     const slur = where.element
     const type = attribute(slur, 'type')
     const number = attribute(slur, 'number') ?? '1'
+    if (joinsChord && state.slurs.endsAt(event, type, number)) {
+      readWholeElement(slur)
+      continue
+    }
     // Every edge is read for its side, so the attributes are accounted for
     // wherever the source writes them. Only the start's and the stop's go
     // anywhere: a "continue" edge's side has no home in MNX and is dropped.

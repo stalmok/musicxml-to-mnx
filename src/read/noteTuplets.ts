@@ -371,10 +371,12 @@ export function closeTuplets(
     .map((marker) => ({ marker, number: attribute(marker, 'number') ?? '1' }))
   voice.nestStoppingTuplets(new Set(stopMarkers.map(({ number }) => number)))
   for (const { marker, number } of stopMarkers) {
-    // A stop's placement and ratio restate the start's, which the tuplet
-    // already carries, so they are read only for the record. MusicXML allows
-    // at most one <tuplet-actual> and one <tuplet-normal> in a <tuplet>.
-    attribute(marker, 'placement')
+    // The tuplet is drawn as its start says, so what a stop states of the
+    // drawing and the ratio is read only for the record. MusicXML allows at
+    // most one <tuplet-actual> and one <tuplet-normal> in a <tuplet>.
+    for (const name of ['placement', 'bracket', 'show-number', 'show-type', 'line-shape']) {
+      attribute(marker, name)
+    }
     for (const name of ['tuplet-actual', 'tuplet-normal']) {
       const portion = child(marker, name)
       if (portion) readWholeElement(portion)

@@ -914,10 +914,10 @@ describe('the measure cursor', () => {
 
   test('reports what it does not convert inside a backup or forward', () => {
     const { warnings } = read(
-      measure(note('C', 1) + '<backup><duration>4</duration><staff>2</staff></backup>'),
+      measure(note('C', 1) + '<backup><duration>4</duration><extra>2</extra></backup>'),
     )
 
-    expect(warnings.map((w) => w.message)).toContain('<staff> is not converted yet.')
+    expect(warnings.map((w) => w.message)).toContain('<extra> is not converted yet.')
   })
 
   test('lays a note over what its voice already wrote in a second sequence', () => {

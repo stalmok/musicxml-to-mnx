@@ -189,6 +189,12 @@ function crossesVoicesInAMeasure(ends: readonly SlurEnd[]): ReadonlySet<string> 
 // is a different voice and a different staff. Several slurs may share a
 // number, and a stop closes the most recently opened one.
 
+/** The event a slur end is written on, where it was not dropped. */
+function eventOf(end: SlurEnd | undefined): Event | undefined {
+  if (end === undefined || end.dropped) return undefined
+  return end.kind === 'start' ? end.payload.event : end.stop.event
+}
+
 export class SlurResolver implements PartCollector {
   // Both ends of every slur in the part, paired once all of them are in.
   readonly #slurEnds: SlurEnd[] = []
@@ -218,7 +224,25 @@ export class SlurResolver implements PartCollector {
     })
   }
 
-  /** The same, for the event a slur ends on. */
+  /** Where the ends on the event last read start. Its ends are the last ones noted. */
+  #firstOn(event: Event): number {
+    let first = this.#slurEnds.length
+    while (first > 0 && eventOf(this.#slurEnds[first - 1]) === event) first -= 1
+    return first
+  }
+
+  /** Whether a slur of this number starts, or stops, on the event last read already. */
+  endsAt(event: Event, type: string | undefined, number: string): boolean {
+    return this.#slurEnds
+      .slice(this.#firstOn(event))
+      .some((end) => end.kind === type && end.number === number)
+  }
+
+  /**
+   * The same, for the event a slur ends on. A note of a chord can write the
+   * stop after the chord's own note starts the next slur of that number. The
+   * stops of an event go first, because a slur cannot start and end on one.
+   */
   stopSlur(
     event: Event,
     number: string,
@@ -229,7 +253,7 @@ export class SlurResolver implements PartCollector {
     grace: boolean,
     where: WrittenAt,
   ): void {
-    this.#slurEnds.push({
+    this.#slurEnds.splice(this.#firstOn(event), 0, {
       kind: 'stop',
       number,
       measure,

@@ -1,0 +1,214 @@
+// Statements that say nothing the output does not already draw. They give no
+// warning.
+
+import { describe, expect, test } from 'vitest'
+import { convertValid } from '../../tests/support/convert.js'
+import { score } from '../../tests/support/musicxml.js'
+
+const DIVISIONS = '<attributes><divisions>1</divisions></attributes>'
+
+function note(step: string, body = '', before = ''): string {
+  return (
+    `<note>${before}<pitch><step>${step}</step><octave>4</octave></pitch>` +
+    `<duration>1</duration><voice>1</voice><type>quarter</type>${body}</note>`
+  )
+}
+const notations = (body: string) => `<notations>${body}</notations>`
+const member = (step: string, body = '') => note(step, body, '<chord/>')
+
+function convert(body: string, partList = '') {
+  const { mnx, warnings } = convertValid(
+    score(`${partList}<part id="P1"><measure number="1">${DIVISIONS}${body}</measure></part>`),
+  )
+  return {
+    mnx,
+    content: mnx.parts[0]?.measures[0]?.sequences[0]?.content ?? [],
+    lost: warnings.map((w) => [w.code, w.element, w.attribute]),
+  }
+}
+const lost = (body: string, partList?: string) => convert(body, partList).lost
+
+function listed(...ids: string[]): string {
+  const instruments = ids.map(
+    (id) =>
+      `<score-instrument id="${id}"><instrument-name>${id}</instrument-name></score-instrument>`,
+  )
+  return (
+    `<part-list><score-part id="P1"><part-name>Flute</part-name>${instruments.join('')}` +
+    '</score-part></part-list>'
+  )
+}
+const played = (id: string) => note('C').replace('<voice>', `<instrument id="${id}"/><voice>`)
+
+describe('a skip through the measure', () => {
+  // The skipped time draws nothing, in whichever voice or staff it is.
+  test('loses nothing by naming its voice and its staff', () => {
+    const forward = '<forward><duration>1</duration><voice>1</voice><staff>1</staff></forward>'
+
+    expect(lost(note('C') + forward + note('D'))).toEqual([])
+  })
+
+  test('still reports what else it holds', () => {
+    const forward = '<forward><duration>1</duration><footnote>x</footnote></forward>'
+
+    expect(lost(note('C') + forward + note('D')).map(([, element]) => element)).toEqual([
+      'footnote',
+    ])
+  })
+})
+
+describe('the number of a tie', () => {
+  test('is not reported, because a tie joins notes of one pitch', () => {
+    const tied = (type: string) => `<tied type="${type}" number="1"/>`
+    const { content, lost } = convert(
+      note('C', notations(tied('start'))) + note('C', notations(tied('stop'))),
+    )
+
+    expect(lost).toEqual([])
+    expect(JSON.stringify(content)).toContain('"ties"')
+  })
+})
+
+describe('the end of a tuplet bracket', () => {
+  test('is drawn as the start says', () => {
+    const third = (body: string) =>
+      '<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration>' +
+      '<voice>1</voice><type>eighth</type><time-modification><actual-notes>3</actual-notes>' +
+      `<normal-notes>2</normal-notes></time-modification>${body}</note>`
+    const stop =
+      '<tuplet type="stop" bracket="no" show-number="none" show-type="none" line-shape="curved"/>'
+    const { content, lost } = convert(
+      '<attributes><divisions>3</divisions></attributes>' +
+        third(notations('<tuplet type="start" bracket="yes"/>')) +
+        third('') +
+        third(notations(stop)),
+    )
+
+    expect(lost).toEqual([])
+    expect(content[0]).toMatchObject({ type: 'tuplet', bracket: 'yes' })
+  })
+})
+
+describe('the wings of a repeat', () => {
+  const repeated = (winged: string) =>
+    note('C') +
+    `<barline location="right"><repeat direction="backward" winged="${winged}"/></barline>`
+
+  test('are not reported where the source draws none', () => {
+    expect(lost(repeated('none'))).toEqual([])
+  })
+
+  test('are reported where the source draws them', () => {
+    expect(lost(repeated('curved')).map(([, ...where]) => where)).toEqual([['repeat', 'winged']])
+  })
+})
+
+describe('whether an offset moves the sound', () => {
+  test.each(['yes', 'no'])('is not reported as "%s"', (sound) => {
+    const direction =
+      '<direction><direction-type><words>dolce</words></direction-type>' +
+      `<offset sound="${sound}">1</offset></direction>`
+
+    expect(lost(direction + note('C') + note('D'))).toEqual([])
+  })
+})
+
+describe('how a mark is aligned', () => {
+  test('is passed over, as its position is', () => {
+    const dynamics =
+      '<direction><direction-type><dynamics halign="center" valign="top"><p/></dynamics>' +
+      '</direction-type></direction>'
+    const lyric = '<lyric justify="center"><text>la</text></lyric>'
+
+    expect(lost(dynamics + note('C', lyric))).toEqual([])
+  })
+})
+
+describe('the instrument of a note', () => {
+  test('is not reported where the part sets up that one alone', () => {
+    expect(lost(played('I1'), listed('I1'))).toEqual([])
+  })
+
+  test('is reported where the part sets up another too', () => {
+    expect(lost(played('I1'), listed('I1', 'I2'))).toEqual([
+      ['unsupported:element', 'instrument', undefined],
+    ])
+  })
+
+  test('is reported where the part list does not set it up', () => {
+    expect(lost(played('I2'), listed('I1'))).toEqual([
+      ['unsupported:element', 'instrument', undefined],
+    ])
+  })
+
+  test('is not reported on a rest, which sounds none', () => {
+    const rest =
+      '<note><rest/><duration>1</duration><instrument id="I2"/><voice>1</voice>' +
+      '<type>quarter</type></note>'
+
+    expect(lost(rest, listed('I1', 'I2'))).toEqual([])
+  })
+
+  test('is not reported as a count of one', () => {
+    const count = '<attributes><instruments>1</instruments></attributes>'
+
+    expect(lost(count + note('C'), listed('I1'))).toEqual([])
+  })
+})
+
+describe('a slur written on a note of a chord', () => {
+  const slur = (type: string, number = 1) => `<slur type="${type}" number="${String(number)}"/>`
+  type Slurred = { id?: string; slurs?: { target: string }[] }
+  const slursOf = (body: string) => {
+    const { content, lost } = convert(body)
+    const events = content as Slurred[]
+    return {
+      lost,
+      slurs: events.map((event) =>
+        (event.slurs ?? []).map(({ target }) => events.findIndex(({ id }) => id === target)),
+      ),
+    }
+  }
+
+  test('joins the chords', () => {
+    expect(
+      slursOf(
+        note('C') +
+          member('E', notations(slur('start'))) +
+          note('D') +
+          member('F', notations(slur('stop'))),
+      ),
+    ).toEqual({ lost: [], slurs: [[1], []] })
+  })
+
+  test('is drawn once where the chord’s own note writes it too', () => {
+    const start = notations(slur('start'))
+    const stop = notations(slur('stop'))
+
+    expect(
+      slursOf(note('C', start) + member('E', start) + note('D', stop) + member('F', stop)),
+    ).toEqual({ lost: [], slurs: [[1], []] })
+  })
+
+  test('is a slur of its own under another number', () => {
+    expect(
+      slursOf(
+        note('C', notations(slur('start'))) +
+          member('E', notations(slur('start', 2))) +
+          note('D', notations(slur('stop'))) +
+          member('F', notations(slur('stop', 2))),
+      ),
+    ).toEqual({ lost: [], slurs: [[1, 1], []] })
+  })
+
+  test('ends the slur before it where the chord’s own note starts the next', () => {
+    expect(
+      slursOf(
+        note('C', notations(slur('start'))) +
+          note('D', notations(slur('start'))) +
+          member('F', notations(slur('stop'))) +
+          note('E', notations(slur('stop'))),
+      ),
+    ).toEqual({ lost: [], slurs: [[1], [2], []] })
+  })
+})
