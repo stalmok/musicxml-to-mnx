@@ -168,6 +168,36 @@ describe('a staff hidden through whole systems', () => {
     expect(lost).toEqual([['unrepresentable:attribute', 'staff-details', 'print-spacing', 1]])
   })
 
+  test('keeps no space open where the staff is drawn', () => {
+    const { lost } = convert([[NOTE], [drawn('yes', '', ' print-spacing="yes"') + NOTE]])
+
+    expect(lost).toEqual([])
+  })
+
+  test('stays hidden where <staff-details> states something else', () => {
+    const lines = attributes('<staff-details><staff-lines>5</staff-lines></staff-details>')
+    const { whole, lost } = convert([
+      [NOTE, NOTE],
+      [HIDE + NOTE, lines + NOTE],
+    ])
+
+    expect(whole).toEqual(['P1'])
+    expect(lost).toEqual([])
+  })
+
+  test('leaves each system the layout of the staves it hides', () => {
+    const { systems } = convert([
+      [NOTE, BREAK + NOTE],
+      [HIDE + NOTE, SHOW + NOTE],
+      [NOTE, HIDE + NOTE],
+    ])
+
+    expect(systems).toEqual([
+      ['P1', 'P3'],
+      ['P1', 'P2'],
+    ])
+  })
+
   test('is not read from a staff the part does not have', () => {
     const { mnx, lost } = convert([[NOTE], [drawn('no', ' number="3"') + NOTE]])
 
@@ -189,6 +219,26 @@ describe('a staff hidden through part of a system', () => {
 
     expect(mnx.layouts).toBeUndefined()
     expect(lost).toEqual([[partial, 'staff-details', undefined, at]])
+  })
+
+  // The change stands partway through the measure beside the system.
+  test.each([
+    ['before', [HALF + HIDE + HALF, NOTE, SHOW + NOTE], 1],
+    ['after', [NOTE, HIDE + NOTE, HALF + SHOW + HALF], 2],
+  ])('is reported where it is hidden in the measure %s a whole system', (_what, measures, at) => {
+    const { systems, lost } = convert([[NOTE, BREAK + NOTE, BREAK + NOTE], measures])
+
+    expect(systems).toEqual([['P1', 'P2'], ['P1'], ['P1', 'P2']])
+    expect(lost).toEqual([[partial, 'staff-details', undefined, at]])
+  })
+
+  test('loses nothing where it is shown again at the same point', () => {
+    const { lost } = convert([
+      [NOTE, NOTE, NOTE],
+      [NOTE, HIDE + SHOW + NOTE, NOTE],
+    ])
+
+    expect(lost).toEqual([])
   })
 
   test('is still left out of the systems it is hidden through', () => {

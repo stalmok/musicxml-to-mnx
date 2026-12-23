@@ -53,6 +53,10 @@ describe('the displayed name of a part', () => {
     expect(lost.map(([, element]) => element)).toEqual(['accidental-text'])
   })
 
+  test('leaves out an element MusicXML does not allow in it', () => {
+    expect(drawn(text('Flute') + '<words>flat</words>').name).toBe('Flute')
+  })
+
   // An editor breaks a long name over lines to fit the margin.
   test('is the plain name where they differ only in spaces', () => {
     expect(drawn(text('Clarinet\n') + text('in Bb')).name).toBe('Clarinet in Bb')

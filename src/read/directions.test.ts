@@ -2740,6 +2740,23 @@ describe('a direction MusicXML has no element for', () => {
     expect(warnings).toEqual([])
   })
 
+  test('stands after the text written before it', () => {
+    const { measure } = read(
+      inMeasure(
+        `<direction><direction-type><rehearsal>A</rehearsal></direction-type><direction-type>` +
+          '<dynamics><other-dynamics>dolce</other-dynamics></dynamics></direction-type>' +
+          '<direction-type><other-direction smufl="pictGong"/></direction-type></direction>' +
+          note('C'),
+      ),
+    )
+
+    expect(measure?.texts.map((text) => text.chunks)).toStrictEqual([
+      ['A'],
+      ['dolce'],
+      [{ glyph: 'pictGong' }],
+    ])
+  })
+
   test('loses nothing where it states nothing', () => {
     const { measure, warnings } = other('', ' ')
 
@@ -2758,6 +2775,7 @@ describe('a direction MusicXML has no element for', () => {
 
     expect(measure?.texts).toEqual([])
     expect(warnings.map((w) => [w.element, w.attribute])).toEqual([['other-direction', undefined]])
+    expect(warnings[0]?.message).toContain('A <other-direction> direction')
   })
 })
 
