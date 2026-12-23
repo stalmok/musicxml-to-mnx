@@ -482,3 +482,122 @@ describe('a string tuning', () => {
     ])
   })
 })
+
+describe('a scordatura', () => {
+  const accord = (string: number | string, step: string, octave: number) =>
+    `<accord string="${String(string)}"><tuning-step>${step}</tuning-step>` +
+    `<tuning-octave>${String(octave)}</tuning-octave></accord>`
+  const scordatura = (body: string, after = '') =>
+    `<direction><direction-type><scordatura>${body}</scordatura></direction-type>${after}</direction>`
+  const VIOLIN = [accord(4, 'A', 3), accord(3, 'E', 4), accord(2, 'A', 4), accord(1, 'E', 5)]
+  const spelled = (configs: ReturnType<typeof convert>['configs']) =>
+    configs.map((each) =>
+      each?.map(({ config }) =>
+        config.strings.map(({ pitch }) => `${pitch.step}${String(pitch.octave)}`).join(' '),
+      ),
+    )
+  const NOT_CONVERTED = ['inconsistent:staff-tuning scordatura']
+
+  test('is the tuning of the part from its point in the measure', () => {
+    const { configs, losses } = convert(note('') + scordatura(VIOLIN.join('')) + note(''))
+
+    expect(spelled(configs)).toEqual([['E5 A4 E4 A3']])
+    expect(configs[0]?.[0]?.position).toEqual({ fraction: [1, 4] })
+    expect(losses).toEqual([])
+  })
+
+  test('retunes only the strings it names where the staff is tuned already', () => {
+    const { configs, losses } = convert(
+      attributes(details(BASS.join(''))) + note(''),
+      scordatura(accord(4, 'D', 2)) + note(''),
+      scordatura(accord(1, 'F', 3)) + note(''),
+    )
+
+    expect(spelled(configs)).toEqual([['G3 D3 A2 E2'], ['G3 D3 A2 D2'], ['F3 D3 A2 D2']])
+    expect(losses).toEqual([])
+  })
+
+  test('retunes a tuning stated since the last note', () => {
+    const { configs } = convert(
+      attributes(details(BASS.join(''))) +
+        note('') +
+        attributes(details([tuned(1, 'C', 2), ...BASS.slice(1)].join(''))) +
+        scordatura(accord(1, 'F', 3)) +
+        note(''),
+    )
+
+    expect(spelled(configs)[0]?.at(-1)).toBe('F3 D3 A2 C2')
+  })
+
+  test('sounds as the notes of a transposing part do', () => {
+    const { configs } = convert(
+      attributes(
+        '<transpose><diatonic>0</diatonic><chromatic>0</chromatic>' +
+          '<octave-change>-1</octave-change></transpose>',
+      ) +
+        scordatura(VIOLIN.join('')) +
+        note(''),
+    )
+
+    expect(spelled(configs)).toEqual([['E4 A3 E3 A2']])
+  })
+
+  test('is on the staff the direction names', () => {
+    const { configs, losses } = convert(
+      attributes('<staves>2</staves>' + details(BASS.join(''), ' number="1"')) + note(''),
+      scordatura(accord(4, 'D', 2), '<staff>2</staff>') + note(''),
+    )
+
+    // Staff 2 has no tuning to fill the other strings from.
+    expect(spelled(configs)).toEqual([['G3 D3 A2 E2'], undefined])
+    expect(losses).toEqual(NOT_CONVERTED)
+  })
+
+  test.each([
+    ['leaves out a string', accord(1, 'E', 5) + accord(2, 'A', 4) + accord(4, 'A', 3)],
+    [
+      'names two strings of an instrument whose tuning is not stated',
+      accord(1, 'E', 5) + accord(2, 'A', 4),
+    ],
+    ['tunes one string twice', VIOLIN.join('') + accord(1, 'D', 5)],
+    ['names no string', ''],
+  ])('is reported whole where it %s', (_, body) => {
+    const { configs, losses } = convert(scordatura(body) + note(''))
+
+    expect(configs).toEqual([undefined])
+    expect(losses).toEqual(NOT_CONVERTED)
+  })
+
+  test('takes three strings from the top as the whole instrument', () => {
+    const { configs, losses } = convert(scordatura(VIOLIN.slice(1).join('')) + note(''))
+
+    expect(spelled(configs)).toEqual([['E5 A4 E4']])
+    expect(losses).toEqual([])
+  })
+
+  test('is reported where it names a string past the last one of its staff', () => {
+    const { configs, losses } = convert(
+      attributes(details(BASS.join(''))) + note(''),
+      scordatura(accord(5, 'B', 1)) + note(''),
+    )
+
+    expect(spelled(configs)).toEqual([['G3 D3 A2 E2'], undefined])
+    expect(losses).toEqual(NOT_CONVERTED)
+  })
+
+  test.each([
+    ['a string', accord(0, 'E', 5), 'unresolved:attribute-value accord string'],
+    ['any string', accord(1, 'E', 5).replace(' string="1"', ''), 'missing:attribute accord'],
+    ['a step', accord(1, 'H', 5), 'unresolved:element-value tuning-step'],
+    [
+      'any octave',
+      '<accord string="1"><tuning-step>E</tuning-step></accord>',
+      'inconsistent:staff-tuning scordatura',
+    ],
+  ])('is reported whole where an <accord> does not state %s that can be read', (_, first, loss) => {
+    const { configs, losses } = convert(scordatura(first + VIOLIN.slice(0, 3).join('')) + note(''))
+
+    expect(configs).toEqual([undefined])
+    expect(losses).toEqual([loss])
+  })
+})

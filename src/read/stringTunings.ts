@@ -1,13 +1,14 @@
 // How a part's strings are tuned, as its measures are read.
 //
-// MusicXML tunes each staff on its own, one <staff-tuning> for each line. MNX
+// MusicXML tunes each staff on its own, one <staff-tuning> for each line. A
+// <scordatura> direction tunes strings again, one <accord> for each. MNX
 // states one tuning for the part, and holds it in force until another replaces
 // it. The part takes the tuning of the staff that is tuned first.
 
 import type { ReportContext, WarningCollector } from './collector.js'
 import type { Pitch, StringConfig, Transposition } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
-import { attribute, child, trimmedText } from '../xml/tree.js'
+import { attribute, child, children, trimmedText } from '../xml/tree.js'
 import { compareFractions } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { ElementReader } from './element.js'
@@ -24,7 +25,7 @@ interface StaffTuning {
   readonly staff: number
   readonly strings: Strings
   readonly position: Fraction
-  /** The first <staff-tuning> of the staff. */
+  /** The first <staff-tuning> of the staff, or the <scordatura>. */
   readonly element: XmlElement
   /** Whether a change of transposition moves the tuning, and the source does not write it again. */
   readonly moved?: boolean
@@ -45,6 +46,12 @@ export class StringTunings {
 
   add(tuning: StaffTuning): void {
     this.#written.push(tuning)
+  }
+
+  /** How a staff is tuned here, at the pitches the source writes. */
+  writtenOn(staff: number): Strings | undefined {
+    const last = this.#written.filter((tuning) => tuning.staff === staff).at(-1)
+    return (last ?? this.#stated.get(staff))?.strings
   }
 
   /**
@@ -222,6 +229,61 @@ export function readStrings(
   return { strings: [top[1], ...rest.map(([, pitch]) => pitch)], element }
 }
 
+/**
+ * The fewest strings a <scordatura> is read as naming every string of, where
+ * the source has not tuned the staff before. A shorter one can name only the
+ * strings that change.
+ */
+const FEWEST_STRINGS = 3
+
+/**
+ * The strings a <scordatura> leaves its staff tuned to, from the top down, at
+ * the pitches the source writes. `before` is how the staff was tuned, which
+ * gives the strings it does not name.
+ */
+export function readScordatura(
+  scordatura: XmlElement,
+  before: Strings | undefined,
+  warnings: WarningCollector,
+  context: ReportContext,
+): Strings | undefined {
+  // MusicXML counts the strings from the top, unlike the lines of a staff.
+  const byString = new Map<number, Pitch>()
+  const accords = children(scordatura, 'accord')
+  for (const accord of accords) {
+    const written = attribute(accord, 'string')
+    const string = written === undefined ? undefined : parseWholeNumber(written)
+    if (string === undefined || string < 1) {
+      warnings.addUndefinedAttribute(accord, 'string', NOT_CONVERTED, context)
+      return undefined
+    }
+    const pitch = readTunedPitch(accord, warnings, context)
+    if (pitch === 'unreadable') return undefined
+    if (pitch) byString.set(string, pitch)
+  }
+
+  const count = before?.length ?? byString.size
+  const strings = Array.from({ length: count }, (_, at) => byString.get(at + 1) ?? before?.[at])
+  const [top, ...rest] = strings.filter((pitch) => pitch !== undefined)
+  const whole =
+    byString.size === accords.length &&
+    accords.length > 0 &&
+    rest.length === count - 1 &&
+    Math.max(...byString.keys()) <= count &&
+    (before !== undefined || count >= FEWEST_STRINGS)
+  if (top === undefined || !whole) {
+    warnings.add(
+      'inconsistent:staff-tuning',
+      'The <accord>s of a <scordatura> do not say how each string is tuned, or tune one twice. ' +
+        'The tuning is not converted.',
+      context,
+      scordatura,
+    )
+    return undefined
+  }
+  return [top, ...rest]
+}
+
 const NOT_CONVERTED = 'and the tuning of the staff is not converted.'
 
 /**
@@ -233,7 +295,7 @@ function readTunedPitch(
   warnings: WarningCollector,
   context: ReportContext,
 ): Pitch | 'unreadable' | undefined {
-  // MusicXML allows one of each in a <staff-tuning>.
+  // MusicXML allows one of each in a <staff-tuning> or an <accord>.
   const stepElement = child(tuning, 'tuning-step')
   const octaveElement = child(tuning, 'tuning-octave')
   const alterElement = child(tuning, 'tuning-alter')
