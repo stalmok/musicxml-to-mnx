@@ -555,7 +555,8 @@ function writeGroupingItem(
       const grandStaff = writeGrandStaff(part, only.part, staffIds, changes)
       if (grandStaff === undefined) return []
       const { label, labelRef, ...unlabelled } = grandStaff
-      const own = item.label ?? label
+      // A name the part changes to replaces both.
+      const own = changes.labels.has(only.part) ? label : (item.label ?? label)
       return [
         {
           ...unlabelled,

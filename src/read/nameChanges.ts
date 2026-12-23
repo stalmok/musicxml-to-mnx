@@ -69,14 +69,17 @@ export class NameChanges {
   ): ReadonlyMap<number, string> {
     const labels = new Map<number, string>()
     const undrawn = new Set(this.#changes)
+    const latest = new Map<keyof Names, NameChange>()
+    let read = 0
     systems.forEach((start, index) => {
+      for (let change; (change = this.#changes[read]) && change.measure <= start; read += 1) {
+        latest.set(change.kind, change)
+      }
       // The first system draws the full name, and the others the short one.
       const [drawn, other] =
         index === 0 ? (['name', 'shortName'] as const) : (['shortName', 'name'] as const)
-      const changeOf = (kind: keyof Names) =>
-        this.#changes.filter((change) => change.kind === kind && change.measure <= start).at(-1)
-      const kind = (changeOf(drawn)?.value ?? names[drawn]) === undefined ? other : drawn
-      const change = changeOf(kind)
+      const kind = (latest.get(drawn)?.value ?? names[drawn]) === undefined ? other : drawn
+      const change = latest.get(kind)
       if (change === undefined) return
       undrawn.delete(change)
       if (change.value !== names[kind]) labels.set(start, change.value)

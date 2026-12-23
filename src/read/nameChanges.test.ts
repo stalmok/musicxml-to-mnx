@@ -126,14 +126,15 @@ describe('a name that changes at a system', () => {
     expect(lost).toEqual([])
   })
 
-  test('gives way to the name of a brace drawn around the part alone', () => {
-    const { systems } = convert(
+  test('replaces the name of a brace drawn around the part alone', () => {
+    const { systems, lost } = convert(
       '<part-group type="start"><group-name>Keys</group-name><group-symbol>brace</group-symbol>' +
         `</part-group>${FLUTE}<part-group type="stop"/>`,
       [PIANO, print(short('Hrp.'), SYSTEM)],
     )
 
-    expect(systems).toEqual([['Keys'], ['Keys']])
+    expect(systems).toEqual([['Keys'], ['Hrp.']])
+    expect(lost).toEqual([])
   })
 
   test('changes the label of its own part only', () => {
