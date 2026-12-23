@@ -362,35 +362,43 @@ interface Layouts {
   written: MNXSystemLayout[]
   /** The id of the layout the score is drawn by. */
   score: string
-  /** The id of the layout a system is drawn by where it hides a staff, by its first measure. */
+  /** The id of the layout a system is drawn by where it changes a staff, by its first measure. */
   bySystem: ReadonlyMap<number, string>
   /** The ids of the staves in the layout of the system that starts at a measure. */
   staffIds: (start: number | undefined) => StaffIds
 }
 
-/** The staves a layout leaves out, by the part's id. */
-type LeftOut = ReadonlyMap<string, ReadonlySet<number>>
+/** What one layout draws otherwise than the part list states it. */
+interface LayoutChanges {
+  /** The staves it leaves out, by the part's id. */
+  readonly leftOut: ReadonlyMap<string, ReadonlySet<number>>
+  /** The labels that stand in place of the part's name, by the part's id. */
+  readonly labels: ReadonlyMap<string, string>
+}
 
 /**
  * The instrument grouping as a layout: one system layout whose content nests
  * staff groups around staves. Written when the source draws groups, when a
- * performer's parts share a staff, when a system leaves a staff out, or when any
- * part has more than one staff: parts[i].staves says two staves, but only a
+ * performer's parts share a staff, when a system leaves a staff out or labels one
+ * by another name, or when any part has more than one staff: parts[i].staves says two staves, but only a
  * layout says they are one braced instrument with connected barlines. A score
  * with none of these gets no layout.
  *
- * The score names the layout that draws every staff. A system that hides staves
- * names one without them, and the systems that hide the same ones share it. A
- * score that states no systems is drawn by one layout throughout.
+ * The score names the layout that draws every staff by its part's name. A system
+ * that hides or relabels staves names one of its own, and the systems that
+ * change the same ones share it. A score that states no systems is drawn by one
+ * layout throughout.
  */
 function writeLayouts(score: Score): Layouts | undefined {
   // The first of a performer's parts has the staff, and the others share it.
   const sharing = new Set((score.performers ?? []).flatMap(({ parts }) => parts.slice(1)))
   const hiding = score.hiddenStaves ?? new Map<number, readonly HiddenStaff[]>()
+  const labelling = score.staffLabels ?? new Map<number, ReadonlyMap<string, string>>()
+  const changed = new Set([...hiding.keys(), ...labelling.keys()])
   const grouping: readonly GroupingItem[] =
     score.grouping.length > 0
       ? score.grouping
-      : sharing.size > 0 || hiding.size > 0 || score.parts.some((part) => part.staves > 1)
+      : sharing.size > 0 || changed.size > 0 || score.parts.some((part) => part.staves > 1)
         ? score.parts
             .filter((part) => !sharing.has(part.id))
             .map((part) => ({ kind: 'part', part: part.id }))
@@ -402,8 +410,11 @@ function writeLayouts(score: Score): Layouts | undefined {
   const ids = new Map<string, string>()
   const staffIds = new Map<string, StaffIds>()
   let named = 0
-  const layoutWithout = (hidden: readonly HiddenStaff[]): string => {
-    const key = JSON.stringify(hidden.map(({ part, staff }) => [part, staff]))
+  const layoutOf = (
+    hidden: readonly HiddenStaff[] = [],
+    labels: ReadonlyMap<string, string> = new Map(),
+  ): string => {
+    const key = JSON.stringify([hidden.map(({ part, staff }) => [part, staff]), [...labels]])
     const existing = ids.get(key)
     if (existing !== undefined) return existing
     const leftOut = new Map<string, Set<number>>()
@@ -417,14 +428,19 @@ function writeLayouts(score: Score): Layouts | undefined {
     staffIds.set(id, staves)
     written.push({
       id,
-      content: grouping.flatMap((item) => writeGroupingItem(item, parts, staves, leftOut)),
+      content: grouping.flatMap((item) =>
+        writeGroupingItem(item, parts, staves, { leftOut, labels }),
+      ),
     })
     return id
   }
   const paged = writesPages(score)
-  const scoreLayout = layoutWithout(paged ? [] : (hiding.get(0) ?? []))
+  const layoutAt = (start: number) => layoutOf(hiding.get(start), labelling.get(start))
+  const scoreLayout = paged ? layoutOf() : layoutAt(0)
   const bySystem = new Map(
-    paged ? [...hiding].map(([start, hidden]) => [start, layoutWithout(hidden)] as const) : [],
+    paged
+      ? [...changed].sort((a, b) => a - b).map((start) => [start, layoutAt(start)] as const)
+      : [],
   )
   return {
     written,
@@ -447,6 +463,18 @@ function labelRefType(part: Part): MNXLabelRefType | undefined {
   return part.shortName !== undefined ? 'shortName' : undefined
 }
 
+/** The label of a part's staves: the one the layout gives it, else the part's name. */
+function writeLabel(
+  part: Part,
+  { labels }: LayoutChanges,
+  target: { target?: string },
+): Pick<MNXStaffGroup, 'label' | 'labelRef'> {
+  const label = labels.get(part.id)
+  if (label !== undefined) return label === '' ? {} : { label }
+  const ref = labelRefType(part)
+  return ref !== undefined ? { labelRef: { ref, ...target } } : {}
+}
+
 /**
  * The braced group a multi-staff part draws. MusicXML leaves the grand staff
  * implicit; MNX states it, as a braced group labelled with the part's name.
@@ -458,18 +486,17 @@ function writeGrandStaff(
   part: Part,
   id: string,
   staffIds: StaffIds,
-  leftOut: LeftOut,
+  changes: LayoutChanges,
 ): MNXStaffGroup | undefined {
   const staves = Array.from({ length: part.staves }, (_, index) => index).filter(
-    (index) => !leftOut.get(id)?.has(index + 1),
+    (index) => !changes.leftOut.get(id)?.has(index + 1),
   )
   if (staves.length === 0) return undefined
-  const ref = labelRefType(part)
   return {
     type: 'group',
     symbol: 'brace',
     barlineStyle: 'instrument',
-    ...(ref !== undefined ? { labelRef: { ref, target: id } } : {}),
+    ...writeLabel(part, changes, { target: id }),
     content: staves.map((index) => ({
       type: 'staff',
       ...writeStaffId(staffIds, id, index),
@@ -487,7 +514,7 @@ function writeGroupingItem(
   item: GroupingItem,
   parts: ReadonlyMap<string, Part>,
   staffIds: StaffIds,
-  leftOut: LeftOut,
+  changes: LayoutChanges,
 ): (MNXStaffGroup | MNXLayoutStaff)[] {
   if (item.kind === 'part') {
     const part = parts.get(item.part)
@@ -495,21 +522,18 @@ function writeGroupingItem(
        does not write, so the map covers the whole grouping. */
     if (part === undefined) throw new Error('A layout staff points at a part the score lacks.')
     if (part.staves > 1) {
-      const grandStaff = writeGrandStaff(part, item.part, staffIds, leftOut)
+      const grandStaff = writeGrandStaff(part, item.part, staffIds, changes)
       return grandStaff ? [grandStaff] : []
     }
-    if (leftOut.get(item.part)?.has(1)) return []
+    if (changes.leftOut.get(item.part)?.has(1)) return []
 
-    const ref = labelRefType(part)
     return [
       {
         type: 'staff',
         ...writeStaffId(staffIds, item.part, 0),
         // Without a target, the label is that of the part the staff draws,
         // which a staff change replaces.
-        ...(ref !== undefined
-          ? { labelRef: { ref, ...(staffIds.has(item.part) ? { target: item.part } : {}) } }
-          : {}),
+        ...writeLabel(part, changes, staffIds.has(item.part) ? { target: item.part } : {}),
         sources: [{ part: item.part }],
       },
     ]
@@ -523,17 +547,14 @@ function writeGroupingItem(
   if (item.symbol === 'brace' && only?.kind === 'part') {
     const part = parts.get(only.part)
     if (part !== undefined && part.staves > 1) {
-      const grandStaff = writeGrandStaff(part, only.part, staffIds, leftOut)
+      const grandStaff = writeGrandStaff(part, only.part, staffIds, changes)
       if (grandStaff === undefined) return []
-      const { labelRef, ...unlabelled } = grandStaff
+      const { label, labelRef, ...unlabelled } = grandStaff
+      const own = item.label ?? label
       return [
         {
           ...unlabelled,
-          ...(item.label !== undefined
-            ? { label: item.label }
-            : labelRef !== undefined
-              ? { labelRef }
-              : {}),
+          ...(own !== undefined ? { label: own } : labelRef !== undefined ? { labelRef } : {}),
           ...(item.barlineStyle !== undefined ? { barlineStyle: item.barlineStyle } : {}),
         },
       ]
@@ -541,7 +562,7 @@ function writeGroupingItem(
   }
 
   const content = item.content.flatMap((inner) =>
-    writeGroupingItem(inner, parts, staffIds, leftOut),
+    writeGroupingItem(inner, parts, staffIds, changes),
   )
   if (content.length === 0) return []
   return [

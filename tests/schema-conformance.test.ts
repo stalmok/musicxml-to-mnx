@@ -1578,6 +1578,16 @@ const CALL_SITE_LIMITS: Readonly<
       holds: () => schemaDefs['note-tablature']?.required?.join() === 'string',
     },
   ],
+  'src/read/nameChanges.ts': [
+    {
+      says: 'a part has one name, and only a system layout labels a staff otherwise',
+      holds: () =>
+        !isList('part', 'name') &&
+        !has('part-measure', 'name') &&
+        ['staff', 'staff-group'].every((item) => has(item, 'label')) &&
+        has('system', 'layout'),
+    },
+  ],
   'src/read/pitches.ts': [
     {
       says: 'a kit note strikes one component',

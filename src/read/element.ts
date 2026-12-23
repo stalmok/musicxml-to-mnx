@@ -280,6 +280,18 @@ export function drawnName(
   const hidden = element !== undefined && attribute(element, 'print-object') === 'no'
   const display = reader.child(`${tag}-display`)
   if (!display) return hidden || plain === '' ? undefined : plain
+  return displayedName(reader, display, plain)
+}
+
+/**
+ * The name a <part-name-display>, or the like, draws in place of `plain`, or
+ * undefined where it draws none. `reader` is the one that found the element.
+ */
+export function displayedName(
+  reader: ElementReader,
+  display: XmlElement,
+  plain: string,
+): string | undefined {
   if (attribute(display, 'print-object') === 'no') {
     reader.readWhole(display)
     return undefined

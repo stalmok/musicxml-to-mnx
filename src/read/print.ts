@@ -20,9 +20,9 @@ const UNCARRIED_PRINT_ATTRIBUTES = [...NO_HOME_ATTRIBUTES]
   .map((entry) => entry.slice('print '.length))
 
 /**
- * The breaks a <print> states. Its children (system and page layout, measure
- * numbering, the part name drawn from here on) are left to the unread-child
- * sweep, which reports each by name.
+ * The breaks a <print> states. The names it changes are read apart (see
+ * nameChanges.ts). Its other children (system and page layout, measure
+ * numbering) are left to the unread-child sweep, which reports each by name.
  */
 export function readPrint(
   element: ElementReader,

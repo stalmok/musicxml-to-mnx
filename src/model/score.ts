@@ -1107,6 +1107,12 @@ export interface Score {
    * counted from zero. A system draws one staff at least.
    */
   readonly hiddenStaves?: ReadonlyMap<number, readonly HiddenStaff[]>
+  /**
+   * What labels the staves of a part in place of its name, keyed by the measure
+   * the system starts at and then by the part's id. An empty label draws
+   * nothing. It holds for that one system.
+   */
+  readonly staffLabels?: ReadonlyMap<number, ReadonlyMap<string, string>>
   /** The SMuFL font the score is engraved in, where the source names one. */
   readonly musicFont?: string
   /**

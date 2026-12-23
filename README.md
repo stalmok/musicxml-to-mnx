@@ -188,7 +188,7 @@ cause the converter to reject a document.
 | Connections          | Beams, secondary beams, hooks, ties, slurs, and octave shifts.                                                                                                                                                                                |
 | Expression           | Dynamics, più and meno marks, hairpins, metronome marks, articulations, bow marks, breath marks, caesuras, fermatas, rolled chords, and scoops, plops, doits and falloffs.                                                                    |
 | Structure            | Barlines, repeats, endings, segno and coda signs, Fine, D.C., D.S. and to-coda jumps, measure repeats, and multi-measure rests.                                                                                                               |
-| Parts and layout     | Part names and group names as displayed, staff groups, multiple staves, staves hidden in a system, cross-staff events, system breaks, and page breaks.                                                                                        |
+| Parts and layout     | Part names and group names as displayed, part names that change at a system, staff groups, multiple staves, staves hidden in a system, cross-staff events, system breaks, and page breaks.                                                    |
 | Instruments and text | Transposing instruments, instrument changes, instrument names, percussion kits, string tunings, strings and frets, lyrics by verse with extender lines, the label and language of a verse, text directions with symbols, and rehearsal marks. |
 
 Durations use exact fractions. The reader follows MusicXML's `<backup>` and
@@ -202,6 +202,7 @@ Important limits include:
 - Chord symbols and figured bass have no home in MNX. They produce `unrepresentable:` warnings.
 - MNX states a color on a key signature, a clef, a segno, a coda, a Fine, an ending and a grace group. A color on a note, a time signature, a lyric or a slur produces an `unrepresentable:` warning.
 - A staff hidden through a whole system is left out of the layout of that system. A staff hidden through part of a system is drawn, with a warning.
+- A part name that changes labels the staves from the next system on. Where the source states no system after the change, the name is not converted, with a warning.
 - Playback-only `<sound>` tempo is omitted with a warning unless a matching metronome mark already carries it.
 - A tie stated by `<tie>` with no `<tied>` on either note is not drawn in the source. It is omitted with a warning.
 - A score with a transposing part is written as a written-pitch score (`useWritten`), as MusicXML draws it, unless the source states `<concert-score>`.

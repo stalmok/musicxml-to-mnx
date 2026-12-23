@@ -3,6 +3,7 @@
 
 import { GraceColors } from './graceColors.js'
 import { HiddenStaves } from './hiddenStaves.js'
+import type { NameChanges } from './nameChanges.js'
 import type { LyricLines } from './lyricLines.js'
 import type { OpenExtenders } from './lyrics.js'
 import type { PitchedClefSign, KitComponent, TimeSignature } from '../model/score.js'
@@ -148,6 +149,8 @@ export interface PartState {
   graceColors: GraceColors
   /** The staves the source hides. */
   hiddenStaves: HiddenStaves
+  /** The names the part changes to. */
+  names: NameChanges
   /** How the strings are tuned, from the part's <staff-tuning>s. */
   tunings: StringTunings
   /**
@@ -186,6 +189,7 @@ export function newPartState(
   lyricLines: LyricLines,
   /** The score's later endings, as readAhead's laterEndings gives them. */
   endings: ReadonlyMap<number, number>,
+  names: NameChanges,
   sounds: ReadonlyMap<string, ResolvedSound> = new Map(),
 ): PartState {
   const ties = new TieResolver(endings)
@@ -217,5 +221,6 @@ export function newPartState(
     tunings: new StringTunings(),
     graceColors: new GraceColors(),
     hiddenStaves: new HiddenStaves(),
+    names,
   }
 }

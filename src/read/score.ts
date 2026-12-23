@@ -66,6 +66,7 @@ import type { PartList } from './partList.js'
 import { hiddenBySystem } from './hiddenStaves.js'
 import type { HiddenStaves } from './hiddenStaves.js'
 import { LyricLines } from './lyricLines.js'
+import { labelsBySystem, NameChanges } from './nameChanges.js'
 import { readPrint } from './print.js'
 import { IdGenerator } from './idGenerator.js'
 import { mergeGlobalMeasures, sameFermata, restatesColor, sameRepeatEnd } from './globalMeasures.js'
@@ -102,6 +103,7 @@ interface PartReading {
   instruments: PlayedInstruments | undefined
   /** The staves of the part the source hides. */
   hiddenStaves: HiddenStaves
+  nameChanges: NameChanges
   /** The <sound tempo> statements of each of its measures, by position. */
   soundTempos: readonly (readonly SoundTempo[])[]
   /** The signs each of its measures marks only for playback, by position. */
@@ -388,8 +390,17 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
     })),
     warnings,
   )
+  const staffLabels = labelsBySystem(
+    named,
+    readings.map(({ nameChanges }) => nameChanges),
+    warnings,
+  )
   return splitParts(
-    { ...named, ...(hiddenStaves.size > 0 ? { hiddenStaves } : {}) },
+    {
+      ...named,
+      ...(hiddenStaves.size > 0 ? { hiddenStaves } : {}),
+      ...(staffLabels.size > 0 ? { staffLabels } : {}),
+    },
     splits,
     concertKeys,
   )
@@ -557,12 +568,14 @@ function readPart(
 
   reportUnreadText(element, warnings, { part: id })
 
+  const names = { name: partList.names.get(id), shortName: partList.shortNames.get(id) }
   const state = newPartState(
     ids,
     voiceNames(element),
     hasSeveralStaves(element),
     lyricLines,
     endings,
+    new NameChanges(names),
     partList.soundsByInstrument.get(id),
   )
   const collectors: MeasureCollectors = {
@@ -612,10 +625,10 @@ function readPart(
   return {
     instruments,
     hiddenStaves: state.hiddenStaves,
+    nameChanges: state.names,
     part: {
       id,
-      name: partList.names.get(id),
-      shortName: partList.shortNames.get(id),
+      ...names,
       staves: state.mostStaves,
       kit: state.kit,
       transposition,
@@ -888,6 +901,7 @@ function readMeasure(
 
       case 'print': {
         const reading = readPrint(reader, warnings, context)
+        state.names.read(reader, index, warnings, context)
         systemBreak ||= reading.systemBreak
         pageBreak ||= reading.pageBreak
         break

@@ -7,6 +7,7 @@ import { compareFractions, fraction } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { HiddenStaff, Score } from '../model/score.js'
 import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
+import { systemStarts } from './systems.js'
 import type { XmlElement } from '../xml/parse.js'
 
 /** Where the source hides or shows a staff. */
@@ -82,10 +83,7 @@ export function hiddenBySystem(
   parts: readonly { hidden: HiddenStaves; split: boolean }[],
   warnings: WarningCollector,
 ): ReadonlyMap<number, readonly HiddenStaff[]> {
-  const starts = [...globalMeasures.keys()].filter((index) => {
-    const measure = globalMeasures[index]
-    return index === 0 || measure?.systemBreak || measure?.pageBreak
-  })
+  const starts = systemStarts(globalMeasures)
   const systems = starts.map((start, index) => ({
     start,
     end: starts[index + 1] ?? globalMeasures.length,
