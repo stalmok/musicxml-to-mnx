@@ -1213,7 +1213,7 @@ describe('a rest filling a measure a grace note leads into', () => {
 
     expect(kinds(irregularRest + direction + grace).warnings).toEqual([
       ...reported,
-      ['unsupported:element', 'other-direction', 1],
+      ['unrepresentable:element', 'other-direction', 1],
     ])
   })
 
@@ -2198,7 +2198,7 @@ describe('a rest drawn shorter than the measure it fills', () => {
       ),
     )
 
-    expect(codes).toEqual(['unrepresentable:rest-value', 'unsupported:element'])
+    expect(codes).toEqual(['unrepresentable:rest-value', 'unrepresentable:element'])
   })
 
   // Read as the whole it is drawn as, the rest would run past 3/4.

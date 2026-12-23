@@ -684,7 +684,7 @@ describe('a loss the schema has no home for', () => {
         ),
       ),
     ).toEqual([
-      'unsupported:attribute The "scaling" attribute of a <staff-size> is not converted yet.',
+      'unrepresentable:attribute The "scaling" attribute of a <staff-size> cannot be expressed in MNX.',
     ])
   })
 
@@ -782,5 +782,25 @@ describe('the part list', () => {
 
     const reported = warnings.list()
     expect(reported.map((w) => w.element)).toEqual(['part-group'])
+  })
+})
+
+// MNX states a color on a grace group and on no other note.
+describe('the color of a note', () => {
+  const colored = (body: string) =>
+    measure(
+      `<note color="#FF0000">${body}<pitch><step>C</step><octave>4</octave></pitch>` +
+        (body === '' ? '<duration>4</duration>' : '') +
+        '<type>quarter</type></note>' +
+        note(''),
+    )
+
+  test.each([
+    ['a note', '', 'unrepresentable:attribute'],
+    ['a grace note', '<grace/>', 'unsupported:attribute'],
+  ])('is reported on %s', (_what, body, code) => {
+    const { warnings } = read(colored(body))
+
+    expect(warnings.map((w) => [w.code, w.element, w.attribute])).toEqual([[code, 'note', 'color']])
   })
 })

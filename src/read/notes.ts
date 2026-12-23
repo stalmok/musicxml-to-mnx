@@ -148,6 +148,17 @@ export function readNote(
   const duration = readDuration(element, state, warnings, context, path)
   const written = readWrittenValue(element, path)
   const graceElement = element.child('grace')
+  // MNX states a color on a grace group and on no other note, so only a grace
+  // note's could be converted.
+  if (graceElement && attribute(element.element, 'color') !== undefined) {
+    warnings.add(
+      'unsupported:attribute',
+      'The "color" of a grace note is not converted yet.',
+      context,
+      element.element,
+      'color',
+    )
+  }
 
   // Which sequence of its voice this note is written in, settled before
   // anything asks the voice what is open around it.

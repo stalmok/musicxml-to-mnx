@@ -64,10 +64,24 @@ export const NO_HOME_IN_MNX: ReadonlySet<string> = new Set([
   'inverted-mordent',
   'wavy-line',
   'accidental-mark',
+  'delayed-turn',
+  'delayed-inverted-turn',
+  'vertical-turn',
+  'inverted-vertical-turn',
+  'shake',
+  'schleifer',
+  'haydn',
+  'other-ornament',
+  // An articulation or a notation MusicXML names in words of the source's own.
+  // The schema's event-markings and note-markings are closed lists, and hold no
+  // text and no glyph.
+  'other-articulation',
+  'other-notation',
   // A slide between two notes. The schema's only note-to-note line is a slur.
   // Its slideIn and slideOut lead into or away from one note, with no note at
   // the other end.
   'slide',
+  'glissando',
   // A figured bass under a continuo line. The schema has no figure, figured
   // bass or continuo anywhere.
   'figured-bass',
@@ -163,7 +177,99 @@ export const NO_HOME_IN_MNX: ReadonlySet<string> = new Set([
   'volume',
   'pan',
   'elevation',
+  // Whether an instrument plays solo or as a section, and how many are in it.
+  'solo',
+  'ensemble',
+  // How the player sounds a note or a passage: a mute, a swung rhythm, a
+  // listening instruction. The schema's perform options hold nothing.
+  'play',
+  'swing',
+  'listen',
+  'listening',
+  // The scores and parts a part is printed in, and the file each is in. The
+  // schema's score names a layout, and nothing about files.
+  'group',
+  'part-link',
+  // The short name of a group. The schema's staff-group states one label.
+  'group-abbreviation',
+  'group-abbreviation-display',
+  // A direction drawn as a picture of the instrument or of how it is set up.
+  // The schema draws a direction as a dynamic, an octave shift, a tempo, a
+  // segno, a coda or a text.
+  'accordion-registration',
+  'damp',
+  'damp-all',
+  'eyeglasses',
+  'harp-pedals',
+  'image',
+  'other-direction',
+  'percussion',
+  'principal-voice',
+  'scordatura',
+  'staff-divide',
+  'string-mute',
+  // Editorial marks: a footnote, and whether a reading is the editor's.
+  'footnote',
+  'level',
+  // How a lyric is sung or where its lines end. The schema's lyric line states
+  // a text, a type and an extender.
+  'end-line',
+  'end-paragraph',
+  'humming',
+  'laughing',
+  // Notation written over beats in place of notes. The schema's measure repeat
+  // counts whole measures, and its slash is a notehead or a grace note's.
+  'beat-repeat',
+  'slash',
+  // An analyst's grouping of notes, and a link or a bookmark in the document.
+  'grouping',
+  'link',
+  'bookmark',
 ])
+
+// The elements the converter reads that MusicXML states a color on, where the
+// schema's definition for them states none.
+const UNCOLORED = [
+  'accent',
+  'accidental',
+  'arpeggiate',
+  'beam',
+  'breath-mark',
+  'caesura',
+  'detached-legato',
+  'dot',
+  'down-bow',
+  'dynamics',
+  'fermata',
+  'group-name',
+  'group-symbol',
+  'lyric',
+  'metronome',
+  'non-arpeggiate',
+  'note',
+  'octave-shift',
+  'part-abbreviation',
+  'part-name',
+  'slur',
+  'soft-accent',
+  'spiccato',
+  'staccatissimo',
+  'staccato',
+  'stem',
+  'stress',
+  'strong-accent',
+  'tenuto',
+  'text',
+  'tied',
+  'time',
+  'tremolo',
+  'tuplet-dot',
+  'tuplet-number',
+  'tuplet-type',
+  'unstress',
+  'up-bow',
+  'wedge',
+] as const
 
 // Attributes with no schema definition to hold them, keyed as
 // "element attribute". The rule is the same as for elements. Anything else
@@ -274,6 +380,50 @@ export const NO_HOME_ATTRIBUTES: ReadonlySet<string> = new Set([
   'print page-number',
   'print blank-page',
   'print staff-spacing',
+  ...UNCOLORED.map((element) => `${element} color`),
+  // A tempo that plays and is not drawn. The schema's tempo is a drawn mark, and
+  // has no visibility property.
+  'sound tempo',
+  // Playback of a repeat the source does not draw, the unit playback positions
+  // are counted in, and the times through a repeat something sounds.
+  'sound forward-repeat',
+  'sound divisions',
+  'sound time-only',
+  // How a note sounds apart from its value.
+  'note attack',
+  'note release',
+  'note end-dynamics',
+  'note time-only',
+  'note pizzicato',
+  // What a note hides, apart from itself. A lyric, a dot and the space a note
+  // takes have no visibility property.
+  'note print-lyric',
+  'note print-dot',
+  'note print-spacing',
+  // The size of an accidental, and whether it is the editor's. The schema's
+  // accidental display states whether it is shown, its enclosure and force.
+  'accidental size',
+  'accidental editorial',
+  // The side a lyric is drawn on.
+  'lyric placement',
+  // The wings of a repeat barline.
+  'repeat winged',
+  // Whether a direction lines up with the time signature.
+  'direction directive',
+  // How far down the end of an ending bracket reaches, and which systems it is
+  // drawn on.
+  'ending end-length',
+  'ending system',
+  // How large a staff is drawn beside the others.
+  'staff-size scaling',
+  // The dashes a line is drawn with. The schema's slur states a lineType, and
+  // no lengths. Its octave shift, hairpin and tie state no line at all.
+  ...['slur', 'octave-shift', 'tied', 'wedge'].flatMap((line) => [
+    `${line} dash-length`,
+    `${line} space-length`,
+  ]),
+  // A tuplet bracket drawn as a curve.
+  'tuplet line-shape',
 ])
 
 /**

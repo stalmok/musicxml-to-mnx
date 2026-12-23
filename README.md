@@ -181,15 +181,15 @@ Check the exit code and command output as well.
 Support includes the following notation. Some forms require warnings or
 cause the converter to reject a document.
 
-| Area                 | Supported notation                                                                                                                                                                                         |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Notes and rhythm     | Notes, rests, chords, dots, multiple voices, tuplets, nested tuplets, grace groups, and tremolos.                                                                                                          |
-| Staff notation       | Clefs and clef changes, staff line counts, key signatures, time signatures, accidentals, noteheads, parentheses around notes and rests, and stem directions.                                               |
-| Connections          | Beams, secondary beams, hooks, ties, slurs, and octave shifts.                                                                                                                                             |
-| Expression           | Dynamics, più and meno marks, hairpins, metronome marks, articulations, bow marks, breath marks, caesuras, fermatas, rolled chords, and scoops, plops, doits and falloffs.                                 |
-| Structure            | Barlines, repeats, endings, segno and coda signs, Fine, D.C., D.S. and to-coda jumps, measure repeats, and multi-measure rests.                                                                            |
-| Parts and layout     | Part names, staff groups, multiple staves, cross-staff events, system breaks, and page breaks.                                                                                                             |
-| Instruments and text | Transposing instruments, instrument changes, instrument names, percussion kits, string tunings, strings and frets, lyrics by verse with extender lines, text directions with symbols, and rehearsal marks. |
+| Area                 | Supported notation                                                                                                                                                                                                                            |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Notes and rhythm     | Notes, rests, chords, dots, multiple voices, tuplets, nested tuplets, grace groups, and tremolos.                                                                                                                                             |
+| Staff notation       | Clefs and clef changes, staff line counts, key signatures, the color of a clef or a key, time signatures, accidentals, noteheads, parentheses around notes and rests, and stem directions.                                                    |
+| Connections          | Beams, secondary beams, hooks, ties, slurs, and octave shifts.                                                                                                                                                                                |
+| Expression           | Dynamics, più and meno marks, hairpins, metronome marks, articulations, bow marks, breath marks, caesuras, fermatas, rolled chords, and scoops, plops, doits and falloffs.                                                                    |
+| Structure            | Barlines, repeats, endings, segno and coda signs, Fine, D.C., D.S. and to-coda jumps, measure repeats, and multi-measure rests.                                                                                                               |
+| Parts and layout     | Part names and group names as displayed, staff groups, multiple staves, cross-staff events, system breaks, and page breaks.                                                                                                                   |
+| Instruments and text | Transposing instruments, instrument changes, instrument names, percussion kits, string tunings, strings and frets, lyrics by verse with extender lines, the label and language of a verse, text directions with symbols, and rehearsal marks. |
 
 Durations use exact fractions. The reader follows MusicXML's `<backup>` and
 `<forward>` cursor movements. Gaps in a voice and hidden rests become MNX
@@ -198,8 +198,9 @@ warning.
 
 Important limits include:
 
-- Pedal marks and unsupported ornaments produce warnings. A text direction keeps its words, staff and placement. A text or a dynamic keeps the voice its direction names only where two voices each state a mark of the same kind (two levels, two hairpins or two texts) at one point on a staff. A rehearsal mark converts the same way. Their color, enclosure and text decoration produce `unrepresentable:` warnings. MNX has no box for a rehearsal mark. Words beside a jump or a Fine that the direction's `<sound>` states are that mark's drawing. They are reported, not written as text.
+- Pedal marks and ornaments have no home in MNX, apart from the tremolo. They produce `unrepresentable:` warnings. A text direction keeps its words, staff and placement. A text or a dynamic keeps the voice its direction names only where two voices each state a mark of the same kind (two levels, two hairpins or two texts) at one point on a staff. A rehearsal mark converts the same way. Their color, enclosure and text decoration produce `unrepresentable:` warnings. MNX has no box for a rehearsal mark. Words beside a jump or a Fine that the direction's `<sound>` states are that mark's drawing. They are reported, not written as text.
 - Chord symbols and figured bass have no home in MNX. They produce `unrepresentable:` warnings.
+- MNX states a color on a key signature, a clef, a segno, a coda, a Fine, an ending and a grace group. A color on a note, a time signature, a lyric or a slur produces an `unrepresentable:` warning.
 - Playback-only `<sound>` tempo is omitted with a warning unless a matching metronome mark already carries it.
 - A tie stated by `<tie>` with no `<tied>` on either note is not drawn in the source. It is omitted with a warning.
 - A part that changes instrument becomes one MNX part for each instrument, joined by a performer. This needs a barline between the instruments, and no tie, slur or other mark over the change. Other changes produce warnings, as do differing staff transpositions.

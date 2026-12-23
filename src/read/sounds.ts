@@ -61,7 +61,7 @@ export function soundSigns(sound: SoundReading, element: XmlElement): Stated<Und
  * tempo is always drawn, so a tempo written from a <sound> would draw a mark
  * the source did not. A <sound tempo> at the same point and tempo as a drawn
  * <metronome> echoes the mark and is not reported. Any other is reported as a
- * converter gap, because the schema does hold a tempo. The tempo comes back
+ * format limit, because MNX draws every tempo it states. The tempo comes back
  * for the caller to settle, because the mark can be written after the <sound>
  * or by another part. A velocity or a pan position has no home, and is reported as such.
  *

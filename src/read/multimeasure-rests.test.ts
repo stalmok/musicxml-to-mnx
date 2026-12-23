@@ -462,8 +462,8 @@ describe('a multi-measure rest', () => {
 
     expect(mnx.scores).toBeUndefined()
     expect(warnings.map((w) => [w.code, w.element])).toEqual([
-      ['unsupported:element', 'slash'],
-      ['unsupported:element', 'beat-repeat'],
+      ['unrepresentable:element', 'slash'],
+      ['unrepresentable:element', 'beat-repeat'],
     ])
   })
 })

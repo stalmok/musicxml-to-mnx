@@ -124,7 +124,7 @@ describe('below a child read plainly', () => {
     trimmedText(child(child(tuplet, 'tuplet-actual')!, 'tuplet-number')!)
 
     expect(reported(element)).toEqual([
-      'The "color" attribute of a <tuplet-number> is not converted yet.',
+      'The "color" attribute of a <tuplet-number> cannot be expressed in MNX.',
     ])
   })
 
@@ -327,7 +327,7 @@ describe('the attribute sweep', () => {
     const element = new ElementReader(parseXmlRoot('<ending system="only-top"/>'))
 
     expect(reported(element)).toEqual([
-      'The "system" attribute of an <ending> is not converted yet.',
+      'The "system" attribute of an <ending> cannot be expressed in MNX.',
     ])
   })
 

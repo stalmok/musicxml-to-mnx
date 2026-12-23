@@ -2224,13 +2224,11 @@ describe('sound navigation', () => {
     ])
   })
 
-  // The schema does hold a tempo. What stops a <sound tempo> being written is
-  // that MNX always draws one, so it is a converter gap rather than a limit
-  // of the format.
-  test('reports a <sound tempo> as a gap, not as a format limit', () => {
+  // MNX draws every tempo it states, and this one is not drawn.
+  test('reports a <sound tempo> as a format limit', () => {
     const { warnings } = read(inMeasure(note('C') + '<sound tempo="100"/>'))
 
-    expect(warnings.map((w) => w.code)).toEqual(['unsupported:attribute'])
+    expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:attribute'])
   })
 
   test('puts a jump of type dc on the measure for a <sound dacapo>', () => {
@@ -3645,7 +3643,7 @@ describe('the tempo a <sound> states', () => {
     '<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration>' +
     '<type>quarter</type></note>'
 
-  const soundTempoDropped = 'The "tempo" of a <sound> is not converted yet.'
+  const soundTempoDropped = 'The "tempo" of a <sound> cannot be expressed in MNX.'
 
   test('drops a bare one rather than drawing a metronome the source never showed', () => {
     const { tempos: found, warnings } = tempos(

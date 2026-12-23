@@ -169,7 +169,7 @@ describe('articulations', () => {
 
     expect(warnings.map((w) => [w.code, w.attribute])).toEqual([
       ['unresolved:element-value', undefined],
-      ['unsupported:attribute', 'color'],
+      ['unrepresentable:attribute', 'color'],
     ])
   })
 
@@ -366,7 +366,7 @@ describe('fermatas', () => {
 
     expect(warnings.map((w) => [w.code, w.attribute])).toEqual([
       ['unrepresentable:fermata', undefined],
-      ['unsupported:attribute', 'color'],
+      ['unrepresentable:attribute', 'color'],
     ])
   })
 
@@ -720,7 +720,7 @@ describe('marks on the notes of a chord', () => {
     )
 
     expect(warnings.map((w) => [w.code, w.element])).toEqual([
-      ['unsupported:element', 'other-articulation'],
+      ['unrepresentable:element', 'other-articulation'],
       ['unrepresentable:element', 'fingering'],
     ])
   })

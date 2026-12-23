@@ -1025,8 +1025,8 @@ describe('reporting what is not converted', () => {
 
     expect(warnings).toEqual([
       {
-        code: 'unsupported:element',
-        message: '<grouping> is not converted yet.',
+        code: 'unrepresentable:element',
+        message: '<grouping> cannot be expressed in MNX.',
         // Named as a field, so a report can be grouped by what was lost
         // without parsing the sentence written for a person to read.
         element: 'grouping',

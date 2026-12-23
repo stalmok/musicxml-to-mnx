@@ -785,6 +785,9 @@ const ELEMENT_COLLISIONS: Readonly<Record<string, readonly string[]>> = {
   // MusicXML's <open> is an open string, or an open valve or hole. The
   // schema's open says whether a repeat ending is left unclosed.
   open: ['ending'],
+  // MusicXML's <slash> starts slash notation over a passage. The schema's
+  // slashes are a grace note's and a notehead.
+  slash: ['grace', 'notehead-shape'],
 }
 
 /**
@@ -809,10 +812,23 @@ const ELEMENT_CONCEPTS: readonly (Concept & { readonly elements: readonly string
       'inverted-mordent',
       'wavy-line',
       'accidental-mark',
+      'delayed-turn',
+      'delayed-inverted-turn',
+      'vertical-turn',
+      'inverted-vertical-turn',
+      'shake',
+      'schleifer',
+      'haydn',
+      'other-ornament',
     ],
     words: ['ornament', 'ornaments', 'trill', 'turn', 'mordent', 'wavyLine', 'vibrato'],
   },
-  { elements: ['slide'], words: ['slide', 'glissando', 'portamento'] },
+  {
+    elements: ['other-articulation', 'other-notation'],
+    words: ['other', 'custom', 'text', 'glyph', 'glyphs', 'smufl'],
+    homes: ['event-markings', 'note-markings', 'event', 'note'],
+  },
+  { elements: ['slide', 'glissando'], words: ['slide', 'glissando', 'portamento'] },
   {
     elements: ['figured-bass'],
     words: ['figure', 'figures', 'figured', 'continuo', 'thoroughbass'],
@@ -926,6 +942,61 @@ const ELEMENT_CONCEPTS: readonly (Concept & { readonly elements: readonly string
     ],
     homes: ['sound', 'part', 'kit-component'],
   },
+  {
+    elements: ['solo', 'ensemble'],
+    words: ['solo', 'ensemble', 'section', 'count', 'players'],
+    homes: ['sound', 'part', 'performer', 'kit-component'],
+  },
+  {
+    elements: ['play', 'swing', 'listen', 'listening'],
+    words: ['play', 'playback', 'swing', 'swung', 'mute', 'semiPitched', 'listen', 'listening'],
+  },
+  {
+    elements: ['group', 'part-link'],
+    words: ['file', 'href', 'url', 'link', 'print'],
+    homes: ['part', 'score', 'performer'],
+  },
+  {
+    elements: ['group-abbreviation', 'group-abbreviation-display'],
+    words: ['abbreviation', 'shortLabel', 'shortName'],
+    homes: ['staff-group'],
+  },
+  {
+    elements: [
+      'accordion-registration',
+      'damp',
+      'damp-all',
+      'eyeglasses',
+      'harp-pedals',
+      'image',
+      'other-direction',
+      'percussion',
+      'principal-voice',
+      'scordatura',
+      'staff-divide',
+      'string-mute',
+    ],
+    words: ['image', 'picture', 'pictogram', 'symbol', 'symbols', 'directions', 'marks', 'signs'],
+    homes: ['measure-global', 'part-measure'],
+  },
+  {
+    elements: ['footnote', 'level'],
+    words: ['footnote', 'editorial', 'editor', 'comment', 'annotation', 'level'],
+  },
+  {
+    elements: ['end-line', 'end-paragraph', 'humming', 'laughing'],
+    words: ['line', 'paragraph', 'humming', 'laughing', 'vocal'],
+    homes: ['event-lyric-line'],
+  },
+  {
+    elements: ['beat-repeat', 'slash'],
+    words: ['slashes', 'slash', 'beatRepeat', 'rhythmic'],
+    homes: ['part-measure', 'measure-repeat', 'sequence'],
+  },
+  {
+    elements: ['grouping', 'link', 'bookmark'],
+    words: ['grouping', 'analysis', 'feature', 'link', 'bookmark', 'href', 'url'],
+  },
 ]
 
 /**
@@ -1033,6 +1104,102 @@ const ATTRIBUTE_CONCEPTS: Readonly<Record<string, Concept>> = {
     words: ['system', 'systems', 'top'],
     homes: ['tempo', 'segno', 'ottava', 'dynamic-group-immediate', 'dynamic-group-gradual'],
   },
+  ...Object.fromEntries(
+    Object.entries({
+      accent: ['accent'],
+      accidental: ['accidental-display', 'note'],
+      arpeggiate: ['arpeggio'],
+      beam: ['beam'],
+      'breath-mark': ['breath-mark'],
+      caesura: ['caesura'],
+      'detached-legato': ['staccato', 'tenuto'],
+      dot: ['note-value'],
+      'down-bow': ['bow-direction'],
+      dynamics: [
+        'dynamic-group-accent',
+        'dynamic-group-gradual',
+        'dynamic-group-immediate',
+        'dynamic-group-relative',
+      ],
+      fermata: ['fermata'],
+      'group-name': ['staff-group'],
+      'group-symbol': ['staff-group'],
+      lyric: ['event-lyric-line', 'lyric-line-metadata'],
+      metronome: ['tempo'],
+      'non-arpeggiate': ['non-arpeggio'],
+      note: ['event', 'note', 'notehead', 'kit-note'],
+      'octave-shift': ['ottava'],
+      'part-abbreviation': ['part', 'staff'],
+      'part-name': ['part', 'staff'],
+      slur: ['slur'],
+      'soft-accent': ['soft-accent'],
+      spiccato: ['spiccato'],
+      staccatissimo: ['staccatissimo'],
+      staccato: ['staccato'],
+      stem: ['event'],
+      stress: ['stress-marking'],
+      'strong-accent': ['strong-accent'],
+      tenuto: ['tenuto'],
+      text: ['event-lyric-line'],
+      tied: ['tie'],
+      time: ['time'],
+      tremolo: ['tremolo-single', 'multi-note-tremolo'],
+      'tuplet-dot': ['tuplet'],
+      'tuplet-number': ['tuplet'],
+      'tuplet-type': ['tuplet'],
+      unstress: ['unstress-marking'],
+      'up-bow': ['bow-direction'],
+      wedge: ['dynamic-group-gradual'],
+    }).map(([element, homes]) => [`${element} color`, { words: ['color', 'colour'], homes }]),
+  ),
+  'sound tempo': { words: [...HIDING, 'playback', 'drawn'], homes: ['tempo'] },
+  'sound forward-repeat': { words: [...HIDING, 'playback', 'drawn'], homes: ['repeat-start'] },
+  'sound divisions': { words: ['divisions', 'ticks', 'ppq', 'resolution'] },
+  'sound time-only': { words: ['timeOnly', 'pass', 'passes', 'timesThrough'] },
+  'note attack': { words: ['attack', 'offset', 'delay'], homes: ['note', 'perform-options'] },
+  'note release': { words: ['release', 'offset', 'delay'], homes: ['note', 'perform-options'] },
+  'note end-dynamics': {
+    words: ['dynamics', 'velocity', 'volume'],
+    homes: ['note', 'perform-options'],
+  },
+  'note time-only': { words: ['timeOnly', 'pass', 'passes', 'timesThrough'] },
+  'note pizzicato': { words: ['pizzicato', 'pluck', 'plucked'] },
+  'note print-lyric': { words: HIDING, homes: ['event', 'event-lyric-line', 'lyrics'] },
+  'note print-dot': { words: HIDING, homes: ['note-value', 'event'] },
+  'note print-spacing': { words: [...HIDING, 'spacing', 'width'], homes: ['note', 'event'] },
+  'accidental size': { words: ['cue', 'size', 'small', 'large'], homes: ['accidental-display'] },
+  'accidental editorial': { words: ['editorial', 'editor'], homes: ['accidental-display'] },
+  'lyric placement': {
+    words: ['placement', 'side', 'position'],
+    homes: ['event-lyric-line', 'lyric-line-metadata', 'lyrics-global'],
+  },
+  'repeat winged': { words: ['wing', 'wings', 'winged'], homes: ['repeat-start', 'repeat-end'] },
+  'direction directive': {
+    words: ['directive', 'align', 'alignment'],
+    homes: ['positioned-text', 'tempo', 'dynamic-group-immediate'],
+  },
+  'ending end-length': { words: ['length', 'hook', 'jog', 'height'], homes: ['ending'] },
+  'ending system': { words: ['system', 'systems', 'top'], homes: ['ending'] },
+  'staff-size scaling': {
+    words: ['size', 'scale', 'scaling'],
+    homes: ['staff-config', 'staff', 'staff-group', 'part-measure'],
+  },
+  ...Object.fromEntries(
+    (
+      [
+        ['slur', 'slur'],
+        ['octave-shift', 'ottava'],
+        ['tied', 'tie'],
+        ['wedge', 'dynamic-group-gradual'],
+      ] as const
+    ).flatMap(([line, home]) =>
+      ['dash', 'space'].map((part) => [
+        `${line} ${part}-length`,
+        { words: ['dash', 'space', 'gap', 'length'], homes: [home] },
+      ]),
+    ),
+  ),
+  'tuplet line-shape': { words: ['shape', 'curve', 'curved', 'slur'], homes: ['tuplet'] },
   'measure implicit': {
     words: ['implicit', 'numbered', 'unnumbered', 'pickup', 'anacrusis'],
     homes: ['measure-global'],
