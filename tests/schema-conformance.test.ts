@@ -293,8 +293,6 @@ const NOT_MODELLED: Readonly<Record<string, { properties: readonly string[]; why
     properties: ['stem', 'voice'],
     why: 'Drawing one voice of a part on a staff, with its stems forced one way.',
   },
-  MNXFine: { properties: ['color'], why: 'The colour a Fine is drawn in.' },
-  MNXEnding: { properties: ['color'], why: 'The colour an ending bracket is drawn in.' },
   MNXPage: { properties: ['layout'], why: 'A page taking its own layout.' },
 }
 
@@ -1508,6 +1506,12 @@ const FORMAT_LIMITS: Readonly<Record<FormatLimit, () => boolean>> = {
 const CALL_SITE_LIMITS: Readonly<
   Record<string, readonly { readonly says: string; readonly holds: () => boolean }[]>
 > = {
+  'src/read/barlines.ts': [
+    {
+      says: 'an ending states one color for its whole bracket',
+      holds: () => propertiesOf('ending').join() === 'color,duration,numbers,open',
+    },
+  ],
   'src/read/directions.ts': [
     {
       says: 'a segno, a coda or a tempo states no side',

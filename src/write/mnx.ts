@@ -709,7 +709,10 @@ function writeCoda(coda: Coda): MNXCoda {
 }
 
 function writeFine(fine: Fine): MNXFine {
-  return { location: writePosition(fine.location) }
+  return {
+    location: writePosition(fine.location),
+    ...(fine.color !== undefined ? { color: fine.color } : {}),
+  }
 }
 
 function writeJump(jump: Jump): MNXJump {
@@ -722,6 +725,7 @@ function writeEnding(ending: Ending): MNXEnding {
     ...(ending.numbers.length > 0 ? { numbers: [...ending.numbers] } : {}),
     // A closed bracket is the ordinary one, so only an open one is stated.
     ...(ending.open ? { open: true } : {}),
+    ...(ending.color !== undefined ? { color: ending.color } : {}),
   }
 }
 

@@ -2059,6 +2059,73 @@ describe('sound navigation', () => {
     expect(warnings).toEqual([])
   })
 
+  describe('the color of a Fine', () => {
+    const fine = (words: string, sound = 'fine="yes"') =>
+      convertValid(
+        inMeasure(
+          note('C') +
+            `<direction><direction-type>${words}</direction-type><sound ${sound}/></direction>`,
+        ),
+      )
+    const reported = ({ warnings }: ReturnType<typeof fine>) =>
+      warnings.map((w) => [w.code, w.element, w.attribute])
+    const WORDING = ['unrepresentable:jump-wording', 'words', undefined]
+    const LOST = ['unrepresentable:attribute', 'words', 'color']
+
+    test('is the color of the words that draw it, in lower case', () => {
+      const converted = fine('<words color="#FF0000">Fi</words><words color="#ff0000">ne</words>')
+
+      expect(converted.mnx.global.measures[0]?.fine).toStrictEqual({
+        location: { fraction: [1, 4] },
+        color: '#ff0000',
+      })
+      expect(reported(converted)).toEqual([WORDING])
+    })
+
+    test('is read from words with a blank one beside them', () => {
+      const converted = fine('<words> </words><words color="#FF0000">Fine</words>')
+
+      expect(converted.mnx.global.measures[0]?.fine?.color).toBe('#ff0000')
+      expect(reported(converted)).toEqual([WORDING])
+    })
+
+    test.each([
+      ['differ', '<words color="#FF0000">Fi</words><words color="#00FF00">ne</words>', 2],
+      ['are not all colored', '<words color="#FF0000">Fi</words><words>ne</words>', 1],
+    ])('is reported where the words %s', (_, words, count) => {
+      const converted = fine(words)
+
+      expect(converted.mnx.global.measures[0]?.fine).toStrictEqual({
+        location: { fraction: [1, 4] },
+      })
+      expect(reported(converted)).toEqual([WORDING, ...Array.from({ length: count }, () => LOST)])
+    })
+
+    // MNX states no color on a jump.
+    test('is reported where the words draw a jump too', () => {
+      const converted = fine('<words color="#FF0000">Fine</words>', 'fine="yes" dacapo="yes"')
+
+      expect(converted.mnx.global.measures[0]?.fine?.color).toBeUndefined()
+      expect(reported(converted)).toEqual([WORDING, LOST])
+    })
+
+    test('is reported where the score draws one Fine in two colors', () => {
+      const colored = (color: string) =>
+        `<direction><direction-type><words color="${color}">Fine</words></direction-type>` +
+        '<sound fine="yes"/></direction>'
+      const { mnx, warnings } = convertValid(
+        inMeasure(note('C') + colored('#FF0000') + colored('#00FF00')),
+      )
+
+      expect(mnx.global.measures[0]?.fine?.color).toBe('#ff0000')
+      expect(warnings.map((w) => w.code)).toEqual([
+        'unrepresentable:jump-wording',
+        'unrepresentable:jump-wording',
+        'unrepresentable:element',
+      ])
+    })
+  })
+
   test('leaves the fine unset where the measure has none', () => {
     const { global } = read(inMeasure(note('C')))
 

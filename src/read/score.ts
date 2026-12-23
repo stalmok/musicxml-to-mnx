@@ -865,8 +865,11 @@ function readMeasure(
         reportSecond('repeat', repeatEnd, reading.repeatEnd, (a, b) =>
           sameRepeatEnd(a.value, b.value),
         )
-        reportSecond('ending start', endingStart, reading.endingStart, (a, b) =>
-          sameNumbers(a.numbers, b.numbers),
+        reportSecond(
+          'ending start',
+          endingStart,
+          reading.endingStart,
+          (a, b) => sameNumbers(a.numbers, b.numbers) && a.color === b.color,
         )
         reportSecond('ending stop', endingStop, reading.endingStop, (a, b) => a.open === b.open)
         reportSecond('fermata', fermata, reading.fermata, (a, b) => sameFermata(a.value, b.value))
@@ -1026,7 +1029,15 @@ function readMeasure(
         context,
         drawnDifferently,
       ),
-      fine: onePerMeasure(fines, 'fine', 'fine', warnings, context),
+      fine: onePerMeasure(
+        fines,
+        'fine',
+        'fine',
+        warnings,
+        context,
+        // A second statement with no color says nothing against the first's.
+        (first, other) => other.color !== undefined && other.color !== first.color,
+      ),
       jump,
       multimeasureRest: oneMultimeasureRest(multimeasureRests, warnings, context),
       systemBreak,

@@ -265,7 +265,12 @@ export function sameRepeatEnd(a: RepeatEnd, b: RepeatEnd): boolean {
 }
 
 function sameEnding(a: Ending, b: Ending): boolean {
-  return a.duration === b.duration && a.open === b.open && sameNumbers(a.numbers, b.numbers)
+  return (
+    a.duration === b.duration &&
+    a.open === b.open &&
+    a.color === b.color &&
+    sameNumbers(a.numbers, b.numbers)
+  )
 }
 
 export function sameNumbers(a: readonly number[], b: readonly number[]): boolean {
@@ -277,7 +282,7 @@ export function sameFermata(a: Fermata, b: Fermata): boolean {
 }
 
 function sameFine(a: Fine, b: Fine): boolean {
-  return compareFractions(a.location, b.location) === 0
+  return compareFractions(a.location, b.location) === 0 && a.color === b.color
 }
 
 function sameJump(a: ReadJump, b: ReadJump): boolean {

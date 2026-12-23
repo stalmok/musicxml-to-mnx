@@ -490,6 +490,51 @@ describe('first and second time endings', () => {
     expect(warnings).toEqual([])
   })
 
+  test('states the color of the start, in lower case', () => {
+    const { mnx, warnings } = convertValid(
+      `<score-partwise><part id="P1"><measure number="1">` +
+        '<attributes><divisions>4</divisions></attributes>' +
+        left('<ending number="1" type="start" color="#FF0000"/>') +
+        NOTE +
+        right('<ending number="1" type="stop" color="#ff0000"/>') +
+        '</measure></part></score-partwise>',
+    )
+
+    expect(mnx.global.measures[0]?.ending).toStrictEqual({
+      duration: 1,
+      numbers: [1],
+      color: '#ff0000',
+    })
+    expect(warnings).toEqual([])
+  })
+
+  test.each([
+    ['another color', ' color="#00FF00"'],
+    ['no color', ''],
+  ])('reports the color of a stop whose start states %s', (_, start) => {
+    const { globals, warnings } = read(
+      left(`<ending number="1" type="start"${start}/>`) + NOTE,
+      NOTE + right('<ending number="1" type="stop" color="#FF0000"/>'),
+    )
+
+    expect(globals[0]?.ending?.color).toBe(start === '' ? undefined : '#00ff00')
+    expect(warnings.map((w) => [w.code, w.element, w.attribute, w.context.measure])).toEqual([
+      ['unrepresentable:attribute', 'ending', 'color', 2],
+    ])
+  })
+
+  test('reports two starts at one edge that state different colors', () => {
+    const { globals, warnings } = read(
+      left('<ending number="1" type="start" color="#FF0000"/>') +
+        left('<ending number="1" type="start" color="#00FF00"/>') +
+        NOTE +
+        right('<ending number="1" type="stop"/>'),
+    )
+
+    expect(globals[0]?.ending?.color).toBe('#ff0000')
+    expect(warnings.map((w) => w.code)).toEqual(['inconsistent:barline'])
+  })
+
   // The stop restates the text the start prints.
   test('says nothing of the text a stop restates', () => {
     const { warnings } = read(

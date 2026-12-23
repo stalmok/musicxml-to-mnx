@@ -53,12 +53,14 @@ const BAR_STYLES = new Map<string, BarlineType>(
  */
 export interface EndingStart {
   numbers: readonly number[]
+  color: string | undefined
   element: XmlElement
 }
 
 /** An ending finishing here, and whether it is drawn with a closing hook. */
 export interface EndingStop {
   open: boolean
+  color: string | undefined
   element: XmlElement
 }
 
@@ -461,13 +463,14 @@ function readEnding(
   // not carried over, so both are accounted for here once for every branch.
   attribute(ending, 'number')
   text(ending)
+  const color = readColor(ending, warnings, context)?.toLowerCase()
 
   const type = attribute(ending, 'type')
   if (type === 'start') {
     const numbers = endingNumbers(ending, warnings, context)
     reportEndingText(ending, numbers, warnings, context)
     return {
-      endingStart: { numbers, element: ending },
+      endingStart: { numbers, color, element: ending },
       endingStop: undefined,
     }
   }
@@ -476,7 +479,7 @@ function readEnding(
   if (type === 'stop' || type === 'discontinue') {
     return {
       endingStart: undefined,
-      endingStop: { open: type === 'discontinue', element: ending },
+      endingStop: { open: type === 'discontinue', color, element: ending },
     }
   }
 
@@ -634,13 +637,25 @@ export class Endings implements PartCollector {
         return
       }
 
+      const { numbers, color } = open.start
+      if (stop.color !== undefined && stop.color !== color) {
+        warnings.add(
+          'unrepresentable:attribute',
+          'The end of an ending is drawn in another color than its start, and MNX states one ' +
+            'for the whole bracket. The color of the start is the one converted.',
+          { part: this.#partId, measure: at + 1 },
+          stop.element,
+          'color',
+        )
+      }
       // Counted inclusively: an ending opening and closing in one measure
       // covers that one measure.
       open.measure.global.ending = {
         value: {
           duration: at - open.at + 1,
-          numbers: open.start.numbers,
+          numbers,
           open: stop.open,
+          ...(color !== undefined ? { color } : {}),
         },
         element: open.start.element,
       }

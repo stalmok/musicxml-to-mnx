@@ -311,6 +311,13 @@ export function readDirection(
   const drawn = drawnWords(words)
   const texts = [drawnWords(rehearsals)]
   if (drawn && (reading.jumps.length > 0 || reading.fines.length > 0)) {
+    // MNX states no color on a jump.
+    if (reading.jumps.length === 0) {
+      const color = sharedColor(words, warnings, context)
+      if (color !== undefined) {
+        reading.fines = reading.fines.map((fine) => ({ ...fine, value: { ...fine.value, color } }))
+      }
+    }
     warnings.add(
       'unrepresentable:jump-wording',
       `The words "${drawn.chunks.map((chunk) => (typeof chunk === 'string' ? chunk : chunk.glyph)).join('')}" draw the jump or Fine this direction states. ` +
@@ -499,6 +506,25 @@ function drawnWords(
         : [trimStart(opening.value), ...between, trimEnd(last)],
     element: opening.element,
   }
+}
+
+/**
+ * The color all the words and symbols that draw anything are drawn in. Where
+ * they do not share one, each color is left for the sweep to report.
+ */
+function sharedColor(
+  words: readonly Stated<TextChunk>[],
+  warnings: WarningCollector,
+  context: ReportContext,
+): string | undefined {
+  const drawing = words.filter(({ value }) => typeof value !== 'string' || value.trim() !== '')
+  const [first, ...rest] = drawing.map(({ element }) => peekAttribute(element, 'color'))
+  const shared = first?.toLowerCase()
+  if (shared === undefined || rest.some((color) => color?.toLowerCase() !== shared)) {
+    return undefined
+  }
+  const [color] = drawing.map(({ element }) => readColor(element, warnings, context))
+  return color?.toLowerCase()
 }
 
 /**

@@ -934,6 +934,8 @@ export interface Ending {
   readonly numbers: readonly number[]
   /** True where the bracket has no closing hook, as a final ending has none. */
   readonly open: boolean
+  /** The color it is drawn in, as six hex digits with no alpha. */
+  readonly color?: string
 }
 
 /**
@@ -1008,6 +1010,8 @@ export interface Coda {
 export interface Fine {
   /** Where in the measure it is taken, counting from the start. */
   readonly location: Fraction
+  /** The color it is drawn in, as six hex digits with no alpha. */
+  readonly color?: string
 }
 
 /**

@@ -784,6 +784,7 @@ export interface MNXSegno {
 /** A Fine on a measure, where a D.S. or D.C. repeat stops. */
 export interface MNXFine {
   location: MNXRhythmicPosition
+  color?: string
 }
 
 /** A coda sign on a measure, where a to-coda jump continues from. */
@@ -831,6 +832,7 @@ export interface MNXEnding {
   numbers?: number[]
   /** True where the bracket has no closing hook. */
   open?: boolean
+  color?: string
 }
 
 export interface MNXGlobalMeasure {
