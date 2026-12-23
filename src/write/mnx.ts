@@ -190,7 +190,7 @@ export function writeMnx(score: Score, options: WriterOptions = {}): MNXDocument
     },
     global: {
       measures,
-      ...writeLyricLines(score.lyricLines),
+      ...writeLyricLines(score),
       ...writeSounds(score),
     },
     ...(layouts ? { layouts } : {}),
@@ -539,11 +539,18 @@ function surveyScore(score: Score): {
   return { referenced, drawsAccidentals, writesBeams }
 }
 
-/** The verse lines in order, written only when there is more than one. */
-function writeLyricLines(lines: readonly string[]): Partial<Pick<MNXGlobal, 'lyrics'>> {
-  const [first, ...rest] = lines
-  if (first === undefined || rest.length === 0) return {}
-  return { lyrics: { lineOrder: [first, ...rest] } }
+/** The verse lines, written only for more than one of them, or one with metadata. */
+function writeLyricLines({
+  lyricLines: [first, ...rest],
+  lyricLineMetadata: metadata = new Map(),
+}: Score): Partial<Pick<MNXGlobal, 'lyrics'>> {
+  if (first === undefined || (rest.length === 0 && metadata.size === 0)) return {}
+  return {
+    lyrics: {
+      lineOrder: [first, ...rest],
+      ...(metadata.size > 0 ? { lineMetadata: Object.fromEntries(metadata) } : {}),
+    },
+  }
 }
 
 /**

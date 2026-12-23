@@ -850,14 +850,22 @@ export interface MNXGlobalMeasure {
   jump?: MNXJump
 }
 
+export interface MNXLyricLineMetadata {
+  label?: string
+  /** A language code. */
+  lang?: string
+}
+
 export interface MNXLyricsGlobal {
   /** The verse lines in the order they stack under the notes. */
   lineOrder: [string, ...string[]]
+  /** Keyed by verse line. */
+  lineMetadata?: Record<string, MNXLyricLineMetadata>
 }
 
 export interface MNXGlobal {
   measures: MNXGlobalMeasure[]
-  /** Written only when the document sings more than one verse line. */
+  /** Written only for more than one verse line, or a line with metadata. */
   lyrics?: MNXLyricsGlobal
   /** Written only when the source states an instrument setup. */
   sounds?: Record<string, MNXSound>

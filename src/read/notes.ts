@@ -366,14 +366,7 @@ export function readNote(
   // A draft, because a two-note tremolo found to have one end once the note
   // after it is read halves its value.
   const id = state.ids.nextEvent()
-  const { lyrics, endsLine } = readLyrics(
-    element,
-    voice.name,
-    id,
-    state.lyricExtenders,
-    warnings,
-    context,
-  )
+  const { lyrics, endsLine } = readLyrics(element, voice.name, id, state, warnings, context)
   const stem = fills ? restStem : readStemDirection(element, warnings, context)
   const event: Draft<Event> = {
     kind: 'event',
@@ -637,7 +630,7 @@ function readChordMember(
     element,
     chord.voice.name,
     event.id,
-    state.lyricExtenders,
+    state,
     warnings,
     context,
     event.lyrics,

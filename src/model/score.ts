@@ -1040,6 +1040,13 @@ export interface InstrumentChange {
   readonly measure: number
 }
 
+/** What holds for every lyric of one verse line. */
+export interface LyricLineMetadata {
+  readonly label?: string
+  /** The language the line is sung in, as a language code. */
+  readonly lang?: string
+}
+
 export interface Score {
   readonly globalMeasures: readonly GlobalMeasure[]
   readonly parts: readonly Part[]
@@ -1060,6 +1067,8 @@ export interface Score {
   readonly sounds: ReadonlyMap<string, InstrumentSound>
   /** Every verse line an event sings, sorted by verse number. */
   readonly lyricLines: readonly string[]
+  /** What the source states about those lines, for the lines it does so for. */
+  readonly lyricLineMetadata?: ReadonlyMap<string, LyricLineMetadata>
   /** The SMuFL font the score is engraved in, where the source names one. */
   readonly musicFont?: string
   /**

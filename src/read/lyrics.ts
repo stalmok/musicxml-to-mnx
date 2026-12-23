@@ -22,6 +22,7 @@ import type { Draft } from './draft.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, text, trimmedText } from '../xml/tree.js'
 import type { ElementReader } from './element.js'
+import type { LyricLines } from './lyricLines.js'
 import { reportHidden } from './unrepresentable.js'
 
 // MusicXML's syllabic values, in MNX's spelling. A syllable standing on its
@@ -43,6 +44,12 @@ const LYRIC_TYPES = new Map<string, 'start' | 'middle' | 'end' | undefined>([
  * syllable's chord.
  */
 export type OpenExtenders = Map<string, VerseState>
+
+/** What the lyrics read before this note leave standing. */
+interface LyricState {
+  lyricExtenders: OpenExtenders
+  lyricLines: LyricLines
+}
 
 interface VerseState {
   open?: OpenLine
@@ -67,7 +74,7 @@ export function readLyrics(
   element: ElementReader,
   voice: string | undefined,
   event: string,
-  open: OpenExtenders,
+  { lyricExtenders: open, lyricLines }: LyricState,
   warnings: WarningCollector,
   context: ReportContext,
   chord?: ReadonlyMap<string, Lyric>,
@@ -103,6 +110,10 @@ export function readLyrics(
     // A <lyric> holds one <extend> at most, so child() is correct.
     const extend = lyric.child('extend')
     const extendType = extend && readExtendType(extend, warnings, context)
+    lyricLines.take(line, 'label', lyric.element, warnings, context)
+    for (const words of lyric.children('text')) {
+      lyricLines.take(line, 'lang', words, warnings, context)
+    }
     const verse = readVerse(lyric, line, warnings, context)
 
     if (!verse) {

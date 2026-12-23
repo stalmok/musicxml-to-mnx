@@ -55,6 +55,7 @@ import { readNote } from './notes.js'
 import { readPartList } from './partList.js'
 import { hasSeveralStaves, opensMultimeasureRest, soundingVoices, voiceNames } from './readAhead.js'
 import type { PartList } from './partList.js'
+import { LyricLines } from './lyricLines.js'
 import { readPrint } from './print.js'
 import { IdGenerator } from './idGenerator.js'
 import { mergeGlobalMeasures, sameFermata, sameNumbers, sameRepeatEnd } from './globalMeasures.js'
@@ -161,7 +162,9 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
   // which is MNX's part.smuflFont. The family is carried, and anything else
   // in the element is reported as having no home. MusicXML allows one
   // <defaults> and one <music-font> in it.
+  // A <lyric-language> has a home as well, on the verse lines, and may repeat.
   let musicFont: string | undefined
+  const lyricLines = new LyricLines()
   for (const defaults of reader.children('defaults')) {
     reader.readWhole(defaults)
     for (const font of children(defaults, 'music-font')) {
@@ -169,7 +172,14 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
       reportUnreadAttributes(font, warnings, {})
       reportUnreadText(font, warnings, {})
     }
-    if (defaults.children.some((found) => found.name !== 'music-font')) {
+    const languages = new Set(
+      children(defaults, 'lyric-language').filter((found) => lyricLines.takeDefault(found)),
+    )
+    for (const language of languages) {
+      reportUnreadAttributes(language, warnings, {})
+      reportUnreadText(language, warnings, {})
+    }
+    if (defaults.children.some((found) => found.name !== 'music-font' && !languages.has(found))) {
       const loss = elementLoss('defaults')
       warnings.add(loss.code, `<defaults> ${loss.ending}`, {}, defaults)
     } else {
@@ -234,6 +244,7 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
       element,
       partList,
       ids,
+      lyricLines,
       times.map(({ inForce }) => inForce),
       scoreTimes,
       warnings,
@@ -324,18 +335,19 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
   })
   // MusicXML draws a melisma line only where a lyric states <extend>, so the
   // lines read are every line the lyrics draw.
-  const lyricLines = lyricLineOrder(parts)
+  const sungLines = lyricLineOrder(parts)
   const named = renamePartIds(
     {
       globalMeasures,
       parts,
       grouping: writtenGrouping(partList.grouping, writtenIds),
       sounds: partList.sounds,
-      lyricLines,
+      lyricLines: sungLines,
+      lyricLineMetadata: lyricLines.metadata(sungLines),
       ...(musicFont !== undefined ? { musicFont } : {}),
       ...(declaresBeams ? { declaresBeams } : {}),
       ...(declaresAccidentals ? { declaresAccidentals } : {}),
-      ...(lyricLines.length > 0 ? { statesAllLyricExtenders: true } : {}),
+      ...(sungLines.length > 0 ? { statesAllLyricExtenders: true } : {}),
     },
     readings,
     warnings,
@@ -483,6 +495,7 @@ function readPart(
   element: XmlElement,
   partList: PartList,
   ids: IdGenerator,
+  lyricLines: LyricLines,
   partTimes: readonly (TimeSignature | undefined)[],
   scoreTimes: readonly (TimeSignature | undefined)[],
   warnings: WarningCollector,
@@ -510,6 +523,7 @@ function readPart(
     ids,
     voiceNames(element),
     hasSeveralStaves(element),
+    lyricLines,
     partList.soundsByInstrument.get(id),
   )
   const collectors: MeasureCollectors = {

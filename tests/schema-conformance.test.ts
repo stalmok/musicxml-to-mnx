@@ -229,6 +229,7 @@ const DEFINITION_OF: Readonly<Record<string, string | undefined>> = {
   MNXGraceGroup: 'grace',
   MNXLayoutStaff: 'staff',
   MNXLyricLine: 'event-lyric-line',
+  MNXLyricLineMetadata: 'lyric-line-metadata',
   MNXLyricLineExtender: 'event-lyric-line-extender',
   MNXSingleNoteTremolo: 'tremolo-single',
   MNXPartTransposition: 'part-transposition',
@@ -302,10 +303,6 @@ const NOT_MODELLED: Readonly<Record<string, { properties: readonly string[]; why
   },
   MNXFine: { properties: ['color'], why: 'The colour a Fine is drawn in.' },
   MNXEnding: { properties: ['color'], why: 'The colour an ending bracket is drawn in.' },
-  MNXLyricsGlobal: {
-    properties: ['lineMetadata'],
-    why: 'A label and language for each verse line.',
-  },
   MNXSystem: {
     properties: ['layout'],
     why: 'A system taking its own layout.',
@@ -1369,6 +1366,15 @@ const CALL_SITE_LIMITS: Readonly<
     {
       says: 'a jump names no coda, so a to-coda jump goes to the score’s one coda',
       holds: () => propertiesOf('jump').join() === 'location,type',
+    },
+  ],
+  'src/read/lyricLines.ts': [
+    {
+      says: 'a verse line has one label and one language, over the whole score',
+      holds: () =>
+        propertiesOf('lyric-line-metadata').join() === 'label,lang' &&
+        heldOnlyAt('lyric-lines-metadata', 'lyrics-global.lineMetadata') &&
+        heldOnlyAt('lyrics-global', 'global.lyrics'),
     },
   ],
   'src/read/marks.ts': [

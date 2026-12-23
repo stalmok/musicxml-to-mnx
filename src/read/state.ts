@@ -1,6 +1,7 @@
 // What the readers of one part share: the running state a measure cannot be
 // read without.
 
+import type { LyricLines } from './lyricLines.js'
 import type { OpenExtenders } from './lyrics.js'
 import type { PitchedClefSign, KitComponent, TimeSignature } from '../model/score.js'
 import type { Fraction } from '../fraction.js'
@@ -113,6 +114,8 @@ export interface PartState {
   ties: TieResolver
   /** The melisma lines still open, which a lyric on a later note can reach. */
   lyricExtenders: OpenExtenders
+  /** Shared across the score, whose verse lines run through every part. */
+  lyricLines: LyricLines
   /** The key and time signatures the part carries from measure to measure. */
   signatures: PartSignatures
   /** The lines each voice is written in, matched from measure to measure. */
@@ -174,6 +177,7 @@ export function newPartState(
    */
   voiceNames: ReadonlySet<string>,
   severalStaves: boolean,
+  lyricLines: LyricLines,
   sounds: ReadonlyMap<string, ResolvedSound> = new Map(),
 ): PartState {
   const ties = new TieResolver()
@@ -191,6 +195,7 @@ export function newPartState(
     slurs: new SlurResolver(),
     ties,
     lyricExtenders: new Map(),
+    lyricLines,
     signatures: new PartSignatures(),
     lines: new PartLines(voiceNames, (note) => ties.tiesOn(note)),
     sounds,
