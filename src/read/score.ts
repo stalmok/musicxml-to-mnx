@@ -348,7 +348,7 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
       grouping: writtenGrouping(partList.grouping, writtenIds),
       sounds: partList.sounds,
       lyricLines: sungLines,
-      lyricLineMetadata: lyricLines.metadata(sungLines),
+      lyricLineMetadata: lyricLines.metadata(sungLines, warnings),
       ...(musicFont !== undefined ? { musicFont } : {}),
       ...(declaresBeams ? { declaresBeams } : {}),
       ...(declaresAccidentals ? { declaresAccidentals } : {}),

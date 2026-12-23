@@ -108,14 +108,66 @@ describe('the language of a verse line', () => {
     expect(lost).toEqual([])
   })
 
-  test('is reported where the words leave the score’s language', () => {
+  test('is the one every word states, over the score’s', () => {
     const { lyrics, lost } = convert(
-      sing(lyric('Rex', '', 'la')),
+      sing(lyric('Rex', '', 'la')) + sing(lyric('tuus', '', 'la')),
+      '<lyric-language xml:lang="de"/>',
+    )
+
+    expect(lyrics?.lineMetadata).toEqual({ 1: { lang: 'la' } })
+    expect(lost).toEqual([])
+  })
+
+  test('is reported where some of the words leave the score’s language', () => {
+    const { lyrics, lost } = convert(
+      sing(lyric('Rex', '', 'la')) + sing(lyric('und')),
       '<lyric-language xml:lang="de"/>',
     )
 
     expect(lyrics?.lineMetadata).toEqual({ 1: { lang: 'de' } })
     expect(lost).toEqual([['unrepresentable:attribute', 'text', 'xml:lang', 'P1']])
+  })
+
+  test('is reported once where some of the words state none', () => {
+    const { lyrics, lost } = convert(
+      sing(lyric('Du')) + sing(lyric('Rex', '', 'la')) + sing(lyric('tuus', '', 'la')),
+    )
+
+    expect(lyrics?.lineMetadata).toEqual({ 1: { lang: 'la' } })
+    expect(lost).toEqual([['unrepresentable:attribute', 'text', 'xml:lang', 'P1']])
+  })
+
+  test('is the first of two the score states for the same lyrics', () => {
+    const { lyrics, lost } = convert(
+      sing(lyric('Du')),
+      '<lyric-language xml:lang="de"/><lyric-language xml:lang="de"/>' +
+        '<lyric-language xml:lang="en"/>',
+    )
+
+    expect(lyrics?.lineMetadata).toEqual({ 1: { lang: 'de' } })
+    expect(lost).toEqual([['unrepresentable:element', 'defaults', undefined, undefined]])
+  })
+
+  test('is read without the space around it, and not where it is blank', () => {
+    const { lyrics, lost } = convert(
+      sing(lyric('Du')),
+      '<lyric-language xml:lang=" "/><lyric-language xml:lang=" de "/>',
+    )
+
+    expect(lyrics?.lineMetadata).toEqual({ 1: { lang: 'de' } })
+    expect(lost).toEqual([])
+  })
+
+  test('reports anything else the score states beside it', () => {
+    const { lost } = convert(
+      sing(lyric('Du')),
+      '<lyric-language xml:lang="de" size="2">x</lyric-language>',
+    )
+
+    expect(lost.map(([, element, attribute]) => [element, attribute])).toEqual([
+      ['lyric-language', 'size'],
+      ['lyric-language', undefined],
+    ])
   })
 
   // A name picks out lyrics, not a line.

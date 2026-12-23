@@ -1540,11 +1540,19 @@ const CALL_SITE_LIMITS: Readonly<
   ],
   'src/read/lyricLines.ts': [
     {
-      says: 'a verse line has one label and one language, over the whole score',
+      says: 'a verse line has one label, over the whole score',
       holds: () =>
-        propertiesOf('lyric-line-metadata').join() === 'label,lang' &&
+        has('lyric-line-metadata', 'label') &&
+        !isList('lyric-line-metadata', 'label') &&
         heldOnlyAt('lyric-lines-metadata', 'lyrics-global.lineMetadata') &&
         heldOnlyAt('lyrics-global', 'global.lyrics'),
+    },
+    {
+      says: 'a verse line has one language, over the whole score, and its words state none',
+      holds: () =>
+        !isList('lyric-line-metadata', 'lang') &&
+        heldOnlyAt('lyric-lines-metadata', 'lyrics-global.lineMetadata') &&
+        !has('event-lyric-line', 'lang'),
     },
   ],
   'src/read/marks.ts': [

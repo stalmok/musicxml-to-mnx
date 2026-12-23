@@ -228,6 +228,7 @@ export function reportAt(
   code: WarningCode,
   message: string,
   warnings: WarningCollector,
+  attribute?: string,
 ): void {
-  warnings.addAt(where.place.place, code, message, where.context, where.element)
+  warnings.addAt(where.place.place, code, message, where.context, where.element, attribute)
 }

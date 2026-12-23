@@ -110,9 +110,9 @@ export function readLyrics(
     // A <lyric> holds one <extend> at most, so child() is correct.
     const extend = lyric.child('extend')
     const extendType = extend && readExtendType(extend, warnings, context)
-    lyricLines.take(line, 'label', lyric.element, warnings, context)
+    lyricLines.takeLabel(line, lyric.element, warnings, context)
     for (const words of lyric.children('text')) {
-      lyricLines.take(line, 'lang', words, warnings, context)
+      lyricLines.takeWords(line, words, warnings, context)
     }
     const verse = readVerse(lyric, line, warnings, context)
 
