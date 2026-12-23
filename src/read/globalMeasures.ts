@@ -39,8 +39,10 @@ export interface ReadJump {
 /** The marks one part states on the score's measure. */
 interface ReadMarks {
   readonly number: NonNullable<GlobalMeasure['number']>
-  readonly barline: NonNullable<GlobalMeasure['barline']>
-  readonly repeatEnd: NonNullable<GlobalMeasure['repeatEnd']>
+  // Changed once the part is read where the next measure states this one's
+  // repeat sign.
+  barline: NonNullable<GlobalMeasure['barline']>
+  repeatEnd: NonNullable<GlobalMeasure['repeatEnd']>
   // Filled in once the part has met the ending's stop.
   ending: NonNullable<GlobalMeasure['ending']>
   readonly fermata: NonNullable<GlobalMeasure['fermata']>
@@ -57,9 +59,13 @@ interface ReadMarks {
  * mark keeps the element that states it, for the warnings about parts that
  * disagree.
  */
-export type ReadGlobalMeasure = Omit<GlobalMeasure, keyof ReadMarks | 'tempos'> & {
+export type ReadGlobalMeasure = Omit<GlobalMeasure, keyof ReadMarks | 'tempos' | 'repeatStart'> & {
   [K in keyof ReadMarks]: Stated<ReadMarks[K]> | undefined
-} & { readonly tempos: readonly Stated<Tempo>[] }
+} & {
+  readonly tempos: readonly Stated<Tempo>[]
+  // Set once the part is read where the measure before states the sign.
+  repeatStart: boolean
+}
 
 /** A part's keys settled against the score's. */
 export interface KeysAcrossParts {

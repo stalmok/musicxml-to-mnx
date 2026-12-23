@@ -34,8 +34,8 @@ import type { XmlElement } from '../xml/parse.js'
 import { attribute, children, descendants, peekAttribute, requireAttribute } from '../xml/tree.js'
 import { readAttributes } from './attributes.js'
 import type { MeasureRepeatReading } from './attributes.js'
-import { Endings, readBarline } from './barlines.js'
-import type { EndingStart, EndingStop } from './barlines.js'
+import { Endings, RepeatsAcrossEdges, readBarline } from './barlines.js'
+import type { EndingStart, EndingStop, Neighbors } from './barlines.js'
 import { DirectionVoices, readDirection, readNoteDynamics } from './directions.js'
 import type { DirectionReading } from './directions.js'
 import { GraceMarks } from './graceMarks.js'
@@ -119,6 +119,7 @@ interface MeasureExtent {
  */
 type MeasureCollectors = {
   endings: Endings
+  repeatsAcrossEdges: RepeatsAcrossEdges
   measureRepeats: MeasureRepeats
   directionVoices: DirectionVoices
 }
@@ -556,13 +557,15 @@ function readPart(
   )
   const collectors: MeasureCollectors = {
     endings: new Endings(id),
+    repeatsAcrossEdges: new RepeatsAcrossEdges(id),
     measureRepeats: new MeasureRepeats(id),
     directionVoices: new DirectionVoices(),
   }
-  const readings = children(element, 'measure').map((measureElement, index) =>
+  const readings = children(element, 'measure').map((measureElement, index, all) =>
     readMeasure(
       measureElement,
       index,
+      { previous: index > 0, next: index < all.length - 1 },
       id,
       state,
       collectors,
@@ -692,6 +695,7 @@ function quarterNotesPerMinute(tempo: Tempo): number {
 function readMeasure(
   element: XmlElement,
   index: number,
+  neighbors: Neighbors,
   partId: string,
   state: PartState,
   collectors: MeasureCollectors,
@@ -826,7 +830,8 @@ function readMeasure(
       }
 
       case 'barline': {
-        const reading = readBarline(reader, builder.position(), warnings, context)
+        const reading = readBarline(reader, builder.position(), neighbors, warnings, context)
+        collectors.repeatsAcrossEdges.add(index, reading.acrossEdge)
         // readBarline only returns a style for the closing edge, so two styles
         // here are two claims about the same line, not a left and right pair.
         // A restatement of the same style is not a disagreement.

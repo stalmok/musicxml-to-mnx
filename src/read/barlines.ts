@@ -13,6 +13,8 @@
 import type { Fraction } from '../fraction.js'
 import type { BarlineType, Coda, Fermata, RepeatEnd, Segno } from '../model/score.js'
 import type { ReportContext, WarningCollector } from './collector.js'
+import { sameRepeatEnd } from './globalMeasures.js'
+import type { ReadGlobalMeasure } from './globalMeasures.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, peekAttribute, text, trimmedText } from '../xml/tree.js'
@@ -60,11 +62,27 @@ export interface EndingStop {
   element: XmlElement
 }
 
+/**
+ * A repeat sign facing away from the measure it is written in: a start for
+ * the next measure, or the end of the measure before.
+ */
+export type RepeatAcrossEdge =
+  | { readonly kind: 'startsNext' }
+  | { readonly kind: 'endsPrevious'; readonly repeatEnd: Stated<RepeatEnd> }
+
+/** Whether the part has a measure before and after the one being read. */
+export interface Neighbors {
+  readonly previous: boolean
+  readonly next: boolean
+}
+
 /** What one <barline> was found to carry. */
 export interface BarlineReading {
   barline: Stated<BarlineType> | undefined
   repeatStart: boolean
   repeatEnd: Stated<RepeatEnd> | undefined
+  /** A repeat sign that belongs to the measure across this edge. */
+  acrossEdge: RepeatAcrossEdge | undefined
   endingStart: EndingStart | undefined
   endingStop: EndingStop | undefined
   fermata: Stated<Fermata> | undefined
@@ -78,6 +96,7 @@ const NOTHING: BarlineReading = {
   barline: undefined,
   repeatStart: false,
   repeatEnd: undefined,
+  acrossEdge: undefined,
   endingStart: undefined,
   endingStop: undefined,
   fermata: undefined,
@@ -88,6 +107,7 @@ const NOTHING: BarlineReading = {
 export function readBarline(
   element: ElementReader,
   position: Fraction,
+  neighbors: Neighbors,
   warnings: WarningCollector,
   context: ReportContext,
 ): BarlineReading {
@@ -114,17 +134,14 @@ export function readBarline(
 
   // The repeat is read first, because a bar style at the opening edge is
   // usually how a repeat start is drawn.
-  const repeat = readRepeat(element, atStart, warnings, context)
+  const repeat = readRepeat(element, atStart, neighbors, warnings, context)
   const fermatas = element.children('fermata')
   const fermata = fermatas[0]
 
   return {
     ...NOTHING,
     ...repeat,
-    barline: stated(
-      readBarStyle(element, atStart, repeat.repeatStart, warnings, context),
-      element.element,
-    ),
+    barline: stated(readBarStyle(element, atStart, repeat, warnings, context), element.element),
     ...readEnding(element, warnings, context),
     fermata: atStart
       ? reportOpeningFermata(element, warnings, context)
@@ -206,10 +223,18 @@ function reportOpeningFermata(
   return undefined
 }
 
+type RepeatReading = Pick<BarlineReading, 'repeatStart' | 'repeatEnd' | 'acrossEdge'>
+
+const NO_REPEAT: RepeatReading = {
+  repeatStart: false,
+  repeatEnd: undefined,
+  acrossEdge: undefined,
+}
+
 function readBarStyle(
   element: ElementReader,
   atStart: boolean,
-  repeatStart: boolean,
+  { repeatStart, acrossEdge }: RepeatReading,
   warnings: WarningCollector,
   context: ReportContext,
 ): BarlineType | undefined {
@@ -228,9 +253,10 @@ function readBarStyle(
   // the previous measure's closing line.
   //
   // A heavy-light there is how a repeat start is drawn, and MNX's repeatStart
-  // already draws one, so nothing is lost. Any other style beside the repeat
-  // is reported below.
+  // already draws one, so nothing is lost. The same holds for a light-heavy
+  // and a repeat end. Any other style beside the repeat is reported below.
   if (atStart && repeatStart && type === 'heavyLight') return undefined
+  if (atStart && acrossEdge && type === 'final') return undefined
 
   if (atStart) {
     warnings.add(
@@ -248,43 +274,116 @@ function readBarStyle(
 /**
  * MNX states a repeat start on the measure it opens and a repeat end on the
  * measure it closes. A sign facing away from the edge it is written on sits
- * on the neighbouring measure's edge, and is reported rather than moved.
+ * on the neighbouring measure's edge, and belongs to that measure.
  */
 function readRepeat(
   element: ElementReader,
   atStart: boolean,
+  neighbors: Neighbors,
   warnings: WarningCollector,
   context: ReportContext,
-): { repeatStart: boolean; repeatEnd: Stated<RepeatEnd> | undefined } {
+): RepeatReading {
   const repeat = element.child('repeat')
-  if (!repeat) return { repeatStart: false, repeatEnd: undefined }
+  if (!repeat) return NO_REPEAT
 
   if (peekAttribute(repeat, 'winged') === 'none') attribute(repeat, 'winged')
 
   const direction = attribute(repeat, 'direction')
-  if ((direction === 'forward' && !atStart) || (direction === 'backward' && atStart)) {
+  if (direction === 'forward' && !atStart && !neighbors.next) {
     warnings.addWhole(
-      'unsupported:element',
-      `A ${direction} repeat is written at the ${atStart ? 'start' : 'end'} of a measure. ` +
-        `Moving it to the ${atStart ? 'end of the measure before' : 'start of the next'} ` +
-        'is not converted yet.',
+      'unrepresentable:barline',
+      'A forward repeat is written at the end of the last measure. MNX states a repeat ' +
+        'start on the measure it opens, and no measure follows.',
       context,
       repeat,
     )
-    return { repeatStart: false, repeatEnd: undefined }
+    return NO_REPEAT
+  }
+  if (direction === 'backward' && atStart && !neighbors.previous) {
+    warnings.addWhole(
+      'unrepresentable:barline',
+      'A backward repeat is written at the start of the first measure. MNX states a repeat ' +
+        'end on the measure it closes, and no measure comes before.',
+      context,
+      repeat,
+    )
+    return NO_REPEAT
   }
 
-  if (direction === 'forward') return { repeatStart: true, repeatEnd: undefined }
+  if (direction === 'forward') {
+    return atStart
+      ? { ...NO_REPEAT, repeatStart: true }
+      : { ...NO_REPEAT, acrossEdge: { kind: 'startsNext' } }
+  }
 
   if (direction === 'backward') {
-    return {
-      repeatStart: false,
-      repeatEnd: { value: { times: readTimes(repeat, warnings, context) }, element: repeat },
-    }
+    const repeatEnd = { value: { times: readTimes(repeat, warnings, context) }, element: repeat }
+    return atStart
+      ? { ...NO_REPEAT, acrossEdge: { kind: 'endsPrevious', repeatEnd } }
+      : { ...NO_REPEAT, repeatEnd }
   }
 
   warnings.addUndefinedAttribute(repeat, 'direction', 'and is not carried over.', context)
-  return { repeatStart: false, repeatEnd: undefined }
+  return NO_REPEAT
+}
+
+/**
+ * The repeat signs of a part that belong to the measure across the edge they
+ * are written on, moved there once the part is read.
+ */
+export class RepeatsAcrossEdges implements PartCollector {
+  readonly #partId: string
+  // Keyed by the index of the measure after the edge.
+  readonly #byEdge = new Map<number, RepeatAcrossEdge[]>()
+
+  constructor(partId: string) {
+    this.#partId = partId
+  }
+
+  add(at: number, repeat: RepeatAcrossEdge | undefined): void {
+    if (!repeat) return
+    const edge = repeat.kind === 'startsNext' ? at + 1 : at
+    this.#byEdge.set(edge, [...(this.#byEdge.get(edge) ?? []), repeat])
+  }
+
+  finish(measures: readonly PartMeasure[], warnings: WarningCollector): void {
+    let before: ReadGlobalMeasure | undefined
+    measures.forEach(({ global: after }, at) => {
+      if (before) {
+        for (const repeat of this.#byEdge.get(at) ?? []) {
+          this.#move(repeat, before, after, at, warnings)
+        }
+      }
+      before = after
+    })
+  }
+
+  #move(
+    repeat: RepeatAcrossEdge,
+    before: ReadGlobalMeasure,
+    after: ReadGlobalMeasure,
+    at: number,
+    warnings: WarningCollector,
+  ): void {
+    if (repeat.kind === 'startsNext') {
+      after.repeatStart = true
+      // A heavy-light is how the sign is drawn, and repeatStart draws it.
+      if (before.barline?.value === 'heavyLight') before.barline = undefined
+      return
+    }
+    // A light-heavy is how the sign is drawn, and repeatEnd draws it.
+    if (before.barline?.value === 'final') before.barline = undefined
+    if (before.repeatEnd && !sameRepeatEnd(before.repeatEnd.value, repeat.repeatEnd.value)) {
+      warnings.add(
+        'inconsistent:barline',
+        'A barline states a different repeat from the one that closes the measure before. ' +
+          'The first is the one converted.',
+        { part: this.#partId, measure: at + 1 },
+        repeat.repeatEnd.element,
+      )
+    }
+    before.repeatEnd ??= repeat.repeatEnd
+  }
 }
 
 /** The fewest times MNX plays a repeated passage. */

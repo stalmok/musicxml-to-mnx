@@ -228,54 +228,93 @@ describe('repeat signs', () => {
     expect(globals[0]?.barline).toBeUndefined()
     expect(globals[0]?.repeatEnd).toBeUndefined()
     expect(warnings.map((w) => [w.code, w.element])).toEqual([
-      ['unsupported:element', 'repeat'],
+      ['unrepresentable:barline', 'repeat'],
       ['unrepresentable:barline', 'bar-style'],
     ])
   })
 
   // The sign sits on the barline the two measures share, so it belongs to
   // the neighbouring measure, not the one whose edge carries it.
-  test('reports a backward repeat at the start of a measure', () => {
+  test('moves a backward repeat at the start of a measure to the measure before', () => {
     const { globals, warnings } = read(
       NOTE,
-      left('<repeat direction="backward" times="3"/>') + NOTE,
+      left(
+        '<bar-style>light-heavy</bar-style><repeat direction="backward" times="3" winged="none"/>',
+      ) + NOTE,
     )
 
-    expect(globals.map((g) => g.repeatEnd)).toEqual([undefined, undefined])
+    expect(globals.map((g) => g.repeatEnd)).toStrictEqual([{ times: 3 }, undefined])
+    expect(globals.map((g) => g.barline)).toEqual([undefined, undefined])
+    expect(warnings).toEqual([])
+  })
+
+  test.each([
+    ['right', right('<bar-style>heavy-light</bar-style><repeat direction="forward"/>')],
+    // MusicXML's default location is the right edge.
+    ['unstated', '<barline><repeat direction="forward"/></barline>'],
+  ])('moves a forward repeat at the end of a measure to the next (%s edge)', (_, barline) => {
+    const { globals, warnings } = read(NOTE + barline, NOTE)
+
+    expect(globals.map((g) => g.repeatStart)).toEqual([false, true])
+    expect(globals.map((g) => g.barline)).toEqual([undefined, undefined])
+    expect(warnings).toEqual([])
+  })
+
+  test('keeps a line at the end of a measure that the moved repeat does not draw', () => {
+    const { globals, warnings } = read(
+      NOTE + right('<bar-style>light-light</bar-style><repeat direction="forward"/>'),
+      NOTE,
+    )
+
+    expect(globals.map((g) => [g.barline, g.repeatStart])).toEqual([
+      ['double', false],
+      [undefined, true],
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  test('draws the closing line of the measure before by the repeat moved to it', () => {
+    const { globals, warnings } = read(
+      NOTE + right('<bar-style>light-heavy</bar-style>'),
+      left('<repeat direction="backward"/>') + NOTE,
+    )
+
+    expect(globals[0]?.barline).toBeUndefined()
+    expect(globals[0]?.repeatEnd).toStrictEqual({ times: undefined })
+    expect(warnings).toEqual([])
+  })
+
+  test.each([
+    ['the same count', 2, []],
+    ['another count', 3, [['inconsistent:barline', 'repeat', 2]]],
+  ])('keeps the repeat the measure before states beside one of %s', (_, times, expected) => {
+    const { globals, warnings } = read(
+      NOTE + right('<repeat direction="backward" times="2"/>'),
+      left(`<repeat direction="backward" times="${String(times)}"/>`) + NOTE,
+    )
+
+    expect(globals.map((g) => g.repeatEnd)).toStrictEqual([{ times: 2 }, undefined])
+    expect(warnings.map((w) => [w.code, w.element, w.context.measure])).toEqual(expected)
+  })
+
+  test('reports a forward repeat at the end of the last measure', () => {
+    const { globals, warnings } = read(
+      NOTE,
+      NOTE + right('<bar-style>heavy-light</bar-style><repeat direction="forward"/>'),
+    )
+
+    expect(globals.map((g) => g.repeatStart)).toEqual([false, false])
+    expect(globals[1]?.barline).toBe('heavyLight')
     expect(warnings).toEqual([
       expect.objectContaining({
-        code: 'unsupported:element',
+        code: 'unrepresentable:barline',
         element: 'repeat',
         message:
-          'A backward repeat is written at the start of a measure. Moving it to the end ' +
-          'of the measure before is not converted yet.',
+          'A forward repeat is written at the end of the last measure. MNX states a repeat ' +
+          'start on the measure it opens, and no measure follows.',
         context: expect.objectContaining({ measure: 2 }),
       }),
     ])
-  })
-
-  test('reports a forward repeat at the end of a measure', () => {
-    const { globals, warnings } = read(NOTE + right('<repeat direction="forward"/>'), NOTE)
-
-    expect(globals.map((g) => g.repeatStart)).toEqual([false, false])
-    expect(warnings).toEqual([
-      expect.objectContaining({
-        code: 'unsupported:element',
-        element: 'repeat',
-        message:
-          'A forward repeat is written at the end of a measure. Moving it to the start ' +
-          'of the next is not converted yet.',
-        context: expect.objectContaining({ measure: 1 }),
-      }),
-    ])
-  })
-
-  // MusicXML's default location is the right edge.
-  test('reports a forward repeat on a barline that names no location', () => {
-    const { globals, warnings } = read(NOTE + '<barline><repeat direction="forward"/></barline>')
-
-    expect(globals[0]?.repeatStart).toBe(false)
-    expect(warnings.map((w) => w.element)).toEqual(['repeat'])
   })
 
   test('reports a repeat in neither direction', () => {
