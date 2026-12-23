@@ -510,7 +510,7 @@ function readKey(
 
   // Beyond eleven fifths a key signature cannot be written, so a larger
   // value is a corrupt file.
-  const color = readColor(element.element, warnings, context)
+  const color = readColor(element.element, warnings, context)?.toLowerCase()
   return {
     fifths: readIntegerInRange(fifths, path, -11, 11),
     ...(color !== undefined ? { color } : {}),

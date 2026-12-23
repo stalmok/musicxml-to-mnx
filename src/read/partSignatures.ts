@@ -24,6 +24,8 @@ export interface SignatureKind<T> {
    * staves disagreeing about the meter.
    */
   agrees: (a: T, b: T | undefined) => boolean
+  /** The color it is drawn in, where MNX states one. */
+  color: (value: T) => string | undefined
 }
 
 export function sameMeter(a: TimeSignature, b: TimeSignature): boolean {
@@ -41,14 +43,14 @@ function sameTime(a: TimeSignature, b: TimeSignature | undefined): boolean {
 
 const sameFifths = (a: Key, b: Key | undefined): boolean => b !== undefined && a.fifths === b.fifths
 
-const sameKey = (a: Key, b: Key | undefined): boolean =>
-  b !== undefined && sameFifths(a, b) && a.color === b.color
-
 export const KEY: SignatureKind<Key> = {
   element: 'key',
   name: 'key',
-  same: sameKey,
+  // The color a key is drawn in is not a change of key. What it loses is
+  // reported on its own.
+  same: sameFifths,
   agrees: sameFifths,
+  color: ({ color }) => color,
 }
 
 export const TIME: SignatureKind<TimeSignature> = {
@@ -56,6 +58,7 @@ export const TIME: SignatureKind<TimeSignature> = {
   name: 'time signature',
   same: sameTime,
   agrees: (a, b) => b !== undefined && sameMeter(a, b),
+  color: () => undefined,
 }
 
 /**

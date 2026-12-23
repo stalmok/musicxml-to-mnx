@@ -127,11 +127,11 @@ export function mergeGlobalMeasures(
       )
     }
     const key = keys[index]
-    if (key && measure.key && !keyDisagreesAt(index) && key.color !== measure.key.color) {
+    if (key && !keyDisagreesAt(index) && key.color !== measure.key?.color) {
       warnings.addForMeasure(
         'unrepresentable:attribute',
-        'The parts of this score draw the key in different colors, and MNX states one ' +
-          'key for the score. The first color stated is the one converted.',
+        'The parts of this score do not all draw the key in one color, and MNX states ' +
+          'one key for the score. The first key stated is the one converted.',
         context,
         'key',
         'color',

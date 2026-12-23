@@ -288,6 +288,9 @@ function opening<T>(
   } else if (held?.partway) {
     reportLate(kind, held, 'It is converted at the next measure.', warnings)
   }
+  if (held && own.value && kind.same(own.value, held.value)) {
+    if (recolors(kind, held.value, own.value)) reportLateColor(held, warnings)
+  }
   return held && !own.settled ? held.value : own.value
 }
 
@@ -306,13 +309,19 @@ function holdLate<T>(
 ): HeldSignature<T> | undefined {
   const changes: LateSignature<T>[] = []
   let current = inForce
-  for (const late of lates) {
+  for (const [index, late] of lates.entries()) {
     const restated = changes.at(-1)
     if (late.value === undefined || !kind.same(late.value, current)) changes.push(late)
     // The same change written again, as each voice may write it after a
     // <backup>. It stands where the earliest of them does.
     else if (restated && compareFractions(late.at, restated.at) < 0) {
       changes[changes.length - 1] = late
+    } else if (
+      recolors(kind, late.value, current) &&
+      // Two at one point are compared there.
+      !lates.slice(0, index).some(({ at }) => compareFractions(at, late.at) === 0)
+    ) {
+      reportLateColor({ context, element: late.element }, warnings)
     }
     current = late.value
   }
@@ -457,9 +466,31 @@ function settleStated<T>(
   }
 }
 
+/** Whether a statement of the signature `other` states a color `other` does not. */
+function recolors<T>(kind: SignatureKind<T>, value: T, other: T | undefined): boolean {
+  const color = kind.color(value)
+  return color !== undefined && color !== (other && kind.color(other))
+}
+
+/** Reports the color of a key stated after its measure starts, where only the color is lost. */
+function reportLateColor(
+  { context, element }: { context: ReportContext; element: XmlElement },
+  warnings: WarningCollector,
+): void {
+  warnings.add(
+    'unrepresentable:attribute',
+    'The key in force is stated again in another color after its measure starts, and MNX ' +
+      'states a key only where a measure begins. The color is not converted.',
+    context,
+    element,
+    'color',
+  )
+}
+
 /**
- * Reports staves in one key that draw it in different colors. A key stated
- * twice for one staff is reported as that.
+ * Reports a key drawn in different colors at one point, by two staves or by
+ * two statements for one staff. A key written again with no color loses
+ * nothing.
  */
 function reportKeyColors(
   { statements, place }: StatedAt<Key>,
@@ -467,15 +498,20 @@ function reportKeyColors(
   context: ReportContext,
 ): void {
   const first = statements.find(({ value }) => value !== undefined)?.value
+  const again = restatement(statements)
   const other = statements.find(
-    ({ value }) => value && KEY.agrees(value, first) && !KEY.same(value, first),
+    (statement) =>
+      statement.value &&
+      KEY.agrees(statement.value, first) &&
+      statement.value.color !== first?.color &&
+      (statement !== again || statement.value.color !== undefined),
   )
-  if (!other || other === restatement(statements)) return
+  if (!other) return
   warnings.addAt(
     place,
     'unrepresentable:attribute',
-    'The staves of this part draw the key in different colors, and MNX states one key ' +
-      'for the score. The first color stated is the one converted.',
+    'This part draws the key in different colors at one point, and MNX states one key ' +
+      'for the score. The first key stated is the one converted.',
     context,
     other.element,
     'color',

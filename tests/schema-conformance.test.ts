@@ -1607,6 +1607,11 @@ const CALL_SITE_LIMITS: Readonly<
       says: 'a key names no staff, so the staves share its color',
       holds: () => propertiesOf('key').join() === 'color,fifths',
     },
+    {
+      says: 'a key stands where a measure begins, so its color changes nowhere else',
+      holds: () =>
+        propertiesOf('key').join() === 'color,fifths' && heldOnlyAt('key', 'measure-global.key'),
+    },
   ],
   'src/read/spanners.ts': [
     {

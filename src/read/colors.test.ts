@@ -43,7 +43,7 @@ describe('the color of a key signature', () => {
   test('is converted', () => {
     const { keys, lost } = convert([attributes(key('#FF0000')) + NOTE])
 
-    expect(keys).toEqual([{ fifths: 1, color: '#FF0000' }])
+    expect(keys).toEqual([{ fifths: 1, color: '#ff0000' }])
     expect(lost).toEqual([])
   })
 
@@ -55,14 +55,14 @@ describe('the color of a key signature', () => {
     const transpose = '<transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose>'
 
     expect(convert([attributes(key('#FF0000'), transpose) + NOTE]).keys).toEqual([
-      { fifths: -1, color: '#FF0000' },
+      { fifths: -1, color: '#ff0000' },
     ])
   })
 
   test('goes with a key stated at the end of the measure before', () => {
     const { keys, lost } = convert([attributes() + NOTE + attributes(key('#FF0000')), NOTE])
 
-    expect(keys).toEqual([undefined, { fifths: 1, color: '#FF0000' }])
+    expect(keys).toEqual([undefined, { fifths: 1, color: '#ff0000' }])
     expect(lost).toEqual([])
   })
 
@@ -72,7 +72,7 @@ describe('the color of a key signature', () => {
       [attributes(key('#00FF00')) + NOTE],
     )
 
-    expect(keys).toEqual([{ fifths: 1, color: '#FF0000' }])
+    expect(keys).toEqual([{ fifths: 1, color: '#ff0000' }])
     expect(lost).toEqual([['unrepresentable:attribute', 'key', 'color', 'P2']])
   })
 
@@ -90,7 +90,7 @@ describe('the color of a key signature', () => {
     )
     const { keys, lost } = convert([staves + NOTE])
 
-    expect(keys).toEqual([{ fifths: 1, color: '#FF0000' }])
+    expect(keys).toEqual([{ fifths: 1, color: '#ff0000' }])
     expect(lost).toEqual([['unrepresentable:attribute', 'key', 'color', 'P1']])
   })
 
@@ -106,11 +106,92 @@ describe('the color of a key signature', () => {
     ])
   })
 
+  test('is the first staff’s that MNX can state a key for', () => {
+    const own = '<key number="1"><key-step>B</key-step><key-alter>-1</key-alter></key>'
+    const staves = attributes(
+      own,
+      key('#FF0000', 1, ' number="2"'),
+      key('#00FF00', 1, ' number="3"'),
+      '<staves>3</staves>',
+    )
+    const { keys, lost } = convert([staves + NOTE])
+
+    expect(keys).toEqual([{ fifths: 1, color: '#ff0000' }])
+    expect(lost).toContainEqual(['unrepresentable:attribute', 'key', 'color', 'P1'])
+  })
+
   test('is the first’s where the measure states the key twice', () => {
     const { keys, lost } = convert([attributes(key('#FF0000')) + attributes(key('#00FF00')) + NOTE])
 
-    expect(keys).toEqual([{ fifths: 1, color: '#FF0000' }])
-    expect(lost).toEqual([['inconsistent:key', 'key', undefined, 'P1']])
+    expect(keys).toEqual([{ fifths: 1, color: '#ff0000' }])
+    expect(lost).toEqual([['unrepresentable:attribute', 'key', 'color', 'P1']])
+  })
+
+  test('is the same in capitals and in small letters', () => {
+    const { keys, lost } = convert(
+      [attributes(key('#ff00aa')) + NOTE],
+      [attributes(key('#FF00AA')) + NOTE],
+    )
+
+    expect(keys).toEqual([{ fifths: 1, color: '#ff00aa' }])
+    expect(lost).toEqual([])
+  })
+
+  test('is reported where another part states the key with none', () => {
+    const { keys, lost } = convert([attributes(key()) + NOTE], [attributes(key('#FF0000')) + NOTE])
+
+    expect(keys).toEqual([{ fifths: 1 }])
+    expect(lost).toEqual([['unrepresentable:attribute', 'key', 'color', 'P2']])
+  })
+
+  test('is reported for a part that does not state the key there', () => {
+    const { keys, lost } = convert(
+      [attributes(key()) + NOTE, NOTE],
+      [attributes(key()) + NOTE, attributes(key('#FF0000')) + NOTE],
+    )
+
+    expect(keys).toEqual([{ fifths: 1 }, { fifths: 1, color: '#ff0000' }])
+    expect(lost).toEqual([['unrepresentable:attribute', 'key', 'color', 'P1']])
+  })
+
+  test('is not lost where the key is written again with none', () => {
+    const again = attributes(key('#FF0000')) + attributes(key())
+
+    expect(convert([again + NOTE]).lost).toEqual([])
+    expect(convert([attributes() + HALF + again + HALF]).lost.map(([code]) => code)).toEqual([
+      'unrepresentable:mid-measure-key',
+    ])
+  })
+
+  test('is reported where the key in force is restated partway in it', () => {
+    const { keys, lost } = convert([
+      attributes(key()) + HALF + attributes(key('#FF0000')) + HALF,
+      NOTE,
+    ])
+
+    expect(keys).toEqual([{ fifths: 1 }, undefined])
+    expect(lost).toEqual([['unrepresentable:attribute', 'key', 'color', 'P1']])
+  })
+
+  test('is reported for each of two statements partway that differ', () => {
+    const { lost } = convert([
+      attributes(key()) + HALF + attributes(key('#FF0000')) + attributes(key('#00FF00')) + HALF,
+    ])
+
+    expect(lost).toEqual([
+      ['unrepresentable:attribute', 'key', 'color', 'P1'],
+      ['unrepresentable:attribute', 'key', 'color', 'P1'],
+    ])
+  })
+
+  test('is reported where the next measure states the held key in another', () => {
+    const end = attributes(key()) + NOTE + attributes(key('#808080', 3))
+
+    expect(convert([end, attributes(key(undefined, 3)) + NOTE])).toMatchObject({
+      keys: [{ fifths: 1 }, { fifths: 3 }],
+      lost: [['unrepresentable:attribute', 'key', 'color', 'P1']],
+    })
+    expect(convert([end, attributes(key('#808080', 3)) + NOTE]).lost).toEqual([])
   })
 })
 
