@@ -1561,3 +1561,16 @@ describe('an octave shift over a change of instrument on a grand staff', () => {
     expect(losses).toEqual([['unrepresentable:instrument-change', 'note', 1]])
   })
 })
+
+describe('the key signature of an instrument that enters inside a measure', () => {
+  const TRANSPOSED = QUARTER + attributes(IN_B_FLAT) + QUARTER
+
+  test.each([
+    ['plays there only', TRANSPOSED + attributes(CONCERT) + HALF],
+    ['plays on', QUARTER + QUARTER + attributes(IN_B_FLAT) + HALF],
+  ])('is reported there where it keeps the one before and %s', (_, first) => {
+    const { losses } = convert(attributes(key(0)) + first, note('D'))
+
+    expect(losses).toEqual([['unrepresentable:cross-part-key', 'key', 1]])
+  })
+})

@@ -724,6 +724,8 @@ export interface KeyedInstruments {
   readonly transpositions: readonly (Transposition | undefined)[]
   /** The instrument that plays a measure, as its place in `transpositions`. */
   readonly at: (measure: number) => number
+  /** The instruments the part changes to after the start of a measure, in time. */
+  readonly within: (measure: number) => readonly number[]
   /** Whether a measure writes a key after its start, for the next measure. */
   readonly statesLateKeyIn: (measure: number) => boolean
 }
@@ -735,7 +737,7 @@ export interface KeyedInstruments {
  */
 function keptKeys(
   found: readonly Keyed[],
-  { transpositions, at, statesLateKeyIn }: KeyedInstruments,
+  { transpositions, at, statesLateKeyIn }: Omit<KeyedInstruments, 'within'>,
 ): (Key | undefined)[] {
   let written: number | undefined
   let sounding: Key | undefined
@@ -873,11 +875,52 @@ function nearestPair(pairs: readonly (KeyPair | undefined)[], index: number): Ke
   return undefined
 }
 
-/** Settles a part's keys against the score's, as the parts before it set them in `target`. */
+/**
+ * Settles a part's keys against the score's, as the parts before it set them
+ * in `target`. An instrument the part changes to inside a measure is held
+ * against the score as a measure of its own, which states no key.
+ */
 function settlePartKeys(
   target: readonly Keyed[],
   found: readonly Keyed[],
   instruments: KeyedInstruments,
+): KeysAcrossParts & { contributed: (Key | undefined)[] } {
+  const stretches = found.flatMap((_, measure) =>
+    [instruments.at(measure), ...instruments.within(measure)].map((instrument, place) => ({
+      measure,
+      instrument,
+      opens: place === 0,
+    })),
+  )
+  const spread = (measures: readonly Keyed[]): Keyed[] =>
+    stretches
+      .filter(({ measure }) => measure < measures.length)
+      .map(({ measure, opens }) => (opens ? (measures[measure] as Keyed) : { key: undefined }))
+  const stretch = (index: number) => stretches[index] as (typeof stretches)[number]
+  const { contributed, keyDisagreesAt, ...settled } = settleStretchKeys(
+    spread(target),
+    spread(found),
+    {
+      transpositions: instruments.transpositions,
+      at: (index) => stretch(index).instrument,
+      statesLateKeyIn: (index) => index >= 0 && instruments.statesLateKeyIn(stretch(index).measure),
+    },
+  )
+  const disagreeing = new Set(
+    stretches.flatMap(({ measure }, index) => (keyDisagreesAt(index) ? [measure] : [])),
+  )
+  return {
+    ...settled,
+    keyDisagreesAt: (measure) => disagreeing.has(measure),
+    contributed: contributed.filter((_, index) => stretch(index).opens),
+  }
+}
+
+/** The same, for measures each played on one instrument. */
+function settleStretchKeys(
+  target: readonly Keyed[],
+  found: readonly Keyed[],
+  instruments: Omit<KeyedInstruments, 'within'>,
 ): KeysAcrossParts & { contributed: (Key | undefined)[] } {
   // A transposing part writing the enharmonic signature reads back as a key
   // twelve fifths from the rest of the score's, which is the same key spelled

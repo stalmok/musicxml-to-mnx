@@ -449,7 +449,11 @@ describe('a part stating more than one transposition', () => {
 
       expect(part?.transposition).toEqual({ staffDistance: 1, halfSteps: 2 })
       expect(score.globalMeasures[0]?.key).toEqual({ fifths: -2 })
-      expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:per-staff-transposition'])
+      // The second instrument keeps the signature, which sounds another key on it.
+      expect(warnings.map((w) => w.code)).toEqual([
+        'unrepresentable:per-staff-transposition',
+        'unrepresentable:cross-part-key',
+      ])
     })
 
     test('agrees with a concert part on the key it sounds in', () => {

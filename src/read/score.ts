@@ -55,8 +55,8 @@ import { readNote } from './notes.js'
 import { readPartList } from './partList.js'
 import {
   hasSeveralStaves,
-  laterEndings,
   brokenSystems,
+  laterEndings,
   opensMultimeasureRest,
   soundingVoices,
   voiceNames,
@@ -265,8 +265,8 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
     timedParts.map(({ times }) => times.map(({ stated }) => stated)),
   )
   const endings = laterEndings(root)
-  const readings = timedParts.map(({ element, times }) =>
   const systems = brokenSystems(root)
+  const readings = timedParts.map(({ element, times }) =>
     readPart(
       element,
       partList,
@@ -275,25 +275,29 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
       times.map(({ inForce }) => inForce),
       scoreTimes,
       endings,
-      warnings,
       systems,
+      warnings,
       path,
     ),
   )
 
   // Held by position rather than by part id, which two parts can share.
   const keys = settleKeysAcrossParts(
-    readings.map(({ globals, statesLateKey, part, instruments }) => ({
-      globals,
-      instruments: {
-        transpositions: instruments?.instruments.map(({ transposition }) => transposition) ?? [
-          part.transposition,
-        ],
-        at: (measure: number) => instruments?.byMeasure[measure] ?? 0,
-        statesLateKeyIn: (measure: number) => statesLateKey[measure] === true,
-      },
-      strikesKit: part.kit.size > 0,
-    })),
+    readings.map(({ globals, statesLateKey, part, instruments }) => {
+      const stretches = instruments && new Stretches(instruments)
+      return {
+        globals,
+        instruments: {
+          transpositions: instruments?.instruments.map(({ transposition }) => transposition) ?? [
+            part.transposition,
+          ],
+          at: (measure: number) => instruments?.byMeasure[measure] ?? 0,
+          within: (measure: number) => stretches?.within(measure) ?? [],
+          statesLateKeyIn: (measure: number) => statesLateKey[measure] === true,
+        },
+        strikesKit: part.kit.size > 0,
+      }
+    }),
   )
   const merged: ReadGlobalMeasure[] = []
   readings.forEach(({ globals, part }, index) => {
@@ -551,12 +555,12 @@ function readPart(
   partTimes: readonly (TimeSignature | undefined)[],
   scoreTimes: readonly (TimeSignature | undefined)[],
   endings: ReadonlyMap<number, number>,
+  systems: ReadonlySet<number>,
   warnings: WarningCollector,
   path: DocumentPath,
 ): PartReading {
   // Required by MusicXML, and what ties a part to its name and to every
   // warning reported against it.
-  systems: ReadonlySet<number>,
   const id = requireAttribute(element, 'id', path)
   const partPath: DocumentPath = [...path, `part ${id}`]
   const place = warnings.reserve()
@@ -586,12 +590,12 @@ function readPart(
         const signature = time ?? scoreTimes[index]
         return signature && lengthOfTime(signature)
       }),
+      systems,
     ),
     partList.soundsByInstrument.get(id),
   )
   const collectors: MeasureCollectors = {
     endings: new Endings(id),
-      systems,
     repeatsAcrossEdges: new RepeatsAcrossEdges(id),
     measureRepeats: new MeasureRepeats(id),
     directionVoices: new DirectionVoices(),
