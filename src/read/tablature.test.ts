@@ -497,6 +497,7 @@ describe('a scordatura', () => {
       ),
     )
   const NOT_CONVERTED = ['inconsistent:staff-tuning scordatura']
+  const INCOMPLETE = ['unrepresentable:string-config scordatura']
 
   test('is the tuning of the part from its point in the measure', () => {
     const { configs, losses } = convert(note('') + scordatura(VIOLIN.join('')) + note(''))
@@ -542,6 +543,30 @@ describe('a scordatura', () => {
     expect(spelled(configs)).toEqual([['E4 A3 E3 A2']])
   })
 
+  test('replaces the tuning stated at its point, and says nothing of it', () => {
+    const { configs, losses } = convert(
+      attributes(details(BASS.join(''))) +
+        scordatura(accord(4, 'D', 2)) +
+        scordatura(accord(1, 'F', 3)) +
+        note(''),
+    )
+
+    expect(spelled(configs)).toEqual([['F3 D3 A2 D2']])
+    expect(losses).toEqual([])
+  })
+
+  test('is on the staff tuned already where the direction names none', () => {
+    const { configs, losses } = convert(
+      attributes('<staves>2</staves>' + details(BASS.join(''), ' number="2"')) +
+        scordatura(accord(4, 'D', 2)) +
+        note(''),
+      scordatura(accord(1, 'F', 3)) + note(''),
+    )
+
+    expect(spelled(configs)).toEqual([['G3 D3 A2 D2'], ['F3 D3 A2 D2']])
+    expect(losses).toEqual([])
+  })
+
   test('is on the staff the direction names', () => {
     const { configs, losses } = convert(
       attributes('<staves>2</staves>' + details(BASS.join(''), ' number="1"')) + note(''),
@@ -550,7 +575,7 @@ describe('a scordatura', () => {
 
     // Staff 2 has no tuning to fill the other strings from.
     expect(spelled(configs)).toEqual([['G3 D3 A2 E2'], undefined])
-    expect(losses).toEqual(NOT_CONVERTED)
+    expect(losses).toEqual(INCOMPLETE)
   })
 
   test.each([
@@ -559,6 +584,14 @@ describe('a scordatura', () => {
       'names two strings of an instrument whose tuning is not stated',
       accord(1, 'E', 5) + accord(2, 'A', 4),
     ],
+  ])('is reported as a limit of MNX where it %s', (_, body) => {
+    const { configs, losses } = convert(scordatura(body) + note(''))
+
+    expect(configs).toEqual([undefined])
+    expect(losses).toEqual(INCOMPLETE)
+  })
+
+  test.each([
     ['tunes one string twice', VIOLIN.join('') + accord(1, 'D', 5)],
     ['names no string', ''],
   ])('is reported whole where it %s', (_, body) => {

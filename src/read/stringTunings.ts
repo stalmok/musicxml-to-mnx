@@ -29,6 +29,8 @@ interface StaffTuning {
   readonly element: XmlElement
   /** Whether a change of transposition moves the tuning, and the source does not write it again. */
   readonly moved?: boolean
+  /** Whether it tunes again a staff tuned already, so it stands for the earlier tuning too. */
+  readonly retunes?: boolean
 }
 
 export class StringTunings {
@@ -46,6 +48,12 @@ export class StringTunings {
 
   add(tuning: StaffTuning): void {
     this.#written.push(tuning)
+  }
+
+  /** The staff a tuning that names none is for: the one tuned first, else the first. */
+  get tunedStaff(): number {
+    const [first] = [...this.#stated.keys(), ...this.#written.map(({ staff }) => staff)]
+    return this.#leading ?? first ?? 1
   }
 
   /** How a staff is tuned here, at the pitches the source writes. */
@@ -120,7 +128,7 @@ export class StringTunings {
     for (const tuning of here) {
       const { staff, strings } = tuning
       const before = changed.get(staff)
-      if (before && !sameStrings(before.strings, strings)) {
+      if (before && !tuning.retunes && !sameStrings(before.strings, strings)) {
         warnings.add(
           'unrepresentable:string-config',
           'Two string tunings are written at the same point, and MNX states one there. The last ' +
@@ -262,26 +270,39 @@ export function readScordatura(
     if (pitch) byString.set(string, pitch)
   }
 
-  const count = before?.length ?? byString.size
-  const strings = Array.from({ length: count }, (_, at) => byString.get(at + 1) ?? before?.[at])
-  const [top, ...rest] = strings.filter((pitch) => pitch !== undefined)
-  const whole =
-    byString.size === accords.length &&
-    accords.length > 0 &&
-    rest.length === count - 1 &&
-    Math.max(...byString.keys()) <= count &&
-    (before !== undefined || count >= FEWEST_STRINGS)
-  if (top === undefined || !whole) {
+  const highest = Math.max(0, ...byString.keys())
+  if (
+    byString.size === 0 ||
+    byString.size < accords.length ||
+    highest > (before?.length ?? highest)
+  ) {
     warnings.add(
       'inconsistent:staff-tuning',
-      'The <accord>s of a <scordatura> do not say how each string is tuned, or tune one twice. ' +
-        'The tuning is not converted.',
+      'The <accord>s of a <scordatura> do not state a pitch for one string each, or name a ' +
+        'string the staff does not have. The tuning is not converted.',
       context,
       scordatura,
     )
     return undefined
   }
-  return [top, ...rest]
+
+  const [top, ...rest] = Array.from(
+    { length: before?.length ?? highest },
+    (_, at) => byString.get(at + 1) ?? before?.[at],
+  )
+  const others = rest.filter((pitch) => pitch !== undefined)
+  const whole = others.length === rest.length && (before !== undefined || highest >= FEWEST_STRINGS)
+  if (top === undefined || !whole) {
+    warnings.add(
+      'unrepresentable:string-config',
+      'A <scordatura> does not name every string, and the staff has no earlier tuning to give the ' +
+        'others. MNX states the pitch of every string, so the tuning is not converted.',
+      context,
+      scordatura,
+    )
+    return undefined
+  }
+  return [top, ...others]
 }
 
 const NOT_CONVERTED = 'and the tuning of the staff is not converted.'

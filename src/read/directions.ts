@@ -229,10 +229,13 @@ export function readDirection(
         case 'scordatura': {
           // Read whole, because one report covers a tuning that is not converted.
           directionType.readWhole(found)
-          const tuned = named ?? 1
+          const tuned = named ?? state.tunings.tunedStaff
           const before = state.tunings.writtenOn(tuned)
           const strings = readScordatura(found, before, warnings, context)
-          if (strings) state.tunings.add({ staff: tuned, strings, position: at, element: found })
+          if (strings) {
+            const retunes = before !== undefined
+            state.tunings.add({ staff: tuned, strings, position: at, element: found, retunes })
+          }
           break
         }
         case 'words':
