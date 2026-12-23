@@ -611,8 +611,8 @@ export function restatesStop(first: EndingStop, second: EndingStop): boolean {
   return first.open === second.open && restatesColor(first, second)
 }
 
-/** An ending's start or stop, and the place a warning about it takes. */
-type Placed<T> = T & { readonly place: WarningPlace }
+/** An ending's start or stop, the measure that writes it, and the place its warning takes. */
+type Placed<T> = T & { readonly writtenIn: number; readonly place: WarningPlace }
 
 function addTo<T>(map: Map<number, T[]>, at: number, found: T): void {
   map.set(at, [...(map.get(at) ?? []), found])
@@ -643,9 +643,9 @@ export class Endings implements PartCollector {
     stop: EndingStop | undefined,
     warnings: WarningCollector,
   ): void {
-    const place = warnings.reserve()
-    if (start) addTo(this.#starts, start.acrossEdge ? at + 1 : at, { ...start, place })
-    if (stop) addTo(this.#stops, stop.acrossEdge ? at - 1 : at, { ...stop, place })
+    const written = { writtenIn: at, place: warnings.reserve() }
+    if (start) addTo(this.#starts, start.acrossEdge ? at + 1 : at, { ...start, ...written })
+    if (stop) addTo(this.#stops, stop.acrossEdge ? at - 1 : at, { ...stop, ...written })
   }
 
   finish(measures: readonly PartMeasure[], warnings: WarningCollector): void {
@@ -658,13 +658,13 @@ export class Endings implements PartCollector {
         ['start', laterStarts.filter((one) => start && !restatesStart(start, one))],
         ['stop', laterStops.filter((one) => stop && !restatesStop(stop, one))],
       ] as const) {
-        for (const { element, acrossEdge, place } of differing) {
+        for (const { element, writtenIn, place } of differing) {
           warnings.addAt(
             place,
             'inconsistent:barline',
             `Two barlines of this measure state different ending ${name}s. The first is the one ` +
               'converted.',
-            { part: this.#partId, measure: name === 'stop' && acrossEdge ? at + 2 : at + 1 },
+            { part: this.#partId, measure: writtenIn + 1 },
             element,
           )
         }

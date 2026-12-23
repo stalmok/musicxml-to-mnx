@@ -260,6 +260,41 @@ describe('repeat signs', () => {
     expect(warnings).toEqual([])
   })
 
+  test('reports a line at the start of a measure that the moved repeat does not draw', () => {
+    const { warnings } = read(
+      NOTE,
+      left('<bar-style>light-light</bar-style><repeat direction="backward"/>') + NOTE,
+    )
+
+    expect(warnings.map((w) => [w.code, w.element])).toEqual([
+      ['unrepresentable:barline', 'bar-style'],
+    ])
+  })
+
+  test.each([
+    ['keeps a line', 'light-light', 'double'],
+    ['drops the line of a repeat', 'light-heavy', undefined],
+  ])('%s that closes the measure a backward repeat moves to', (_, style, barline) => {
+    const { globals } = read(
+      NOTE + right(`<bar-style>${style}</bar-style>`),
+      left('<repeat direction="backward"/>') + NOTE,
+    )
+
+    expect(globals[0]?.barline).toBe(barline)
+  })
+
+  test('drops the line of a moved forward repeat stated in its own element', () => {
+    const { globals } = read(
+      NOTE + right('<bar-style>heavy-light</bar-style>') + right('<repeat direction="forward"/>'),
+      NOTE,
+    )
+
+    expect(globals.map((g) => [g.barline, g.repeatStart])).toEqual([
+      [undefined, false],
+      [undefined, true],
+    ])
+  })
+
   test('reads a repeat each way on one right edge', () => {
     const { globals, warnings } = read(
       NOTE +
@@ -569,6 +604,38 @@ describe('first and second time endings', () => {
     expect(warnings.map((w) => w.code)).toEqual(['inconsistent:barline'])
   })
 
+  test('is reported in the measure that writes a start moved beside another', () => {
+    const { warnings } = read(
+      NOTE + right('<ending number="2" type="start"/>'),
+      left('<ending number="1" type="start"/>') + NOTE + right('<ending number="1" type="stop"/>'),
+    )
+
+    expect(warnings.map((w) => [w.code, w.context.measure])).toEqual([['inconsistent:barline', 2]])
+  })
+
+  test('is reported in the measure that writes the second of two moved starts', () => {
+    const start = (number: number) => `<ending number="${String(number)}" type="start"/>`
+    const { warnings } = read(
+      NOTE + right(start(1)) + right(start(2)),
+      NOTE + right('<ending number="1" type="stop"/>'),
+    )
+
+    expect(warnings.map((w) => [w.code, w.context.measure])).toEqual([['inconsistent:barline', 1]])
+  })
+
+  test('states no color where the source states none', () => {
+    const { mnx } = convertValid(
+      '<score-partwise><part id="P1"><measure number="1">' +
+        '<attributes><divisions>4</divisions></attributes>' +
+        left('<ending number="1" type="start"/>') +
+        NOTE +
+        right('<ending number="1" type="stop"/>') +
+        '</measure></part></score-partwise>',
+    )
+
+    expect(mnx.global.measures[0]?.ending).toStrictEqual({ duration: 1, numbers: [1] })
+  })
+
   test('is reported in document order where two starts at one edge differ', () => {
     const { warnings } = read(
       left('<ending number="1" type="start"/>') +
@@ -581,6 +648,7 @@ describe('first and second time endings', () => {
   })
 
   test.each([
+    ['says nothing of a part that restates its color', '#FF0000', '#FF0000', []],
     ['says nothing of a part that restates it with no color', '#FF0000', undefined, []],
     [
       'reports a part that colors it otherwise',
