@@ -3,7 +3,7 @@
 // sweep still reports what the reader itself leaves unread.
 
 import type { XmlElement } from '../xml/parse.js'
-import { child, children, peeking, trimmedText } from '../xml/tree.js'
+import { attribute, child, children, peeking, trimmedText } from '../xml/tree.js'
 import { voiceNamed } from './noteStatement.js'
 
 /**
@@ -33,6 +33,36 @@ export function opensMultimeasureRest(measure: XmlElement): boolean {
       ),
     ),
   )
+}
+
+/**
+ * The endings that follow another ending, by the measures they start at, each
+ * with the measure before the first ending of its run. Playing the passage
+ * again, a player jumps from that measure to the later ending. A barline is
+ * the whole score's, so an ending any part states counts.
+ */
+export function laterEndings(score: XmlElement): Map<number, number> {
+  const starts = new Set<number>()
+  const stops = new Set<number>()
+  peeking(() => {
+    for (const part of children(score, 'part')) {
+      children(part, 'measure').forEach((measure, at) => {
+        for (const barline of children(measure, 'barline')) {
+          // MusicXML allows one <ending> in a <barline>.
+          const ending = child(barline, 'ending')
+          if (ending) (attribute(ending, 'type') === 'start' ? starts : stops).add(at)
+        }
+      })
+    }
+  })
+
+  const later = new Map<number, number>()
+  let before = -1
+  for (const start of [...starts].sort((a, b) => a - b)) {
+    if (stops.has(start - 1)) later.set(start, before)
+    else before = start - 1
+  }
+  return later
 }
 
 /** Whether the part is ever written on more than one staff. */

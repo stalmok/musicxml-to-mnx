@@ -1265,7 +1265,11 @@ function writeTies(ties: readonly Tie[]): MNXTie[] {
           target: tie.target,
           // Left unsaid for the ordinary tie, whose target is the same voice's
           // next note.
-          ...(tie.crossVoice ? { targetType: 'crossVoice' as const } : {}),
+          ...(tie.crossJump
+            ? { targetType: 'crossJump' as const }
+            : tie.crossVoice
+              ? { targetType: 'crossVoice' as const }
+              : {}),
         }
       : // A let-ring tie has no target: it rings out with no ending note.
         { lv: true }),

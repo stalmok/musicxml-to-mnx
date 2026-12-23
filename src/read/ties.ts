@@ -394,6 +394,15 @@ export class TieResolver implements PartCollector {
   readonly #soundings = new Map<string, Instant[]>()
   // The ties begun in the measure being read, until it is whole.
   readonly #startsInMeasure: OpenTie[] = []
+  /**
+   * The endings that follow another, by the measures they start at, each with
+   * the measure a player jumps to it from.
+   */
+  readonly #laterEndings: ReadonlyMap<number, number>
+
+  constructor(laterEndings: ReadonlyMap<number, number>) {
+    this.#laterEndings = laterEndings
+  }
 
   /**
    * Counts an event that sounds in a voice. A tie in its own voice joins one
@@ -586,6 +595,7 @@ export class TieResolver implements PartCollector {
           // the source's <voice>: a line laid over its own voice is a
           // sequence of its own, with a name of its own.
           crossVoice: start.line?.voice !== stop.line?.voice,
+          ...(this.#jumps(start, stop) ? { crossJump: true as const } : {}),
           ...(open.side !== undefined ? { side: open.side } : {}),
         },
       ]
@@ -598,13 +608,14 @@ export class TieResolver implements PartCollector {
     const joined = pairTouching(ends, owns, (start, stop) => {
       join(start.payload, stop, start)
     })
+    const unpaired = new Map<object, { where: WrittenAt; message: string }>()
     // Two ties of one pitch can be open at once, as when two hands each
     // sustain it, so each pitch holds a stack rather than a single open tie.
     pairSpans<OpenTie, TieStopAt, LinedTiePlace>(
       ends.filter((end) => !joined.has(end)),
       join,
       (reason, end) => {
-        reportAt(end.where, 'unclosed:spanner', messages[reason], warnings)
+        unpaired.set(end, { where: end.where, message: messages[reason] })
       },
       {
         atSamePoint: 'as-written',
@@ -617,7 +628,54 @@ export class TieResolver implements PartCollector {
         },
       },
     )
+    const overJumps = this.#pairOverJumps(
+      ends,
+      ends.filter((end) => unpaired.has(end)),
+      join,
+    )
+    for (const [end, { where, message }] of unpaired) {
+      if (!overJumps.has(end)) reportAt(where, 'unclosed:spanner', message, warnings)
+    }
     this.#tieEnds.length = 0
+  }
+
+  /** Whether a tie joins the note before a first ending to the start of a later one. */
+  #jumps(start: LinedTiePlace, stop: LinedTiePlace): boolean {
+    return isZero(stop.position) && this.#laterEndings.get(stop.measure) === start.measure
+  }
+
+  /**
+   * Joins each stop left over that opens a later ending to a start that sounds
+   * until the first ending, and hands back the ends it joined. The source
+   * writes one start for the stops of every ending, so the start can hold
+   * other ties. It is the start in the stop's own line where there is one,
+   * then in its own voice, then in any voice.
+   */
+  #pairOverJumps(
+    ends: readonly LinedTieEnd[],
+    unpaired: readonly LinedTieEnd[],
+    join: (open: OpenTie, stop: LinedTieStop, start: LinedTieStart) => void,
+  ): ReadonlySet<object> {
+    const joined = new Set<object>()
+    for (const stop of unpaired) {
+      if (stop.kind !== 'stop' || stop.grace === true) continue
+      const starts = ends.filter(
+        (end): end is LinedTieStart =>
+          end.kind === 'start' &&
+          end.number === stop.number &&
+          end.payload.reachesBarline &&
+          this.#jumps(end, stop),
+      )
+      const start =
+        starts.find((one) => one.line?.voice === stop.line?.voice) ??
+        starts.find((one) => openedIn(one, stop)) ??
+        starts[0]
+      if (!start) continue
+      joined.add(start)
+      joined.add(stop)
+      join(start.payload, stop, start)
+    }
+    return joined
   }
 
   /**

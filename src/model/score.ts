@@ -72,6 +72,8 @@ export interface TargetTie {
   readonly target: string
   /** True where the tie ends in a different sequence's voice from the one it starts in. */
   readonly crossVoice: boolean
+  /** True where the note is reached by a jump, as in a second ending. */
+  readonly crossJump?: true
   /** Which side the tie is drawn on, where the source states it. */
   readonly side?: CurveSide
 }

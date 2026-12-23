@@ -55,7 +55,13 @@ import { compareFractions, fraction, negate } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import { readNote } from './notes.js'
 import { readPartList } from './partList.js'
-import { hasSeveralStaves, opensMultimeasureRest, soundingVoices, voiceNames } from './readAhead.js'
+import {
+  hasSeveralStaves,
+  laterEndings,
+  opensMultimeasureRest,
+  soundingVoices,
+  voiceNames,
+} from './readAhead.js'
 import type { PartList } from './partList.js'
 import { hiddenBySystem } from './hiddenStaves.js'
 import type { HiddenStaves } from './hiddenStaves.js'
@@ -255,6 +261,7 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
   const scoreTimes = scoreTimesInForce(
     timedParts.map(({ times }) => times.map(({ stated }) => stated)),
   )
+  const endings = laterEndings(root)
   const readings = timedParts.map(({ element, times }) =>
     readPart(
       element,
@@ -263,6 +270,7 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
       lyricLines,
       times.map(({ inForce }) => inForce),
       scoreTimes,
+      endings,
       warnings,
       path,
     ),
@@ -527,6 +535,7 @@ function readPart(
   lyricLines: LyricLines,
   partTimes: readonly (TimeSignature | undefined)[],
   scoreTimes: readonly (TimeSignature | undefined)[],
+  endings: ReadonlyMap<number, number>,
   warnings: WarningCollector,
   path: DocumentPath,
 ): PartReading {
@@ -553,6 +562,7 @@ function readPart(
     voiceNames(element),
     hasSeveralStaves(element),
     lyricLines,
+    endings,
     partList.soundsByInstrument.get(id),
   )
   const collectors: MeasureCollectors = {

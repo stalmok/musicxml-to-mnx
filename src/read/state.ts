@@ -184,9 +184,11 @@ export function newPartState(
   voiceNames: ReadonlySet<string>,
   severalStaves: boolean,
   lyricLines: LyricLines,
+  /** The score's later endings, as readAhead's laterEndings gives them. */
+  endings: ReadonlyMap<number, number>,
   sounds: ReadonlyMap<string, ResolvedSound> = new Map(),
 ): PartState {
-  const ties = new TieResolver()
+  const ties = new TieResolver(endings)
   return {
     divisions: undefined,
     divisionsAssumed: false,

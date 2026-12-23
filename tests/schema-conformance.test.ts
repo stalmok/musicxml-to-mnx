@@ -1902,7 +1902,7 @@ const mnxUnions = readUnions('../src/types/mnx.ts')
  * unpaired enum not listed here fails.
  */
 const NOT_RESTATED: Readonly<Record<string, string>> = {
-  MNXTieTargetType: `The model states a tie's crossVoice as a boolean, and the writer spells the one member it can produce from that. A tie into an arpeggio or across a jump is not read.`,
+  MNXTieTargetType: `The model states a tie's crossVoice and crossJump as booleans, and the writer spells the two members it can produce from them. A tie into an arpeggio is not read.`,
   MNXFermataDuration: `MusicXML's <fermata> states a shape and a side, and says nothing about how long the pause holds, so there is nothing to read.`,
   MNXLabelRefType:
     "The writer picks which of a part's names its staff draws, from the names the part has. No source value decides it.",
