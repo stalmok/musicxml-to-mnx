@@ -40,7 +40,7 @@ import { writtenValueOf } from './writtenValues.js'
  * A key or time signature stated after the start of a measure. A statement
  * MNX cannot carry, such as senza misura or a non-traditional key, states none.
  */
-interface LateSignature<T> {
+export interface LateSignature<T> {
   value: T | undefined
   at: Fraction
   /** The <key> or <time> stating it. */
@@ -62,8 +62,8 @@ interface StatedAt<T> {
 /** What a measure converts once its signatures are settled. */
 export interface SettledSignatures {
   key: Key | undefined
-  /** Whether the measure writes a key after its start, for the next measure. */
-  statesLateKey: boolean
+  /** The keys the measure writes after its start. The last is for the next measure. */
+  lateKeys: readonly LateSignature<Key>[]
   time: TimeSignature | undefined
 }
 
@@ -259,8 +259,7 @@ export class MeasureSignatures {
       )
     }
 
-    const statesLateKey = this.#lateKeys.at(-1)?.value !== undefined
-    return { key, statesLateKey, time }
+    return { key, lateKeys: this.#lateKeys, time }
   }
 
   #statedAt<T>(groups: StatedAt<T>[], at: Fraction, first: XmlElement): StatedAt<T> {
@@ -725,7 +724,13 @@ export interface KeyedInstruments {
   /** The instrument that plays a measure, as its place in `transpositions`. */
   readonly at: (measure: number) => number
   /** The instruments the part changes to after the start of a measure, in time. */
-  readonly within: (measure: number) => readonly number[]
+  readonly within: (measure: number) => readonly { instrument: number; position: Fraction }[]
+  /** The keys a measure writes after its start. */
+  readonly lateKeysIn: (measure: number) => readonly LateSignature<Key>[]
+}
+
+/** The instruments that play each of a run of measures. */
+interface StretchInstruments extends Pick<KeyedInstruments, 'transpositions' | 'at'> {
   /** Whether a measure writes a key after its start, for the next measure. */
   readonly statesLateKeyIn: (measure: number) => boolean
 }
@@ -737,7 +742,7 @@ export interface KeyedInstruments {
  */
 function keptKeys(
   found: readonly Keyed[],
-  { transpositions, at, statesLateKeyIn }: Omit<KeyedInstruments, 'within'>,
+  { transpositions, at, statesLateKeyIn }: StretchInstruments,
 ): (Key | undefined)[] {
   let written: number | undefined
   let sounding: Key | undefined
@@ -886,24 +891,36 @@ function settlePartKeys(
   instruments: KeyedInstruments,
 ): KeysAcrossParts & { contributed: (Key | undefined)[] } {
   const stretches = found.flatMap((_, measure) =>
-    [instruments.at(measure), ...instruments.within(measure)].map((instrument, place) => ({
-      measure,
-      instrument,
-      opens: place === 0,
-    })),
+    [
+      { instrument: instruments.at(measure), position: fraction(0) },
+      ...instruments.within(measure),
+    ].map((played, place) => ({ ...played, measure, opens: place === 0 })),
   )
   const spread = (measures: readonly Keyed[]): Keyed[] =>
     stretches
       .filter(({ measure }) => measure < measures.length)
       .map(({ measure, opens }) => (opens ? (measures[measure] as Keyed) : { key: undefined }))
   const stretch = (index: number) => stretches[index] as (typeof stretches)[number]
+  // A key at the point where the next instrument enters is for that instrument.
+  const statesKeyAfter = (index: number): boolean => {
+    const { measure, position } = stretch(index)
+    const next = stretches[index + 1]
+    const within = instruments
+      .lateKeysIn(measure)
+      .filter(
+        ({ at }) =>
+          compareFractions(at, position) > 0 &&
+          (next?.measure !== measure || compareFractions(at, next.position) <= 0),
+      )
+    return within.at(-1)?.value !== undefined
+  }
   const { contributed, keyDisagreesAt, ...settled } = settleStretchKeys(
     spread(target),
     spread(found),
     {
       transpositions: instruments.transpositions,
       at: (index) => stretch(index).instrument,
-      statesLateKeyIn: (index) => instruments.statesLateKeyIn(stretch(index).measure),
+      statesLateKeyIn: statesKeyAfter,
     },
   )
   const disagreeing = new Set(
@@ -920,7 +937,7 @@ function settlePartKeys(
 function settleStretchKeys(
   target: readonly Keyed[],
   found: readonly Keyed[],
-  instruments: Omit<KeyedInstruments, 'within'>,
+  instruments: StretchInstruments,
 ): KeysAcrossParts & { contributed: (Key | undefined)[] } {
   // A transposing part writing the enharmonic signature reads back as a key
   // twelve fifths from the rest of the score's, which is the same key spelled

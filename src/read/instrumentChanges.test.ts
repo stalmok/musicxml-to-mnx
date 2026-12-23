@@ -1847,6 +1847,37 @@ describe('the key signature of an instrument that enters inside a measure', () =
     expect(losses).toEqual([['unrepresentable:cross-part-key', 'key', 1]])
   })
 
+  const IN_A = transpose(-2, -3)
+
+  test.each([
+    [
+      'before a key for the next measure',
+      HALF + attributes(IN_A) + QUARTER + QUARTER + attributes(key(-1)),
+    ],
+    [
+      'after a key of the instrument before',
+      QUARTER + attributes(key(-3), IN_A) + HALF + attributes(IN_B_FLAT) + QUARTER,
+    ],
+  ])('is reported where it enters %s', (_, body) => {
+    const { losses } = convertParts(
+      `${FLUTE}<score-part id="P2"><part-name>Clarinet</part-name></score-part>`,
+      partOf('P1', [attributes(key(0)) + note('C')]),
+      partOf('P2', [attributes(key(2), IN_B_FLAT) + body]),
+    )
+
+    expect(losses).toContainEqual(['unrepresentable:cross-part-key', 'key', 1])
+  })
+
+  test('is not reported where the instrument states its own', () => {
+    const { losses } = convertParts(
+      `${FLUTE}<score-part id="P2"><part-name>Clarinet</part-name></score-part>`,
+      partOf('P1', [attributes(key(0)) + note('C')]),
+      partOf('P2', [attributes(key(2), IN_B_FLAT) + HALF + attributes(key(-3), IN_A) + HALF]),
+    )
+
+    expect(losses.map(([code]) => code)).not.toContain('unrepresentable:cross-part-key')
+  })
+
   test('is reported for the last of several instruments', () => {
     const list =
       `<score-part id="P1"><part-name>Reed</part-name>${setUp('I1', 'Flute')}` +

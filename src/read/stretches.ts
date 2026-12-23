@@ -43,11 +43,11 @@ export class Stretches {
     return this.#lastStarted((stretch) => stretch.measure <= measure)
   }
 
-  /** The instruments the part changes to after the start of a measure, in time. */
-  within(measure: number): number[] {
+  /** The stretches that start after the start of a measure, in time. */
+  within(measure: number): InstrumentStretch[] {
     const opening = this.opening(measure)
     return Array.from({ length: this.closing(measure) - opening }, (_, index) =>
-      this.instrumentOf(opening + 1 + index),
+      this.get(opening + 1 + index),
     )
   }
 

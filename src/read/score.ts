@@ -11,6 +11,7 @@ import { MusicXMLError } from '../errors.js'
 import type { DocumentPath } from '../errors.js'
 import { GENERATED_ID_KINDS, GENERATED_ID_PATTERN, MNX_ID_PATTERN, renamedId } from '../ids.js'
 import type {
+  Key,
   BarlineType,
   Clef,
   Coda,
@@ -85,6 +86,7 @@ import {
   settleKeysAcrossParts,
   timesDisagree,
 } from './signatures.js'
+import type { LateSignature } from './signatures.js'
 import { measureLength, newPartState } from './state.js'
 import { attributeLoss, elementLoss } from './unrepresentable.js'
 import type { PartState } from './state.js'
@@ -98,8 +100,8 @@ interface PartReading {
   place: WarningPlace
   /** What this part declared for each of its measures, by position. */
   globals: readonly ReadGlobalMeasure[]
-  /** Whether each measure writes a key after its start, for the next measure. */
-  statesLateKey: readonly boolean[]
+  /** The keys each measure writes after its start. */
+  lateKeys: readonly (readonly LateSignature<Key>[])[]
   /** The instruments the part is split into, where it changes between them. */
   instruments: PlayedInstruments | undefined
   /** The staves of the part the source hides. */
@@ -136,7 +138,7 @@ type MeasureCollectors = {
 interface MeasureReading {
   measure: Measure
   global: ReadGlobalMeasure
-  statesLateKey: boolean
+  lateKeys: readonly LateSignature<Key>[]
   /**
    * The <sound tempo> statements this measure made, held until every part has
    * been read and the marks the score draws are known.
@@ -283,7 +285,7 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
 
   // Held by position rather than by part id, which two parts can share.
   const keys = settleKeysAcrossParts(
-    readings.map(({ globals, statesLateKey, part, instruments }) => {
+    readings.map(({ globals, lateKeys, part, instruments }) => {
       const stretches = instruments && new Stretches(instruments)
       return {
         globals,
@@ -293,7 +295,7 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
           ],
           at: (measure: number) => instruments?.byMeasure[measure] ?? 0,
           within: (measure: number) => stretches?.within(measure) ?? [],
-          statesLateKeyIn: (measure: number) => statesLateKey[measure] === true,
+          lateKeysIn: (measure: number) => lateKeys[measure] ?? [],
         },
         strikesKit: part.kit.size > 0,
       }
@@ -652,7 +654,7 @@ function readPart(
     element,
     place,
     globals: readings.map((reading) => reading.global),
-    statesLateKey: readings.map((reading) => reading.statesLateKey),
+    lateKeys: readings.map((reading) => reading.lateKeys),
     soundTempos: readings.map((reading) => reading.soundTempos),
     undrawn: readings.map((reading) => reading.undrawn),
     extents: readings.map(({ measure, path, line }) => ({
@@ -961,7 +963,7 @@ function readMeasure(
   state.transposition.settleMeasure(state.staves, warnings)
   state.hiddenStaves.endMeasure(index, builder.furthest())
   state.instruments.endMeasure(state.transposition.inForce, element, warnings, context)
-  const { key, statesLateKey, time } = signatures.settle(builder.furthest())
+  const { key, lateKeys, time } = signatures.settle(builder.furthest())
   const jump = onePerMeasure(
     jumps,
     'jump',
@@ -1022,7 +1024,7 @@ function readMeasure(
       measureRepeat: undefined,
       sequences: finished.sequences,
     },
-    statesLateKey,
+    lateKeys,
     // Only worth carrying when it differs from where the measure sits;
     // otherwise MNX's implicit numbering already says it.
     global: {
