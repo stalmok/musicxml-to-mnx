@@ -637,6 +637,8 @@ interface DynamicBase {
    * at the same point on one staff. Absent means every voice.
    */
   voice?: string
+  /** Which note at the position it is on, where grace notes stand there. See SpanStop. */
+  graceIndex?: number
 }
 
 /** A dynamic that states a level from here on, such as f. */
@@ -769,6 +771,8 @@ export interface MeasureText {
    * at the same point on one staff. Absent means every voice.
    */
   voice?: string
+  /** Which note at the position it is on, where grace notes stand there. See SpanStop. */
+  graceIndex?: number
 }
 
 export interface Measure {

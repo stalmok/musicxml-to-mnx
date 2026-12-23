@@ -724,8 +724,11 @@ function writeTempo(tempo: Tempo): MNXTempo {
   }
 }
 
-function writePosition(position: Fraction): MNXRhythmicPosition {
-  return { fraction: [position.num, position.den] }
+function writePosition(position: Fraction, graceIndex?: number): MNXRhythmicPosition {
+  return {
+    fraction: [position.num, position.den],
+    ...(graceIndex !== undefined ? { graceIndex } : {}),
+  }
 }
 
 function writePart(
@@ -826,7 +829,7 @@ function writeText(text: MeasureText): MNXPositionedText {
   return {
     text: [writeTextChunk(first), ...rest.map(writeTextChunk)],
     ...(text.type !== undefined ? { type: text.type } : {}),
-    position: writePosition(text.position),
+    position: writePosition(text.position, text.graceIndex),
     ...(text.staff !== undefined ? { staff: text.staff } : {}),
     ...(text.placement !== undefined ? { placement: text.placement } : {}),
     ...(text.voice !== undefined ? { voice: text.voice } : {}),
@@ -874,7 +877,7 @@ function writeArpeggios(
  * only a letter that differs is written.
  */
 function writeDynamic(dynamic: Dynamic, names: MeasureNames): MNXDynamic {
-  const position = writePosition(dynamic.position)
+  const position = writePosition(dynamic.position, dynamic.graceIndex)
   const wording = {
     ...(dynamic.prefix !== undefined ? { prefix: dynamic.prefix } : {}),
     ...(dynamic.suffix !== undefined ? { suffix: dynamic.suffix } : {}),
@@ -938,10 +941,7 @@ function writeSpanEnd(
 
   return {
     measure,
-    position: {
-      ...writePosition(end.position),
-      ...(end.graceIndex !== undefined ? { graceIndex: end.graceIndex } : {}),
-    },
+    position: writePosition(end.position, end.graceIndex),
   }
 }
 

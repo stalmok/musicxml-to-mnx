@@ -38,6 +38,7 @@ import { Endings, readBarline } from './barlines.js'
 import type { EndingStart, EndingStop } from './barlines.js'
 import { DirectionVoices, readDirection, readNoteDynamics } from './directions.js'
 import type { DirectionReading } from './directions.js'
+import { GraceMarks } from './graceMarks.js'
 import { RestatedMarks } from './restatedMarks.js'
 import { readSound, soundSigns } from './sounds.js'
 import type { SoundTempo } from './sounds.js'
@@ -739,6 +740,7 @@ function readMeasure(
   )
 
   let noteStart = builder.position()
+  const graceMarks = new GraceMarks()
   const takeMarks = (reading: Pick<DirectionReading, 'dynamics' | 'texts' | 'voice'>): void => {
     dynamics.push(...reading.dynamics)
     texts.push(...reading.texts)
@@ -774,7 +776,7 @@ function readMeasure(
         break
       }
 
-      case 'note':
+      case 'note': {
         // The <attributes> before a note can state the transposition over
         // several blocks, so the keys and the string tunings stated since the
         // last note are converted here.
@@ -784,8 +786,11 @@ function readMeasure(
         // A note of a chord starts where the chord does.
         if (!found.children.some(({ name }) => name === 'chord')) noteStart = builder.position()
         readNote(reader, state, index, builder, warnings, context, measurePath)
-        takeMarks(readNoteDynamics(reader, noteStart, state, warnings, context, measurePath))
+        const reading = readNoteDynamics(reader, noteStart, state, warnings, context, measurePath)
+        graceMarks.add(found, [...reading.dynamics, ...reading.texts])
+        takeMarks(reading)
         break
+      }
 
       case 'direction': {
         const reading = readDirection(
@@ -890,6 +895,7 @@ function readMeasure(
       case 'forward': {
         reader.skip('voice', 'staff')
         const by = requireDuration(reader, state, warnings, context, measurePath)
+        graceMarks.move()
         builder.shift(found.name === 'backup' ? negate(by) : by, warnings, context, found)
         break
       }
