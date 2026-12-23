@@ -11,7 +11,9 @@ import {
   attribute,
   child,
   children,
+  peeking,
   readAttributeNames,
+  text,
   trimmedText,
   unreadText,
   wasRead,
@@ -247,18 +249,59 @@ function reportUnreadBelow(
   }
 }
 
+// The accidentals a name can hold, as the characters that draw them.
+const ACCIDENTAL_CHARACTERS = new Map([
+  ['flat', '♭'],
+  ['sharp', '♯'],
+  ['natural', '♮'],
+  ['double-sharp', '𝄪'],
+  ['sharp-sharp', '♯♯'],
+  ['flat-flat', '𝄫'],
+])
+
 /**
- * The drawn text of a named child element, or undefined where the source
- * gives none. An empty element states no name, and one hidden with
- * print-object="no" is not drawn. The MNX properties these feed are optional,
- * so either is omitted.
+ * The name drawn for a part or a group, or undefined where the source draws
+ * none. An empty element states no name, and one hidden with print-object="no"
+ * is not drawn. The MNX properties these feed are optional, so either is
+ * omitted.
  *
- * Takes the first child of the name; callers use it for elements MusicXML
- * allows at most once (<part-name>, <group-name>).
+ * A <part-name-display>, or the like, states the name as drawn, and stands in
+ * place of the plain one. The two often differ only where the drawn name is
+ * broken over lines, and the plain name is the one kept there.
+ *
+ * MusicXML allows each of the two at most once.
  */
-export function drawnName(reader: ElementReader, tag: string): string | undefined {
+export function drawnName(
+  reader: ElementReader,
+  tag: 'part-name' | 'part-abbreviation' | 'group-name',
+): string | undefined {
   const element = reader.child(tag)
-  const text = element && trimmedText(element)
+  const plain = element ? trimmedText(element) : ''
   const hidden = element !== undefined && attribute(element, 'print-object') === 'no'
-  return text && !hidden ? text : undefined
+  const display = reader.child(`${tag}-display`)
+  if (!display) return hidden || plain === '' ? undefined : plain
+  if (attribute(display, 'print-object') === 'no') {
+    reader.readWhole(display)
+    return undefined
+  }
+
+  const displayed = displayedText(display)
+  if (withoutSpace(displayed) === withoutSpace(plain)) return plain || undefined
+  return displayed.replace(/\s+/gu, ' ').trim() || undefined
+}
+
+const withoutSpace = (name: string): string => name.replace(/\s+/gu, '')
+
+/** An accidental with no character is left unread, which reports it. */
+function displayedText(display: XmlElement): string {
+  for (const name of ['display-text', 'accidental-text']) children(display, name)
+  return display.children
+    .map((found) => {
+      if (found.name === 'display-text') return text(found)
+      if (found.name !== 'accidental-text') return ''
+      const character = ACCIDENTAL_CHARACTERS.get(peeking(() => trimmedText(found)))
+      if (character !== undefined) text(found)
+      return character ?? ''
+    })
+    .join('')
 }
