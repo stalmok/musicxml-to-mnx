@@ -99,7 +99,7 @@ export function readOctaveShift(
     // because a <backup> can write that event after this stop. It is read
     // from where the cursor stood, not from where an <offset> draws the stop:
     // an offset moves the sign on the page, not the music it covers.
-    state.spanners.stopOttava(number, measure, position, cursor, graceAtCursor, staff, where)
+    state.spanners.stopOttava(number, measure, position, cursor, graceAtCursor, staff, voice, where)
     return false
   }
   // "continue" marks a point partway along one, which MNX has no need of.
@@ -110,7 +110,7 @@ export function readOctaveShift(
     // The stop the source wrote for this shift goes with it, unreported: only
     // "stop" and "continue" are handled above, so an unknown type can only be
     // meant as a start.
-    state.spanners.dropOttavaStart(number, measure, position, staff, where)
+    state.spanners.dropOttavaStart(number, measure, position, staff, voice, where)
     return false
   }
 

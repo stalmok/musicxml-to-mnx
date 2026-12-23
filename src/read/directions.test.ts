@@ -2109,6 +2109,22 @@ describe('sound navigation', () => {
       expect(reported(converted)).toEqual([WORDING, LOST])
     })
 
+    test('is not disputed by a part that restates the Fine with no color', () => {
+      const part = (id: string, color: string) =>
+        `<part id="${id}"><measure number="1"><attributes><divisions>4</divisions></attributes>` +
+        note('C') +
+        `<direction><direction-type><words${color}>Fine</words></direction-type>` +
+        '<sound fine="yes"/></direction></measure></part>'
+      const { mnx, warnings } = convertValid(
+        `<score-partwise>${part('P1', ' color="#FF0000"')}${part('P2', '')}</score-partwise>`,
+      )
+
+      expect(mnx.global.measures[0]?.fine?.color).toBe('#ff0000')
+      expect(new Set(warnings.map((w) => w.code))).toEqual(
+        new Set(['unrepresentable:jump-wording']),
+      )
+    })
+
     test('is reported where the score draws one Fine in two colors', () => {
       const colored = (color: string) =>
         `<direction><direction-type><words color="${color}">Fine</words></direction-type>` +
@@ -3223,6 +3239,29 @@ describe('the voice a direction names', () => {
         [-1, '2'],
       ])
       expect(warnings).toEqual([])
+    })
+
+    test('keeps each voice with its own stop where two share a number', () => {
+      const shift = (type: string, voice: string) => named(`<octave-shift type="${type}"/>`, voice)
+      const { mnx } = convertValid(
+        inMeasure(
+          shift('down', '1') +
+            shift('up', '2') +
+            voiced('1', 'C', 2) +
+            shift('stop', '1') +
+            voiced('1', 'C', 2) +
+            '<backup><duration>16</duration></backup>' +
+            voiced('2', 'E', 4) +
+            shift('stop', '2'),
+        ),
+      )
+
+      expect(mnx.parts[0]?.measures[0]?.ottavas?.map(({ voice, value }) => [voice, value])).toEqual(
+        [
+          ['1', 1],
+          ['2', -1],
+        ],
+      )
     })
 
     // A lone shift is drawn over the staff, so it moves every note under it.

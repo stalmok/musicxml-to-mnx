@@ -21,7 +21,7 @@ import type { WarningCollector, WrittenAt } from './collector.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
 import { loneWording } from './wording.js'
 import type { Wording } from './wording.js'
-import { pairSpans } from './spanPairing.js'
+import { openedIn, pairSpans } from './spanPairing.js'
 import type { EndPlace, SpanEnd, StopEnd } from './spanPairing.js'
 
 /** An event read on a staff, and the measure it is in. */
@@ -40,6 +40,10 @@ export interface OpenOttava {
   /** The voice the direction names. */
   readonly voice?: string
 }
+
+/** An end of an octave shift, with the voice its direction names. */
+type OttavaEnd = SpanEnd<OpenOttava, undefined> & OttavaPlace
+type OttavaPlace = EndPlace & { directionVoice: string | undefined }
 
 /**
  * A hairpin that has begun, waiting to learn where it stops. It goes into the
@@ -320,7 +324,7 @@ export class SpannerResolver implements PartCollector {
   }
 
   // Both ends of every octave shift in the part, paired the same way.
-  readonly #ottavaEnds: SpanEnd<OpenOttava, undefined>[] = []
+  readonly #ottavaEnds: OttavaEnd[] = []
   // The last event read on each staff, from the measures settled so far.
   readonly #lastSeen = new Map<number, LastSeen>()
 
@@ -333,6 +337,7 @@ export class SpannerResolver implements PartCollector {
       covers: open.position,
       // The staff is the shift's own, so the two cannot disagree about it.
       staff: open.staff,
+      directionVoice: open.voice,
       payload: open,
       where,
     })
@@ -345,6 +350,7 @@ export class SpannerResolver implements PartCollector {
     cursor: Fraction,
     graceWritten: number,
     staff: number | undefined,
+    directionVoice: string | undefined,
     where: WrittenAt,
   ): void {
     this.#ottavaEnds.push({
@@ -353,6 +359,7 @@ export class SpannerResolver implements PartCollector {
       measure,
       position,
       staff,
+      directionVoice,
       // Where the cursor stood when the stop was written. settleSpanCovers
       // below reads the covered event from it once the measure is whole, and
       // it stands as written where the measure holds no event before it.
@@ -454,6 +461,7 @@ export class SpannerResolver implements PartCollector {
     measure: number,
     position: Fraction,
     staff: number | undefined,
+    directionVoice: string | undefined,
     where: WrittenAt,
   ): void {
     this.#ottavaEnds.push({
@@ -463,6 +471,7 @@ export class SpannerResolver implements PartCollector {
       position,
       covers: position,
       staff,
+      directionVoice,
       dropped: true,
       where,
     })
@@ -474,7 +483,7 @@ export class SpannerResolver implements PartCollector {
    * the source never closed cannot be written.
    */
   #resolveOttavas(measures: readonly Measure[], warnings: WarningCollector): void {
-    pairSpans<OpenOttava, undefined>(
+    pairSpans<OpenOttava, undefined, OttavaPlace>(
       this.#ottavaEnds,
       (open, stop) => {
         // Assigned, not spread in, so the compiler tells an absent key from an
@@ -511,6 +520,13 @@ export class SpannerResolver implements PartCollector {
                 'stops, so it is not carried over.',
           warnings,
         )
+      },
+      {
+        claim: {
+          prefers: (start, stop) => start.directionVoice === stop.directionVoice,
+          owns: openedIn,
+          reaches: () => true,
+        },
       },
     )
     this.#ottavaEnds.length = 0
