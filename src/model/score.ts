@@ -611,8 +611,8 @@ export type DynamicValue =
 export type WedgeType = 'increasing' | 'decreasing'
 
 /**
- * Where a span stops, which is what a hairpin's or an octave shift's end
- * states: a measure's place in the score and a point in it. Grace notes take
+ * A point in the score, which is what a hairpin's or an octave shift's end
+ * and a change of instrument state: a measure's place in the score and a point in it. Grace notes take
  * none of the measure's time, so a point they sit at needs a grace index to
  * say which of them the span ends on: the note they ornament is 0 and the
  * rightmost grace note is 1. Unset where the point has no grace notes, which
@@ -1057,15 +1057,15 @@ export interface Performer {
   /** The ids of the parts. The first part's staves draw every part. */
   readonly parts: readonly [string, string, ...string[]]
   /**
-   * The part played from the start of each of these measures on. The first is
-   * the first part, from the score's first measure.
+   * The part played from each of these points on. The first is the first part,
+   * from the start of the score.
    */
   readonly instrumentChanges: readonly [InstrumentChange, InstrumentChange, ...InstrumentChange[]]
 }
 
 export interface InstrumentChange {
   readonly part: string
-  readonly measure: number
+  readonly at: SpanStop
 }
 
 /** A staff of a part that a system does not draw. */

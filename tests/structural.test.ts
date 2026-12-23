@@ -7,6 +7,7 @@ import { convertValid } from './support/convert.js'
 import type { ConversionWarning, MNXDocument, MNXEvent, MNXSequenceItem } from '../src/index.js'
 import { parseXmlRoot } from '../src/xml/parse.js'
 import type { XmlElement } from '../src/xml/parse.js'
+import { sounding } from './support/noteLengths.js'
 import {
   collectStarts,
   crowdedMeasureRests,
@@ -20,7 +21,6 @@ import {
   flipLetters,
   pitchesOf,
   retimedVoices,
-  sounding,
   sourceLyricPlaces,
   sourceMeasureLengths,
   sourceMicrotones,

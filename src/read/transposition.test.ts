@@ -19,17 +19,18 @@ import { WarningCollector } from './collector.js'
 const B_FLAT_CLARINET: TranspositionInterval = { staffDistance: 1, halfSteps: 2 }
 const PICCOLO: TranspositionInterval = { staffDistance: -7, halfSteps: -12 }
 
-/**
- * The document with a slur from its first note to its last. A part with a slur
- * over its change of instrument is not split there, and reports the change.
- */
-function slurred(document: string): string {
-  const slur = (type: string) => `<notations><slur type="${type}"/></notations></note>`
-  const last = document.lastIndexOf('</note>')
+/** The document with a measure repeat over its second measure, which keeps the part whole. */
+function unsplit(document: string): string {
+  const style = (body: string) =>
+    `<attributes><measure-style><measure-repeat ${body}</measure-repeat></measure-style></attributes>`
+  const second = document.indexOf('<measure number="2">') + '<measure number="2">'.length
+  const end = document.indexOf('</measure>', second)
   return (
-    document.slice(0, last).replace('</note>', slur('start')) +
-    slur('stop') +
-    document.slice(last + '</note>'.length)
+    document.slice(0, second) +
+    style('type="start">1') +
+    document.slice(second, end) +
+    style('type="stop">') +
+    document.slice(end)
   )
 }
 
@@ -236,6 +237,10 @@ const NOTE =
   '<note><pitch><step>C</step><octave>4</octave></pitch>' +
   '<duration>4</duration><type>quarter</type></note>'
 
+/** The same in another voice, over the note before it. */
+const OVER =
+  '<backup><duration>4</duration></backup>' + NOTE.replace('<type>', '<voice>2</voice><type>')
+
 const REST = '<note><rest/><duration>4</duration><type>quarter</type></note>'
 
 function read(source: string) {
@@ -434,7 +439,7 @@ describe('a part stating more than one transposition', () => {
     })
 
     // The key stays with the transposition in force at the first note.
-    test('reports a change of instrument after the first note', () => {
+    test('keeps the key of a change of instrument after the first note', () => {
       const { score, part, warnings } = read(
         inMeasure(
           `<attributes>${KEY}${SECOND_IN_B_FLAT}</attributes>${NOTE}` +
@@ -444,10 +449,7 @@ describe('a part stating more than one transposition', () => {
 
       expect(part?.transposition).toEqual({ staffDistance: 1, halfSteps: 2 })
       expect(score.globalMeasures[0]?.key).toEqual({ fifths: -2 })
-      expect(warnings.map((w) => w.code)).toEqual([
-        'unrepresentable:per-staff-transposition',
-        'unsupported:transposition-change',
-      ])
+      expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:per-staff-transposition'])
     })
 
     test('agrees with a concert part on the key it sounds in', () => {
@@ -595,7 +597,7 @@ describe('a part stating more than one transposition', () => {
 
   test('keeps concert pitch where the part is given a transposition after its first note', () => {
     const { part, warnings } = read(
-      slurred(
+      unsplit(
         '<score-partwise><part id="P1">' +
           `<measure number="1"><attributes><divisions>4</divisions></attributes>${NOTE}</measure>` +
           `<measure number="2"><attributes>${IN_B_FLAT}</attributes>${NOTE}</measure>` +
@@ -691,16 +693,17 @@ describe('a part stating more than one transposition', () => {
 
     expect(score.globalMeasures[1]?.key).toEqual({ fifths: -1 })
     expect(warnings.map((w) => [w.code, w.context.measure])).toEqual([
-      ['unsupported:transposition-change', 1],
       ['unrepresentable:mid-measure-key', 1],
     ])
   })
 
   // A grace note and a chord member joining a kit note are pitched notes, so
   // the part is fixed at each.
+  // Each part has notes of two instruments at one point, which keeps it whole.
   test.each([
     [
       'a grace note',
+      '<note><grace/><pitch><step>D</step><octave>4</octave></pitch><type>eighth</type></note>',
       '<note><grace/><pitch><step>D</step><octave>4</octave></pitch><type>eighth</type></note>',
     ],
     [
@@ -709,10 +712,11 @@ describe('a part stating more than one transposition', () => {
         '<duration>4</duration><type>quarter</type></note>' +
         '<note><chord/><pitch><step>E</step><octave>4</octave></pitch>' +
         '<duration>4</duration><type>quarter</type></note>',
+      '<backup><duration>4</duration></backup>',
     ],
-  ])('fixes the part at its first pitched note where that is %s', (_, first) => {
+  ])('fixes the part at its first pitched note where that is %s', (_, first, over) => {
     const { part, warnings } = read(
-      inPart(IN_B_FLAT, `${first}<attributes>${IN_F}</attributes>${NOTE}`),
+      inPart(IN_B_FLAT, `${first}<attributes>${IN_F}</attributes>${over}${NOTE}`),
     )
 
     expect(part?.transposition).toEqual({ staffDistance: 1, halfSteps: 2 })
@@ -727,7 +731,7 @@ describe('a part stating more than one transposition', () => {
   // loses nothing more.
   test('reports a change of instrument once where a later measure changes back', () => {
     const { warnings } = read(
-      slurred(
+      unsplit(
         '<score-partwise><part id="P1">' +
           `<measure number="1"><attributes><divisions>4</divisions>${IN_B_FLAT}</attributes>` +
           `${NOTE}</measure>` +
@@ -747,7 +751,7 @@ describe('a part stating more than one transposition', () => {
   // <transpose>.
   test('reports staves left disagreeing at the first of two blocks of <transpose>', () => {
     const { warnings } = read(
-      slurred(
+      unsplit(
         '<score-partwise><part id="P1">' +
           '<measure number="1"><attributes><divisions>4</divisions><staves>2</staves>' +
           `${IN_B_FLAT}</attributes>${NOTE}</measure>` +
@@ -854,7 +858,7 @@ describe('a part stating more than one transposition', () => {
   // written, so the part written out in B-flat changes instrument there.
   test('reports a change of instrument where a dropped staff takes the transposition with it', () => {
     const { part, warnings } = read(
-      slurred(
+      unsplit(
         '<score-partwise><part id="P1">' +
           '<measure number="1"><attributes><divisions>4</divisions><staves>2</staves>' +
           '<transpose number="2"><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose>' +
@@ -911,7 +915,7 @@ describe('a part stating more than one transposition', () => {
   // later block gives the first staff a transposition of its own.
   test("reports staves left disagreeing after a drop at the measure's first <transpose>", () => {
     const { warnings } = read(
-      slurred(
+      unsplit(
         '<score-partwise><part id="P1">' +
           '<measure number="1"><attributes><divisions>4</divisions><staves>3</staves>' +
           '<transpose number="3"><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose>' +
@@ -1104,7 +1108,7 @@ describe('a part stating more than one transposition', () => {
   test('reports a part that changes instrument partway', () => {
     const warnings = new WarningCollector()
     const score = readValid(
-      slurred(
+      unsplit(
         '<score-partwise><part id="P1">' +
           `<measure number="1"><attributes><divisions>4</divisions>${IN_B_FLAT}</attributes>` +
           `${NOTE}</measure>` +
@@ -1130,7 +1134,7 @@ describe('a part stating more than one transposition', () => {
 
   test('reports a change of instrument at the <transpose> that changes it', () => {
     const { warnings } = read(
-      slurred(
+      unsplit(
         '<score-partwise><part id="P1">' +
           `<measure number="1"><attributes><divisions>4</divisions>${IN_B_FLAT}</attributes>` +
           `${NOTE}</measure>` +
@@ -1148,7 +1152,7 @@ describe('a part stating more than one transposition', () => {
   // given to it, not at the block's first.
   test('reports a change of instrument at the <transpose> of the staff the notes follow', () => {
     const { warnings } = read(
-      slurred(
+      unsplit(
         '<score-partwise><part id="P1">' +
           '<measure number="1"><attributes><divisions>4</divisions><staves>2</staves>' +
           '<transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose>' +
@@ -1171,7 +1175,7 @@ describe('a part stating more than one transposition', () => {
   // The warnings name a <transpose> of the measure they are about.
   test('reports one staff changing instrument, and the staves now differing, at its <transpose>', () => {
     const { warnings } = read(
-      slurred(
+      unsplit(
         '<score-partwise><part id="P1">\n' +
           '<measure number="1"><attributes><divisions>4</divisions><staves>2</staves>' +
           '<transpose number="1"><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose>' +
@@ -1195,7 +1199,7 @@ describe('a part stating more than one transposition', () => {
       `<attributes><transpose number="${String(staff)}">` +
       '<diatonic>-2</diatonic><chromatic>-3</chromatic></transpose></attributes>'
     const { warnings } = read(
-      slurred(
+      unsplit(
         '<score-partwise><part id="P1">' +
           '<measure number="1"><attributes><divisions>4</divisions><staves>2</staves>' +
           `${IN_B_FLAT}</attributes>${NOTE}</measure>` +
@@ -1216,12 +1220,13 @@ describe('a part stating more than one transposition', () => {
         `${NOTE}</measure>\n` +
         '<measure number="2"><attributes>' +
         '<transpose><diatonic>-2</diatonic><chromatic>-3</chromatic></transpose>' +
-        `</attributes>${NOTE}<attributes>${IN_B_FLAT}</attributes>${NOTE}</measure>` +
+        `</attributes>${NOTE}<attributes>${IN_B_FLAT}</attributes>${OVER}</measure>` +
         '</part></score-partwise>',
     )
 
     expect(warnings.map((w) => [w.code, w.context.measure, w.context.line])).toEqual([
       ['unsupported:transposition-change', 2, 2],
+      ['missing:voice', 2, 2],
     ])
   })
 
@@ -1232,13 +1237,13 @@ describe('a part stating more than one transposition', () => {
         `${NOTE}</measure>` +
         '<measure number="2"><attributes>' +
         '<transpose><diatonic>-2</diatonic><chromatic>-3</chromatic></transpose>' +
-        `</attributes>${NOTE}<attributes>${IN_B_FLAT}</attributes>${NOTE}</measure>` +
+        `</attributes>${NOTE}<attributes>${IN_B_FLAT}</attributes>${OVER}</measure>` +
         '</part></score-partwise>',
     )
 
-    const sounded = part?.measures[1]?.sequences[0]?.content.map((item) =>
-      item.kind === 'event' ? notesOf(item)[0]?.pitch : undefined,
-    )
+    const sounded = part?.measures[1]?.sequences
+      .flatMap(({ content }) => content)
+      .map((item) => (item.kind === 'event' ? notesOf(item)[0]?.pitch : undefined))
     expect(sounded).toEqual([
       { step: 'A', octave: 3, alter: 0 },
       { step: 'B', octave: 3, alter: -1 },
@@ -1247,7 +1252,7 @@ describe('a part stating more than one transposition', () => {
 
   test('reports a change of instrument at the staff that changes, not one restated before it', () => {
     const { warnings } = read(
-      slurred(
+      unsplit(
         '<score-partwise><part id="P1">' +
           '<measure number="1"><attributes><divisions>4</divisions><staves>2</staves>' +
           `${IN_B_FLAT}</attributes>${NOTE}</measure>` +
@@ -1270,7 +1275,7 @@ describe('a part stating more than one transposition', () => {
       `<transpose number="${String(staff)}"><diatonic>${String(diatonic)}</diatonic>` +
       `<chromatic>${String(chromatic)}</chromatic></transpose>`
     const { warnings } = read(
-      slurred(
+      unsplit(
         '<score-partwise><part id="P1">' +
           '<measure number="1"><attributes><divisions>4</divisions><staves>2</staves>' +
           `${transpose(1, -1, -2)}${transpose(2, -2, -3)}</attributes>${NOTE}</measure>` +
@@ -1289,7 +1294,7 @@ describe('a part stating more than one transposition', () => {
   test('reports a change of instrument once, not where a later measure restates it', () => {
     const inF = '<transpose><diatonic>-4</diatonic><chromatic>-7</chromatic></transpose>'
     const { warnings } = read(
-      slurred(
+      unsplit(
         '<score-partwise><part id="P1">' +
           `<measure number="1"><attributes><divisions>4</divisions>${IN_B_FLAT}</attributes>` +
           `${NOTE}</measure>` +

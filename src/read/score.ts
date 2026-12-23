@@ -42,7 +42,7 @@ import { readSound, soundSigns } from './sounds.js'
 import { requireDuration } from './divisions.js'
 import { lyricLineOrder } from './lyrics.js'
 import type { PlayedInstruments } from './instrumentChanges.js'
-import { runsOverChange, splitParts } from './splitParts.js'
+import { canSplit, splitParts } from './splitParts.js'
 import { respellPastFlip } from './transposition.js'
 import { describeLength, lengthOf } from './duration.js'
 import { ElementReader, reportUnreadAttributes, reportUnreadText } from './element.js'
@@ -402,6 +402,7 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
     },
     splits,
     concertKeys,
+    warnings,
   )
 }
 
@@ -621,7 +622,7 @@ function readPart(
 
   const measures = readings.map((reading) => reading.measure)
   const splitBy = (played: PlayedInstruments | undefined) =>
-    played && !runsOverChange(measures, played) ? played : undefined
+    played && canSplit(measures, played) ? played : undefined
   const byInstrument = splitBy(state.instruments.byInstrument())
   const instruments = byInstrument ?? splitBy(state.instruments.byTransposition())
   state.instruments.reportHeld(byInstrument, warnings)
@@ -825,6 +826,7 @@ function readMeasure(
         // A note of a chord starts where the chord does.
         if (!found.children.some(({ name }) => name === 'chord')) noteStart = builder.position()
         readNote(reader, state, index, builder, warnings, context, measurePath)
+        state.instruments.sound(noteStart, builder.position())
         const reading = readNoteDynamics(reader, noteStart, state, warnings, context, measurePath)
         graceMarks.add(found, [...reading.dynamics, ...reading.texts])
         takeMarks(reading, index)
@@ -949,7 +951,7 @@ function readMeasure(
 
   state.transposition.settleMeasure(state.staves, warnings)
   state.hiddenStaves.endMeasure(index, builder.furthest())
-  state.instruments.endMeasure(state.transposition.inForce)
+  state.instruments.endMeasure(state.transposition.inForce, element, warnings, context)
   const { key, statesLateKey, time } = signatures.settle(builder.furthest())
   const jump = onePerMeasure(
     jumps,

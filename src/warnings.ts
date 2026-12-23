@@ -85,6 +85,10 @@ export const WARNING_CODES = Object.freeze([
   // A staff hidden through part of a system. MNX draws the staves its layout
   // names through the whole system, so the staff is drawn there.
   'unrepresentable:hidden-staff',
+  // A tie, a beam, a hairpin or an octave shift over a change of instrument.
+  // MNX gives each instrument a part of its own, which holds these marks only
+  // while it plays. The tie is left out, and the others are cut at the change.
+  'unrepresentable:instrument-change',
   // A tempo MNX has no value for: one written as one note value equalling
   // another, one whose beat unit is tied to another, one with no
   // beats-per-minute number or a word in its place, and one whose number is

@@ -207,7 +207,7 @@ Important limits include:
 - Playback-only `<sound>` tempo is omitted with a warning unless a matching metronome mark already carries it.
 - A tie stated by `<tie>` with no `<tied>` on either note is not drawn in the source. It is omitted with a warning.
 - A score with a transposing part is written as a written-pitch score (`useWritten`), as MusicXML draws it, unless the source states `<concert-score>`.
-- A part that changes instrument becomes one MNX part for each instrument, joined by a performer. This needs a barline between the instruments, and no tie, slur or other mark over the change. Other changes produce warnings, as do differing staff transpositions.
+- A part that changes instrument becomes one MNX part for each instrument, joined by a performer. The change can be inside a measure. A tie over it is left out, and a beam, a hairpin or an octave shift is cut there, each with a warning. A part whose instruments play at once is not split and produces a warning, as do differing staff transpositions.
 - Grace-note time amounts produce warnings. Grace notes with an unbracketed tuplet ratio cause a refusal.
 - Composite meters such as `3+2/8` cause a refusal.
 - A part with a different number of measures from the other parts causes a refusal.

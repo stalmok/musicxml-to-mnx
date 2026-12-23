@@ -5,6 +5,7 @@
 // with a few shape decisions. Optional keys are omitted, not set to null,
 // because MNX distinguishes an absent key from a present one.
 
+import { fraction, isZero } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import { countedId } from '../ids.js'
 import type {
@@ -40,6 +41,7 @@ import type {
   Part,
   Pitch,
   Score,
+  SpanStop,
   Segno,
   StaffConfig,
   StringConfig,
@@ -217,9 +219,9 @@ function performerStaves(score: Score, count: number): StaffIds {
 
 function writePerformers(score: Score, names: MeasureNames): Pick<MNXDocument, 'performers'> {
   if (score.performers === undefined) return {}
-  const change = ({ part, measure }: InstrumentChange): MNXInstrumentChange => ({
+  const change = ({ part, at }: InstrumentChange): MNXInstrumentChange => ({
     part,
-    location: measureStart(names, measure),
+    location: writeMeasurePosition(names, at),
   })
   return {
     performers: score.performers.map(({ name, shortName, parts, instrumentChanges }) => {
@@ -232,10 +234,6 @@ function writePerformers(score: Score, names: MeasureNames): Pick<MNXDocument, '
       }
     }),
   }
-}
-
-function measureStart(names: MeasureNames, measure: number): MNXMeasureRhythmicPosition {
-  return { measure: names.of(measure), position: { fraction: [0, 1] } }
 }
 
 /**
@@ -257,19 +255,26 @@ function writeStaffChanges(
     instrumentChanges,
   } of score.performers ?? []) {
     let system = 0
-    instrumentChanges.forEach(({ part, measure }, index) => {
-      while ((systems[system + 1] ?? last) <= measure) system += 1
+    instrumentChanges.forEach(({ part, at }, index) => {
+      while ((systems[system + 1] ?? last) <= at.measure) system += 1
       if (part === first) return
-      const end = instrumentChanges[index + 1]?.measure ?? last
-      for (let at = system; (systems[at] ?? last) < end; at += 1) {
-        const start = Math.max(measure, systems[at] ?? measure)
-        const runsOn = end >= (systems[at + 1] ?? last)
-        const staves = layouts?.staffIds(systems[at]).get(first) ?? []
+      const end: SpanStop = instrumentChanges[index + 1]?.at ?? {
+        measure: last,
+        position: fraction(0),
+      }
+      const runsInto = (start: number) =>
+        start < end.measure ||
+        (start === end.measure && (!isZero(end.position) || end.graceIndex !== undefined))
+      for (let on = system; runsInto(systems[on] ?? last); on += 1) {
+        const opens = systems[on] ?? at.measure
+        const start = opens > at.measure ? { measure: opens, position: fraction(0) } : at
+        const runsOn = end.measure >= (systems[on + 1] ?? last)
+        const staves = layouts?.staffIds(systems[on]).get(first) ?? []
         staves.forEach((staff, place) => {
-          written[at]?.push({
+          written[on]?.push({
             staff,
-            start: measureStart(names, start),
-            ...(runsOn ? {} : { end: measureStart(names, end) }),
+            start: writeMeasurePosition(names, start),
+            ...(runsOn ? {} : { end: writeMeasurePosition(names, end) }),
             sources: [{ part, ...(staves.length > 1 ? { staff: place + 1 } : {}) }],
           })
         })
@@ -849,7 +854,7 @@ function writeMeasure(
       ? {
           ottavas: measure.ottavas.map((ottava) => ({
             position: writePosition(ottava.position),
-            end: writeSpanEnd(ottava.end, names),
+            end: writeMeasurePosition(names, ottava.end),
             value: ottava.value,
             ...(ottava.staff !== undefined ? { staff: ottava.staff } : {}),
             ...(ottava.placement !== undefined ? { placement: ottava.placement } : {}),
@@ -952,7 +957,7 @@ function writeDynamic(dynamic: Dynamic, names: MeasureNames): MNXDynamic {
         ...wording,
         wedgeType: dynamic.wedge,
         ...(dynamic.value !== undefined ? { value: dynamic.value } : {}),
-        end: writeSpanEnd(dynamic.end, names),
+        end: writeMeasurePosition(names, dynamic.end),
         ...where,
         ...(dynamic.staffEnd !== undefined ? { staffEnd: dynamic.staffEnd } : {}),
       }
@@ -971,10 +976,7 @@ function writeDynamic(dynamic: Dynamic, names: MeasureNames): MNXDynamic {
   }
 }
 
-function writeSpanEnd(
-  end: { measure: number; position: Fraction; graceIndex?: number },
-  names: MeasureNames,
-): MNXMeasureRhythmicPosition {
+function writeMeasurePosition(names: MeasureNames, end: SpanStop): MNXMeasureRhythmicPosition {
   const measure = names.of(end.measure)
 
   return {

@@ -3,7 +3,7 @@
 // schema checks the shape of each object, not where it reaches.
 
 import type { MNXDocument } from '../../src/index.js'
-import { sounding } from './structural.js'
+import { sounding } from './noteLengths.js'
 
 const SETTLED = 1e-9
 

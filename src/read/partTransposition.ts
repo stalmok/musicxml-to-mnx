@@ -201,10 +201,11 @@ export class PartTransposition {
       warnings.addAt(
         place,
         'unsupported:transposition-change',
-        'A part changes instrument where it cannot be split at a barline: a measure holds notes ' +
-          'of two instruments, a mark runs from one to the other, or the part has more than ' +
-          `${String(MOST_INSTRUMENTS)} instruments. MNX gives each instrument a part of its own, ` +
-          'and splitting such a part is not converted yet. The transposition in force at the ' +
+        'A part changes instrument where it cannot be split: two instruments play at once, a ' +
+          'tuplet, a tremolo or a group of grace notes holds notes of both, a measure repeat ' +
+          `runs over the change, or the part has more than ${String(MOST_INSTRUMENTS)} ` +
+          'instruments. MNX gives each instrument a part of its own, and splitting such a part ' +
+          'is not converted yet. The transposition in force at the ' +
           'first pitched note is written out; the notes sound as each instrument plays them.',
         context,
         element,

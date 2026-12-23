@@ -222,17 +222,22 @@ export function readNoteAt(
       state.sounds.size === 1 && instrumentId !== undefined && state.sounds.has(instrumentId)
     if (!alone) state.instruments.hold(instrument, warnings, context)
   }
+  const id = state.ids.nextNote()
   state.instruments.play(
+    id,
     state.transposition.inForce,
     instrumentId,
     instrumentId === undefined ? undefined : state.sounds.get(instrumentId)?.name,
+    element.element,
+    warnings,
+    context,
   )
   const slides = readNoteMarkings(notations, warnings, context)
   const tablature = readTablature(notations, warnings, context)
   const { notehead, enclosure } = readNotehead(element, drawnAs, warnings, context)
 
   return {
-    id: state.ids.nextNote(),
+    id,
     pitch: state.transposition.sounding(written, warnings),
     ties: [],
     accidentalDisplay: readAccidentalDisplay(element, pitchElement, warnings, context),
@@ -260,8 +265,10 @@ export function readKitNoteAt(
   reportPitchedOnly(notations, 'kit note', warnings, context)
   const component = kitComponent(element, unpitchedElement, onStaff, state, warnings, context)
   const head = readNotehead(element, drawnAs, warnings, context)
+  const id = state.ids.nextNote()
+  state.instruments.strike(id, element.element, warnings, context)
   return {
-    id: state.ids.nextNote(),
+    id,
     component,
     ties: [],
     staff,

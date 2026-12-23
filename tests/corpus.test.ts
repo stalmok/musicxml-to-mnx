@@ -33,6 +33,7 @@ import {
 } from './support/references.js'
 import { schemaErrors } from './support/schema.js'
 import { songs } from './support/corpus.js'
+import { sounding } from './support/noteLengths.js'
 import {
   collectStarts,
   differingLyricLines,
@@ -44,7 +45,6 @@ import {
   lyricPlaces,
   pitchesOf,
   retimedVoices,
-  sounding,
   slurSpans,
   sourceMeasureLengths,
   sourceLyricPlaces,

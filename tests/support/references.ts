@@ -100,8 +100,8 @@ function idsOf(items: readonly { id?: string }[]): Set<string> {
 
 /**
  * Every reference in the document that names nothing it may name, as a short
- * description. An arpeggio joins what its measure holds, and a tie or slur
- * what its part holds. A beam starts in its measure and may run on over the
+ * description. An arpeggio joins what its measure holds, a tie what its part
+ * holds, and a slur what the parts of its performer hold. A beam starts in its measure and may run on over the
  * measures after it.
  */
 export function danglingReferences(mnx: MNXDocument): string[] {
@@ -124,7 +124,10 @@ export function danglingReferences(mnx: MNXDocument): string[] {
   for (const [partIndex, part] of mnx.parts.entries()) {
     const kit = new Set(Object.keys(part.kit ?? {}))
     const partEvents = part.measures.flatMap(measureEvents)
-    const events = idsOf(partEvents)
+    const together = mnx.performers?.find(({ parts: own }) => own.includes(part.id ?? ''))?.parts
+    const slurred = mnx.parts
+      .filter((other) => other === part || together?.includes(other.id ?? ''))
+      .flatMap((other) => other.measures.flatMap(measureEvents))
     const notes = idsOf(partEvents.flatMap((event) => event.notes ?? []))
     const kitNotes = idsOf(partEvents.flatMap((event) => event.kitNotes ?? []))
 
@@ -174,9 +177,9 @@ export function danglingReferences(mnx: MNXDocument): string[] {
           }
         }
         for (const slur of event.slurs ?? []) {
-          check(`${where} slur`, slur.target, events)
+          check(`${where} slur`, slur.target, idsOf(slurred))
           check(`${where} slur start`, slur.startNote, idsOf(notesOf(event)))
-          const end = partEvents.filter(({ id }) => id === slur.target).flatMap(notesOf)
+          const end = slurred.filter(({ id }) => id === slur.target).flatMap(notesOf)
           check(`${where} slur end`, slur.endNote, idsOf(end))
         }
         for (const note of event.notes ?? []) {

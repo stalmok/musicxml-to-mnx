@@ -1374,6 +1374,11 @@ const FORMAT_LIMITS: Readonly<Record<FormatLimit, () => boolean>> = {
     refers('repeat-end', 'times', 'repeat-times') &&
     schemaDefs['repeat-times']?.minimum === FEWEST_REPEAT_TIMES,
   'unrepresentable:stem-direction': () => valuesOf('stem-direction').join() === 'down,up',
+  // A tie, a beam and an octave shift state no part.
+  'unrepresentable:instrument-change': () =>
+    propertiesOf('tie').join() === 'lv,side,target,targetType' &&
+    propertiesOf('beam').join() === 'beams,direction,events' &&
+    propertiesOf('ottava').join() === 'end,placement,position,staff,value,voice',
   // A staff change draws one source at least, and nothing hides a staff.
   'unrepresentable:hidden-staff': () =>
     propertiesOf('system').join() === 'layout,measure,staffChanges' &&
