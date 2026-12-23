@@ -964,7 +964,6 @@ const ELEMENT_CONCEPTS: readonly (Concept & { readonly elements: readonly string
       'other-direction',
       'percussion',
       'principal-voice',
-      'scordatura',
       'staff-divide',
       'string-mute',
     ],

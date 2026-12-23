@@ -205,7 +205,6 @@ export const NO_HOME_IN_MNX: ReadonlySet<string> = new Set([
   'other-direction',
   'percussion',
   'principal-voice',
-  'scordatura',
   'staff-divide',
   'string-mute',
   // Editorial marks: a footnote, and whether a reading is the editor's.
