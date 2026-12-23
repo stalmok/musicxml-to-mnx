@@ -3,6 +3,7 @@
 
 import { GraceColors } from './graceColors.js'
 import { HiddenStaves } from './hiddenStaves.js'
+import type { MeasureMarks } from './measureMarks.js'
 import type { NameChanges } from './nameChanges.js'
 import type { LyricLines } from './lyricLines.js'
 import type { OpenExtenders } from './lyrics.js'
@@ -149,6 +150,8 @@ export interface PartState {
   graceColors: GraceColors
   /** The staves the source hides. */
   hiddenStaves: HiddenStaves
+  /** The marks the directions state, by the measure each is drawn in. */
+  marks: MeasureMarks
   /** The names the part changes to. */
   names: NameChanges
   /** How the strings are tuned, from the part's <staff-tuning>s. */
@@ -190,6 +193,7 @@ export function newPartState(
   /** The score's later endings, as readAhead's laterEndings gives them. */
   endings: ReadonlyMap<number, number>,
   names: NameChanges,
+  marks: MeasureMarks,
   sounds: ReadonlyMap<string, ResolvedSound> = new Map(),
 ): PartState {
   const ties = new TieResolver(endings)
@@ -222,5 +226,6 @@ export function newPartState(
     graceColors: new GraceColors(),
     hiddenStaves: new HiddenStaves(),
     names,
+    marks,
   }
 }

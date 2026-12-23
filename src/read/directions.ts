@@ -8,7 +8,7 @@
 // no home in MNX, and is reported.
 
 import type { DocumentPath } from '../errors.js'
-import { addFractions, compareFractions, fraction } from '../fraction.js'
+import { addFractions, compareFractions } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type {
   Coda,
@@ -23,6 +23,7 @@ import type {
 import type { ReadJump, UndrawnSign } from './globalMeasures.js'
 import { reportAt, writtenAt } from './collector.js'
 import type { ReportContext, WarningCollector, WrittenAt } from './collector.js'
+import type { WarningCode } from '../warnings.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, peekAttribute, peeking, text, trimmedText } from '../xml/tree.js'
 import { readColor } from './color.js'
@@ -36,7 +37,8 @@ import { parseDecimal, parseExactDecimal, readIntegerInRange } from './numbers.j
 import type { GraceNotesAt } from './timeline.js'
 import type { OpenHairpin, WedgeStop } from './spanners.js'
 import { placementOf } from './marks.js'
-import { measureLength } from './state.js'
+import { FARTHEST_OFFSET } from './measureMarks.js'
+import type { PartPosition, SoundTempo } from './measureMarks.js'
 import type { PartState } from './state.js'
 import { elementLoss } from './unrepresentable.js'
 import { PendingWording, loneWording } from './wording.js'
@@ -46,10 +48,11 @@ import { readMetronome } from './metronome.js'
 import { readOctaveShift } from './octaveShifts.js'
 import { readWedge } from './hairpins.js'
 import { readSound, soundSigns } from './sounds.js'
-import type { SoundTempo } from './sounds.js'
 
 /** What one <direction> was found to carry. */
 export interface DirectionReading {
+  /** The measure the dynamics, the texts and the tempos are drawn in. */
+  measure: number
   dynamics: Dynamic[]
   texts: MeasureText[]
   tempos: Stated<Tempo>[]
@@ -69,13 +72,21 @@ export function readDirection(
   position: Fraction,
   graceNotesAt: GraceNotesAt,
   measure: number,
-  dynamicsBefore: number,
   state: PartState,
   warnings: WarningCollector,
   context: ReportContext,
   path: DocumentPath,
 ): DirectionReading {
+  const offset = readOffset(element, { measure, position }, state, warnings, context)
+  const at = offset.drawn.position
+  // Where the music takes note of the direction. A jump, a sign it goes to and
+  // a tuning belong to the measure they are written in, wherever they are drawn.
+  const leaves = offset.drawn.measure !== measure
+  const takesEffect = leaves ? position : at
+  let staysPut = false
+
   const reading: DirectionReading = {
+    measure: offset.drawn.measure,
     dynamics: [],
     texts: [],
     tempos: [],
@@ -110,7 +121,6 @@ export function readDirection(
   // hairpin's stop, which takes the voice.
   let marksSpan = false
 
-  const at = offsetPosition(element, position, state, warnings, context)
   const place: TextPlace = {
     position: at,
     staff,
@@ -126,7 +136,7 @@ export function readDirection(
   // are counted only where that is the cursor: the source says nothing about
   // which grace note an offset falls beside, so none is named.
   const graceAtCursor = graceNotesAt(position, staff)
-  const overGrace = compareFractions(at, position) === 0 ? graceAtCursor : 0
+  const overGrace = !leaves && compareFractions(at, position) === 0 ? graceAtCursor : 0
 
   // The <words> and <symbol>s of one direction are drawn as one text, in
   // document order, and its <rehearsal> marks as another.
@@ -173,10 +183,9 @@ export function readDirection(
           if (
             readOctaveShift(
               found,
-              at,
-              position,
+              offset.drawn,
+              { measure, position },
               graceAtCursor,
-              measure,
               staff,
               placement,
               voice?.value,
@@ -193,10 +202,9 @@ export function readDirection(
           directionType.children('wedge')
           const wedge = readWedge(
             found,
-            at,
+            offset.drawn,
             overGrace,
-            measure,
-            dynamicsBefore + reading.dynamics.length,
+            state.marks.of(reading.measure).dynamics.length + reading.dynamics.length,
             staff,
             placement,
             state,
@@ -234,7 +242,8 @@ export function readDirection(
           if (accords) {
             const place = warnings.reserve()
             const tuning = { kind: 'retuned', accords, element: found, place } as const
-            state.tunings.add({ staff, position: at, tuning })
+            state.tunings.add({ staff, position: takesEffect, tuning })
+            staysPut = true
           }
           break
         }
@@ -264,13 +273,19 @@ export function readDirection(
           directionType.children('segno')
           // A segno belongs to the score's measure, like a tempo, not to the
           // part it is written in.
-          reading.segnos.push({ value: readSign(found, at, warnings, context), element: found })
+          reading.segnos.push({
+            value: readSign(found, takesEffect, warnings, context),
+            element: found,
+          })
           break
         case 'coda':
           // Read plainly, being an empty element.
           directionType.children('coda')
           // Belongs to the score's measure, like a segno.
-          reading.codas.push({ value: readSign(found, at, warnings, context), element: found })
+          reading.codas.push({
+            value: readSign(found, takesEffect, warnings, context),
+            element: found,
+          })
           break
         default: {
           if (found.name === 'other-direction' && readOtherDirection(directionType, found, words)) {
@@ -322,13 +337,28 @@ export function readDirection(
   // mark waits for the end of the score, because the mark can be drawn by a
   // later <direction> at the same point, or by another part.
   for (const sound of element.blocks('sound')) {
-    const soundReading = readSound(sound, at, state.instruments, warnings, context)
+    const soundReading = readSound(sound, takesEffect, state.instruments, warnings, context)
     if (soundReading.fine) reading.fines.push({ value: soundReading.fine, element: sound.element })
     reading.jumps.push(
       ...soundReading.jumps.map((jump) => ({ value: jump, element: sound.element })),
     )
-    if (soundReading.tempo) reading.soundTempos.push(soundReading.tempo)
+    // Moved with the mark it can echo.
+    if (soundReading.tempo) reading.soundTempos.push({ ...soundReading.tempo, position: at })
     reading.undrawn.push(...soundSigns(soundReading, sound.element))
+  }
+
+  staysPut ||= [reading.segnos, reading.codas, reading.fines, reading.jumps].some(
+    ({ length }) => length > 0,
+  )
+  if (leaves && staysPut) {
+    warnings.add(
+      'unrepresentable:element',
+      `An <offset> of ${offset.written} draws this mark in another measure than it takes effect ` +
+        'in, and MNX states only where it takes effect. The mark stays in the measure it is ' +
+        'written in.',
+      context,
+      offset.element,
+    )
   }
 
   // Read after the <sound>, which says whether the words draw a jump or a
@@ -553,77 +583,75 @@ function sharedColor(
   return color?.toLowerCase()
 }
 
+/** What an <offset> states, and where it draws the marks of its direction. */
+interface OffsetReading {
+  drawn: PartPosition
+  written: string
+  element: XmlElement
+}
+
 /**
- * Where the direction belongs: where the cursor has reached, plus whatever
- * <offset> says. The offset is often negative, to pull a mark written after
- * its note back on to it.
+ * Where the marks of a direction are drawn: where the cursor has reached, plus
+ * whatever <offset> says. The offset is often negative, to pull a mark written
+ * after its note back on to it. It can carry the mark over a barline.
  */
-function offsetPosition(
-  element: ElementReader,
-  position: Fraction,
+function readOffset(
+  direction: ElementReader,
+  cursor: PartPosition,
   state: PartState,
   warnings: WarningCollector,
   context: ReportContext,
-): Fraction {
-  const offset = element.child('offset')
-  if (!offset) return position
+): OffsetReading {
+  // MusicXML allows one <offset> in a <direction>.
+  const element = direction.child('offset')
+  if (!element) return { drawn: cursor, written: '', element: direction.element }
 
   // Says whether a <sound> beside the mark plays where the mark is drawn. The
   // output holds no <sound>, and an MNX mark plays where it stands.
-  attribute(offset, 'sound')
+  attribute(element, 'sound')
 
-  const written = trimmedText(offset)
+  const written = trimmedText(element)
+  const stays = (code: WarningCode, reason: string): OffsetReading => {
+    warnings.add(code, `An <offset> of ${reason}`, context, element)
+    return { drawn: cursor, written, element }
+  }
   // MusicXML measures an offset in divisions and allows a fractional one. One
   // that is not a number, or cannot be read exactly, is reported, and the mark
   // stays where it was written.
   if (parseDecimal(written) === undefined) {
-    warnings.add(
+    return stays(
       'unresolved:element-value',
-      `An <offset> of "${written}" is not a number of divisions, and is not applied.`,
-      context,
-      offset,
+      `"${written}" is not a number of divisions, and is not applied.`,
     )
-    return position
   }
   const count = parseExactDecimal(written)
   if (count === undefined) {
-    warnings.add(
+    return stays(
       'unsupported:element',
-      `An <offset> of "${written}" divisions cannot be read exactly, and is not applied.`,
-      context,
-      offset,
+      `"${written}" divisions cannot be read exactly, and is not applied.`,
     )
-    return position
   }
 
-  const divisions = divisionsInForce(state, warnings, context, offset)
-  const moved = addFractions(position, wholeNotesOf(count, divisions))
-
-  // MNX states a position within its measure, counting from the start, so a
-  // mark an offset carries out of it has nowhere to go. Moving it into the
-  // next or previous measure is not built yet.
-  if (compareFractions(moved, fraction(0)) < 0 || pastTheEnd(moved, state)) {
-    warnings.add(
-      'unsupported:element',
-      `An <offset> of ${written} carries the mark outside its measure, and is not applied.`,
-      context,
-      offset,
+  const divisions = divisionsInForce(state, warnings, context, element)
+  const drawn = state.marks.reach({
+    measure: cursor.measure,
+    position: addFractions(cursor.position, wholeNotesOf(count, divisions)),
+  })
+  if (drawn === 'too far') {
+    return stays(
+      'unresolved:element-value',
+      `${written} carries the mark more than ${String(FARTHEST_OFFSET)} measures away, or ` +
+        'before the start of the score. The offset is not applied.',
     )
-    return position
   }
-
-  return moved
-}
-
-/**
- * Whether a position runs past the end of the measure, as far as the time
- * signature in force says. Unknowable before any time signature is stated.
- * A measure does not always match its time signature, so this catches only a
- * mark past the stated length.
- */
-function pastTheEnd(position: Fraction, state: PartState): boolean {
-  const measure = measureLength(state)
-  return measure !== undefined && compareFractions(position, measure) > 0
+  if (drawn === 'past the end') {
+    return stays(
+      'unrepresentable:element',
+      `${written} carries the mark past the end of the score, where MNX has no measure to state ` +
+        'it in. The offset is not applied.',
+    )
+  }
+  return { drawn, written, element }
 }
 
 /**

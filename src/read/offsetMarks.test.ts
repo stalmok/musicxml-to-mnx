@@ -1,0 +1,289 @@
+// A direction whose <offset> carries its marks over a barline. An editor writes
+// a mark at the end of one measure and draws it in the next, or the reverse.
+// MNX states a mark in the measure it is drawn in.
+
+import { describe, expect, test } from 'vitest'
+import { convertValid } from '../../tests/support/convert.js'
+import { score } from '../../tests/support/musicxml.js'
+
+const QUARTER =
+  '<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration>' +
+  '<voice>1</voice><type>quarter</type></note>'
+const BAR = QUARTER + QUARTER
+const direction = (types: string, offset?: number, more = '') =>
+  `<direction>${types
+    .split('|')
+    .map((type) => `<direction-type>${type}</direction-type>`)
+    .join(
+      '',
+    )}${offset === undefined ? '' : `<offset>${String(offset)}</offset>`}${more}</direction>`
+const P = '<dynamics><p/></dynamics>'
+const F = '<dynamics><f/></dynamics>'
+const words = (text: string) => `<words>${text}</words>`
+const wedge = (type: string) => `<wedge type="${type}"/>`
+
+/** Converts measures of 2/4, in four divisions to the quarter note. */
+const convert = (...measures: string[]) => convertOpening('<measure number="1">', ...measures)
+
+/** The same, with the start tag of the first measure. */
+function convertOpening(first: string, ...measures: string[]) {
+  const { mnx, warnings } = convertValid(
+    score(
+      '<part id="P1">' +
+        measures
+          .map(
+            (body, at) =>
+              (at === 0 ? first : `<measure number="${String(at + 1)}">`) +
+              (at === 0
+                ? '<attributes><divisions>4</divisions>' +
+                  '<time><beats>2</beats><beat-type>4</beat-type></time></attributes>'
+                : '') +
+              `${body}</measure>`,
+          )
+          .join('') +
+        '</part>',
+    ),
+  )
+  const part = mnx.parts[0]?.measures ?? []
+  return {
+    mnx,
+    part,
+    dynamics: part.map((measure) =>
+      (measure.dynamics ?? []).map((mark) => [
+        mark.type === 'gradual' ? mark.wedgeType : mark.value,
+        mark.position.fraction.join('/'),
+      ]),
+    ),
+    texts: part.map((measure) =>
+      (measure.text ?? []).map(({ position }) => position?.fraction.join('/')),
+    ),
+    lost: warnings.map((w) => [w.code, w.element, w.context.measure]),
+    messages: warnings.map(({ message }) => message),
+  }
+}
+
+describe('a mark carried into another measure', () => {
+  test('stands in the next one, counted from the barline', () => {
+    const { dynamics, lost } = convert(BAR + direction(P, 2), BAR)
+
+    expect(dynamics).toEqual([[], [['p', '1/8']]])
+    expect(lost).toEqual([])
+  })
+
+  test('stands in the one after next', () => {
+    const { texts, lost } = convert(BAR + direction(words('cresc.'), 12), BAR, BAR)
+
+    expect(texts).toEqual([[], [], ['1/4']])
+    expect(lost).toEqual([])
+  })
+
+  test('stays before the barline it reaches', () => {
+    const { dynamics, lost } = convert(BAR + direction(P, 8), BAR, BAR)
+
+    expect(dynamics).toEqual([[], [['p', '1/2']], []])
+    expect(lost).toEqual([])
+  })
+
+  // A pickup is shorter than its time signature.
+  test('stands in the one before, counted back from where that one ends', () => {
+    const pickup = `<measure number="0" implicit="yes">`
+    const { dynamics, lost } = convertOpening(pickup, QUARTER, direction(P, -1) + BAR)
+
+    expect(dynamics).toEqual([[['p', '3/16']], []])
+    expect(lost).toEqual([['unrepresentable:attribute', 'measure', 1]])
+  })
+
+  test('stands in the one before that', () => {
+    const { dynamics, lost } = convert(BAR, BAR, direction(P, -12) + BAR)
+
+    expect(dynamics).toEqual([[['p', '1/4']], [], []])
+    expect(lost).toEqual([])
+  })
+
+  test('takes the tempo and the <sound> that echoes it along', () => {
+    const { mnx, lost } = convert(
+      BAR +
+        direction(
+          '<metronome><beat-unit>quarter</beat-unit><per-minute>60</per-minute></metronome>',
+          4,
+          '<sound tempo="60"/>',
+        ),
+      BAR,
+    )
+
+    expect(
+      mnx.global.measures.map(({ tempos }) => tempos?.map(({ location }) => location)),
+    ).toEqual([undefined, [{ fraction: [1, 4] }]])
+    expect(lost).toEqual([])
+  })
+
+  test('names the measure it is written in where a playback tempo is lost', () => {
+    const { lost } = convert(BAR + direction(P, 4, '<sound tempo="60"/>'), BAR)
+
+    expect(lost).toEqual([['unrepresentable:attribute', 'sound', 1]])
+  })
+
+  test('is the start of a hairpin, or its stop', () => {
+    const { part, lost } = convert(
+      BAR + direction(wedge('crescendo'), 2),
+      BAR + direction(wedge('stop'), 4),
+      BAR,
+    )
+
+    expect(part.map(({ dynamics }) => dynamics)).toMatchObject([
+      undefined,
+      [
+        {
+          type: 'gradual',
+          position: { fraction: [1, 8] },
+          end: { measure: 'm3', position: { fraction: [1, 4] } },
+        },
+      ],
+      undefined,
+    ])
+    expect(lost).toEqual([])
+  })
+
+  test('is the stop of a hairpin carried back', () => {
+    const { part, lost } = convert(
+      direction(wedge('crescendo')) + BAR,
+      direction(wedge('stop'), -4) + BAR,
+    )
+
+    expect(part[0]?.dynamics).toMatchObject([
+      { type: 'gradual', end: { measure: 'm1', position: { fraction: [1, 4] } } },
+    ])
+    expect(lost).toEqual([])
+  })
+
+  test('keeps hairpins and dynamics in the order of the source', () => {
+    const { dynamics } = convert(
+      BAR + direction(P, 4) + direction(wedge('crescendo'), 4),
+      direction(F) + direction(wedge('diminuendo')) + BAR + direction(wedge('stop')),
+      direction('<dynamics><mf/></dynamics>', -4) + BAR + direction(wedge('stop')),
+    )
+
+    expect(dynamics[1]).toEqual([
+      ['p', '1/4'],
+      ['increasing', '1/4'],
+      ['f', '0/1'],
+      ['decreasing', '0/1'],
+      ['mf', '1/4'],
+    ])
+  })
+
+  test('is the start of an octave shift, whose stop stays with its music', () => {
+    const { part, lost } = convert(
+      BAR + direction('<octave-shift type="down" size="8"/>', 4),
+      BAR + direction('<octave-shift type="stop" size="8"/>', 4),
+      BAR,
+    )
+
+    expect(part.map(({ ottavas }) => ottavas)).toMatchObject([
+      undefined,
+      [
+        {
+          position: { fraction: [1, 4] },
+          end: { measure: 'm2', position: { fraction: [1, 4] } },
+        },
+      ],
+      undefined,
+    ])
+    expect(lost).toEqual([])
+  })
+
+  test('keeps its voice where the measure it reaches has another for the same point', () => {
+    const inVoice = (voice: number) => `<voice>${String(voice)}</voice>`
+    const second =
+      '<backup><duration>8</duration></backup>' + BAR.replaceAll(inVoice(1), inVoice(2))
+    const { part, lost } = convert(
+      BAR + direction(P, 4, inVoice(1)),
+      QUARTER + direction(F, undefined, inVoice(2)) + QUARTER + second,
+    )
+
+    expect(part[1]?.dynamics?.map(({ voice }) => voice)).toEqual(['1', '2'])
+    expect(lost).toEqual([])
+  })
+})
+
+describe('an offset that is not applied', () => {
+  test('is one past the last barline of the score', () => {
+    const { texts, lost, messages } = convert(BAR, BAR + direction(words('attacca'), 2))
+
+    expect(texts).toEqual([[], ['1/2']])
+    expect(lost).toEqual([['unrepresentable:element', 'offset', 2]])
+    expect(messages).toEqual([
+      'An <offset> of 2 carries the mark past the end of the score, where MNX has no measure ' +
+        'to state it in. The offset is not applied.',
+    ])
+  })
+
+  // An editor can write an offset that has nothing to do with the mark.
+  test.each([
+    ['three measures on', [BAR + direction(P, 17), BAR, BAR, BAR], 0, 17],
+    ['three measures back', [BAR, BAR, BAR, direction(P, -17) + BAR], 3, -17],
+    ['before the start of the score', [direction(P, -1) + BAR], 0, -1],
+  ])('is one %s', (_, measures, at, offset) => {
+    const { dynamics, lost, messages } = convert(...measures)
+
+    expect(dynamics.flatMap((marks, measure) => marks.map(() => measure))).toEqual([at])
+    expect(lost).toEqual([['unresolved:element-value', 'offset', at + 1]])
+    expect(messages).toEqual([
+      `An <offset> of ${String(offset)} carries the mark more than 2 measures away, or before ` +
+        'the start of the score. The offset is not applied.',
+    ])
+  })
+
+  test('is one of a jump, which stays where the music leaves', () => {
+    const { mnx, lost, messages } = convert(
+      BAR + direction(words('D.C.'), 2, '<sound dacapo="yes"/>'),
+      BAR,
+    )
+
+    expect(mnx.global.measures[0]?.jump).toMatchObject({ location: { fraction: [1, 2] } })
+    expect(mnx.global.measures[1]).not.toHaveProperty('jump')
+    expect(lost).toEqual([
+      ['unrepresentable:element', 'offset', 1],
+      ['unrepresentable:jump-wording', 'words', 1],
+    ])
+    expect(messages[0]).toBe(
+      'An <offset> of 2 draws this mark in another measure than it takes effect in, and MNX ' +
+        'states only where it takes effect. The mark stays in the measure it is written in.',
+    )
+  })
+
+  test.each([
+    ['segno', direction('<segno/>', -2), 'segno'],
+    ['coda', direction('<coda/>', -2), 'coda'],
+    ['Fine', direction(words('Fine'), -2, '<sound fine="yes"/>'), 'fine'],
+  ] as const)('is one of a %s', (_, sign, mark) => {
+    const { mnx, lost } = convert(BAR, sign + BAR)
+
+    expect(mnx.global.measures.map((measure) => measure[mark]?.location)).toEqual([
+      undefined,
+      { fraction: [0, 1] },
+    ])
+    expect(lost).toContainEqual(['unrepresentable:element', 'offset', 2])
+  })
+
+  test('is one of a scordatura, which holds from where it is written', () => {
+    const accords = [1, 2, 3]
+      .map(
+        (string) =>
+          `<accord string="${String(string)}"><tuning-step>A</tuning-step>` +
+          '<tuning-octave>4</tuning-octave></accord>',
+      )
+      .join('')
+    const { part, lost } = convert(BAR, direction(`<scordatura>${accords}</scordatura>`, -2) + BAR)
+
+    expect(part.map(({ stringConfigs }) => stringConfigs?.length)).toEqual([undefined, 1])
+    expect(lost).toEqual([['unrepresentable:element', 'offset', 2]])
+  })
+
+  test('moves the marks beside a jump', () => {
+    const { mnx, dynamics } = convert(BAR + direction(P, 2, '<sound dacapo="yes"/>'), BAR)
+
+    expect(mnx.global.measures[0]).toHaveProperty('jump')
+    expect(dynamics).toEqual([[], [['p', '1/8']]])
+  })
+})

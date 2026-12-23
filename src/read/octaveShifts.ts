@@ -1,13 +1,13 @@
 // Reading an <octave-shift>: a stretch drawn an octave or more from where it
 // sounds.
 
-import type { Fraction } from '../fraction.js'
 import type { OttavaAmount } from '../model/score.js'
 import { writtenAt } from './collector.js'
 import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute } from '../xml/tree.js'
 import { parseWholeNumber } from './numbers.js'
+import type { PartPosition } from './measureMarks.js'
 import type { PartState } from './state.js'
 
 // How far MusicXML's octave-shift sizes move the music, in octaves, each way
@@ -74,10 +74,9 @@ function startingShift(
  */
 export function readOctaveShift(
   found: XmlElement,
-  position: Fraction,
-  cursor: Fraction,
+  { measure, position }: PartPosition,
+  cursor: PartPosition,
   graceAtCursor: number,
-  measure: number,
   staff: number | undefined,
   placement: 'above' | 'below' | undefined,
   voice: string | undefined,
@@ -99,7 +98,18 @@ export function readOctaveShift(
     // because a <backup> can write that event after this stop. It is read
     // from where the cursor stood, not from where an <offset> draws the stop:
     // an offset moves the sign on the page, not the music it covers.
-    state.spanners.stopOttava(number, measure, position, cursor, graceAtCursor, staff, voice, where)
+    // One carried into another measure stops at the cursor for that reason.
+    const stop = measure === cursor.measure ? position : cursor.position
+    state.spanners.stopOttava(
+      number,
+      cursor.measure,
+      stop,
+      cursor.position,
+      graceAtCursor,
+      staff,
+      voice,
+      where,
+    )
     return false
   }
   // "continue" marks a point partway along one, which MNX has no need of.

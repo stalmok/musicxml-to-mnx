@@ -1513,6 +1513,17 @@ const CALL_SITE_LIMITS: Readonly<
   ],
   'src/read/directions.ts': [
     {
+      says: 'a position in a part names a measure of the score',
+      holds: () => propertiesOf('measure-rhythmic-position').join() === 'measure,position',
+    },
+    {
+      says: 'a jump, a sign, a Fine and a string tuning state one place, where they take effect',
+      holds: () =>
+        ['jump', 'segno', 'coda', 'fine'].every(
+          (mark) => has(mark, 'location') && !has(mark, 'position'),
+        ) && propertiesOf('positioned-string-config').includes('position'),
+    },
+    {
       says: 'a segno, a coda or a tempo states no side',
       holds: () => ['segno', 'coda', 'tempo'].every((mark) => !has(mark, 'placement')),
     },

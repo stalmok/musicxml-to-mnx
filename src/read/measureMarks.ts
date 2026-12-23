@@ -1,0 +1,102 @@
+// The marks the directions of a part state, by the measure each is drawn in.
+// An <offset> can carry a mark out of the measure it is written in, into one
+// that is read already or is still to come.
+
+import { addFractions, compareFractions, fraction, subtractFractions } from '../fraction.js'
+import type { Fraction } from '../fraction.js'
+import type { Dynamic, MeasureText, Tempo } from '../model/score.js'
+import type { XmlElement } from '../xml/parse.js'
+import type { ReportContext, WarningPlace } from './collector.js'
+import type { Stated } from './element.js'
+
+/** A <sound tempo> waiting on the score to say whether it echoes a mark. */
+export interface SoundTempo {
+  position: Fraction
+  /**
+   * Quarter notes per minute, which is what MusicXML's tempo attribute
+   * counts. Absent where the attribute states no number. No mark is the echo
+   * of an absent, zero or negative tempo, because every mark states a
+   * positive one.
+   */
+  bpm: number | undefined
+  element: XmlElement
+  /** Where the <sound> is written, which can be another measure than it plays in. */
+  context: ReportContext
+  /**
+   * The place kept in the report for the decision. The decision is made
+   * once every part is read, and reporting it there would put it after every
+   * loss read since; this holds its spot where the <sound> is written.
+   */
+  place: WarningPlace
+}
+
+/** The marks of one measure. */
+export interface Marks {
+  readonly dynamics: Dynamic[]
+  readonly texts: MeasureText[]
+  readonly tempos: Stated<Tempo>[]
+  /**
+   * Every <sound tempo>, waiting on the score's marks to say whether each one
+   * echoes a mark or stands alone.
+   */
+  readonly soundTempos: SoundTempo[]
+}
+
+/** A point of the part, by its measure, counted from zero. */
+export interface PartPosition {
+  readonly measure: number
+  readonly position: Fraction
+}
+
+/**
+ * How many measures an <offset> can carry a mark. An editor draws a mark a
+ * measure or two from where it writes it. Some write an offset of many
+ * measures that the mark is not drawn by.
+ */
+export const FARTHEST_OFFSET = 2
+
+export class MeasureMarks {
+  readonly #marks: Marks[] = []
+  /** The length of each measure by its time signature, where one is in force. */
+  readonly #signatures: readonly (Fraction | undefined)[]
+  /** The length of each measure read so far. */
+  readonly #lengths: Fraction[] = []
+
+  constructor(signatures: readonly (Fraction | undefined)[]) {
+    this.#signatures = signatures
+  }
+
+  of(measure: number): Marks {
+    return (this.#marks[measure] ??= { dynamics: [], texts: [], tempos: [], soundTempos: [] })
+  }
+
+  endMeasure(length: Fraction): void {
+    this.#lengths.push(length)
+  }
+
+  /**
+   * The measure a point stands in, which is given by the measure being read and
+   * can lie before or after it. A barline is the end of the measure before it.
+   * A measure to come is as long as its time signature, and one with none in
+   * force has no end that is known.
+   */
+  reach({ measure, position }: PartPosition): PartPosition | 'too far' | 'past the end' {
+    let at = measure
+    let rest = position
+    while (compareFractions(rest, fraction(0)) < 0) {
+      at -= 1
+      const length = this.#lengths[at]
+      if (length === undefined || measure - at > FARTHEST_OFFSET) return 'too far'
+      rest = addFractions(rest, length)
+    }
+    for (;;) {
+      const length = this.#signatures[at]
+      if (at < measure || length === undefined || compareFractions(rest, length) <= 0) break
+      at += 1
+      if (at - measure > FARTHEST_OFFSET) return 'too far'
+      if (at === this.#signatures.length) return 'past the end'
+      rest = subtractFractions(rest, length)
+    }
+    return { measure: at, position: rest }
+  }
+}

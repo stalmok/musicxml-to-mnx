@@ -1,11 +1,11 @@
 // Reading a <wedge>: one edge of a hairpin.
 
-import type { Fraction } from '../fraction.js'
 import type { WedgeType } from '../model/score.js'
 import { writtenAt } from './collector.js'
 import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute } from '../xml/tree.js'
+import type { PartPosition } from './measureMarks.js'
 import { nienteOutOfPlace } from './spanners.js'
 import type { OpenHairpin, WedgeStop } from './spanners.js'
 import type { PartState } from './state.js'
@@ -41,9 +41,8 @@ export type WedgeReading =
  */
 export function readWedge(
   found: XmlElement,
-  position: Fraction,
+  { measure, position }: PartPosition,
   overGrace: number,
-  measure: number,
   slot: number,
   staff: number | undefined,
   placement: 'above' | 'below' | undefined,

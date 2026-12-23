@@ -3673,14 +3673,13 @@ describe('an offset moving a direction', () => {
     expect(warnings).toEqual([])
   })
 
-  // MNX counts a position from the start of its measure, so there is nowhere
-  // to put a mark an offset drags behind the barline.
-  test('leaves the mark where it was where the offset reaches behind the barline', () => {
+  // The score has no measure before this one.
+  test('leaves the mark where it was where the offset reaches before the score', () => {
     const { positions, warnings } = at(quarter + dynamic('<offset>-8</offset>'))
 
     expect(positions).toEqual([{ num: 1, den: 4 }])
     expect(warnings.map((w) => w.element)).toEqual(['offset'])
-    expect(warnings[0]?.message).toContain('outside its measure')
+    expect(warnings[0]?.message).toContain('before the start of the score')
   })
 
   // An offset is counted in divisions. Where a file never says how many make
@@ -3781,12 +3780,12 @@ describe('an offset moving a direction', () => {
     expect(warnings).toEqual([])
   })
 
-  test('leaves the mark where it was where the offset carries it past the bar', () => {
+  test('leaves the mark where it was where the offset carries it past the last bar', () => {
     const { positions, warnings } = inTime(quarter + dynamic('<offset>8</offset>'))
 
     expect(positions).toEqual([{ num: 1, den: 4 }])
     expect(warnings.map((w) => w.element)).toEqual(['offset'])
-    expect(warnings[0]?.message).toContain('outside its measure')
+    expect(warnings[0]?.message).toContain('past the end of the score')
   })
 
   // A time signature stated partway through the measure is the next
@@ -3797,7 +3796,7 @@ describe('an offset moving a direction', () => {
 
     expect(positions).toEqual([{ num: 1, den: 4 }])
     expect(warnings.map((w) => w.code)).toEqual([
-      'unsupported:element',
+      'unrepresentable:element',
       'unrepresentable:mid-measure-time',
     ])
   })

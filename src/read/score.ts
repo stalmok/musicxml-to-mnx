@@ -14,14 +14,12 @@ import type {
   BarlineType,
   Clef,
   Coda,
-  Dynamic,
   Fermata,
   RepeatEnd,
   GlobalMeasure,
   Fine,
   GroupingItem,
   Measure,
-  MeasureText,
   Part,
   Score,
   Segno,
@@ -41,7 +39,6 @@ import type { DirectionReading } from './directions.js'
 import { GraceMarks } from './graceMarks.js'
 import { RestatedMarks } from './restatedMarks.js'
 import { readSound, soundSigns } from './sounds.js'
-import type { SoundTempo } from './sounds.js'
 import { requireDuration } from './divisions.js'
 import { lyricLineOrder } from './lyrics.js'
 import type { PlayedInstruments } from './instrumentChanges.js'
@@ -66,6 +63,8 @@ import type { PartList } from './partList.js'
 import { hiddenBySystem } from './hiddenStaves.js'
 import type { HiddenStaves } from './hiddenStaves.js'
 import { LyricLines } from './lyricLines.js'
+import { MeasureMarks } from './measureMarks.js'
+import type { SoundTempo } from './measureMarks.js'
 import { labelsBySystem, NameChanges } from './nameChanges.js'
 import { readPrint } from './print.js'
 import { IdGenerator } from './idGenerator.js'
@@ -325,7 +324,7 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
   )
 
   for (const reading of readings) {
-    reportSoundTempos(reading.part.id, reading.soundTempos, globalMeasures, warnings)
+    reportSoundTempos(reading.soundTempos, globalMeasures, warnings)
   }
   requireMeasuresWithinTime(readings)
 
@@ -576,6 +575,12 @@ function readPart(
     lyricLines,
     endings,
     new NameChanges(names),
+    new MeasureMarks(
+      partTimes.map((time, index) => {
+        const signature = time ?? scoreTimes[index]
+        return signature && lengthOfTime(signature)
+      }),
+    ),
     partList.soundsByInstrument.get(id),
   )
   const collectors: MeasureCollectors = {
@@ -677,7 +682,6 @@ const ECHO_TOLERANCE = 0.01
  * document order.
  */
 function reportSoundTempos(
-  partId: string,
   soundTempos: readonly (readonly SoundTempo[])[],
   globalMeasures: readonly GlobalMeasure[],
   warnings: WarningCollector,
@@ -698,7 +702,7 @@ function reportSoundTempos(
         sound.place,
         loss.code,
         `The "tempo" of a <sound> ${loss.ending}`,
-        { part: partId, measure: index + 1 },
+        sound.context,
         sound.element,
         'tempo',
       )
@@ -747,12 +751,7 @@ function readMeasure(
   const clefs: Stated<Clef>[] = []
   const staffConfigs: Stated<StaffConfig>[] = []
   const signatures = new MeasureSignatures(state, warnings, context, measurePath)
-  const dynamics: Dynamic[] = []
-  const texts: MeasureText[] = []
-  const tempos: Stated<Tempo>[] = []
-  // Every <sound tempo> of the measure, waiting on the score's marks to say
-  // whether each one echoes a mark or stands alone.
-  const soundTempos: SoundTempo[] = []
+  const { dynamics, texts, tempos, soundTempos } = state.marks.of(index)
   const undrawn: Stated<UndrawnSign>[] = []
   const segnos: Stated<Segno>[] = []
   const codas: Stated<Coda>[] = []
@@ -777,10 +776,14 @@ function readMeasure(
 
   let noteStart = builder.position()
   const graceMarks = new GraceMarks()
-  const takeMarks = (reading: Pick<DirectionReading, 'dynamics' | 'texts' | 'voice'>): void => {
-    dynamics.push(...reading.dynamics)
-    texts.push(...reading.texts)
-    collectors.directionVoices.add(index, reading.voice)
+  const takeMarks = (
+    reading: Pick<DirectionReading, 'dynamics' | 'texts' | 'voice'>,
+    drawnIn: number,
+  ): void => {
+    const marks = state.marks.of(drawnIn)
+    marks.dynamics.push(...reading.dynamics)
+    marks.texts.push(...reading.texts)
+    collectors.directionVoices.add(drawnIn, reading.voice)
   }
 
   // Walked in document order, because MusicXML states a measure as one stream
@@ -824,7 +827,7 @@ function readMeasure(
         readNote(reader, state, index, builder, warnings, context, measurePath)
         const reading = readNoteDynamics(reader, noteStart, state, warnings, context, measurePath)
         graceMarks.add(found, [...reading.dynamics, ...reading.texts])
-        takeMarks(reading)
+        takeMarks(reading, index)
         break
       }
 
@@ -834,19 +837,19 @@ function readMeasure(
           builder.position(),
           (at, staff) => builder.graceNotesAt(at, staff),
           index,
-          dynamics.length,
           state,
           warnings,
           context,
           measurePath,
         )
-        takeMarks(reading)
-        tempos.push(...reading.tempos)
+        takeMarks(reading, reading.measure)
+        const marks = state.marks.of(reading.measure)
+        marks.tempos.push(...reading.tempos)
+        marks.soundTempos.push(...reading.soundTempos)
         segnos.push(...reading.segnos)
         codas.push(...reading.codas)
         fines.push(...reading.fines)
         jumps.push(...reading.jumps)
-        soundTempos.push(...reading.soundTempos)
         undrawn.push(...reading.undrawn)
         break
       }
@@ -980,6 +983,7 @@ function readMeasure(
     (length, timeline) => {
       state.spanners.settleSpanCovers(index, length, timeline)
       state.ties.settleMeasure(index, length)
+      state.marks.endMeasure(length)
     },
     state.kit,
     warnings,

@@ -2726,6 +2726,8 @@ describe('a rest in a part stating no time signature', () => {
       ),
     )
 
-    expect(warnings.map((w) => [w.code, w.element])).toEqual([['unsupported:element', 'offset']])
+    expect(warnings.map((w) => [w.code, w.element])).toEqual([
+      ['unrepresentable:element', 'offset'],
+    ])
   })
 })

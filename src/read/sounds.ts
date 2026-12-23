@@ -3,11 +3,12 @@
 import type { Fraction } from '../fraction.js'
 import type { Fine } from '../model/score.js'
 import type { ReadJump, UndrawnSign } from './globalMeasures.js'
-import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
+import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, children } from '../xml/tree.js'
 import type { ElementReader, Stated } from './element.js'
 import type { InstrumentChanges } from './instrumentChanges.js'
+import type { SoundTempo } from './measureMarks.js'
 import { parseDecimal } from './numbers.js'
 import { attributeLoss } from './unrepresentable.js'
 
@@ -25,25 +26,6 @@ export interface SoundReading {
    * caller decides once the whole score is read.
    */
   tempo: SoundTempo | undefined
-}
-
-/** A <sound tempo> waiting on the score to say whether it echoes a mark. */
-export interface SoundTempo {
-  position: Fraction
-  /**
-   * Quarter notes per minute, which is what MusicXML's tempo attribute
-   * counts. Absent where the attribute states no number. No mark is the echo
-   * of an absent, zero or negative tempo, because every mark states a
-   * positive one.
-   */
-  bpm: number | undefined
-  element: XmlElement
-  /**
-   * The place kept in the report for the decision. The decision is made
-   * once every part is read, and reporting it there would put it after every
-   * loss read since; this holds its spot where the <sound> is written.
-   */
-  place: WarningPlace
 }
 
 // How long the final note of a movement sounds, in divisions. MusicXML writes
@@ -87,6 +69,7 @@ export function readSound(
         position,
         bpm: parseDecimal((attribute(sound.element, 'tempo') ?? '').trim()),
         element: sound.element,
+        context,
         place: warnings.reserve(),
       }
       continue
