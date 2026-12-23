@@ -63,6 +63,7 @@ function convert(parts: string[][], partList = '') {
       page.systems.map(({ layout }) => layouts.get(layout ?? rendering.layout)),
     ),
     lost: warnings.map((w) => [w.code, w.element, w.attribute, w.context.measure]),
+    messages: warnings.map(({ message }) => message),
   }
 }
 
@@ -249,6 +250,97 @@ describe('a staff hidden through part of a system', () => {
 
     expect(systems).toEqual([['P1', 'P2'], ['P1'], ['P1', 'P2']])
     expect(lost).toEqual([[partial, 'staff-details', undefined, 2]])
+  })
+})
+
+describe('a staff the part drops partway', () => {
+  const partial = 'unrepresentable:hidden-staff'
+  const staves = (count: number) => attributes(`<staves>${String(count)}</staves>`)
+  const [ONE, TWO, THREE] = [staves(1), staves(2), staves(3)]
+
+  test('is left out of the systems it is dropped through', () => {
+    const { mnx, systems, lost } = convert([
+      [NOTE, BREAK + NOTE, BREAK + NOTE],
+      [TWO + NOTE, ONE + NOTE, TWO + NOTE],
+    ])
+
+    expect(systems).toEqual([
+      ['P1', 'P2/1', 'P2/2'],
+      ['P1', 'P2/1'],
+      ['P1', 'P2/1', 'P2/2'],
+    ])
+    expect(mnx.parts[1]?.staves).toBe(2)
+    expect(lost).toEqual([])
+  })
+
+  test('is every staff past the count', () => {
+    const { systems, lost } = convert([[THREE + NOTE, BREAK + ONE + NOTE, BREAK + TWO + NOTE]])
+
+    expect(systems).toEqual([['P1/1', 'P1/2', 'P1/3'], ['P1/1'], ['P1/1', 'P1/2']])
+    expect(lost).toEqual([])
+  })
+
+  test('is not one the part has not had yet', () => {
+    const { mnx, systems, lost } = convert([[NOTE, BREAK + TWO + NOTE]])
+
+    expect(systems).toEqual([
+      ['P1/1', 'P1/2'],
+      ['P1/1', 'P1/2'],
+    ])
+    expect(mnx.layouts).toHaveLength(1)
+    expect(lost).toEqual([])
+  })
+
+  test.each([
+    ['from the second measure of a system', [TWO + NOTE, ONE + NOTE], 2],
+    ['partway through a measure', [TWO + HALF + ONE + HALF, NOTE], 1],
+  ])('is drawn, and reported once: %s', (_what, measures, at) => {
+    const { mnx, whole, lost, messages } = convert([[NOTE, NOTE], measures])
+
+    expect(whole).toEqual(['P1', 'P2/1', 'P2/2'])
+    expect(mnx.layouts).toHaveLength(1)
+    expect(lost).toEqual([[partial, 'staves', undefined, at]])
+    expect(messages).toEqual([
+      'The part drops a staff through part of a system, and MNX draws a staff through a whole ' +
+        'system or not at all. The staff is drawn there.',
+    ])
+  })
+
+  test('is reported once where one <staves> drops several', () => {
+    const { lost } = convert([[THREE + NOTE, ONE + NOTE]])
+
+    expect(lost).toEqual([[partial, 'staves', undefined, 2]])
+  })
+
+  test('stays out until the source both adds it back and shows it', () => {
+    const hide = drawn('no', ' number="2"')
+    const { systems, lost } = convert([
+      [
+        TWO + NOTE,
+        BREAK + hide + NOTE,
+        BREAK + ONE + NOTE,
+        BREAK + TWO + NOTE,
+        BREAK + drawn('yes', ' number="2"') + NOTE,
+      ],
+    ])
+
+    const both = ['P1/1', 'P1/2']
+    expect(systems).toEqual([both, ['P1/1'], ['P1/1'], ['P1/1'], both])
+    expect(lost).toEqual([])
+  })
+
+  test('is drawn, and reported, where the part changes instrument', () => {
+    const transpose = attributes(
+      '<transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose>',
+    )
+    const { mnx, lost, messages } = convert([[TWO + NOTE, BREAK + ONE + transpose + NOTE]])
+
+    expect(mnx.performers).toHaveLength(1)
+    expect(lost).toEqual([['unsupported:element', 'staves', undefined, 2]])
+    expect(messages).toEqual([
+      'Leaving out a staff the part drops is not converted yet where the part changes ' +
+        'instrument or the system has no other staff. The staff is drawn empty.',
+    ])
   })
 })
 

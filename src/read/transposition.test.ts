@@ -876,7 +876,7 @@ describe('a part stating more than one transposition', () => {
     })
     expect(warnings.map((w) => [w.code, w.context.measure, w.element])).toEqual([
       ['unrepresentable:per-staff-transposition', 1, 'transpose'],
-      ['unsupported:element', 2, 'staves'],
+      ['unrepresentable:hidden-staff', 2, 'staves'],
       ['unsupported:transposition-change', 2, 'staves'],
     ])
   })
@@ -903,7 +903,7 @@ describe('a part stating more than one transposition', () => {
     })
     expect(warnings.map((w) => [w.code, w.context.measure])).toEqual([
       ['unrepresentable:per-staff-transposition', 1],
-      ['unsupported:element', 2],
+      ['unrepresentable:hidden-staff', 2],
     ])
   })
 
@@ -926,7 +926,7 @@ describe('a part stating more than one transposition', () => {
 
     expect(warnings.map((w) => [w.code, w.context.measure, w.element, w.context.line])).toEqual([
       ['unrepresentable:per-staff-transposition', 1, 'transpose', 1],
-      ['unsupported:element', 2, 'staves', 1],
+      ['unrepresentable:hidden-staff', 2, 'staves', 1],
       ['unrepresentable:per-staff-transposition', 2, 'transpose', 2],
       ['unsupported:transposition-change', 2, 'staves', 1],
     ])
@@ -952,7 +952,7 @@ describe('a part stating more than one transposition', () => {
     })
     expect(warnings.map((w) => [w.code, w.context.measure])).toEqual([
       ['unrepresentable:per-staff-transposition', 1],
-      ['unsupported:element', 2],
+      ['unrepresentable:hidden-staff', 2],
     ])
   })
 
@@ -974,7 +974,7 @@ describe('a part stating more than one transposition', () => {
 
     expect(warnings.map((w) => [w.code, w.context.measure])).toEqual([
       ['unrepresentable:per-staff-transposition', 1],
-      ['unsupported:element', 2],
+      ['unrepresentable:hidden-staff', 2],
     ])
   })
 

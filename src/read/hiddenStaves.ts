@@ -1,7 +1,8 @@
-// The staves a source hides with <staff-details print-object="no">. A hidden
-// staff stays hidden until another <staff-details> shows it. MNX states the
-// staves of a system in its layout, so a staff hidden through a whole system is
-// left out of the layout of that system.
+// The staves a source does not draw throughout. A <staff-details
+// print-object="no"> hides a staff until another one shows it. A <staves> with
+// a lower count drops the last staves until another one adds them back. MNX
+// states the staves of a system in its layout, so a staff hidden through a
+// whole system is left out of the layout of that system.
 
 import { compareFractions, fraction } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
@@ -10,8 +11,12 @@ import type { ReportContext, WarningCollector, WarningPlace } from './collector.
 import { systemStarts } from './systems.js'
 import type { XmlElement } from '../xml/parse.js'
 
+/** What the source hides a staff with. */
+type Cause = 'staff-details' | 'staves'
+
 /** Where the source hides or shows a staff. */
 interface Statement {
+  readonly cause: Cause
   readonly element: XmlElement
   readonly context: ReportContext
   readonly place: WarningPlace
@@ -32,17 +37,25 @@ interface HiddenRange {
 export class HiddenStaves {
   #stated: { staff: number; hidden: boolean; at: Fraction; where: Statement }[] = []
   readonly #ranges = new Map<number, HiddenRange[]>()
+  /** What hides each staff now. */
+  readonly #causes = new Map<number, Set<Cause>>()
 
-  /** Takes what a <staff-details> states about one staff, read at `at` in the measure. */
+  /** Takes what the source states about one staff, read at `at` in the measure. */
   take(
     staff: number,
     hidden: boolean,
+    cause: Cause,
     at: Fraction,
     element: XmlElement,
     warnings: WarningCollector,
     context: ReportContext,
   ): void {
-    this.#stated.push({ staff, hidden, at, where: { element, context, place: warnings.reserve() } })
+    this.#stated.push({
+      staff,
+      hidden,
+      at,
+      where: { cause, element, context, place: warnings.reserve() },
+    })
   }
 
   /** Settles what a measure states. `end` is the furthest its cursor ran. */
@@ -55,9 +68,13 @@ export class HiddenStaves {
       const opens = compareFractions(at, fraction(0)) === 0
       const closes = !opens && compareFractions(at, end) >= 0
       const partway = !opens && !closes
+      const causes = this.#causes.get(staff) ?? new Set()
+      this.#causes.set(staff, causes)
+      if (hidden) causes.add(where.cause)
+      else causes.delete(where.cause)
       if (hidden && !open) {
         ranges.push({ start: opens ? index : index + 1, end: Infinity, partway, where })
-      } else if (!hidden && open) {
+      } else if (causes.size === 0 && open) {
         open.end = closes ? index + 1 : index
         open.partway ||= partway
       }
@@ -70,6 +87,29 @@ export class HiddenStaves {
       .filter(([staff]) => staff <= staves)
       .flatMap(([staff, ranges]) => ranges.map((range) => ({ staff, range })))
   }
+}
+
+const CODES = {
+  kept: 'unsupported:element',
+  partial: 'unrepresentable:hidden-staff',
+} as const
+
+const WHOLE_SYSTEMS =
+  'through part of a system, and MNX draws a staff through a whole system or not at all. The ' +
+  'staff is drawn there.'
+const NOT_YET =
+  'is not converted yet where the part changes instrument or the system has no other staff.'
+
+/** What is reported of a staff that is hidden and still drawn. */
+const MESSAGES: Record<keyof typeof CODES, Record<Cause, string>> = {
+  kept: {
+    'staff-details': `Hiding a staff with <staff-details print-object="no"> ${NOT_YET}`,
+    staves: `Leaving out a staff the part drops ${NOT_YET} The staff is drawn empty.`,
+  },
+  partial: {
+    'staff-details': `This staff is hidden ${WHOLE_SYSTEMS}`,
+    staves: `The part drops a staff ${WHOLE_SYSTEMS}`,
+  },
 }
 
 /**
@@ -89,20 +129,15 @@ export function hiddenBySystem(
     end: starts[index + 1] ?? globalMeasures.length,
     hidden: [] as { staff: HiddenStaff; range: HiddenRange }[],
   }))
+  // One <staves> can drop several staves, and is reported once.
+  const reported = { kept: new Set<XmlElement>(), partial: new Set<XmlElement>() }
   const report = (
-    { where: { place, context, element } }: HiddenRange,
-    code: 'unsupported:element' | 'unrepresentable:hidden-staff',
-    message: string,
+    { where: { cause, place, context, element } }: HiddenRange,
+    kind: keyof typeof MESSAGES,
   ): void => {
-    warnings.addAt(place, code, message, context, element)
-  }
-  const reportKept = (range: HiddenRange): void => {
-    report(
-      range,
-      'unsupported:element',
-      'Hiding a staff with <staff-details print-object="no"> is not converted yet where the ' +
-        'part changes instrument or the system has no other staff.',
-    )
+    if (reported[kind].has(element)) return
+    reported[kind].add(element)
+    warnings.addAt(place, CODES[kind], MESSAGES[kind][cause], context, element)
   }
 
   let drawn = 0
@@ -111,7 +146,7 @@ export function hiddenBySystem(
     const { hidden, split } = parts[index] as (typeof parts)[number]
     for (const { staff, range } of hidden.ranges(staves)) {
       if (split) {
-        reportKept(range)
+        report(range, 'kept')
         continue
       }
       let partial = range.partway
@@ -121,13 +156,7 @@ export function hiddenBySystem(
           system.hidden.push({ staff: { part: id, staff }, range })
         } else if (range.start < range.end) partial = true
       }
-      if (!partial) continue
-      report(
-        range,
-        'unrepresentable:hidden-staff',
-        'This staff is hidden through part of a system, and MNX draws a staff through a ' +
-          'whole system or not at all. The staff is drawn there.',
-      )
+      if (partial) report(range, 'partial')
     }
   })
 
@@ -141,6 +170,6 @@ export function hiddenBySystem(
         hidden.map(({ staff }) => staff),
       )
   }
-  for (const range of kept) reportKept(range)
+  for (const range of kept) report(range, 'kept')
   return left
 }

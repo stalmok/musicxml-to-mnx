@@ -165,16 +165,12 @@ export function readAttributes(
     const had = state.staves
     state.staves = readIntegerInRange(stavesElement, path, 1, 16)
     state.mostStaves = Math.max(state.mostStaves, state.staves)
-    // MNX states one count for the part. A system layout could leave the
-    // staff out, which is not built yet.
-    if (state.staves < had) {
-      warnings.add(
-        'unsupported:element',
-        'A part dropping a staff partway is not converted yet. MNX keeps the staff, ' +
-          'and it is drawn empty where the source drops it.',
-        context,
-        stavesElement,
-      )
+    // MNX states one count for the part, and a system layout leaves out the
+    // staves dropped there.
+    const [fewer, more] = [Math.min(had, state.staves), Math.max(had, state.staves)]
+    for (let staff = fewer + 1; staff <= more; staff += 1) {
+      const dropped = staff > state.staves
+      state.hiddenStaves.take(staff, dropped, 'staves', position, stavesElement, warnings, context)
     }
     // A staff the part gains takes the signatures its first staff has in
     // force, also where it is one the part dropped before. Its clef and line
@@ -217,6 +213,7 @@ export function readAttributes(
       state.hiddenStaves.take(
         named ?? 1,
         drawn === 'no',
+        'staff-details',
         position,
         details.element,
         warnings,

@@ -201,7 +201,7 @@ Important limits include:
 - Pedal marks and ornaments have no home in MNX, apart from the tremolo. They produce `unrepresentable:` warnings. A text direction keeps its words, staff and placement. A text, a dynamic or an octave shift keeps the voice its direction names only where two voices each state a mark of the same kind (two levels, two hairpins, two texts or two octave shifts) at one point on a staff. A rehearsal mark converts the same way. Their color, enclosure and text decoration produce `unrepresentable:` warnings. MNX has no box for a rehearsal mark. Words beside a jump or a Fine that the direction's `<sound>` states are that mark's drawing. They are reported, not written as text.
 - Chord symbols and figured bass have no home in MNX. They produce `unrepresentable:` warnings.
 - MNX states a color on a key signature, a clef, a segno, a coda, a Fine, an ending and a grace group. A color on a note, a time signature, a lyric or a slur produces an `unrepresentable:` warning.
-- A staff hidden through a whole system is left out of the layout of that system. A staff hidden through part of a system is drawn, with a warning.
+- A staff hidden or dropped through a whole system is left out of the layout of that system. A staff hidden or dropped through part of a system is drawn, with a warning.
 - A part name that changes labels the staves from the next system on. Where the source states no system after the change, the name is not converted, with a warning.
 - Playback-only `<sound>` tempo is omitted with a warning unless a matching metronome mark already carries it.
 - A tie stated by `<tie>` with no `<tied>` on either note is not drawn in the source. It is omitted with a warning.

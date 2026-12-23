@@ -64,8 +64,8 @@ describe('how many staves a part has', () => {
     expect(part?.staves).toBe(2)
   })
 
-  // MNX could leave the staff out of a system layout, which is not built.
-  test('reports a part dropping a staff partway', () => {
+  // A system layout can leave the staff out, but not from its second measure on.
+  test('reports a part dropping a staff partway through a system', () => {
     const { warnings } = read(
       measures(
         GRAND_STAFF + note('C', '2'),
@@ -76,9 +76,8 @@ describe('how many staves a part has', () => {
     )
 
     expect(warnings.map((w) => [w.code, w.element, w.context.measure])).toEqual([
-      ['unsupported:element', 'staves', 2],
+      ['unrepresentable:hidden-staff', 'staves', 2],
     ])
-    expect(warnings[0]?.message).toContain('drawn empty')
   })
 
   test('writes a part that drops a staff into legal MNX', () => {
@@ -1471,7 +1470,7 @@ describe('key and time signatures stated per staff', () => {
 
     expect(warnings.map((w) => [w.code, w.context.measure])).toEqual([
       ['unrepresentable:per-staff-key', 1],
-      ['unsupported:element', 2],
+      ['unrepresentable:hidden-staff', 2],
     ])
   })
 
@@ -1491,7 +1490,7 @@ describe('key and time signatures stated per staff', () => {
 
     expect(warnings.map((w) => [w.code, w.context.measure])).toEqual([
       ['unrepresentable:per-staff-time', 1],
-      ['unsupported:element', 2],
+      ['unrepresentable:hidden-staff', 2],
     ])
   })
 
@@ -1511,7 +1510,7 @@ describe('key and time signatures stated per staff', () => {
 
     expect(warnings.map((w) => [w.code, w.context.measure])).toEqual([
       ['unrepresentable:per-staff-key', 1],
-      ['unsupported:element', 2],
+      ['unrepresentable:hidden-staff', 2],
       ['unrepresentable:per-staff-key', 3],
     ])
     expect(warnings[2]?.message).toContain('one staff and not the others')
@@ -1564,7 +1563,6 @@ describe('key and time signatures stated per staff', () => {
 
     expect(warnings.map((w) => [w.code, w.context.measure])).toEqual([
       ['unrepresentable:per-staff-key', 2],
-      ['unsupported:element', 2],
     ])
   })
 
