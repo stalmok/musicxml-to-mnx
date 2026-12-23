@@ -233,8 +233,8 @@ export function readDirection(
           const before = state.tunings.writtenOn(tuned)
           const strings = readScordatura(found, before, warnings, context)
           if (strings) {
-            const retunes = before !== undefined
-            state.tunings.add({ staff: tuned, strings, position: at, element: found, retunes })
+            const tuning = { staff: tuned, strings, position: at, element: found }
+            state.tunings.add({ ...tuning, retunes: true })
           }
           break
         }
@@ -546,7 +546,7 @@ function sharedColor(
   const drawing = words.filter(({ value }) => typeof value !== 'string' || value.trim() !== '')
   const [first, ...rest] = drawing.map(({ element }) => peekAttribute(element, 'color'))
   const shared = first?.toLowerCase()
-  if (shared === undefined || rest.some((color) => color?.toLowerCase() !== shared)) {
+  if (rest.some((color) => color?.toLowerCase() !== shared)) {
     return undefined
   }
   const [color] = drawing.map(({ element }) => readColor(element, warnings, context))

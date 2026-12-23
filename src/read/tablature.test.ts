@@ -555,6 +555,20 @@ describe('a scordatura', () => {
     expect(losses).toEqual([])
   })
 
+  test('fills its strings from its own staff where another is tuned after it', () => {
+    const { configs } = convert(
+      attributes(
+        '<staves>2</staves>' +
+          details(BASS.join(''), ' number="1"') +
+          details([...BASS.slice(0, 3), tuned(4, 'A', 3)].join(''), ' number="2"'),
+      ) +
+        scordatura(accord(4, 'D', 2), '<staff>1</staff>') +
+        note(''),
+    )
+
+    expect(spelled(configs)[0]?.at(-1)).toBe('G3 D3 A2 D2')
+  })
+
   test('is on the staff tuned already where the direction names none', () => {
     const { configs, losses } = convert(
       attributes('<staves>2</staves>' + details(BASS.join(''), ' number="2"')) +

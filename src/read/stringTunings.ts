@@ -29,7 +29,7 @@ interface StaffTuning {
   readonly element: XmlElement
   /** Whether a change of transposition moves the tuning, and the source does not write it again. */
   readonly moved?: boolean
-  /** Whether it tunes again a staff tuned already, so it stands for the earlier tuning too. */
+  /** Whether it is a scordatura, which builds on any tuning stated before it. */
   readonly retunes?: boolean
 }
 

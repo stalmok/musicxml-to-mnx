@@ -131,6 +131,25 @@ describe('a tie into a later ending', () => {
     })
   })
 
+  test('jumps to an ending after one that starts on a right edge', () => {
+    const start = '<barline location="right"><ending number="1" type="start"/></barline>'
+    const first = ending(1, STOP).replace(/^.*?<\/barline>/, '')
+
+    expect(convert([START + start, first, ending(2, STOP)]).ties).toEqual([
+      [1, 2, undefined],
+      [1, 3, 'crossJump'],
+    ])
+  })
+
+  test('is read where the parts state the endings between them', () => {
+    expect(
+      convert([note(), note(), ending(2, note())], [START, ending(1, STOP), STOP]).ties,
+    ).toEqual([
+      [1, 2, undefined],
+      [1, 3, 'crossJump'],
+    ])
+  })
+
   test('is a jump where the voice rests through the first ending', () => {
     const rest = '<note><rest measure="yes"/><duration>4</duration><voice>1</voice></note>'
 

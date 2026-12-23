@@ -648,8 +648,8 @@ export class TieResolver implements PartCollector {
    * Joins each stop left over that opens a later ending to a start that sounds
    * until the first ending, and hands back the ends it joined. The source
    * writes one start for the stops of every ending, so the start can hold
-   * other ties. It is the start in the stop's own line where there is one,
-   * then in its own voice, then in any voice.
+   * other ties. It is the start in the stop's own voice where there is one,
+   * else the first in any voice.
    */
   #pairOverJumps(
     ends: readonly LinedTieEnd[],
@@ -658,7 +658,7 @@ export class TieResolver implements PartCollector {
   ): ReadonlySet<object> {
     const joined = new Set<object>()
     for (const stop of unpaired) {
-      if (stop.kind !== 'stop' || stop.grace === true) continue
+      if (stop.kind !== 'stop') continue
       const starts = ends.filter(
         (end): end is LinedTieStart =>
           end.kind === 'start' &&
@@ -666,10 +666,7 @@ export class TieResolver implements PartCollector {
           end.payload.reachesBarline &&
           this.#jumps(end, stop),
       )
-      const start =
-        starts.find((one) => one.line?.voice === stop.line?.voice) ??
-        starts.find((one) => openedIn(one, stop)) ??
-        starts[0]
+      const start = starts.find((one) => openedIn(one, stop)) ?? starts[0]
       if (!start) continue
       joined.add(start)
       joined.add(stop)

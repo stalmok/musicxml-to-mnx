@@ -3264,6 +3264,20 @@ describe('the voice a direction names', () => {
       )
     })
 
+    test.each(['continue', 'sideways'])('is reported once beside a "%s" in that voice', (type) => {
+      const { warnings } = convertValid(
+        twoVoices(
+          named('<octave-shift type="down" number="1"/>', '1') +
+            named('<octave-shift type="up" number="2"/>', '3') +
+            named(`<octave-shift type="${type}" number="3"/>`, '3'),
+          named('<octave-shift type="stop" number="1"/>', '1') +
+            named('<octave-shift type="stop" number="2"/>', '3'),
+        ),
+      )
+
+      expect(warnings.filter((w) => w.code === 'inconsistent:voice')).toHaveLength(1)
+    })
+
     // A lone shift is drawn over the staff, so it moves every note under it.
     test('is not written where one voice starts one', () => {
       const { mnx, warnings } = shifts(['1', 'down'])

@@ -1670,6 +1670,25 @@ describe('the pitch the score is drawn at', () => {
     expect(drawn('', OCTAVE_DOWN).mnx.scores).toStrictEqual([{ name: 'Score', useWritten: true }])
   })
 
+  test.each([
+    ['the letter', '<transpose><diatonic>1</diatonic><chromatic>0</chromatic></transpose>'],
+    ['the alteration', '<transpose><diatonic>0</diatonic><chromatic>-1</chromatic></transpose>'],
+  ])('states it where a part moves only %s', (_, transpose) => {
+    expect(drawn('', transpose).mnx.scores).toStrictEqual([{ name: 'Score', useWritten: true }])
+  })
+
+  test('reports what a <concert-score> holds besides', () => {
+    const { warnings } = drawn(
+      '<defaults><concert-score unknown="yes">loose</concert-score></defaults>',
+      '',
+    )
+
+    expect(warnings.map(({ element, attribute }) => [element, attribute])).toEqual([
+      ['concert-score', 'unknown'],
+      ['concert-score', undefined],
+    ])
+  })
+
   test('states no score where no part moves its pitches', () => {
     expect(drawn('', '').mnx.scores).toBeUndefined()
     expect(drawn('', IN_C).mnx.scores).toBeUndefined()
