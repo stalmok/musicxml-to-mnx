@@ -23,6 +23,7 @@ function convert(notes: string, defaults = '', second?: string) {
   return {
     lyrics: mnx.global.lyrics,
     lost: warnings.map((w) => [w.code, w.element, w.attribute, w.context.part]),
+    messages: warnings.map(({ message }) => message),
   }
 }
 
@@ -54,7 +55,7 @@ describe('the label of a verse line', () => {
   })
 
   test('is not written where the name is blank', () => {
-    expect(convert(sing(lyric('Are', ' name=" "')))).toEqual({ lyrics: undefined, lost: [] })
+    expect(convert(sing(lyric('Are', ' name=" "')))).toMatchObject({ lyrics: undefined, lost: [] })
   })
 
   test('is the first stated, and each other one is reported once', () => {
@@ -128,13 +129,45 @@ describe('the language of a verse line', () => {
     expect(lost).toEqual([['unrepresentable:attribute', 'text', 'xml:lang', 'P1']])
   })
 
-  test('is reported once where some of the words state none', () => {
+  test('is reported once, where it is first stated, where some of the words state none', () => {
     const { lyrics, lost } = convert(
-      sing(lyric('Du')) + sing(lyric('Rex', '', 'la')) + sing(lyric('tuus', '', 'la')),
+      sing(lyric('Du')) + sing(lyric('Rex', '', 'la')),
+      '',
+      sing(lyric('tuus', '', 'la')),
     )
 
-    expect(lyrics?.lineMetadata).toEqual({ 1: { lang: 'la' } })
+    expect(lyrics?.lineMetadata).toStrictEqual({ 1: { lang: 'la' } })
     expect(lost).toEqual([['unrepresentable:attribute', 'text', 'xml:lang', 'P1']])
+  })
+
+  test('is not reported where the words that state one state the score’s', () => {
+    const { lyrics, lost } = convert(
+      sing(lyric('Du')) + sing(lyric('bist', '', 'de')),
+      '<lyric-language xml:lang="de"/>',
+    )
+
+    expect(lyrics?.lineMetadata).toEqual({ 1: { lang: 'de' } })
+    expect(lost).toEqual([])
+  })
+
+  test('is told from another one where some of the words state none', () => {
+    const { messages } = convert(
+      sing(lyric('Du')) + sing(lyric('Rex', '', 'la')) + sing(lyric('amor', '', 'it')),
+    )
+
+    expect(messages).toEqual([
+      expect.stringContaining('"la" and others state none'),
+      expect.stringContaining('"it" and others in "la"'),
+    ])
+  })
+
+  test('loses nothing where the score states it twice', () => {
+    const { lost } = convert(
+      sing(lyric('Du')),
+      '<lyric-language xml:lang="de"/><lyric-language xml:lang="de"/>',
+    )
+
+    expect(lost).toEqual([])
   })
 
   test('is the first of two the score states for the same lyrics', () => {

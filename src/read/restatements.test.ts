@@ -261,6 +261,18 @@ describe('a slur written on a note of a chord', () => {
     expect(lost).toEqual([['inconsistent:marking', 'slur', undefined]])
   })
 
+  // The line of a slur is read from its start, so the chord's own stop is the
+  // one report.
+  test('is not reported again where it draws both ends the same way', () => {
+    const drawn = ' placement="below" line-type="dashed"'
+    const start = notations(slur('start', 1, drawn))
+    const stop = notations(slur('stop', 1, drawn))
+
+    expect(
+      slursOf(note('C', start) + member('E', start) + note('D', stop) + member('F', stop)).lost,
+    ).toEqual([['unsupported:attribute', 'slur', 'line-type']])
+  })
+
   test('is reported where it draws the stop on another side', () => {
     const { lost } = slursOf(
       note('C', notations(slur('start'))) +
@@ -279,6 +291,16 @@ describe('a slur written on a note of a chord', () => {
     )
 
     expect(lost).toEqual([])
+  })
+
+  test('names no note where it is the whole chord’s', () => {
+    const { content } = convert(
+      note('C', notations(slur('start'))) + note('D', notations(slur('stop'))),
+    )
+
+    expect((content as Slurred[])[0]?.slurs?.map((found) => Object.keys(found))).toEqual([
+      ['target'],
+    ])
   })
 
   test('joins each pair of chords in turn', () => {

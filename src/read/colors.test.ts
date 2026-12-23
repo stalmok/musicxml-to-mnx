@@ -173,6 +173,41 @@ describe('the color of a key signature', () => {
     expect(lost).toEqual([['unrepresentable:attribute', 'key', 'color', 'P1']])
   })
 
+  test('is not lost where the key in force is restated partway with none', () => {
+    const { lost } = convert([attributes(key('#FF0000')) + HALF + attributes(key()) + HALF])
+
+    expect(lost).toEqual([])
+  })
+
+  test('is reported at each point it changes at', () => {
+    const quarter = HALF.replace('<duration>2', '<duration>1').replace('half', 'quarter')
+    const { lost } = convert([
+      attributes(key()) +
+        HALF +
+        attributes(key('#FF0000')) +
+        quarter +
+        attributes(key('#00FF00')) +
+        quarter,
+    ])
+
+    expect(lost).toEqual([
+      ['unrepresentable:attribute', 'key', 'color', 'P1'],
+      ['unrepresentable:attribute', 'key', 'color', 'P1'],
+    ])
+  })
+
+  test('is reported where the second staff draws the key with none', () => {
+    const staves = attributes(
+      key('#FF0000', 1, ' number="1"'),
+      key(undefined, 1, ' number="2"'),
+      '<staves>2</staves>',
+    )
+
+    expect(convert([staves + NOTE]).lost).toEqual([
+      ['unrepresentable:attribute', 'key', 'color', 'P1'],
+    ])
+  })
+
   test('is reported for each of two statements partway that differ', () => {
     const { lost } = convert([
       attributes(key()) + HALF + attributes(key('#FF0000')) + attributes(key('#00FF00')) + HALF,
