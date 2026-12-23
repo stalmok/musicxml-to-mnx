@@ -92,6 +92,29 @@ describe('a tie into a later ending', () => {
     })
   })
 
+  // The first ending goes back to the start of the repeat, not on to the second.
+  test('is not taken by a tie that starts in the first ending', () => {
+    expect(convert([START, ending(1, note({ ties: ['stop', 'start'] })), ending(2, STOP)])).toEqual(
+      {
+        ties: [
+          [1, 2, undefined],
+          [1, 3, 'crossJump'],
+        ],
+        lost: [['unclosed:spanner', 'tie', 2]],
+      },
+    )
+  })
+
+  test('follows an ending whose stop is on the left edge of the next measure', () => {
+    const left = '<barline location="left"><ending number="1" type="stop"/></barline>'
+    const opens = ending(1, STOP).replace(/<barline location="right">.*$/, '')
+
+    expect(convert([START, opens, left + ending(2, STOP)]).ties).toEqual([
+      [1, 2, undefined],
+      [1, 3, 'crossJump'],
+    ])
+  })
+
   test('is a jump where the voice rests through the first ending', () => {
     const rest = '<note><rest measure="yes"/><duration>4</duration><voice>1</voice></note>'
 

@@ -50,7 +50,11 @@ export function laterEndings(score: XmlElement): Map<number, number> {
         for (const barline of children(measure, 'barline')) {
           // MusicXML allows one <ending> in a <barline>.
           const ending = child(barline, 'ending')
-          if (ending) (attribute(ending, 'type') === 'start' ? starts : stops).add(at)
+          if (!ending) continue
+          const atStart = attribute(barline, 'location') === 'left'
+          // An end facing away from its measure is the measure's across the edge.
+          if (attribute(ending, 'type') === 'start') starts.add(atStart ? at : at + 1)
+          else stops.add(atStart ? at - 1 : at)
         }
       })
     }

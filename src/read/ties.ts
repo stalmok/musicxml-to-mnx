@@ -605,17 +605,21 @@ export class TieResolver implements PartCollector {
     const owns = (start: LinedTiePlace, stop: LinedTiePlace): boolean =>
       openedIn(start, stop) &&
       soundsNext(start, stop, lines, voiceSounds, () => this.#soundedBetween(start, stop))
-    const joined = pairTouching(ends, owns, (start, stop) => {
+    // Settled first, because the end of a first ending touches the start of a
+    // second one that it never plays into.
+    const overJumps = this.#pairOverJumps(ends)
+    const jumped = new Set<object>(overJumps.flatMap(({ start, stop }) => [start, stop]))
+    const touching = ends.filter((end) => end.kind === 'start' || !jumped.has(end))
+    const joined = pairTouching(touching, owns, (start, stop) => {
       join(start.payload, stop, start)
     })
-    const unpaired = new Map<object, { where: WrittenAt; message: string }>()
     // Two ties of one pitch can be open at once, as when two hands each
     // sustain it, so each pitch holds a stack rather than a single open tie.
     pairSpans<OpenTie, TieStopAt, LinedTiePlace>(
-      ends.filter((end) => !joined.has(end)),
+      ends.filter((end) => !joined.has(end) && !jumped.has(end)),
       join,
       (reason, end) => {
-        unpaired.set(end, { where: end.where, message: messages[reason] })
+        reportAt(end.where, 'unclosed:spanner', messages[reason], warnings)
       },
       {
         atSamePoint: 'as-written',
@@ -628,14 +632,7 @@ export class TieResolver implements PartCollector {
         },
       },
     )
-    const overJumps = this.#pairOverJumps(
-      ends,
-      ends.filter((end) => unpaired.has(end)),
-      join,
-    )
-    for (const [end, { where, message }] of unpaired) {
-      if (!overJumps.has(end)) reportAt(where, 'unclosed:spanner', message, warnings)
-    }
+    for (const { start, stop } of overJumps) join(start.payload, stop, start)
     this.#tieEnds.length = 0
   }
 
@@ -645,37 +642,26 @@ export class TieResolver implements PartCollector {
   }
 
   /**
-   * Joins each stop left over that opens a later ending to a start that sounds
-   * until the first ending, and hands back the ends it joined. The source
-   * writes one start for the stops of every ending, so the start can hold
-   * other ties. It is the start in the stop's own line where there is one,
-   * then in its own voice, then in any voice.
+   * Pairs each stop that opens a later ending with a start that sounds until
+   * the first ending. The source writes one start for the stops of every
+   * ending, so a start can be in several pairs, and can hold the tie into the
+   * first ending too. It is the start in the stop's own line where there is
+   * one, then in its own voice, then in any voice.
    */
-  #pairOverJumps(
-    ends: readonly LinedTieEnd[],
-    unpaired: readonly LinedTieEnd[],
-    join: (open: OpenTie, stop: LinedTieStop, start: LinedTieStart) => void,
-  ): ReadonlySet<object> {
-    const joined = new Set<object>()
-    for (const stop of unpaired) {
-      if (stop.kind !== 'stop' || stop.grace === true) continue
-      const starts = ends.filter(
-        (end): end is LinedTieStart =>
-          end.kind === 'start' &&
-          end.number === stop.number &&
-          end.payload.reachesBarline &&
-          this.#jumps(end, stop),
-      )
+  #pairOverJumps(ends: readonly LinedTieEnd[]): { start: LinedTieStart; stop: LinedTieStop }[] {
+    if (this.#laterEndings.size === 0) return []
+    const starts = ends.filter(
+      (end): end is LinedTieStart => end.kind === 'start' && end.payload.reachesBarline,
+    )
+    return ends.flatMap((stop) => {
+      if (stop.kind !== 'stop' || stop.grace === true) return []
+      const own = starts.filter((one) => one.number === stop.number && this.#jumps(one, stop))
       const start =
-        starts.find((one) => one.line?.voice === stop.line?.voice) ??
-        starts.find((one) => openedIn(one, stop)) ??
-        starts[0]
-      if (!start) continue
-      joined.add(start)
-      joined.add(stop)
-      join(start.payload, stop, start)
-    }
-    return joined
+        own.find((one) => one.line?.voice === stop.line?.voice) ??
+        own.find((one) => openedIn(one, stop)) ??
+        own[0]
+      return start ? [{ start, stop }] : []
+    })
   }
 
   /**
