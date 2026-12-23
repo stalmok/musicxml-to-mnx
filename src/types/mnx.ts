@@ -84,6 +84,9 @@ export interface MNXTie {
 
 export interface MNXSlur {
   target: string
+  /** The note of the event it starts from, and the one it ends on. */
+  startNote?: string
+  endNote?: string
   side?: MNXCurveSide
   /** The side at the end of an S-shaped slur that bends the other way. */
   sideEnd?: MNXCurveSide

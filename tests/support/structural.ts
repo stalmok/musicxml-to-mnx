@@ -1565,8 +1565,8 @@ function crossesVoicesInAMeasure(ends: readonly SourceSlurEnd[]): ReadonlySet<st
  * the second line is written after the first and sounds with it, so a start
  * and a stop written in sequence may be in different lines.
  *
- * A slur on a chord member is left out, because the converter reports it as
- * a loss. So is a slur with an end in a voice the converter does not place by
+ * A slur on a chord member is left out, because it can restate the chord's
+ * own. So is a slur with an end in a voice the converter does not place by
  * the source's durations, in that measure.
  */
 export function sourceSlurSpans(root: XmlElement, misplaced: MisplacedVoices): Set<string> {

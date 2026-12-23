@@ -29,6 +29,8 @@ export const FOLLOWED_REFERENCES = [
   'non-arpeggio.span',
   'performer.parts',
   'score.layout',
+  'slur.endNote',
+  'slur.startNote',
   'slur.target',
   'staff-change.staff',
   'staff-source.part',
@@ -86,6 +88,10 @@ function eventsOf(items: readonly MNXSequenceItem[]): MNXEvent[] {
 
 function measureEvents(measure: MNXPartMeasure): MNXEvent[] {
   return measure.sequences.flatMap((sequence) => eventsOf(sequence.content))
+}
+
+function notesOf(event: MNXEvent): { id?: string }[] {
+  return [...(event.notes ?? []), ...(event.kitNotes ?? [])]
 }
 
 function idsOf(items: readonly { id?: string }[]): Set<string> {
@@ -167,7 +173,12 @@ export function danglingReferences(mnx: MNXDocument): string[] {
             check(`${where} lyric extender`, target, anyPartFrom(measureIndex))
           }
         }
-        for (const slur of event.slurs ?? []) check(`${where} slur`, slur.target, events)
+        for (const slur of event.slurs ?? []) {
+          check(`${where} slur`, slur.target, events)
+          check(`${where} slur start`, slur.startNote, idsOf(notesOf(event)))
+          const end = partEvents.filter(({ id }) => id === slur.target).flatMap(notesOf)
+          check(`${where} slur end`, slur.endNote, idsOf(end))
+        }
         for (const note of event.notes ?? []) {
           for (const tie of note.ties ?? []) check(`${where} tie`, tie.target, notes)
         }

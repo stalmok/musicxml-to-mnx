@@ -14,6 +14,8 @@ import type { DroppedStopEnd, SpanEnd, StopEnd } from './spanPairing.js'
 /** A slur that has begun, waiting to learn which event ends it. */
 interface OpenSlur {
   event: Event
+  /** The id of the note it is written on, where that note joins a chord. */
+  note: string | undefined
   side: CurveSide | undefined
   lineType: LineType | undefined
 }
@@ -21,8 +23,15 @@ interface OpenSlur {
 /** Where a slur ends. */
 interface SlurStopAt {
   event: Event
+  note: string | undefined
   /** The side the slur bends to at its close, for an S-shaped one. */
   sideEnd: CurveSide | undefined
+}
+
+/** How one end of a slur is drawn, where the source states it. */
+interface DrawnEnd {
+  side: CurveSide | undefined
+  lineType: LineType | undefined
 }
 
 /**
@@ -202,6 +211,7 @@ export class SlurResolver implements PartCollector {
   /** Notes the event a slur begins on, to be paired once the part is read. */
   startSlur(
     event: Event,
+    note: string | undefined,
     number: string,
     side: CurveSide | undefined,
     lineType: LineType | undefined,
@@ -219,7 +229,7 @@ export class SlurResolver implements PartCollector {
       voice,
       grace,
       covers: position,
-      payload: { event, side, lineType },
+      payload: { event, note, side, lineType },
       where,
     })
   }
@@ -227,15 +237,22 @@ export class SlurResolver implements PartCollector {
   /** Where the ends on the event last read start. Its ends are the last ones noted. */
   #firstOn(event: Event): number {
     let first = this.#slurEnds.length
-    while (first > 0 && eventOf(this.#slurEnds[first - 1]) === event) first -= 1
+    while (eventOf(this.#slurEnds[first - 1]) === event) first -= 1
     return first
   }
 
-  /** Whether a slur of this number starts, or stops, on the event last read already. */
-  endsAt(event: Event, type: string | undefined, number: string): boolean {
-    return this.#slurEnds
+  /**
+   * How a slur of this number that starts, or stops, on the event last read
+   * is drawn there. Undefined where none does.
+   */
+  drawnAt(event: Event, type: string | undefined, number: string): DrawnEnd | undefined {
+    const end = this.#slurEnds
       .slice(this.#firstOn(event))
-      .some((end) => end.kind === type && end.number === number)
+      .find((one) => one.kind === type && one.number === number)
+    if (end === undefined || end.dropped) return undefined
+    return end.kind === 'start'
+      ? { side: end.payload.side, lineType: end.payload.lineType }
+      : { side: end.stop.sideEnd, lineType: undefined }
   }
 
   /**
@@ -246,6 +263,7 @@ export class SlurResolver implements PartCollector {
    */
   stopSlur(
     event: Event,
+    note: string | undefined,
     number: string,
     sideEnd: CurveSide | undefined,
     voice: string | undefined,
@@ -265,7 +283,7 @@ export class SlurResolver implements PartCollector {
       grace,
       covers: position,
       where,
-      stop: { event, sideEnd },
+      stop: { event, note, sideEnd },
     })
   }
 
@@ -327,6 +345,8 @@ export class SlurResolver implements PartCollector {
         ...open.event.slurs,
         {
           target: end.stop.event.id,
+          ...(open.note !== undefined ? { startNote: open.note } : {}),
+          ...(end.stop.note !== undefined ? { endNote: end.stop.note } : {}),
           side: open.side,
           // MNX's sideEnd is for an S-shaped slur that ends bending the other
           // way. A stop that restates the start's side adds nothing.

@@ -567,7 +567,11 @@ function surveyScore(score: Score): {
         continue
       }
       if (item.kind !== 'event') continue
-      for (const slur of item.slurs) referenced.add(slur.target)
+      for (const slur of item.slurs) {
+        for (const id of [slur.target, slur.startNote, slur.endNote]) {
+          if (id !== undefined) referenced.add(id)
+        }
+      }
       for (const lyric of item.lyrics.values()) {
         if (lyric.extender?.target !== undefined) referenced.add(lyric.extender.target)
       }
@@ -1093,6 +1097,8 @@ function writeEvent(event: Event, referenced: ReadonlySet<string>): MNXEvent {
       ? {
           slurs: event.slurs.map((slur) => ({
             target: slur.target,
+            ...(slur.startNote !== undefined ? { startNote: slur.startNote } : {}),
+            ...(slur.endNote !== undefined ? { endNote: slur.endNote } : {}),
             ...(slur.side ? { side: slur.side } : {}),
             ...(slur.sideEnd ? { sideEnd: slur.sideEnd } : {}),
             ...(slur.lineType ? { lineType: slur.lineType } : {}),

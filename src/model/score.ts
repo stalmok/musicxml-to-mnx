@@ -109,6 +109,12 @@ export interface LyricExtender {
 /** A slur joining this event to a later one. */
 export interface Slur {
   readonly target: string
+  /**
+   * The notes it joins, where the source writes it on a note that joins a
+   * chord. A slur on the chord's own note is the whole chord's.
+   */
+  readonly startNote?: string
+  readonly endNote?: string
   readonly side: CurveSide | undefined
   /** The side at the end, where the source states one differing from side. */
   readonly sideEnd?: CurveSide

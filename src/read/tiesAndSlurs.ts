@@ -3,7 +3,7 @@
 
 import { addFractions } from '../fraction.js'
 import type { CurveSide, LineType, TieTarget } from '../model/score.js'
-import { writtenAt } from './collector.js'
+import { reportAt, writtenAt } from './collector.js'
 import type { ReportContext, WarningCollector, WrittenAt } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, readWholeElement } from '../xml/tree.js'
@@ -149,8 +149,9 @@ function startTiedSide(tieds: readonly XmlElement[]): CurveSide | undefined {
  * part is read rather than as the ends are met: a <backup> can write a stop
  * before the start the music puts first.
  *
- * MNX states a slur on the event, so one on a note that joins a chord is the
- * chord's. An end the chord states already is the same slur written again.
+ * MNX states a slur on the event, and names the note where it is one that
+ * joins a chord, which `joining` is the id of. An end the chord states
+ * already is the same slur written again.
  */
 export function readSlurs(
   notations: readonly ElementReader[],
@@ -161,7 +162,7 @@ export function readSlurs(
   warnings: WarningCollector,
   context: ReportContext,
   grace: boolean,
-  joinsChord = false,
+  joining?: string,
 ): void {
   const slurs = notations.flatMap((block) => block.children('slur'))
   if (slurs.length === 0) return
@@ -172,19 +173,31 @@ export function readSlurs(
     const slur = where.element
     const type = attribute(slur, 'type')
     const number = attribute(slur, 'number') ?? '1'
-    if (joinsChord && state.slurs.endsAt(event, type, number)) {
-      readWholeElement(slur)
-      continue
-    }
     // Every edge is read for its side, so the attributes are accounted for
     // wherever the source writes them. Only the start's and the stop's go
     // anywhere: a "continue" edge's side has no home in MNX and is dropped.
     const side = curveSide(slur)
+    const drawn = joining === undefined ? undefined : state.slurs.drawnAt(event, type, number)
+    if (drawn) {
+      readWholeElement(slur)
+      const lineType = type === 'start' ? slurLineType(slur) : undefined
+      if (differs(side, drawn.side) || differs(lineType, drawn.lineType)) {
+        reportAt(
+          where,
+          'inconsistent:marking',
+          'A note of a chord draws a slur another way than the chord does. ' +
+            "The chord's own is the one converted.",
+          warnings,
+        )
+      }
+      continue
+    }
     if (type === 'stop') {
-      state.slurs.stopSlur(event, number, side, voice, measureIndex, at, grace, where)
+      state.slurs.stopSlur(event, joining, number, side, voice, measureIndex, at, grace, where)
     } else if (type === 'start') {
       state.slurs.startSlur(
         event,
+        joining,
         number,
         side,
         slurLineType(slur),
@@ -201,6 +214,11 @@ export function readSlurs(
       warnings.addUndefinedAttribute(slur, 'type', 'and is not carried over.', context)
     }
   }
+}
+
+/** Whether a note states another value than the chord's, and not none. */
+function differs<T>(stated: T | undefined, chord: T | undefined): boolean {
+  return stated !== undefined && stated !== chord
 }
 
 /**

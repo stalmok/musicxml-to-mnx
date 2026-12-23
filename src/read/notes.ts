@@ -655,7 +655,7 @@ function readChordMember(
     warnings,
     context,
     joinsGrace,
-    true,
+    chordNote.id,
   )
   // Exporters write a chord's marks, fermata, tremolo and tuplet bracket on
   // every note of it. What restates the chord's own is passed over: a

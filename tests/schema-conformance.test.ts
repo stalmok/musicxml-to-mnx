@@ -260,10 +260,6 @@ const NOT_MODELLED: Readonly<Record<string, { properties: readonly string[]; why
     properties: ['perform'],
     why: 'Playback.',
   },
-  MNXSlur: {
-    properties: ['endNote', 'startNote'],
-    why: 'A slur pinned to particular notes of the two chords it joins.',
-  },
   MNXTuplet: {
     properties: ['staff'],
     why: 'A tuplet drawn on a staff other than the one its voice sits on.',

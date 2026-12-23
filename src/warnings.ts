@@ -302,7 +302,7 @@ export const WARNING_CODES = Object.freeze([
   'inconsistent:grace',
   // A note of a chord carries a mark the note it joins does not, or carries
   // it another way. MNX states the marks on the event, and the marks of the
-  // chord's own note are the ones converted.
+  // chord's own note are the ones converted. A slur drawn another way is one.
   'inconsistent:marking',
   // A note of a chord carries a fermata the note it joins does not, or
   // carries it another way. MNX states one fermata on the event, and the

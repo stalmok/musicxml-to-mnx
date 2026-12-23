@@ -157,8 +157,13 @@ describe('the instrument of a note', () => {
 })
 
 describe('a slur written on a note of a chord', () => {
-  const slur = (type: string, number = 1) => `<slur type="${type}" number="${String(number)}"/>`
-  type Slurred = { id?: string; slurs?: { target: string }[] }
+  const slur = (type: string, number = 1, drawn = '') =>
+    `<slur type="${type}" number="${String(number)}"${drawn}/>`
+  type Slurred = {
+    id?: string
+    slurs?: { target: string; startNote?: string; endNote?: string; side?: string }[]
+    notes?: { id?: string; pitch: { step: string } }[]
+  }
   const slursOf = (body: string) => {
     const { content, lost } = convert(body)
     const events = content as Slurred[]
@@ -199,6 +204,115 @@ describe('a slur written on a note of a chord', () => {
           member('F', notations(slur('stop', 2))),
       ),
     ).toEqual({ lost: [], slurs: [[1, 1], []] })
+  })
+
+  // Each as the notes it is written on, or "-" for the whole chord.
+  const notesJoined = (body: string) => {
+    const { content, lost } = convert(body)
+    const events = content as Slurred[]
+    const written = new Map(
+      events.flatMap(({ notes }) => (notes ?? []).map(({ id, pitch }) => [id, pitch.step])),
+    )
+    const named = (id: string | undefined) => (id === undefined ? '-' : written.get(id))
+    return {
+      lost,
+      joined: events.flatMap(({ slurs }) =>
+        (slurs ?? []).map(({ startNote, endNote }) => [named(startNote), named(endNote)]),
+      ),
+    }
+  }
+
+  test('names the notes it joins', () => {
+    expect(
+      notesJoined(
+        note('C', notations(slur('start'))) +
+          member('E', notations(slur('start', 2))) +
+          note('D', notations(slur('stop'))) +
+          member('F', notations(slur('stop', 2))),
+      ),
+    ).toEqual({
+      lost: [],
+      joined: [
+        ['-', '-'],
+        ['E', 'F'],
+      ],
+    })
+  })
+
+  test('names the one end that is written on such a note', () => {
+    const { joined } = notesJoined(
+      note('C') + member('E', notations(slur('start'))) + note('D', notations(slur('stop'))),
+    )
+
+    expect(joined).toEqual([['E', '-']])
+  })
+
+  test.each([
+    ['side', ' placement="below"', ' placement="above"'],
+    ['line', ' line-type="solid"', ' line-type="dashed"'],
+  ])('is reported where it draws the start with another %s', (_what, own, other) => {
+    const { lost, slurs } = slursOf(
+      note('C', notations(slur('start', 1, own))) +
+        member('E', notations(slur('start', 1, other))) +
+        note('D', notations(slur('stop'))),
+    )
+
+    expect(slurs).toEqual([[1], []])
+    expect(lost).toEqual([['inconsistent:marking', 'slur', undefined]])
+  })
+
+  test('is reported where it draws the stop on another side', () => {
+    const { lost } = slursOf(
+      note('C', notations(slur('start'))) +
+        note('D', notations(slur('stop', 1, ' placement="below"'))) +
+        member('F', notations(slur('stop', 1, ' placement="above"'))),
+    )
+
+    expect(lost).toEqual([['inconsistent:marking', 'slur', undefined]])
+  })
+
+  test('is not reported where it states less than the chord’s own', () => {
+    const { lost } = slursOf(
+      note('C', notations(slur('start', 1, ' placement="below" line-type="dashed"'))) +
+        member('E', notations(slur('start'))) +
+        note('D', notations(slur('stop'))),
+    )
+
+    expect(lost).toEqual([])
+  })
+
+  test('joins each pair of chords in turn', () => {
+    const pair =
+      note('C') +
+      member('E', notations(slur('start'))) +
+      note('D') +
+      member('F', notations(slur('stop')))
+
+    expect(notesJoined(pair + pair)).toEqual({
+      lost: [],
+      joined: [
+        ['E', 'F'],
+        ['E', 'F'],
+      ],
+    })
+  })
+
+  test('reports what it cannot draw once for the chord', () => {
+    const start = notations(slur('start', 1, ' color="#FF0000"'))
+    const { lost } = slursOf(
+      note('C', start) + member('E', start) + note('D', notations(slur('stop'))),
+    )
+
+    expect(lost).toEqual([['unrepresentable:attribute', 'slur', 'color']])
+  })
+
+  test('keeps the order of the slurs that end on one note', () => {
+    const { content } = convert(
+      note('C', notations(slur('start', 1, ' placement="below"') + slur('start', 2))) +
+        note('D', notations(slur('stop') + slur('stop', 2))),
+    )
+
+    expect((content as Slurred[])[0]?.slurs?.map(({ side }) => side)).toEqual(['down', undefined])
   })
 
   test('ends the slur before it where the chord’s own note starts the next', () => {
