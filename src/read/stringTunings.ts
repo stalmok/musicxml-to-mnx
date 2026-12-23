@@ -5,7 +5,7 @@
 // states one tuning for the part, and holds it in force until another replaces
 // it. The part takes the tuning of the staff that is tuned first.
 
-import type { ReportContext, WarningCollector } from './collector.js'
+import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
 import type { Pitch, StringConfig, Transposition } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, child, children, trimmedText } from '../xml/tree.js'
@@ -15,65 +15,79 @@ import type { ElementReader } from './element.js'
 import { parseWholeNumber } from './numbers.js'
 import type { PartTransposition } from './partTransposition.js'
 import { isStep, parseSemitones } from './steps.js'
-import { sameTransposition } from './transposition.js'
+import { sameTransposition, soundingPitch } from './transposition.js'
 
 /** The pitch of each string, from the top one down. */
 type Strings = StringConfig['strings']
 
-/** How one staff is tuned, and from where. */
-interface StaffTuning {
+/** The pitch of each string a <scordatura> names, by its number from the top one down. */
+type Accords = ReadonlyMap<number, Pitch>
+
+/** What the source writes about how one staff is tuned, and where. */
+interface TuningStatement {
   readonly staff: number
-  readonly strings: Strings
   readonly position: Fraction
-  /** The first <staff-tuning> of the staff, or the <scordatura>. */
-  readonly element: XmlElement
-  /** Whether a change of transposition moves the tuning, and the source does not write it again. */
-  readonly moved?: boolean
-  /** Whether it is a scordatura, which builds on any tuning stated before it. */
-  readonly retunes?: boolean
+  readonly tuning:
+    | { readonly kind: 'whole'; readonly strings: Strings; readonly element: XmlElement }
+    /** A <scordatura>, whose other strings keep their pitch. */
+    | {
+        readonly kind: 'retuned'
+        readonly accords: Accords
+        readonly element: XmlElement
+        readonly place: WarningPlace
+      }
+    /** A change of transposition, where the source does not write the tuning again. */
+    | { readonly kind: 'moved' }
+}
+
+/** A statement, with the transposition it sounds in. */
+type SoundingStatement = TuningStatement & { readonly transposition: Transposition | undefined }
+
+/** How a staff is tuned from one point, at the pitches it sounds. */
+interface StaffTuning {
+  readonly strings: Strings
+  /** What states the tuning. Undefined where a change of transposition moves it. */
+  readonly element: XmlElement | undefined
 }
 
 export class StringTunings {
-  /** The tunings read since the last note, at the pitches the source writes. */
-  #written: StaffTuning[] = []
-  /** The measure's tunings, at the pitches they sound. */
-  #sounding: StaffTuning[] = []
-  #inForce = new Map<number, Strings>()
-  /** The last tuning of each staff, at the pitches the source writes. */
-  #stated = new Map<number, StaffTuning>()
+  /** The statements read since the last note. */
+  #sinceNote: TuningStatement[] = []
+  /** The measure's statements, in the order written. */
+  #inMeasure: SoundingStatement[] = []
+  /** The tuning of each staff, at the pitches the source writes. */
+  readonly #written = new Map<number, Strings>()
+  /** The tuning of each staff, at the pitches it sounds. */
+  readonly #sounding = new Map<number, Strings>()
+  /** The staves the source has written a tuning for. */
+  readonly #tuned = new Set<number>()
   /** The transposition the last note was read in. */
   #transposition: Transposition | undefined
-  /** The staff whose tuning the part takes: the first one tuned. */
+  /** The staff whose tuning the part takes: the first one tuned whole. */
   #leading: number | undefined
 
-  add(tuning: StaffTuning): void {
-    this.#written.push(tuning)
+  add(statement: TuningStatement): void {
+    const { staff, tuning } = statement
+    if (tuning.kind === 'whole' || (tuning.kind === 'retuned' && filled(tuning.accords, undefined)))
+      this.#leading ??= staff
+    this.#tuned.add(staff)
+    this.#sinceNote.push(statement)
   }
 
   /** The staff a tuning that names none is for: the one tuned first, else the first. */
   get tunedStaff(): number {
-    const [first] = [...this.#stated.keys(), ...this.#written.map(({ staff }) => staff)]
-    return this.#leading ?? first ?? 1
-  }
-
-  /** How a staff is tuned here, at the pitches the source writes. */
-  writtenOn(staff: number): Strings | undefined {
-    const last = this.#written.filter((tuning) => tuning.staff === staff).at(-1)
-    return (last ?? this.#stated.get(staff))?.strings
+    return this.#leading ?? 1
   }
 
   /**
-   * Moves the tunings read since the last note to the pitches they sound. The
-   * <attributes> before a note can state the transposition after the tuning.
+   * Gives the statements read since the last note the transposition they sound
+   * in. The <attributes> before a note can state it after the tuning.
    */
-  convert(transposition: PartTransposition): void {
-    for (const tuning of this.#written) {
-      this.#stated.set(tuning.staff, tuning)
-      const [top, ...rest] = tuning.strings
-      const sounding = (pitch: Pitch) => transposition.soundingNow(pitch)
-      this.#sounding.push({ ...tuning, strings: [sounding(top), ...rest.map(sounding)] })
+  #transpose(transposition: PartTransposition): void {
+    for (const statement of this.#sinceNote) {
+      this.#inMeasure.push({ ...statement, transposition: transposition.inForce })
     }
-    this.#written = []
+    this.#sinceNote = []
   }
 
   /**
@@ -83,35 +97,34 @@ export class StringTunings {
    */
   reach(transposition: PartTransposition, position: Fraction): void {
     if (!sameTransposition(this.#transposition, transposition.inForce)) {
-      const restated = new Set(this.#written.map(({ staff }) => staff))
-      for (const [staff, tuning] of this.#stated) {
-        if (!restated.has(staff)) this.#written.push({ ...tuning, position, moved: true })
+      const restated = new Set(this.#sinceNote.map(({ staff }) => staff))
+      for (const staff of this.#tuned) {
+        if (restated.has(staff)) continue
+        this.#sinceNote.push({ staff, position, tuning: { kind: 'moved' } })
       }
       this.#transposition = transposition.inForce
     }
-    this.convert(transposition)
+    this.#transpose(transposition)
   }
 
   /**
    * The tunings the part changes to in a measure, once the measure is read. A
-   * tuning on a staff that stays apart from the one the part takes is
-   * reported.
+   * <backup> can write a tuning after a later one, and a <scordatura> takes
+   * its other strings from the one before it in time. A tuning on a staff that
+   * stays apart from the one the part takes is reported.
    */
   settleMeasure(
     transposition: PartTransposition,
     warnings: WarningCollector,
     context: ReportContext,
   ): StringConfig[] {
-    this.convert(transposition)
-    const stated = this.#sounding
-    this.#sounding = []
+    this.#transpose(transposition)
+    const stated = this.#inMeasure
+    this.#inMeasure = []
 
-    const [first] = stated
-    if (first === undefined) return []
-    this.#leading ??= first.staff
     const configs: StringConfig[] = []
     for (const [position, here] of byPosition(stated)) {
-      const strings = this.#changeAt(here, this.#leading, warnings, context)
+      const strings = this.#changeAt(here, this.tunedStaff, warnings, context)
       if (strings) configs.push({ strings, position })
     }
     return configs
@@ -119,16 +132,24 @@ export class StringTunings {
 
   /** Takes in the tunings stated at one point. Gives the one the part changes to, if any. */
   #changeAt(
-    here: readonly StaffTuning[],
+    here: readonly SoundingStatement[],
     leading: number,
     warnings: WarningCollector,
     context: ReportContext,
   ): Strings | undefined {
     const changed = new Map<number, StaffTuning>()
-    for (const tuning of here) {
-      const { staff, strings } = tuning
+    for (const statement of here) {
+      const { staff, tuning, transposition } = statement
+      const written = this.#stringsOf(statement, warnings, context)
+      if (written === undefined) continue
+      this.#written.set(staff, written)
+      const strings = soundingStrings(written, transposition)
       const before = changed.get(staff)
-      if (before && !tuning.retunes && !sameStrings(before.strings, strings)) {
+      if (
+        before?.element !== undefined &&
+        tuning.kind === 'whole' &&
+        !sameStrings(before.strings, strings)
+      ) {
         warnings.add(
           'unrepresentable:string-config',
           'Two string tunings are written at the same point, and MNX states one there. The last ' +
@@ -137,33 +158,96 @@ export class StringTunings {
           before.element,
         )
       }
-      changed.set(staff, tuning)
+      changed.set(staff, {
+        strings,
+        element: tuning.kind === 'moved' ? undefined : tuning.element,
+      })
     }
 
-    const inForce = this.#inForce.get(leading)
+    const inForce = this.#sounding.get(leading)
     for (const [staff, { strings }] of changed) {
-      if (sameStrings(this.#inForce.get(staff), strings)) changed.delete(staff)
-      else this.#inForce.set(staff, strings)
+      if (sameStrings(this.#sounding.get(staff), strings)) changed.delete(staff)
+      else this.#sounding.set(staff, strings)
     }
-    const now = this.#inForce.get(leading)
-    for (const [staff, strings] of this.#inForce) {
-      const change = changed.get(staff) ?? changed.get(leading)
-      if (change === undefined || change.moved || sameStrings(strings, now)) continue
+    const now = this.#sounding.get(leading)
+    for (const [staff, strings] of this.#sounding) {
+      const { element } = changed.get(staff) ?? changed.get(leading) ?? {}
+      if (element === undefined || sameStrings(strings, now)) continue
       warnings.add(
         'unrepresentable:string-config',
         `Staff ${String(staff)} is tuned otherwise than staff ${String(leading)}, and MNX states ` +
           `one tuning for the part. The tuning of staff ${String(leading)} is the one converted.`,
         context,
-        change.element,
+        element,
       )
     }
     return now === inForce ? undefined : now
   }
+
+  /** The strings a statement leaves its staff tuned to, at the pitches the source writes. */
+  #stringsOf(
+    { staff, tuning }: TuningStatement,
+    warnings: WarningCollector,
+    context: ReportContext,
+  ): Strings | undefined {
+    const before = this.#written.get(staff)
+    if (tuning.kind === 'moved') return before
+    if (tuning.kind === 'whole') return tuning.strings
+
+    const { accords, element, place } = tuning
+    if (before && Math.max(...accords.keys()) > before.length) {
+      warnings.addAt(place, 'inconsistent:staff-tuning', UNREADABLE_ACCORDS, context, element)
+      return undefined
+    }
+    const strings = filled(accords, before)
+    if (strings === undefined) {
+      warnings.addAt(
+        place,
+        'unrepresentable:string-config',
+        'A <scordatura> does not name every string, and the staff has no earlier tuning to give the ' +
+          'others. MNX states the pitch of every string, so the tuning is not converted.',
+        context,
+        element,
+      )
+    }
+    return strings
+  }
+}
+
+function soundingStrings(
+  [top, ...rest]: Strings,
+  transposition: Transposition | undefined,
+): Strings {
+  const sounding = (pitch: Pitch) => (transposition ? soundingPitch(pitch, transposition) : pitch)
+  return [sounding(top), ...rest.map(sounding)]
+}
+
+/**
+ * The fewest strings a <scordatura> is read as naming every string of, where
+ * the source has not tuned the staff before. A shorter one can name only the
+ * strings that change.
+ */
+const FEWEST_STRINGS = 3
+
+/**
+ * Every string of a staff a <scordatura> tunes, from the top down. `before` is
+ * how the staff was tuned, which gives the strings it does not name. Undefined
+ * where a string has no pitch from either.
+ */
+function filled(accords: Accords, before: Strings | undefined): Strings | undefined {
+  const count = before?.length ?? Math.max(...accords.keys())
+  if (before === undefined && count < FEWEST_STRINGS) return undefined
+  const [top, ...rest] = Array.from(
+    { length: count },
+    (_, at) => accords.get(at + 1) ?? before?.[at],
+  )
+  const others = rest.filter((pitch) => pitch !== undefined)
+  return top === undefined || others.length < rest.length ? undefined : [top, ...others]
 }
 
 /** The tunings stated at each point, from the first point on. */
-function byPosition(tunings: readonly StaffTuning[]): [Fraction, StaffTuning[]][] {
-  const groups: [Fraction, StaffTuning[]][] = []
+function byPosition(tunings: readonly SoundingStatement[]): [Fraction, SoundingStatement[]][] {
+  const groups: [Fraction, SoundingStatement[]][] = []
   const ordered = [...tunings].sort((a, b) => compareFractions(a.position, b.position))
   for (const tuning of ordered) {
     const [position, here] = groups.at(-1) ?? []
@@ -238,23 +322,15 @@ export function readStrings(
 }
 
 /**
- * The fewest strings a <scordatura> is read as naming every string of, where
- * the source has not tuned the staff before. A shorter one can name only the
- * strings that change.
+ * The pitch of each string a <scordatura> names, at the pitches the source
+ * writes. An <accord> that cannot be read is reported, and the tuning is not
+ * converted.
  */
-const FEWEST_STRINGS = 3
-
-/**
- * The strings a <scordatura> leaves its staff tuned to, from the top down, at
- * the pitches the source writes. `before` is how the staff was tuned, which
- * gives the strings it does not name.
- */
-export function readScordatura(
+export function readAccords(
   scordatura: XmlElement,
-  before: Strings | undefined,
   warnings: WarningCollector,
   context: ReportContext,
-): Strings | undefined {
+): Accords | undefined {
   // MusicXML counts the strings from the top, unlike the lines of a staff.
   const byString = new Map<number, Pitch>()
   const accords = children(scordatura, 'accord')
@@ -269,41 +345,16 @@ export function readScordatura(
     if (pitch === 'unreadable') return undefined
     if (pitch) byString.set(string, pitch)
   }
-
-  const highest = Math.max(0, ...byString.keys())
-  if (
-    byString.size === 0 ||
-    byString.size < accords.length ||
-    highest > (before?.length ?? highest)
-  ) {
-    warnings.add(
-      'inconsistent:staff-tuning',
-      'The <accord>s of a <scordatura> do not state a pitch for one string each, or name a ' +
-        'string the staff does not have. The tuning is not converted.',
-      context,
-      scordatura,
-    )
+  if (byString.size === 0 || byString.size < accords.length) {
+    warnings.add('inconsistent:staff-tuning', UNREADABLE_ACCORDS, context, scordatura)
     return undefined
   }
-
-  const [top, ...rest] = Array.from(
-    { length: before?.length ?? highest },
-    (_, at) => byString.get(at + 1) ?? before?.[at],
-  )
-  const others = rest.filter((pitch) => pitch !== undefined)
-  const whole = others.length === rest.length && (before !== undefined || highest >= FEWEST_STRINGS)
-  if (top === undefined || !whole) {
-    warnings.add(
-      'unrepresentable:string-config',
-      'A <scordatura> does not name every string, and the staff has no earlier tuning to give the ' +
-        'others. MNX states the pitch of every string, so the tuning is not converted.',
-      context,
-      scordatura,
-    )
-    return undefined
-  }
-  return [top, ...others]
+  return byString
 }
+
+const UNREADABLE_ACCORDS =
+  'The <accord>s of a <scordatura> do not state a pitch for one string each, or name a ' +
+  'string the staff does not have. The tuning is not converted.'
 
 const NOT_CONVERTED = 'and the tuning of the staff is not converted.'
 

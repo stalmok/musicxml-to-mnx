@@ -26,7 +26,7 @@ import type { ReportContext, WarningCollector, WrittenAt } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, peekAttribute, peeking, text, trimmedText } from '../xml/tree.js'
 import { readColor } from './color.js'
-import { readScordatura } from './stringTunings.js'
+import { readAccords } from './stringTunings.js'
 import { divisionsInForce, wholeNotesOf } from './divisions.js'
 import { stated } from './element.js'
 import type { ElementReader, Stated } from './element.js'
@@ -229,12 +229,12 @@ export function readDirection(
         case 'scordatura': {
           // Read whole, because one report covers a tuning that is not converted.
           directionType.readWhole(found)
-          const tuned = named ?? state.tunings.tunedStaff
-          const before = state.tunings.writtenOn(tuned)
-          const strings = readScordatura(found, before, warnings, context)
-          if (strings) {
-            const tuning = { staff: tuned, strings, position: at, element: found }
-            state.tunings.add({ ...tuning, retunes: true })
+          const staff = named ?? state.tunings.tunedStaff
+          const accords = readAccords(found, warnings, context)
+          if (accords) {
+            const place = warnings.reserve()
+            const tuning = { kind: 'retuned', accords, element: found, place } as const
+            state.tunings.add({ staff, position: at, tuning })
           }
           break
         }

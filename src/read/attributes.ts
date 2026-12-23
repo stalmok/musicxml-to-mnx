@@ -283,7 +283,7 @@ export function readAttributes(
         tuning.element,
       )
     } else if (tuning) {
-      state.tunings.add({ ...tuning, staff, position })
+      state.tunings.add({ staff, position, tuning: { kind: 'whole', ...tuning } })
     }
     // <staff-size> is a percentage of the default scaling, so 100 loses
     // nothing. MusicXML allows one per <staff-details>. The sweep reports its

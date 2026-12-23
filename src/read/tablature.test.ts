@@ -496,6 +496,8 @@ describe('a scordatura', () => {
         config.strings.map(({ pitch }) => `${pitch.step}${String(pitch.octave)}`).join(' '),
       ),
     )
+  const inVoice = (voice: number, written: string) =>
+    written.replaceAll('<type>', `<voice>${String(voice)}</voice><type>`)
   const NOT_CONVERTED = ['inconsistent:staff-tuning scordatura']
   const INCOMPLETE = ['unrepresentable:string-config scordatura']
 
@@ -528,6 +530,40 @@ describe('a scordatura', () => {
     )
 
     expect(spelled(configs)[0]?.at(-1)).toBe('F3 D3 A2 C2')
+  })
+
+  test.each([
+    ['one tuned before the measure', attributes(details(BASS.join(''))) + inVoice(1, note('')), ''],
+    ['one tuned in the measure', '', attributes(details(BASS.join('')))],
+  ])('retunes in time order, not in the order written, over %s', (_, before, within) => {
+    const { configs, losses } = convert(
+      before || inVoice(1, note('')),
+      within +
+        inVoice(1, note('') + note('') + scordatura(accord(4, 'D', 2)) + note('')) +
+        '<backup><duration>2</duration></backup>' +
+        scordatura(accord(1, 'F', 3)) +
+        inVoice(2, note('')),
+    )
+
+    const [, second] = configs
+    expect(spelled([second])[0]?.slice(-2)).toEqual(['F3 D3 A2 E2', 'F3 D3 A2 D2'])
+    expect(second?.slice(-2).map(({ position }) => position)).toEqual([
+      { fraction: [1, 4] },
+      { fraction: [1, 2] },
+    ])
+    expect(losses).toEqual([])
+  })
+
+  test('takes its other strings from a tuning written after it for an earlier point', () => {
+    const { configs, losses } = convert(
+      inVoice(1, note('') + note('') + scordatura(accord(4, 'D', 2)) + note('')) +
+        '<backup><duration>2</duration></backup>' +
+        attributes(details(BASS.join(''))) +
+        inVoice(2, note('')),
+    )
+
+    expect(spelled(configs)).toEqual([['G3 D3 A2 E2', 'G3 D3 A2 D2']])
+    expect(losses).toEqual([])
   })
 
   test('sounds as the notes of a transposing part do', () => {
