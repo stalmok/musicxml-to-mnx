@@ -1522,6 +1522,18 @@ const CALL_SITE_LIMITS: Readonly<
       holds: () => propertiesOf('measure-rhythmic-position').join() === 'measure,position',
     },
     {
+      says: 'a system starts at a measure, and a mark of its measures names no other system',
+      holds: () =>
+        has('system', 'measure') &&
+        ['positioned-text', 'dynamic-group-immediate', 'tempo'].every(
+          (mark) => !has(mark, 'system'),
+        ),
+    },
+    {
+      says: 'a text names no measure beside the one that holds it',
+      holds: () => !has('positioned-text', 'measure'),
+    },
+    {
       says: 'a jump, a sign, a Fine and a string tuning state one place, where they take effect',
       holds: () =>
         ['jump', 'segno', 'coda', 'fine'].every(

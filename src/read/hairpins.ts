@@ -42,6 +42,7 @@ export type WedgeReading =
 export function readWedge(
   found: XmlElement,
   { measure, position }: PartPosition,
+  carriedFrom: PartPosition | undefined,
   overGrace: number,
   slot: number,
   staff: number | undefined,
@@ -61,7 +62,15 @@ export function readWedge(
     // Grace notes written before the stop are drawn under the hairpin. Which
     // of them it ends on is settled once the measure is whole, because the
     // ones read after it decide how MNX numbers the ones read before it.
-    const stop = state.spanners.stopWedge(number, measure, position, overGrace, staff, where)
+    const stop = state.spanners.stopWedge(
+      number,
+      measure,
+      position,
+      overGrace,
+      staff,
+      where,
+      carriedFrom,
+    )
     // What a niente here means depends on the hairpin it closes, which the
     // pairing settles.
     if (readNiente(found, warnings, context)) stop.niente = true
@@ -94,7 +103,7 @@ export function readWedge(
       // The stop the source wrote for this hairpin goes with it, unreported: a
       // stop states its type as the word "stop", handled above, so an unknown
       // type can only be meant as a start.
-      state.spanners.dropWedgeStart(number, measure, position, staff, where)
+      state.spanners.dropWedgeStart(number, measure, position, staff, where, carriedFrom)
     }
     return undefined
   }
@@ -112,7 +121,7 @@ export function readWedge(
     ...(placement !== undefined ? { placement } : {}),
     slot,
   }
-  state.spanners.startWedge(hairpin, number, where)
+  state.spanners.startWedge(hairpin, number, where, carriedFrom)
   return { edge: 'start', hairpin }
 }
 

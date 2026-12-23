@@ -172,7 +172,7 @@ describe('a mark carried into another measure', () => {
     ])
   })
 
-  test('is the start of an octave shift, whose stop stays with its music', () => {
+  test('is an end of an octave shift, which stays with its music', () => {
     const { part, lost } = convert(
       BAR + direction('<octave-shift type="down" size="8"/>', 4),
       BAR + direction('<octave-shift type="stop" size="8"/>', 4),
@@ -180,16 +180,67 @@ describe('a mark carried into another measure', () => {
     )
 
     expect(part.map(({ ottavas }) => ottavas)).toMatchObject([
-      undefined,
       [
         {
-          position: { fraction: [1, 4] },
+          position: { fraction: [1, 2] },
           end: { measure: 'm2', position: { fraction: [1, 4] } },
         },
       ],
       undefined,
+      undefined,
     ])
     expect(lost).toEqual([])
+  })
+
+  test('is an end of a hairpin, which closes as the source writes it', () => {
+    const back = convert(
+      direction(wedge('crescendo')) + BAR,
+      direction(wedge('stop')) +
+        direction(wedge('diminuendo'), -1) +
+        BAR +
+        direction(wedge('stop')),
+    )
+    const on = convert(
+      direction(wedge('crescendo')) + BAR + direction(wedge('stop'), 1),
+      direction(wedge('diminuendo')) + BAR + direction(wedge('stop')),
+    )
+    const hairpins = ({ part }: typeof on) =>
+      part.map(({ dynamics = [] }) =>
+        dynamics.map((mark) =>
+          mark.type === 'gradual'
+            ? [
+                mark.wedgeType,
+                mark.position.fraction.join('/'),
+                mark.end.measure,
+                mark.end.position.fraction.join('/'),
+              ]
+            : [],
+        ),
+      )
+
+    expect(hairpins(back)).toEqual([
+      [
+        ['increasing', '0/1', 'm2', '0/1'],
+        ['decreasing', '7/16', 'm2', '1/2'],
+      ],
+      [],
+    ])
+    expect(hairpins(on)).toEqual([
+      [['increasing', '0/1', 'm2', '1/16']],
+      [['decreasing', '0/1', 'm2', '1/2']],
+    ])
+    expect([...back.lost, ...on.lost]).toEqual([])
+  })
+
+  test('is a tempo another part disagrees with, reported where it is written', () => {
+    const tempo = (bpm: number, offset?: number) =>
+      direction(
+        `<metronome><beat-unit>quarter</beat-unit><per-minute>${String(bpm)}</per-minute></metronome>`,
+        offset,
+      )
+    const { lost } = convert(tempo(60) + BAR, tempo(80, -8) + BAR)
+
+    expect(lost).toEqual([['inconsistent:tempo', 'metronome', 2]])
   })
 
   test('keeps its voice where the measure it reaches has another for the same point', () => {
@@ -207,6 +258,37 @@ describe('a mark carried into another measure', () => {
 })
 
 describe('an offset that is not applied', () => {
+  test.each([
+    ['back over a new system', '<print new-system="yes"/>', '', -1],
+    ['back over a new page', '<print new-page="yes"/>', '', -1],
+    ['on over a new system', '', '<print new-system="yes"/>', 9],
+  ])('is one carried %s', (_, second, third, offset) => {
+    const { dynamics, lost } = convert(BAR, second + direction(P, offset) + BAR, third + BAR)
+
+    expect(dynamics).toEqual([[], [['p', '0/1']], []])
+    expect(lost).toEqual([['unrepresentable:element', 'offset', 2]])
+  })
+
+  test('is one on over a page the first measure opens, which breaks nothing', () => {
+    const { dynamics, lost } = convert(`<print new-page="yes"/>${BAR}`, direction(P, -1) + BAR)
+
+    expect(dynamics).toEqual([[['p', '7/16']], []])
+    expect(lost).toEqual([])
+  })
+
+  test('is one of a rehearsal mark, which names its measure', () => {
+    const { texts, lost } = convert(BAR, direction('<rehearsal>A</rehearsal>', -1) + BAR)
+
+    expect(texts).toEqual([[], ['0/1']])
+    expect(lost).toContainEqual(['unrepresentable:element', 'offset', 2])
+  })
+
+  test('is one of a rehearsal mark inside its measure, which moves', () => {
+    const { texts } = convert(direction('<rehearsal>A</rehearsal>', 1) + BAR)
+
+    expect(texts).toEqual([['1/16']])
+  })
+
   test('is one past the last barline of the score', () => {
     const { texts, lost, messages } = convert(BAR, BAR + direction(words('attacca'), 2))
 

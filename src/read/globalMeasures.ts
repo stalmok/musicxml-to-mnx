@@ -16,6 +16,7 @@ import type {
 } from '../model/score.js'
 import type { ReportContext, WarningCollector } from './collector.js'
 import type { Stated } from './element.js'
+import type { StatedTempo } from './measureMarks.js'
 
 /**
  * A segno or a coda a <sound segno> or <sound coda> names. In a score that
@@ -62,7 +63,7 @@ interface ReadMarks {
 export type ReadGlobalMeasure = Omit<GlobalMeasure, keyof ReadMarks | 'tempos' | 'repeatStart'> & {
   [K in keyof ReadMarks]: Stated<ReadMarks[K]> | undefined
 } & {
-  readonly tempos: readonly Stated<Tempo>[]
+  readonly tempos: readonly StatedTempo[]
   // Set once the part is read where the measure before states the sign.
   repeatStart: boolean
 }
@@ -224,7 +225,7 @@ export function mergeGlobalMeasures(
     target[index] = {
       key: keys[index],
       time: existing?.time ?? measure.time,
-      tempos: mergeTempos(existing?.tempos ?? [], measure.tempos, warnings, context),
+      tempos: mergeTempos(existing?.tempos ?? [], measure.tempos, warnings),
       number: existing?.number ?? measure.number,
       barline: existing?.barline ?? measure.barline,
       // The three marks a part states as a plain yes follow a different rule
@@ -307,11 +308,10 @@ function sameJump(a: ReadJump, b: ReadJump): boolean {
  * every other mark the parts share.
  */
 function mergeTempos(
-  existing: readonly Stated<Tempo>[],
-  found: readonly Stated<Tempo>[],
+  existing: readonly StatedTempo[],
+  found: readonly StatedTempo[],
   warnings: WarningCollector,
-  context: ReportContext,
-): Stated<Tempo>[] {
+): StatedTempo[] {
   const merged = [...existing]
   for (const tempo of found) {
     if (merged.some((other) => sameTempo(other.value, tempo.value))) continue
@@ -329,7 +329,7 @@ function mergeTempos(
               'measure. The first stated is the one converted.'
           : 'This part states two different tempos at the same point in this measure. ' +
               'The first is the one converted.',
-        context,
+        tempo.context,
         tempo.element,
       )
       continue

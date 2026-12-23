@@ -99,3 +99,22 @@ export function voiceNames(part: XmlElement): Set<string> {
       ),
   )
 }
+
+/**
+ * The measures that start a system or a page after the first, counted from
+ * zero. A break is the whole score's, so one any part states counts.
+ */
+export function brokenSystems(score: XmlElement): Set<number> {
+  const starts = new Set<number>()
+  peeking(() => {
+    for (const part of children(score, 'part')) {
+      children(part, 'measure').forEach((measure, at) => {
+        const breaks = children(measure, 'print').some((print) =>
+          ['new-system', 'new-page'].some((name) => attribute(print, name) === 'yes'),
+        )
+        if (at > 0 && breaks) starts.add(at)
+      })
+    }
+  })
+  return starts
+}

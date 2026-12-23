@@ -55,6 +55,7 @@ import { readPartList } from './partList.js'
 import {
   hasSeveralStaves,
   laterEndings,
+  brokenSystems,
   opensMultimeasureRest,
   soundingVoices,
   voiceNames,
@@ -264,6 +265,7 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
   )
   const endings = laterEndings(root)
   const readings = timedParts.map(({ element, times }) =>
+  const systems = brokenSystems(root)
     readPart(
       element,
       partList,
@@ -273,6 +275,7 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
       scoreTimes,
       endings,
       warnings,
+      systems,
       path,
     ),
   )
@@ -552,6 +555,7 @@ function readPart(
 ): PartReading {
   // Required by MusicXML, and what ties a part to its name and to every
   // warning reported against it.
+  systems: ReadonlySet<number>,
   const id = requireAttribute(element, 'id', path)
   const partPath: DocumentPath = [...path, `part ${id}`]
   const place = warnings.reserve()
@@ -586,6 +590,7 @@ function readPart(
   )
   const collectors: MeasureCollectors = {
     endings: new Endings(id),
+      systems,
     repeatsAcrossEdges: new RepeatsAcrossEdges(id),
     measureRepeats: new MeasureRepeats(id),
     directionVoices: new DirectionVoices(),

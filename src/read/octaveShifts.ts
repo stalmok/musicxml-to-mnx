@@ -74,7 +74,7 @@ function startingShift(
  */
 export function readOctaveShift(
   found: XmlElement,
-  { measure, position }: PartPosition,
+  drawn: PartPosition,
   cursor: PartPosition,
   graceAtCursor: number,
   staff: number | undefined,
@@ -84,6 +84,9 @@ export function readOctaveShift(
   warnings: WarningCollector,
   context: ReportContext,
 ): boolean {
+  // An offset moves the sign on the page, not the music the shift covers. An end
+  // carried into another measure stays at the cursor for that reason.
+  const { measure, position } = drawn.measure === cursor.measure ? drawn : cursor
   const type = attribute(found, 'type')
   const number = attribute(found, 'number') ?? '1'
   // Read before the edges split, because a stop or continue restates the
@@ -96,14 +99,11 @@ export function readOctaveShift(
   if (type === 'stop') {
     // Which event the shift ends on is settled once the measure is whole,
     // because a <backup> can write that event after this stop. It is read
-    // from where the cursor stood, not from where an <offset> draws the stop:
-    // an offset moves the sign on the page, not the music it covers.
-    // One carried into another measure stops at the cursor for that reason.
-    const stop = measure === cursor.measure ? position : cursor.position
+    // from where the cursor stood, not from where an <offset> draws the stop.
     state.spanners.stopOttava(
       number,
-      cursor.measure,
-      stop,
+      measure,
+      position,
       cursor.position,
       graceAtCursor,
       staff,

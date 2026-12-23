@@ -30,11 +30,16 @@ export interface SoundTempo {
   place: WarningPlace
 }
 
+/** A tempo mark, and where it is written, which can be another measure than it is drawn in. */
+export interface StatedTempo extends Stated<Tempo> {
+  readonly context: ReportContext
+}
+
 /** The marks of one measure. */
 export interface Marks {
   readonly dynamics: Dynamic[]
   readonly texts: MeasureText[]
-  readonly tempos: Stated<Tempo>[]
+  readonly tempos: StatedTempo[]
   /**
    * Every <sound tempo>, waiting on the score's marks to say whether each one
    * echoes a mark or stands alone.
@@ -59,11 +64,14 @@ export class MeasureMarks {
   readonly #marks: Marks[] = []
   /** The length of each measure by its time signature, where one is in force. */
   readonly #signatures: readonly (Fraction | undefined)[]
+  /** The measures that start a system after the first. */
+  readonly #systems: ReadonlySet<number>
   /** The length of each measure read so far. */
   readonly #lengths: Fraction[] = []
 
-  constructor(signatures: readonly (Fraction | undefined)[]) {
+  constructor(signatures: readonly (Fraction | undefined)[], systems: ReadonlySet<number>) {
     this.#signatures = signatures
+    this.#systems = systems
   }
 
   of(measure: number): Marks {
@@ -80,21 +88,26 @@ export class MeasureMarks {
    * A measure to come is as long as its time signature, and one with none in
    * force has no end that is known.
    */
-  reach({ measure, position }: PartPosition): PartPosition | 'too far' | 'past the end' {
+  reach({
+    measure,
+    position,
+  }: PartPosition): PartPosition | 'too far' | 'over a break' | 'past the end' {
     let at = measure
     let rest = position
     while (compareFractions(rest, fraction(0)) < 0) {
       at -= 1
       const length = this.#lengths[at]
       if (length === undefined || measure - at > FARTHEST_OFFSET) return 'too far'
+      if (this.#systems.has(at + 1)) return 'over a break'
       rest = addFractions(rest, length)
     }
     for (;;) {
       const length = this.#signatures[at]
-      if (at < measure || length === undefined || compareFractions(rest, length) <= 0) break
+      if (length === undefined || compareFractions(rest, length) <= 0) break
       at += 1
       if (at - measure > FARTHEST_OFFSET) return 'too far'
       if (at === this.#signatures.length) return 'past the end'
+      if (this.#systems.has(at)) return 'over a break'
       rest = subtractFractions(rest, length)
     }
     return { measure: at, position: rest }

@@ -14,6 +14,12 @@ export interface EndPlace {
   /** Where it is written, which is what puts the ends in order. */
   position: Fraction
   /**
+   * Where the source writes it, where an <offset> carries it into another
+   * measure. This puts it in order instead, because the offset moves the mark
+   * and not the end it belongs to.
+   */
+  carriedFrom?: Pick<EndPlace, 'measure' | 'position'> | undefined
+  /**
    * The place it marks. The two differ for the stop of an octave
    * shift: MNX states the end as the place of the last event covered, and
    * MusicXML writes the stop after that event. Ordering must still use where
@@ -358,8 +364,9 @@ export function inTimeOrder<E extends EndPlace & { kind: 'start' | 'stop' }>(
   atSamePoint: SamePoint,
 ): E[] {
   return [...ends].sort((a, b) => {
-    if (a.measure !== b.measure) return a.measure - b.measure
-    const byPosition = compareFractions(a.position, b.position)
+    const [placeA, placeB] = [a.carriedFrom ?? a, b.carriedFrom ?? b]
+    if (placeA.measure !== placeB.measure) return placeA.measure - placeB.measure
+    const byPosition = compareFractions(placeA.position, placeB.position)
     if (byPosition !== 0) return byPosition
     // A grace note sounds before the beat, so its end comes first whichever
     // order the document writes the two in. Another voice can write the

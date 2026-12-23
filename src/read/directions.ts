@@ -10,16 +10,7 @@
 import type { DocumentPath } from '../errors.js'
 import { addFractions, compareFractions } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
-import type {
-  Coda,
-  Dynamic,
-  Fine,
-  MeasureText,
-  Ottava,
-  Segno,
-  Tempo,
-  TextChunk,
-} from '../model/score.js'
+import type { Coda, Dynamic, Fine, MeasureText, Ottava, Segno, TextChunk } from '../model/score.js'
 import type { ReadJump, UndrawnSign } from './globalMeasures.js'
 import { reportAt, writtenAt } from './collector.js'
 import type { ReportContext, WarningCollector, WrittenAt } from './collector.js'
@@ -38,7 +29,7 @@ import type { GraceNotesAt } from './timeline.js'
 import type { OpenHairpin, WedgeStop } from './spanners.js'
 import { placementOf } from './marks.js'
 import { FARTHEST_OFFSET } from './measureMarks.js'
-import type { PartPosition, SoundTempo } from './measureMarks.js'
+import type { PartPosition, SoundTempo, StatedTempo } from './measureMarks.js'
 import type { PartState } from './state.js'
 import { elementLoss } from './unrepresentable.js'
 import { PendingWording, loneWording } from './wording.js'
@@ -55,7 +46,7 @@ export interface DirectionReading {
   measure: number
   dynamics: Dynamic[]
   texts: MeasureText[]
-  tempos: Stated<Tempo>[]
+  tempos: StatedTempo[]
   segnos: Stated<Segno>[]
   codas: Stated<Coda>[]
   fines: Stated<Fine>[]
@@ -174,7 +165,7 @@ export function readDirection(
         }
         case 'metronome':
           for (const tempo of readMetronome(directionType.block(found), at, warnings, context)) {
-            reading.tempos.push({ value: tempo, element: found })
+            reading.tempos.push({ value: tempo, element: found, context })
           }
           break
         case 'octave-shift':
@@ -203,6 +194,7 @@ export function readDirection(
           const wedge = readWedge(
             found,
             offset.drawn,
+            leaves ? { measure, position } : undefined,
             overGrace,
             state.marks.of(reading.measure).dynamics.length + reading.dynamics.length,
             staff,
@@ -644,11 +636,28 @@ function readOffset(
         'before the start of the score. The offset is not applied.',
     )
   }
+  if (drawn === 'over a break') {
+    return stays(
+      'unrepresentable:element',
+      `${written} carries the mark over a break between two systems. MNX draws a mark in the ` +
+        'system of its measure, so the offset is not applied.',
+    )
+  }
   if (drawn === 'past the end') {
     return stays(
       'unrepresentable:element',
       `${written} carries the mark past the end of the score, where MNX has no measure to state ` +
         'it in. The offset is not applied.',
+    )
+  }
+  // A rehearsal mark names the measure it is written in.
+  const marksRehearsal = () =>
+    direction.blocks('direction-type').some((type) => type.child('rehearsal') !== undefined)
+  if (drawn.measure !== cursor.measure && marksRehearsal()) {
+    return stays(
+      'unrepresentable:element',
+      `${written} draws a rehearsal mark in another measure than the one it names. The offset is ` +
+        'not applied.',
     )
   }
   return { drawn, written, element }

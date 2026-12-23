@@ -17,6 +17,7 @@ import type {
 import type { Draft } from './draft.js'
 import type { CoveredEvent, EventTimeline } from './timeline.js'
 import { reportAt } from './collector.js'
+import type { PartPosition } from './measureMarks.js'
 import type { WarningCollector, WrittenAt } from './collector.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
 import { loneWording } from './wording.js'
@@ -139,7 +140,12 @@ export class SpannerResolver implements PartCollector {
   readonly #wedgeEnds: WedgeEnd[] = []
 
   /** Notes where a hairpin begins, to be paired once the part is read. */
-  startWedge(open: OpenHairpin, number: string, where: WrittenAt): void {
+  startWedge(
+    open: OpenHairpin,
+    number: string,
+    where: WrittenAt,
+    carriedFrom?: PartPosition,
+  ): void {
     this.#wedgeEnds.push({
       kind: 'start',
       number,
@@ -150,6 +156,7 @@ export class SpannerResolver implements PartCollector {
       staff: open.staff,
       payload: open,
       where,
+      carriedFrom,
     })
   }
 
@@ -168,6 +175,7 @@ export class SpannerResolver implements PartCollector {
     graceWritten: number,
     staff: number | undefined,
     where: WrittenAt,
+    carriedFrom?: PartPosition,
   ): WedgeStop {
     const stop: WedgeStop = {}
     this.#wedgeEnds.push({
@@ -179,6 +187,7 @@ export class SpannerResolver implements PartCollector {
       graceWritten,
       staff,
       where,
+      carriedFrom,
       stop,
     })
     return stop
@@ -194,6 +203,7 @@ export class SpannerResolver implements PartCollector {
     position: Fraction,
     staff: number | undefined,
     where: WrittenAt,
+    carriedFrom?: PartPosition,
   ): void {
     this.#wedgeEnds.push({
       kind: 'start',
@@ -204,6 +214,7 @@ export class SpannerResolver implements PartCollector {
       staff,
       dropped: true,
       where,
+      carriedFrom,
     })
   }
 
