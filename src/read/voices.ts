@@ -163,6 +163,16 @@ export class MeasureBuilder {
   }
 
   /**
+   * Draws the voice's measure rest though the source hides it, for a drawn
+   * rest that is dropped for being written over it.
+   */
+  drawMeasureRest(voice: VoiceLine): void {
+    for (const { measureRest } of this.#layersFor(voice.name).layers) {
+      if (measureRest?.origin === 'fills') measureRest.hidden = false
+    }
+  }
+
+  /**
    * Whether a rest written at the cursor is silence over the voice's measure
    * rest. A rest in the line that rests the measure is. A rest in a line laid
    * over it is only where the voice sounds no note in the measure: where it
@@ -480,7 +490,8 @@ export class MeasureBuilder {
    * notes and silence. MNX states such a rest on the sequence rather than as an event,
    * so a voice cannot be both. It stands in the content as a space of what
    * it `lasts` until the measure is whole, and `asEvent` is the event a note
-   * value writes it as where grace notes stand beside it.
+   * value writes it as where grace notes stand beside it. `hidden` says that
+   * nothing is drawn for it, so it stays a space.
    */
   setFullMeasure(
     voice: VoiceLine,
@@ -488,6 +499,7 @@ export class MeasureBuilder {
     lasts: Fraction | undefined,
     staff: number | undefined,
     asEvent: (() => Event) | undefined,
+    hidden: boolean,
     reports: MeasureRestReports,
     path: DocumentPath,
     line: number,
@@ -523,6 +535,7 @@ export class MeasureBuilder {
       asEvent,
       at,
       placed,
+      hidden,
       reports,
       path,
       line,

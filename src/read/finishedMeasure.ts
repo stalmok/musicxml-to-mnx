@@ -14,7 +14,15 @@ import type { CarriedTupletStop, MeasureExtent } from './tuplets.js'
 import type { EventTimeline, MeasureTimeline } from './timeline.js'
 import type { Arpeggios } from './arpeggios.js'
 import { settleCandidateRest, settleFillingRest } from './measureRestForms.js'
-import type { Arpeggio, Event, KitComponent, Sequence } from '../model/score.js'
+import type {
+  Arpeggio,
+  Event,
+  KitComponent,
+  Sequence,
+  SequenceItem,
+  Space,
+} from '../model/score.js'
+import { lengthOf } from './duration.js'
 import type { VoiceBuilder, VoiceLayers } from './voiceLine.js'
 
 /** What the measure builder read, for the passes that wait for the measure to be whole. */
@@ -64,7 +72,8 @@ export interface FinishedMeasure {
  * can take in. Tuplets close next: what a bracket writes turns on what it
  * holds, on the frame the brackets around it write in, and on the silence
  * after it. A rest that is the whole of its voice only once the brackets
- * are written is then read as the measure's rest. Then every event of the
+ * are written is then read as the measure's rest. A hidden rest is written as
+ * a space only after both, because each reads it as the rest it is. Then every event of the
  * measure is in, so a hairpin's and an octave shift's stop can each be
  * told which one it covers, whatever order the source wrote them in. A
  * rest read as an event and then stated on the sequence still counts as
@@ -97,7 +106,7 @@ export function finishMeasure(
     anchor === 'start' && signature && compareFractions(signature, furthest) > 0
       ? signature
       : furthest
-  settleFillingRests(measure)
+  settleFillingRests(measure, scoreSignature)
   // A bracket takes in no silence past the score's time signature, since a
   // measure that runs past it is refused.
   const bound =
@@ -113,6 +122,7 @@ export function finishMeasure(
     context,
   )
   settleCandidateRests(measure)
+  writeHiddenRests(measure, scoreSignature)
 
   settleSpanCovers(length, measure.timeline)
 
@@ -250,11 +260,11 @@ function closeAtBarline(
   return carried
 }
 
-function settleFillingRests(measure: ReadMeasure): void {
+function settleFillingRests(measure: ReadMeasure, bound: Fraction | undefined): void {
   for (const builder of allBuilders(measure)) {
     const rest = builder.measureRest
     if (rest?.origin !== 'fills') continue
-    const form = settleFillingRest(builder, rest)
+    const form = settleFillingRest(builder, rest, bound)
     if (form === 'event') {
       measure.timeline.add(rest.at, rest.placed.staff, false)
     }
@@ -294,6 +304,42 @@ function settleCandidateRests(measure: ReadMeasure): void {
     settleCandidateRest(builder, rest, measure.arpeggios.isMarked(rest.event))
   }
 }
+
+/**
+ * Writes each hidden rest that holds nothing drawn as a space. One the
+ * sequence states as the measure's rest gives way to a space of the time it
+ * lasts, no further than `bound`. Any other takes the time of its value, which
+ * the brackets around it scale as they do the rest's.
+ */
+function writeHiddenRests(measure: ReadMeasure, bound: Fraction | undefined): void {
+  for (const builder of allBuilders(measure)) {
+    const { hiddenRests, measureRest, spent } = builder
+    if (hiddenRests.size === 0) continue
+    if (builder.fullMeasure && measureRest?.origin === 'candidate') {
+      const lasts = spent.get(measureRest.event) as Fraction
+      const duration = bound && compareFractions(lasts, bound) > 0 ? bound : lasts
+      builder.fullMeasure = undefined
+      builder.tuplets.append({ kind: 'space', duration })
+      continue
+    }
+    const write = (items: readonly SequenceItem[], replace: Replace): void => {
+      for (const item of items) {
+        if (item.kind === 'tuplet') {
+          write(item.content, (rest, space) => {
+            item.content[item.content.indexOf(rest)] = space
+          })
+        } else if (item.kind === 'event' && hiddenRests.has(item)) {
+          replace(item, { kind: 'space', duration: lengthOf(item.value) })
+        }
+      }
+    }
+    write(builder.tuplets.content(), (rest, space) => {
+      builder.tuplets.replace(rest, space)
+    })
+  }
+}
+
+type Replace = (rest: Event, space: Space) => void
 
 /**
  * The sequences, in the order their voices first appeared.

@@ -192,7 +192,9 @@ cause the converter to reject a document.
 | Instruments and text | Transposing instruments, instrument changes, instrument names, percussion kits, string tunings, strings and frets, lyrics by verse with extender lines, text directions with symbols, and rehearsal marks. |
 
 Durations use exact fractions. The reader follows MusicXML's `<backup>` and
-`<forward>` cursor movements. Gaps in a voice become MNX spaces.
+`<forward>` cursor movements. Gaps in a voice and hidden rests become MNX
+spaces. A hidden rest that carries a mark, such as a fermata, is drawn, with a
+warning.
 
 Important limits include:
 

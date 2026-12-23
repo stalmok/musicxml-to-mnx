@@ -86,9 +86,13 @@ export function pitchHeights(state: PartState): PitchHeight {
   }
 }
 
-/** A rest's height, with the loss reported where the source states one it cannot place. */
+/**
+ * A rest's height, with the loss reported where the source states one it cannot
+ * place, unless the rest is `hidden`.
+ */
 export function restStaffPosition(
   restElement: XmlElement,
+  hidden: boolean,
   staff: number | undefined,
   state: PartState,
   warnings: WarningCollector,
@@ -99,7 +103,7 @@ export function restStaffPosition(
   if (!stated) return undefined
 
   const position = displayStaffPosition(restElement, staff, state)
-  if (position === undefined) {
+  if (position === undefined && !hidden) {
     warnings.add(
       'unsupported:element',
       "A rest's staff position, given by <display-step> and <display-octave>, needs " +

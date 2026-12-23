@@ -148,8 +148,10 @@ function linePlacesOf(measures: readonly Measure[]): {
     grace: boolean,
   ): void => {
     for (const item of items) {
-      if (item.kind === 'event') {
-        // A rest ends the grace notes sounded just before a note.
+      // Silence ends the grace notes sounded just before a note.
+      if (item.kind === 'space') {
+        graceRuns.set(voice, [])
+      } else if (item.kind === 'event') {
         if (item.body.kind === 'rest') {
           graceRuns.set(voice, [])
           continue
@@ -165,7 +167,7 @@ function linePlacesOf(measures: readonly Measure[]): {
           else sounds.set(key, [place.sounded])
         }
         graceRuns.set(voice, grace ? [...graceKeys, notes.map(tiePairing)] : [])
-      } else if (item.kind !== 'space') {
+      } else {
         walk(item.content, voice, staff, grace || item.kind === 'grace')
       }
     }

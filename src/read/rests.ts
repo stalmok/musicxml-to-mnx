@@ -130,12 +130,7 @@ export function readRest(note: RestNote, state: PartState, builder: MeasureBuild
   // element directly so that an unkept lyric or slur stays unread and
   // reported.
   const carriesLyric = element.element.children.some((c) => c.name === 'lyric')
-  const carriesSlurEnd = notations.some((block) =>
-    block.element.children.some(
-      (c) =>
-        c.name === 'slur' && (attribute(c, 'type') === 'start' || attribute(c, 'type') === 'stop'),
-    ),
-  )
+  const carriesSlurEnd = statesSlurEnd(notations)
   const eventValue =
     written ??
     (duration !== undefined && !state.divisionsAssumed ? noteValueOf(duration) : undefined)
@@ -200,6 +195,16 @@ export function readRest(note: RestNote, state: PartState, builder: MeasureBuild
   return isCandidate ? { kind: 'candidate', written, duration } : { kind: 'ordinary' }
 }
 
+/** Whether a slur starts or stops in a note's <notations>, rather than passing over it. */
+export function statesSlurEnd(notations: readonly ElementReader[]): boolean {
+  return notations.some((block) =>
+    block.element.children.some(
+      (c) =>
+        c.name === 'slur' && (attribute(c, 'type') === 'start' || attribute(c, 'type') === 'stop'),
+    ),
+  )
+}
+
 /**
  * A rest that fills the measure stands in no bracket. A start opens one, and
  * a rest inside a bracket stays an event, so the markers here are stops.
@@ -253,13 +258,10 @@ export function setMeasureRest(
   const { eventValue: restValue, unwritableLength: unwritableRest } = fills
   const place = warnings.reserve()
 
-  // A rest no note value writes is written as a space beside grace notes, and
-  // a hidden one then loses nothing drawn. So its hiding, like its length, is
-  // reported only where it stays on the sequence. Where the rest cannot stay
-  // an event, only its fermata is converted, so only a hidden block holding
-  // that fermata is drawn anyway.
-  const hiddenDrawn = fills.canStayEvent ? undefined : 'fermata'
-  if (restValue) note.reportHidden(hiddenDrawn)
+  // A rest written as a space is not drawn, so its hiding is reported in the
+  // other forms alone. Where the rest cannot stay an event, only its fermata is
+  // converted, so only a hidden block holding that fermata is drawn anyway.
+  const reportHidden = () => note.reportHidden(fills.canStayEvent ? undefined : 'fermata')
 
   // Where the source states no <duration>, the rest lasts the measure. A bar
   // of silence is drawn as a whole rest in any meter, so the written value is
@@ -293,12 +295,16 @@ export function setMeasureRest(
         fermata,
         body: { kind: 'rest', staffPosition, ...enclosed },
       })),
+    note.hidden && fermata === undefined,
     {
       // A tuplet or a tremolo open around the rest is refused, so nothing
       // scales its written value.
-      event: () => reportRestEventValue(element, written, lasts, warnings, context, place),
+      event: () => {
+        reportHidden()
+        reportRestEventValue(element, written, lasts, false, warnings, context, place)
+      },
       sequence: () => {
-        if (!restValue) note.reportHidden(hiddenDrawn)
+        reportHidden()
         // MNX's rest filling the measure states no length, so how long the
         // source drew this one is not carried. Only a rest that reached here
         // on its own length reports it: one marked as the measure's, or drawn
@@ -357,13 +363,14 @@ export function restEventValue<Drawn extends NoteValue | undefined>(
  * A bar of silence is drawn as a whole rest in any meter, so a rest filling
  * the measure can be drawn as a value other than the one it lasts. Kept as an
  * event, it is written as the value it lasts, and the value it is drawn as is
- * lost. Where no note value writes its length, the drawn value is written,
- * and its length is what is lost.
+ * lost, unless it is `undrawn`. Where no note value writes its length, the
+ * drawn value is written, and its length is what is lost.
  */
 export function reportRestEventValue(
   element: ElementReader,
   written: NoteValue | undefined,
   lasts: Fraction | undefined,
+  undrawn: boolean,
   warnings: WarningCollector,
   context: ReportContext,
   place: WarningPlace,
@@ -375,7 +382,7 @@ export function reportRestEventValue(
     reportDurationMismatch(element, written, lasts, scale, warnings, context, place)
     return
   }
-  if (compareFractions(lengthOf(value), lengthOf(written)) === 0) return
+  if (undrawn || compareFractions(lengthOf(value), lengthOf(written)) === 0) return
   warnings.addAt(
     place,
     'unrepresentable:rest-value',
@@ -498,7 +505,7 @@ export function dropRedundantRest(
     },
   )
   const notehead = element.child('notehead')
-  if (note.restEnclosure && notehead && !note.hidden) {
+  if (note.restEnclosure && notehead) {
     warnings.add(
       'redundant:rest',
       `The parentheses around a rest ${description} are not converted.`,
@@ -507,6 +514,7 @@ export function dropRedundantRest(
       'parentheses',
     )
   }
+  if (over === 'measure rest' && !note.hidden) builder.drawMeasureRest(voice)
   if (over === 'measure rest') builder.passOver(lasts)
   else builder.passOverRepeat(lasts)
 }

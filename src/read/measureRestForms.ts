@@ -3,6 +3,7 @@
 
 import { MusicXMLError } from '../errors.js'
 import type { DocumentPath } from '../errors.js'
+import { compareFractions, fraction, subtractFractions } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type {
   Event,
@@ -17,7 +18,7 @@ import type { LineBeams } from './beams.js'
 /**
  * How a voice's measure rest is written, settled once the measure is whole:
  * on the sequence, which then holds nothing else, as an event, or as a space
- * where no note value writes the rest.
+ * where the source hides the rest or no note value writes it.
  */
 export type MeasureRestForm = 'sequence' | 'event' | 'space'
 
@@ -59,6 +60,11 @@ export type MeasureRest =
       readonly at: Fraction
       /** The rest's entry in `placed`, which names its staff. */
       readonly placed: { event: Event | undefined; staff: number | undefined }
+      /**
+       * Whether nothing is drawn for the rest: the source hides it, and it
+       * carries no fermata. Unset where a drawn rest written over it is dropped.
+       */
+      hidden: boolean
       readonly reports: MeasureRestReports
       readonly path: DocumentPath
       readonly line: number
@@ -95,11 +101,23 @@ function stateOnSequence(voice: RestingVoice, rest: FullMeasureRest): void {
  * as the event a note value writes it as, or as a space of its length where
  * none can. Which side of the rest the grace notes are written on says
  * nothing about the music, so both orders are written alike.
+ *
+ * A hidden rest is a space whatever stands beside it. MNX's rest on the
+ * sequence states no length and a space does, so the space runs no further
+ * than `bound`, the length no measure may run past.
  */
 export function settleFillingRest(
   voice: RestingVoice,
   rest: Extract<MeasureRest, { origin: 'fills' }>,
+  bound: Fraction | undefined,
 ): MeasureRestForm {
+  if (rest.hidden && rest.space) {
+    const duration = withinBound(rest.space.duration, rest.at, bound)
+    if (duration) {
+      voice.tuplets.replace(rest.space, { kind: 'space', duration })
+      return 'space'
+    }
+  }
   // Anything in the content but a space is a grace note.
   if (voice.tuplets.content().every((item) => item.kind === 'space')) {
     stateOnSequence(voice, rest.onSequence)
@@ -120,6 +138,21 @@ export function settleFillingRest(
   voice.spent.set(event, space.duration)
   rest.placed.event = event
   return 'event'
+}
+
+/**
+ * How much of `length` fits from `at` to `bound`, or nothing where none does.
+ * All of it does where there is no bound.
+ */
+function withinBound(
+  length: Fraction,
+  at: Fraction,
+  bound: Fraction | undefined,
+): Fraction | undefined {
+  if (!bound) return length
+  const room = subtractFractions(bound, at)
+  if (compareFractions(room, fraction(0)) <= 0) return undefined
+  return compareFractions(length, room) > 0 ? room : length
 }
 
 /**

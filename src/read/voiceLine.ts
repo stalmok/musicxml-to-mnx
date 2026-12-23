@@ -125,6 +125,8 @@ export interface VoiceBuilder {
   measureRest: MeasureRest | undefined
   /** The rest the sequence states, set once the measure is whole. */
   fullMeasure: FullMeasureRest | undefined
+  /** The rests the source hides that hold nothing drawn, each written as a space. */
+  hiddenRests: Set<Event>
   /** How much of the measure each event this voice holds takes. */
   spent: Map<SequenceItem, Fraction>
 }
@@ -374,6 +376,14 @@ export class VoiceLine {
   ): void {
     this.#layer.measureRest = { origin: 'candidate', event, body, drawn, reports }
   }
+
+  /**
+   * Marks the rest just added as one the source hides and that holds nothing
+   * drawn, to be written as a space once the measure is whole.
+   */
+  markHiddenRest(event: Event): void {
+    this.#layer.hiddenRests.add(event)
+  }
 }
 
 export function newVoiceBuilder(openedAt?: XmlElement): VoiceBuilder {
@@ -388,6 +398,7 @@ export function newVoiceBuilder(openedAt?: XmlElement): VoiceBuilder {
     grace: undefined,
     measureRest: undefined,
     fullMeasure: undefined,
+    hiddenRests: new Set(),
     spent: new Map(),
   }
 }

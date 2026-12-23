@@ -30,6 +30,7 @@ import {
   reportRestEventValue,
   restEventValue,
   setMeasureRest,
+  statesSlurEnd,
 } from './rests.js'
 import { voiceNamed } from './noteStatement.js'
 import type { NoteStatement, VoicedNote } from './noteStatement.js'
@@ -87,9 +88,8 @@ export function readNote(
     })
   }
 
-  // A hidden rest written as a space beside grace notes loses nothing drawn.
-  // That is settled only once the rest is placed, so its report keeps this
-  // place until then.
+  // A hidden rest written as a space loses nothing drawn. That is settled only
+  // once the rest is placed, so its report keeps this place until then.
   const hiddenPlace = warnings.reserve()
   const hidden = attribute(element.element, 'print-object') === 'no'
 
@@ -177,7 +177,7 @@ export function readNote(
   // steps from the middle line. Without both, or without a clef to read them
   // against, the height cannot be placed and is reported rather than guessed.
   const staffPosition = restElement
-    ? restStaffPosition(restElement, staff, state, warnings, context)
+    ? restStaffPosition(restElement, hidden, staff, state, warnings, context)
     : undefined
 
   const statement: NoteStatement = {
@@ -211,7 +211,10 @@ export function readNote(
   // MNX states a slide and tablature on a pitched note, and a rest is none.
   // They are reported before any path below keeps or drops the rest.
   if (restElement) reportPitchedOnly(notations, 'rest', warnings, context)
-  const restEnclosure = restElement ? readRestEnclosure(element, warnings, context) : undefined
+  // A hidden rest draws no notehead, so one it states loses nothing.
+  if (restElement && hidden) element.skip('notehead')
+  const restEnclosure =
+    restElement && !hidden ? readRestEnclosure(element, warnings, context) : undefined
   const enclosed = restEnclosure ? { enclosure: restEnclosure } : {}
   const note: VoicedNote = { ...statement, voice, restEnclosure }
 
@@ -276,17 +279,14 @@ export function readNote(
   const restMarkings = canStayEvent ? readMarkings(eventNotations, warnings, context) : undefined
   const restStem = canStayEvent ? readStemDirection(element, warnings, context) : undefined
   const carriesMarking = restMarkings !== undefined && Object.keys(restMarkings).length > 0
+  // A hidden rest draws no stem it states.
+  const carriesStem = restStem !== undefined && !hidden
 
-  if (
-    fills &&
-    !((fills.needsEvent || carriesMarking || restStem !== undefined) && fills.canStayEvent)
-  ) {
+  if (fills && !((fills.needsEvent || carriesMarking || carriesStem) && fills.canStayEvent)) {
     reportMarkersOnMeasureRest(opened.markers, warnings, context)
     setMeasureRest(note, fills, state, builder, measureIndex, warnings, context, path)
     return
   }
-  if (restElement) reportHiddenNote()
-
   // What the tuplets and tremolos open around this note scale its written
   // value by. A grace note takes none of the measure's time, so none of them
   // scales the <duration> an exporter writes on one.
@@ -306,9 +306,7 @@ export function readNote(
   // Inside a tuplet its <duration> is the time the ratio scales its written
   // value to, so the written value stands, as for any other note.
   const lasting = fills !== undefined || (candidate !== undefined && scale.by === undefined)
-  if (fills) {
-    reportRestEventValue(element, written, lasts, warnings, context, mismatchPlace)
-  } else if (written && lasts && !candidate) {
+  if (written && lasts && !fills && !candidate) {
     reportDurationMismatch(element, written, lasts, scale, warnings, context, mismatchPlace)
   }
 
@@ -386,6 +384,23 @@ export function readNote(
     body,
   }
 
+  // MNX states a hidden rest as a space, which holds nothing else. A grace
+  // group and a two-note tremolo hold events alone.
+  const undrawn =
+    rest !== undefined &&
+    hidden &&
+    !graceElement &&
+    !voice.insideTremolo() &&
+    !endsLine &&
+    lyrics.size === 0 &&
+    Object.keys(event.markings).length === 0 &&
+    event.fermata === undefined &&
+    !statesSlurEnd(notations) &&
+    child(element.element, 'beam') === undefined
+  if (restElement && !undrawn) reportHiddenNote()
+  if (fills)
+    reportRestEventValue(element, written, lasts, undrawn, warnings, context, mismatchPlace)
+
   // A grace note is drawn small beside the note it ornaments and takes none
   // of the measure's time, which is why it carries no <duration>. It joins a
   // group rather than standing in the cursor's path.
@@ -431,12 +446,13 @@ export function readNote(
         element.line,
         staff,
       )
+  if (undrawn) voice.markHiddenRest(event)
   // Only a rest is ever a candidate. A melisma line ending at it needs its
   // id, which the sequence's rest does not have, so it stays an event.
   if (candidate && rest) {
     const { written: drawn, duration: lasts } = candidate
     const reportValue = lasting
-      ? () => reportRestEventValue(element, drawn, lasts, warnings, context, mismatchPlace)
+      ? () => reportRestEventValue(element, drawn, lasts, undrawn, warnings, context, mismatchPlace)
       : () => reportDurationMismatch(element, drawn, lasts, scale, warnings, context, mismatchPlace)
     if (endsLine) reportValue()
     else voice.markMeasureRest(event, rest, drawn, { event: reportValue })

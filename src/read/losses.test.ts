@@ -212,12 +212,12 @@ describe('an element hidden with print-object="no"', () => {
   })
 
   // A hidden rest is time with nothing drawn in it, which a space holds.
-  test('reports a hidden rest as not converted yet', () => {
+  test('says nothing about a hidden rest', () => {
     expect(
       hidden(
         measure('<note print-object="no"><rest/><duration>4</duration><type>quarter</type></note>'),
       ),
-    ).toEqual([['unsupported:attribute', 'note']])
+    ).toEqual([])
   })
 
   test.each([

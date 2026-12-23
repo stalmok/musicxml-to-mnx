@@ -26,16 +26,11 @@ export function reportHidden(
   place: WarningPlace = warnings.reserve(),
 ): void {
   if (attribute(element, 'print-object') !== 'no') return
-  const rest = element.name === 'note' && element.children.some((one) => one.name === 'rest')
-  // A hidden rest is time with nothing drawn in it, which a space holds.
-  const code = rest ? 'unsupported:attribute' : attributeLoss(element.name, 'print-object').code
   warnings.addAt(
     place,
-    code,
-    `A <${element.name}> hidden with print-object="no" is drawn anyway` +
-      (rest
-        ? '. Writing it as a space is not converted yet.'
-        : ', because MNX cannot mark it invisible.') +
+    attributeLoss(element.name, 'print-object').code,
+    `A <${element.name}> hidden with print-object="no" is drawn anyway, because MNX cannot ` +
+      'mark it invisible.' +
       // Named so a consumer can tell what kind of notation the hiding
       // covers without reading the source.
       (holds !== undefined ? ` The block holds <${holds}>.` : ''),
@@ -202,7 +197,8 @@ export const NO_HOME_ATTRIBUTES: ReadonlySet<string> = new Set([
   'sound sostenuto-pedal',
   // An element hidden with print-object="no". The schema's notes, events,
   // markings, keys, times, endings and lyrics have no visibility property. A
-  // hidden rest is not listed: a space holds it.
+  // hidden rest is written as a space, and reported only where it carries what
+  // a space cannot hold.
   'note print-object',
   'notations print-object',
   'key print-object',

@@ -1645,7 +1645,7 @@ describe('a rest filling a measure a grace note leads into', () => {
   const hidden = (inner = '') =>
     '<note print-object="no"><rest measure="yes"/><duration>20</duration><voice>1</voice>' +
     `${inner}</note>`
-  const hiddenReported = [['unsupported:attribute', 'note', 1]]
+  const hiddenReported = [['unrepresentable:attribute', 'note', 1]]
 
   test.each([
     ['before', grace + hidden()],
@@ -1658,30 +1658,6 @@ describe('a rest filling a measure a grace note leads into', () => {
     expect(kinds(hidden('<notations><fermata/></notations>') + grace).warnings).toEqual(reported)
   })
 
-  test.each([
-    ['no note value writes', undefined],
-    ['a note value writes', '<time><beats>4</beats><beat-type>4</beat-type></time>'],
-  ])('reports a hidden rest %s that stays on the sequence as drawn', (_, time) => {
-    const rest = time === undefined ? hidden() : hidden().replace('20', '16')
-
-    expect(kinds(rest, time).warnings).toEqual(hiddenReported)
-  })
-
-  // A note value writes a whole rest in 4/4, so the rest is written as an
-  // event, which is drawn.
-  test.each([
-    ['before', grace + hidden().replace('20', '16')],
-    ['after', hidden().replace('20', '16') + grace],
-  ])('reports a hidden rest written as an event, with grace notes %s it', (_, body) => {
-    const { content, warnings } = kinds(
-      body,
-      '<time><beats>4</beats><beat-type>4</beat-type></time>',
-    )
-
-    expect(content).toContainEqual(['event'])
-    expect(warnings).toEqual(hiddenReported)
-  })
-
   // A rest is drawn with no stem, and a hidden one with nothing at all, so
   // neither loses a stem it states.
   test.each([
@@ -1691,7 +1667,7 @@ describe('a rest filling a measure a grace note leads into', () => {
       [],
       reported,
     ],
-    ['a hidden stem', hidden('<stem default-y="10">up</stem>'), hiddenReported, []],
+    ['a hidden stem', hidden('<stem default-y="10">up</stem>'), [], []],
   ])('reads %s on the rest as losing nothing', (_, rest, onSequence, asSpace) => {
     expect(kinds(rest).warnings).toEqual(onSequence)
     expect(kinds(rest + grace).warnings).toEqual(asSpace)
