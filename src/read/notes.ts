@@ -17,7 +17,7 @@ import { beamCountForValue, beamMarkers } from './beams.js'
 import { readArpeggio } from './arpeggios.js'
 import type { BeamedEvent } from './beams.js'
 import { readDuration } from './divisions.js'
-import { describeLength, describeValue, noteLength } from './duration.js'
+import { describeLength, describeValue, lengthOf, noteLength } from './duration.js'
 import type { ElementReader } from './element.js'
 import { readEventNotations, reconcile, writtenFor } from './eventNotations.js'
 import { reportHidden } from './unrepresentable.js'
@@ -30,6 +30,7 @@ import {
   reportRestEventValue,
   restEventValue,
   setMeasureRest,
+  silentLength,
   statesSlurEnd,
 } from './rests.js'
 import { voiceNamed } from './noteStatement.js'
@@ -371,6 +372,7 @@ export function readNote(
     warnings,
     context,
   )
+  const stem = fills ? restStem : readStemDirection(element, warnings, context)
   const event: Draft<Event> = {
     kind: 'event',
     id,
@@ -378,7 +380,7 @@ export function readNote(
     value,
     slurs: [],
     lyrics,
-    stemDirection: fills ? restStem : readStemDirection(element, warnings, context),
+    stemDirection: rest && hidden ? undefined : stem,
     markings: restMarkings ?? readMarkings(eventNotations, warnings, context),
     fermata: readFermata(eventNotations, warnings, context),
     body,
@@ -446,7 +448,12 @@ export function readNote(
         element.line,
         staff,
       )
-  if (undrawn) voice.markHiddenRest(event)
+  if (undrawn) {
+    voice.markHiddenRest(event, {
+      lasts: silentLength(duration, state, lengthOf(value)),
+      reportDrawn: reportHiddenNote,
+    })
+  }
   // Only a rest is ever a candidate. A melisma line ending at it needs its
   // id, which the sequence's rest does not have, so it stays an event.
   if (candidate && rest) {

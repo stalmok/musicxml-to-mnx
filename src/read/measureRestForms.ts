@@ -17,10 +17,11 @@ import type { LineBeams } from './beams.js'
 
 /**
  * How a voice's measure rest is written, settled once the measure is whole:
- * on the sequence, which then holds nothing else, as an event, or as a space
- * where the source hides the rest or no note value writes it.
+ * on the sequence, which then holds nothing else, as an event, as a space
+ * where no note value writes the rest, or as the silence of a rest the source
+ * hides, which is a space that loses nothing drawn.
  */
-export type MeasureRestForm = 'sequence' | 'event' | 'space'
+export type MeasureRestForm = 'sequence' | 'event' | 'space' | 'silence'
 
 /** What a measure rest loses in each form it can take. */
 export type MeasureRestReports<Form extends MeasureRestForm = MeasureRestForm> = Partial<
@@ -61,10 +62,11 @@ export type MeasureRest =
       /** The rest's entry in `placed`, which names its staff. */
       readonly placed: { event: Event | undefined; staff: number | undefined }
       /**
-       * Whether nothing is drawn for the rest: the source hides it, and it
-       * carries no fermata. Unset where a drawn rest written over it is dropped.
+       * How long the rest lasts where nothing is drawn for it: the source
+       * hides it, and it carries no fermata. Unset for any other rest, and
+       * where a drawn rest written over it is dropped.
        */
-      hidden: boolean
+      silence: Fraction | undefined
       readonly reports: MeasureRestReports
       readonly path: DocumentPath
       readonly line: number
@@ -111,11 +113,11 @@ export function settleFillingRest(
   rest: Extract<MeasureRest, { origin: 'fills' }>,
   bound: Fraction | undefined,
 ): MeasureRestForm {
-  if (rest.hidden && rest.space) {
-    const duration = withinBound(rest.space.duration, rest.at, bound)
+  if (rest.silence && rest.space) {
+    const duration = withinBound(rest.silence, rest.at, bound)
     if (duration) {
       voice.tuplets.replace(rest.space, { kind: 'space', duration })
-      return 'space'
+      return 'silence'
     }
   }
   // Anything in the content but a space is a grace note.

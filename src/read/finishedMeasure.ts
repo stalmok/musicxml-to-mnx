@@ -23,7 +23,7 @@ import type {
   Space,
 } from '../model/score.js'
 import { lengthOf } from './duration.js'
-import type { VoiceBuilder, VoiceLayers } from './voiceLine.js'
+import type { HiddenRest, VoiceBuilder, VoiceLayers } from './voiceLine.js'
 
 /** What the measure builder read, for the passes that wait for the measure to be whole. */
 export interface ReadMeasure {
@@ -72,12 +72,12 @@ export interface FinishedMeasure {
  * can take in. Tuplets close next: what a bracket writes turns on what it
  * holds, on the frame the brackets around it write in, and on the silence
  * after it. A rest that is the whole of its voice only once the brackets
- * are written is then read as the measure's rest. A hidden rest is written as
- * a space only after both, because each reads it as the rest it is. Then every event of the
- * measure is in, so a hairpin's and an octave shift's stop can each be
- * told which one it covers, whatever order the source wrote them in. A
- * rest read as an event and then stated on the sequence still counts as
- * one there.
+ * are written is then read as the measure's rest. A hidden rest read as an
+ * event becomes a space only after both, because each reads it as the rest it
+ * is. Then every event of the measure is in, so a hairpin's and an octave
+ * shift's stop can each be told which one it covers, whatever order the source
+ * wrote them in. A rest read as an event and then stated on the sequence, or as
+ * a space, still counts as one there.
  */
 export function finishMeasure(
   measure: ReadMeasure,
@@ -313,10 +313,10 @@ function settleCandidateRests(measure: ReadMeasure): void {
  */
 function writeHiddenRests(measure: ReadMeasure, bound: Fraction | undefined): void {
   for (const builder of allBuilders(measure)) {
-    const { hiddenRests, measureRest, spent } = builder
+    const { hiddenRests, measureRest } = builder
     if (hiddenRests.size === 0) continue
     if (builder.fullMeasure && measureRest?.origin === 'candidate') {
-      const lasts = spent.get(measureRest.event) as Fraction
+      const { lasts } = hiddenRests.get(measureRest.event) as HiddenRest
       const duration = bound && compareFractions(lasts, bound) > 0 ? bound : lasts
       builder.fullMeasure = undefined
       builder.tuplets.append({ kind: 'space', duration })

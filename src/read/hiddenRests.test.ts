@@ -238,20 +238,38 @@ describe('a hidden rest', () => {
     expect(warnings).toEqual([drawnAnyway])
   })
 
-  // A rest ends the grace notes before it, so a tie from one of them does not
-  // reach the note after the rest.
-  test('stands between a grace note and the note after it as a drawn rest does', () => {
-    const tie = (type: string) => `<tie type="${type}"/>`
-    const tied = (type: string) => `<notations><tied type="${type}"/></notations>`
-    const source = (rest: string) =>
-      note(24, 'half').replace('<step>C', '<step>G') +
-      '<note><grace/><pitch><step>C</step><octave>5</octave></pitch>' +
-      `${tie('start')}<voice>1</voice><type>eighth</type>${tied('start')}</note>` +
-      rest +
-      note(12, 'quarter', tied('stop')).replace('<voice>', `${tie('stop')}<voice>`)
-    const drawn = convert(source(hidden(12, 'quarter').replace(' print-object="no"', '')))
+  // Silence ends the grace notes before it. A tie from another voice reaches
+  // the grace note its note sounds beside, and not one before the silence.
+  test.each([
+    ['a drawn rest', hidden(12, 'quarter').replace(' print-object="no"', '')],
+    ['a hidden rest', hidden(12, 'quarter')],
+    ['time passed over', '<forward><duration>12</duration></forward>'],
+  ])('ends a tie on the grace note after %s', (_, silence) => {
+    const tied = (type: string) => `<notations><tied type="${type}"/></notations></note>`
+    const grace =
+      '<note><grace/><pitch><step>C</step><octave>5</octave></pitch><tie type="stop"/>' +
+      `<voice>1</voice><type>eighth</type>${tied('stop')}`
+    const { mnx } = convertValid(
+      measures([
+        silence +
+          grace +
+          silence +
+          grace +
+          '<backup><duration>24</duration></backup>' +
+          '<note><pitch><step>C</step><octave>5</octave></pitch><duration>24</duration>' +
+          `<tie type="start"/><voice>2</voice><type>half</type>${tied('start')}`,
+      ]),
+    )
+    const [first, second] = mnx.parts[0]?.measures[0]?.sequences ?? []
+    const graceIds = first?.content.flatMap((item) =>
+      item.type === 'grace' ? item.content.map((event) => event.notes?.[0]?.id) : [],
+    )
+    const [started] = second?.content ?? []
+    const target = started && 'notes' in started ? started.notes?.[0]?.ties?.[0]?.target : undefined
 
-    expect(convert(source(hidden(12, 'quarter'))).warnings).toEqual(drawn.warnings)
+    expect(graceIds).toHaveLength(2)
+    expect(target).toBeDefined()
+    expect(target).toBe(graceIds?.[1])
   })
 })
 
@@ -281,10 +299,47 @@ describe('a hidden rest that fills the measure', () => {
     expect(warnings).toEqual([])
   })
 
+  // A duration of zero says nothing about how long the rest lasts.
+  test.each([
+    ['marked as the measure’s', hiddenMeasure(0)],
+    ['written as a whole rest', hiddenMeasure(0, '<type>whole</type>')],
+  ])('lasts the measure where its duration is zero, %s', (_, rest) => {
+    expect(convert(rest, THREE_FOUR)).toMatchObject({ content: [space(3, 4)], warnings: [] })
+  })
+
+  test('is a space of its value where no duration or time signature says how long it is', () => {
+    const rest = hiddenMeasure(48, '<type>half</type>').replace('<duration>48</duration>', '')
+
+    expect(convert(rest, '')).toMatchObject({ content: [space(1, 2)], warnings: [] })
+  })
+
+  test.each([
+    ['marked as the measure’s', hiddenMeasure(1)],
+    ['written as a whole rest', hiddenMeasure(1, '<type>whole</type>')],
+  ])('lasts the measure where the source states no divisions, %s', (_, rest) => {
+    const { mnx, warnings } = convertValid(
+      measures([rest], THREE_FOUR).replace('<divisions>12</divisions>', ''),
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.sequences[0]?.content).toEqual([space(3, 4)])
+    expect(warnings.map((w) => w.code)).toEqual(['missing:divisions'])
+  })
+
+  test('lasts its duration where it states a stem', () => {
+    const { content, warnings } = convert(
+      hidden(60, 'whole', '<stem>up</stem>'),
+      '<time><beats>5</beats><beat-type>4</beat-type></time>',
+    )
+
+    expect(content).toEqual([space(5, 4)])
+    expect(warnings).toEqual([])
+  })
+
   // MNX's rest on the sequence states no length. A space does, and MNX
   // treats a sequence that runs past its time signature as an error.
   test.each([
     ['', hiddenMeasure(60)],
+    [' where it is written as a whole rest', hiddenMeasure(60, '<type>whole</type>')],
     [' after silence', '<forward><duration>12</duration></forward>' + hiddenMeasure(48)],
   ])('lasts no longer than the time signature%s', (_, body) => {
     const { content, warnings } = convert(body)
@@ -361,5 +416,63 @@ describe('a hidden rest that fills the measure', () => {
 
     expect(fullMeasure).toEqual({})
     expect(warnings).toEqual([drawnAnyway, ['redundant:rest', 'rest', undefined]])
+  })
+
+  test('stays hidden where another hidden rest is written over it', () => {
+    const { content, warnings } = convert(
+      hiddenMeasure(48) + '<backup><duration>48</duration></backup>' + hidden(48, 'whole'),
+    )
+
+    expect(content).toEqual([space(1, 1)])
+    expect(warnings).toEqual([['redundant:rest', 'rest', undefined]])
+  })
+
+  // A lyric with no words keeps the rest an event.
+  test('stays drawn as an event where a drawn rest is written over it', () => {
+    const { content, warnings } = convert(
+      hiddenMeasure(48, '<lyric><text> </text></lyric>') +
+        '<backup><duration>48</duration></backup>' +
+        hidden(48, 'whole').replace(' print-object="no"', ''),
+    )
+
+    expect(content).toMatchObject([{ rest: {} }])
+    expect(warnings).toEqual([drawnAnyway, ['redundant:rest', 'rest', undefined]])
+  })
+
+  test('is reported as lost where it and a drawn rest over it are written as a space', () => {
+    const { content, warnings } = convert(
+      GRACE + hiddenMeasure(60) + hidden(12, 'quarter').replace(' print-object="no"', ''),
+      '<time><beats>5</beats><beat-type>4</beat-type></time>',
+    )
+
+    expect(content).toMatchObject([{ type: 'grace' }, space(5, 4)])
+    expect(warnings).toEqual([
+      ['unrepresentable:grace-beside-rest', 'rest', undefined],
+      ['redundant:rest', 'rest', undefined],
+    ])
+  })
+
+  // Some exporters write the first measure of a multi-measure rest twice. The
+  // second writing is dropped, so the hidden rests are what is left to draw it.
+  test('stays drawn where a drawn rest repeats it in a multi-measure rest', () => {
+    const { mnx, warnings } = convertValid(
+      measures([
+        '<attributes><measure-style><multiple-rest>2</multiple-rest></measure-style></attributes>' +
+          hidden(24, 'half') +
+          hidden(24, 'half') +
+          '<note><rest/><duration>48</duration><voice>1</voice></note>',
+        hiddenMeasure(48),
+      ]),
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.sequences[0]?.content).toMatchObject([
+      { rest: {} },
+      { rest: {} },
+    ])
+    expect(warnings.map((w) => [w.code, w.element, w.attribute])).toEqual([
+      drawnAnyway,
+      drawnAnyway,
+      ['redundant:rest', 'rest', undefined],
+    ])
   })
 })

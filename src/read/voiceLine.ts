@@ -84,6 +84,14 @@ function graceTypeOf(builder: VoiceBuilder): GraceType | undefined {
   return graceGroupToJoin(builder)?.graceType
 }
 
+/** A rest the source hides, read as an event until the measure is whole. */
+export interface HiddenRest {
+  /** How long it lasts where it is the whole of its voice. */
+  readonly lasts: Fraction
+  /** Reports it drawn, where it stays an event after all. */
+  readonly reportDrawn: () => void
+}
+
 export interface VoiceBuilder {
   beams: LineBeams
   /**
@@ -126,7 +134,7 @@ export interface VoiceBuilder {
   /** The rest the sequence states, set once the measure is whole. */
   fullMeasure: FullMeasureRest | undefined
   /** The rests the source hides that hold nothing drawn, each written as a space. */
-  hiddenRests: Set<Event>
+  hiddenRests: Map<Event, HiddenRest>
   /** How much of the measure each event this voice holds takes. */
   spent: Map<SequenceItem, Fraction>
 }
@@ -381,8 +389,8 @@ export class VoiceLine {
    * Marks the rest just added as one the source hides and that holds nothing
    * drawn, to be written as a space once the measure is whole.
    */
-  markHiddenRest(event: Event): void {
-    this.#layer.hiddenRests.add(event)
+  markHiddenRest(event: Event, rest: HiddenRest): void {
+    this.#layer.hiddenRests.set(event, rest)
   }
 }
 
@@ -398,7 +406,7 @@ export function newVoiceBuilder(openedAt?: XmlElement): VoiceBuilder {
     grace: undefined,
     measureRest: undefined,
     fullMeasure: undefined,
-    hiddenRests: new Set(),
+    hiddenRests: new Map(),
     spent: new Map(),
   }
 }

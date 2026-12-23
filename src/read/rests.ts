@@ -8,7 +8,13 @@
 // states and where it stands in its voice.
 
 import type { DocumentPath } from '../errors.js'
-import { compareFractions, divideFractions, fraction, multiplyFractions } from '../fraction.js'
+import {
+  compareFractions,
+  divideFractions,
+  fraction,
+  isZero,
+  multiplyFractions,
+} from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { NoteValue } from '../model/score.js'
 import { writtenAt } from './collector.js'
@@ -224,6 +230,22 @@ export function reportMarkersOnMeasureRest(
   }
 }
 
+/**
+ * How long a hidden rest lasts where it is the whole of its voice, or
+ * `otherwise` where nothing says. A duration of zero, or one counted in
+ * divisions the source never states, is no length to write a space of where
+ * the time signature states one.
+ */
+export function silentLength<Otherwise extends Fraction | undefined>(
+  duration: Fraction | undefined,
+  state: PartState,
+  otherwise: Otherwise,
+): Fraction | Otherwise {
+  const stated = duration && !isZero(duration) ? duration : undefined
+  const measure = measureLength(state)
+  return (state.divisionsAssumed ? (measure ?? stated) : (stated ?? measure)) ?? otherwise
+}
+
 /** Places a rest as its voice's rest through the measure. */
 export function setMeasureRest(
   note: VoicedNote,
@@ -295,7 +317,9 @@ export function setMeasureRest(
         fermata,
         body: { kind: 'rest', staffPosition, ...enclosed },
       })),
-    note.hidden && fermata === undefined,
+    note.hidden && fermata === undefined
+      ? silentLength(duration, state, written && lengthOf(written))
+      : undefined,
     {
       // A tuplet or a tremolo open around the rest is refused, so nothing
       // scales its written value.
@@ -327,9 +351,6 @@ export function setMeasureRest(
         }
       },
       space: () => {
-        // A hidden rest is time with nothing drawn in it, which is what a
-        // space is, unless a fermata is drawn over it.
-        if (note.hidden && !fermata) return
         warnings.addAt(
           place,
           'unrepresentable:grace-beside-rest',
@@ -514,7 +535,7 @@ export function dropRedundantRest(
       'parentheses',
     )
   }
-  if (over === 'measure rest' && !note.hidden) builder.drawMeasureRest(voice)
+  if (!note.hidden) builder.drawHiddenRests(voice)
   if (over === 'measure rest') builder.passOver(lasts)
   else builder.passOverRepeat(lasts)
 }
