@@ -303,10 +303,6 @@ const NOT_MODELLED: Readonly<Record<string, { properties: readonly string[]; why
   },
   MNXFine: { properties: ['color'], why: 'The colour a Fine is drawn in.' },
   MNXEnding: { properties: ['color'], why: 'The colour an ending bracket is drawn in.' },
-  MNXSystem: {
-    properties: ['layout'],
-    why: 'A system taking its own layout.',
-  },
   MNXPage: { properties: ['layout'], why: 'A page taking its own layout.' },
 }
 
@@ -1033,6 +1029,10 @@ const ATTRIBUTE_CONCEPTS: Readonly<Record<string, Concept>> = {
   'time print-object': { words: HIDING, homes: ['time'] },
   'ending print-object': { words: HIDING, homes: ['ending'] },
   'lyric print-object': { words: HIDING, homes: ['event-lyric-line', 'lyrics'] },
+  'staff-details print-spacing': {
+    words: ['spacing', 'space', 'distance', 'cutaway'],
+    homes: ['system', 'system-layout', 'staff', 'staff-group', 'staff-config'],
+  },
   'sound pizzicato': { words: ['pizzicato', 'pluck', 'plucked'] },
   'sound segno': { words: ['name', 'label'], homes: ['segno'] },
   'sound coda': { words: ['name', 'label'], homes: ['coda'] },
@@ -1386,6 +1386,13 @@ const FORMAT_LIMITS: Readonly<Record<FormatLimit, () => boolean>> = {
     refers('repeat-end', 'times', 'repeat-times') &&
     schemaDefs['repeat-times']?.minimum === FEWEST_REPEAT_TIMES,
   'unrepresentable:stem-direction': () => valuesOf('stem-direction').join() === 'down,up',
+  // A staff change draws one source at least, and nothing hides a staff.
+  'unrepresentable:hidden-staff': () =>
+    propertiesOf('system').join() === 'layout,measure,staffChanges' &&
+    propertiesOf('staff-change').join() === 'end,sources,staff,start' &&
+    definitionNamed('staff-change').properties?.['sources']?.minItems === 1 &&
+    propertiesOf('staff-config').join() === 'lines' &&
+    propertiesOf('staff').join() === 'label,labelRef,sources,symbol,type',
   'unrepresentable:tempo': () =>
     propertiesOf('tempo').join() === 'bpm,location,value' &&
     (schemaDefs['tempo']?.required ?? []).includes('bpm') &&

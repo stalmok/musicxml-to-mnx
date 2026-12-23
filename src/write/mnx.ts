@@ -6,13 +6,14 @@
 // because MNX distinguishes an absent key from a present one.
 
 import type { Fraction } from '../fraction.js'
-import { LAYOUT_ID, countedId } from '../ids.js'
+import { countedId } from '../ids.js'
 import type {
   AccidentalDisplay,
   Arpeggio,
   Beam,
   Clef,
   Dynamic,
+  HiddenStaff,
   Lyric,
   Key,
   KitComponent,
@@ -143,8 +144,7 @@ class MeasureNames {
 
 export function writeMnx(score: Score, options: WriterOptions = {}): MNXDocument {
   const survey = surveyScore(score)
-  const staffIds = performerStaves(score)
-  const layouts = writeLayouts(score, staffIds)
+  const layouts = writeLayouts(score)
 
   // A source can declare that the accidentals it draws, or the beams it
   // writes, are all of them, so a renderer adds none. The declaration holds
@@ -163,13 +163,7 @@ export function writeMnx(score: Score, options: WriterOptions = {}): MNXDocument
   const parts = score.parts.map((part) =>
     writePart(part, survey.referenced, names, layouts !== undefined, score.musicFont),
   )
-  const scores = writeScores(
-    score,
-    names,
-    layouts?.[0]?.id,
-    staffIds,
-    options.scoreName ?? DEFAULT_SCORE_NAME,
-  )
+  const scores = writeScores(score, names, layouts, options.scoreName ?? DEFAULT_SCORE_NAME)
   const performers = writePerformers(score, names)
   const measures = score.globalMeasures.map((measure, index) =>
     writeGlobalMeasure(measure, names.written(index)),
@@ -193,7 +187,7 @@ export function writeMnx(score: Score, options: WriterOptions = {}): MNXDocument
       ...writeLyricLines(score),
       ...writeSounds(score),
     },
-    ...(layouts ? { layouts } : {}),
+    ...(layouts ? { layouts: layouts.written } : {}),
     parts,
     ...performers,
     ...scores,
@@ -204,18 +198,18 @@ export function writeMnx(score: Score, options: WriterOptions = {}): MNXDocument
 type StaffIds = ReadonlyMap<string, readonly string[]>
 
 /**
- * Names the staves that a performer's parts share. The staves draw the first
- * part, and staff changes draw the others there.
+ * Names the staves that a performer's parts share, for one layout, after the
+ * `count` staves the layouts before it name. The staves draw the first part, and
+ * staff changes draw the others there.
  */
-function performerStaves(score: Score): StaffIds {
+function performerStaves(score: Score, count: number): StaffIds {
   const ids = new Map<string, string[]>()
-  let count = 0
   const first = new Set((score.performers ?? []).map(({ parts }) => parts[0]))
   for (const { id, staves } of score.parts) {
     if (!first.has(id)) continue
     ids.set(
       id,
-      Array.from({ length: staves }, () => countedId('layoutStaff', ++count)),
+      Array.from({ length: staves }, () => countedId('layoutStaff', (count += 1))),
     )
   }
   return ids
@@ -252,7 +246,7 @@ function measureStart(names: MeasureNames, measure: number): MNXMeasureRhythmicP
  */
 function writeStaffChanges(
   score: Score,
-  staffIds: StaffIds,
+  layouts: Layouts | undefined,
   names: MeasureNames,
   systems: readonly number[],
 ): MNXStaffChange[][] {
@@ -262,7 +256,6 @@ function writeStaffChanges(
     parts: [first],
     instrumentChanges,
   } of score.performers ?? []) {
-    const staves = staffIds.get(first) ?? []
     let system = 0
     instrumentChanges.forEach(({ part, measure }, index) => {
       while ((systems[system + 1] ?? last) <= measure) system += 1
@@ -271,6 +264,7 @@ function writeStaffChanges(
       for (let at = system; (systems[at] ?? last) < end; at += 1) {
         const start = Math.max(measure, systems[at] ?? measure)
         const runsOn = end >= (systems[at + 1] ?? last)
+        const staves = layouts?.staffIds(systems[at]).get(first) ?? []
         staves.forEach((staff, place) => {
           written[at]?.push({
             staff,
@@ -285,6 +279,12 @@ function writeStaffChanges(
   return written
 }
 
+const startsSystem = (measure: GlobalMeasure | undefined): boolean =>
+  measure !== undefined && (measure.systemBreak || measure.pageBreak)
+
+const writesPages = (score: Score): boolean =>
+  score.performers !== undefined || score.globalMeasures.some(startsSystem)
+
 /**
  * The scores object: one score, written when the source draws a
  * multi-measure rest or states a system or page break, or when the document
@@ -297,8 +297,7 @@ function writeStaffChanges(
 function writeScores(
   score: Score,
   names: MeasureNames,
-  layout: string | undefined,
-  staffIds: StaffIds,
+  layouts: Layouts | undefined,
   name: string,
 ): Pick<MNXDocument, 'scores'> {
   const rests = score.globalMeasures.flatMap((measure, index) => {
@@ -310,10 +309,11 @@ function writeScores(
   // is implicit in MusicXML and stated in MNX, so it opens the first page. A
   // page break starts a system of its own, stated or not.
   const pages: MNXPage[] = []
-  const breaks = score.globalMeasures.map((measure) => measure.systemBreak || measure.pageBreak)
-  if (score.performers !== undefined || breaks.includes(true)) {
-    const starts = [...breaks.keys()].filter((index) => index === 0 || breaks[index])
-    const staffChanges = writeStaffChanges(score, staffIds, names, starts)
+  if (writesPages(score)) {
+    const starts = [...score.globalMeasures.keys()].filter(
+      (index) => index === 0 || startsSystem(score.globalMeasures[index]),
+    )
+    const staffChanges = writeStaffChanges(score, layouts, names, starts)
     let systems: MNXSystem[] = []
     starts.forEach((start, index) => {
       if (score.globalMeasures[start]?.pageBreak && systems.length > 0) {
@@ -321,15 +321,17 @@ function writeScores(
         systems = []
       }
       const changes = staffChanges[index] ?? []
+      const layout = layouts?.bySystem.get(start)
       systems.push({
         measure: names.of(start),
+        ...(layout !== undefined ? { layout } : {}),
         ...(changes.length > 0 ? { staffChanges: changes } : {}),
       })
     })
     pages.push({ systems })
   }
 
-  if (rests.length === 0 && pages.length === 0 && layout === undefined) return {}
+  if (rests.length === 0 && pages.length === 0 && layouts === undefined) return {}
 
   // MNX requires a score name. A work's title names the work, not a score of
   // it, so the caller's name is used, else a placeholder.
@@ -337,7 +339,7 @@ function writeScores(
     scores: [
       {
         name,
-        ...(layout !== undefined ? { layout } : {}),
+        ...(layouts !== undefined ? { layout: layouts.score } : {}),
         ...(rests.length > 0 ? { multimeasureRests: rests } : {}),
         ...(pages.length > 0 ? { pages } : {}),
       },
@@ -345,35 +347,83 @@ function writeScores(
   }
 }
 
+/** The layouts of a document, and what each names. */
+interface Layouts {
+  written: MNXSystemLayout[]
+  /** The id of the layout the score is drawn by. */
+  score: string
+  /** The id of the layout a system is drawn by where it hides a staff, by its first measure. */
+  bySystem: ReadonlyMap<number, string>
+  /** The ids of the staves in the layout of the system that starts at a measure. */
+  staffIds: (start: number | undefined) => StaffIds
+}
+
+/** The staves a layout leaves out, by the part's id. */
+type LeftOut = ReadonlyMap<string, ReadonlySet<number>>
+
 /**
  * The instrument grouping as a layout: one system layout whose content nests
  * staff groups around staves. Written when the source draws groups, when a
- * performer's parts share a staff, or when any part has more than one staff: parts[i].staves says two staves, but only
- * a layout says they are one braced instrument with connected barlines. A
- * score with neither gets no layout.
+ * performer's parts share a staff, when a system leaves a staff out, or when any
+ * part has more than one staff: parts[i].staves says two staves, but only a
+ * layout says they are one braced instrument with connected barlines. A score
+ * with none of these gets no layout.
  *
- * A score names the layout by its id. One layout is written, so one fixed id
- * names it.
+ * The score names the layout that draws every staff. A system that hides staves
+ * names one without them, and the systems that hide the same ones share it. A
+ * score that states no systems is drawn by one layout throughout.
  */
-function writeLayouts(score: Score, staffIds: StaffIds): MNXSystemLayout[] | undefined {
+function writeLayouts(score: Score): Layouts | undefined {
   // The first of a performer's parts has the staff, and the others share it.
   const sharing = new Set((score.performers ?? []).flatMap(({ parts }) => parts.slice(1)))
+  const hiding = score.hiddenStaves ?? new Map<number, readonly HiddenStaff[]>()
   const grouping: readonly GroupingItem[] =
     score.grouping.length > 0
       ? score.grouping
-      : sharing.size > 0 || score.parts.some((part) => part.staves > 1)
+      : sharing.size > 0 || hiding.size > 0 || score.parts.some((part) => part.staves > 1)
         ? score.parts
             .filter((part) => !sharing.has(part.id))
             .map((part) => ({ kind: 'part', part: part.id }))
         : []
   if (grouping.length === 0) return undefined
+
   const parts = new Map(score.parts.map((part) => [part.id, part]))
-  return [
-    {
-      id: LAYOUT_ID,
-      content: grouping.flatMap((item) => writeGroupingItem(item, parts, staffIds)),
-    },
-  ]
+  const written: MNXSystemLayout[] = []
+  const ids = new Map<string, string>()
+  const staffIds = new Map<string, StaffIds>()
+  let named = 0
+  const layoutWithout = (hidden: readonly HiddenStaff[]): string => {
+    const key = JSON.stringify(hidden.map(({ part, staff }) => [part, staff]))
+    const existing = ids.get(key)
+    if (existing !== undefined) return existing
+    const leftOut = new Map<string, Set<number>>()
+    for (const { part, staff } of hidden) {
+      leftOut.set(part, (leftOut.get(part) ?? new Set()).add(staff))
+    }
+    const id = countedId('layout', written.length + 1)
+    ids.set(key, id)
+    const staves = performerStaves(score, named)
+    named += [...staves.values()].flat().length
+    staffIds.set(id, staves)
+    written.push({
+      id,
+      content: grouping.flatMap((item) => writeGroupingItem(item, parts, staves, leftOut)),
+    })
+    return id
+  }
+  const paged = writesPages(score)
+  const scoreLayout = layoutWithout(paged ? [] : (hiding.get(0) ?? []))
+  const bySystem = new Map(
+    paged ? [...hiding].map(([start, hidden]) => [start, layoutWithout(hidden)] as const) : [],
+  )
+  return {
+    written,
+    score: scoreLayout,
+    bySystem,
+    staffIds: (start) =>
+      staffIds.get((start !== undefined ? bySystem.get(start) : undefined) ?? scoreLayout) ??
+      new Map(),
+  }
 }
 
 /**
@@ -394,14 +444,23 @@ function labelRefType(part: Part): MNXLabelRefType | undefined {
  * "instrument" connects the staves of one part. The label's target is stated
  * because a group has no part of its own to fall back on.
  */
-function writeGrandStaff(part: Part, id: string, staffIds: StaffIds): MNXStaffGroup {
+function writeGrandStaff(
+  part: Part,
+  id: string,
+  staffIds: StaffIds,
+  leftOut: LeftOut,
+): MNXStaffGroup | undefined {
+  const staves = Array.from({ length: part.staves }, (_, index) => index).filter(
+    (index) => !leftOut.get(id)?.has(index + 1),
+  )
+  if (staves.length === 0) return undefined
   const ref = labelRefType(part)
   return {
     type: 'group',
     symbol: 'brace',
     barlineStyle: 'instrument',
     ...(ref !== undefined ? { labelRef: { ref, target: id } } : {}),
-    content: Array.from({ length: part.staves }, (_, index) => ({
+    content: staves.map((index) => ({
       type: 'staff',
       ...writeStaffId(staffIds, id, index),
       sources: [{ part: id, staff: index + 1 }],
@@ -418,13 +477,18 @@ function writeGroupingItem(
   item: GroupingItem,
   parts: ReadonlyMap<string, Part>,
   staffIds: StaffIds,
+  leftOut: LeftOut,
 ): (MNXStaffGroup | MNXLayoutStaff)[] {
   if (item.kind === 'part') {
     const part = parts.get(item.part)
     /* v8 ignore next 2 -- the reader prunes every grouping part the score
        does not write, so the map covers the whole grouping. */
     if (part === undefined) throw new Error('A layout staff points at a part the score lacks.')
-    if (part.staves > 1) return [writeGrandStaff(part, item.part, staffIds)]
+    if (part.staves > 1) {
+      const grandStaff = writeGrandStaff(part, item.part, staffIds, leftOut)
+      return grandStaff ? [grandStaff] : []
+    }
+    if (leftOut.get(item.part)?.has(1)) return []
 
     const ref = labelRefType(part)
     return [
@@ -449,7 +513,9 @@ function writeGroupingItem(
   if (item.symbol === 'brace' && only?.kind === 'part') {
     const part = parts.get(only.part)
     if (part !== undefined && part.staves > 1) {
-      const { labelRef, ...unlabelled } = writeGrandStaff(part, only.part, staffIds)
+      const grandStaff = writeGrandStaff(part, only.part, staffIds, leftOut)
+      if (grandStaff === undefined) return []
+      const { labelRef, ...unlabelled } = grandStaff
       return [
         {
           ...unlabelled,
@@ -464,13 +530,17 @@ function writeGroupingItem(
     }
   }
 
+  const content = item.content.flatMap((inner) =>
+    writeGroupingItem(inner, parts, staffIds, leftOut),
+  )
+  if (content.length === 0) return []
   return [
     {
       type: 'group',
       ...(item.symbol !== undefined ? { symbol: item.symbol } : {}),
       ...(item.label !== undefined ? { label: item.label } : {}),
       ...(item.barlineStyle !== undefined ? { barlineStyle: item.barlineStyle } : {}),
-      content: item.content.flatMap((inner) => writeGroupingItem(inner, parts, staffIds)),
+      content,
     },
   ]
 }

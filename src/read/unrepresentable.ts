@@ -331,6 +331,9 @@ export const NO_HOME_ATTRIBUTES: ReadonlySet<string> = new Set([
   // schema's tablature states a string and a fret, and not how the fret is
   // drawn.
   'staff-details show-frets',
+  // Whether the space of a hidden staff stays open. The schema's system states
+  // which staves it draws, and no space between them.
+  'staff-details print-spacing',
   // The side a string number is drawn on, and the color of it and of a fret.
   // The schema's tablature states a string and a fret.
   'string placement',

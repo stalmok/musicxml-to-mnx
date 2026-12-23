@@ -1,6 +1,7 @@
 // What the readers of one part share: the running state a measure cannot be
 // read without.
 
+import { HiddenStaves } from './hiddenStaves.js'
 import type { LyricLines } from './lyricLines.js'
 import type { OpenExtenders } from './lyrics.js'
 import type { PitchedClefSign, KitComponent, TimeSignature } from '../model/score.js'
@@ -142,6 +143,8 @@ export interface PartState {
   transposition: PartTransposition
   /** Which instrument plays each measure. */
   instruments: InstrumentChanges
+  /** The staves the source hides. */
+  hiddenStaves: HiddenStaves
   /** How the strings are tuned, from the part's <staff-tuning>s. */
   tunings: StringTunings
   /**
@@ -207,5 +210,6 @@ export function newPartState(
     transposition: new PartTransposition(),
     instruments: new InstrumentChanges(),
     tunings: new StringTunings(),
+    hiddenStaves: new HiddenStaves(),
   }
 }

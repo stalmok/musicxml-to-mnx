@@ -82,6 +82,9 @@ export const WARNING_CODES = Object.freeze([
   'unrepresentable:repeat-times',
   // A stem that neither points up nor down. MNX states only those two.
   'unrepresentable:stem-direction',
+  // A staff hidden through part of a system. MNX draws the staves its layout
+  // names through the whole system, so the staff is drawn there.
+  'unrepresentable:hidden-staff',
   // A tempo MNX has no value for: one written as one note value equalling
   // another, one whose beat unit is tied to another, one with no
   // beats-per-minute number or a word in its place, and one whose number is

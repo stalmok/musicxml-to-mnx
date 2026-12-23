@@ -32,6 +32,7 @@ export const FOLLOWED_REFERENCES = [
   'slur.target',
   'staff-change.staff',
   'staff-source.part',
+  'system.layout',
   'system.measure',
   'tie.target',
 ] as const
@@ -184,20 +185,29 @@ export function danglingReferences(mnx: MNXDocument): string[] {
       check(`${where} staff source label`, source.labelRef?.target, parts)
     }
   }
-  const layoutStaves = new Set<string>()
-  const fromLayout = (content: MNXSystemLayoutContent, where: string): void => {
+  // The staves of each layout, by the layout's id.
+  const layoutStaves = new Map<string | undefined, Set<string>>()
+  const fromLayout = (
+    content: MNXSystemLayoutContent,
+    where: string,
+    staves: Set<string>,
+  ): void => {
     for (const item of content) {
       if (item.type === 'group') {
         check(`${where} group label`, item.labelRef?.target, parts)
-        fromLayout(item.content, where)
+        fromLayout(item.content, where, staves)
         continue
       }
-      if (item.id !== undefined) layoutStaves.add(item.id)
+      if (item.id !== undefined) staves.add(item.id)
       check(`${where} staff label`, item.labelRef?.target, parts)
       fromSources(item.sources, where)
     }
   }
-  for (const layout of mnx.layouts ?? []) fromLayout(layout.content, `layout ${layout.id ?? ''}`)
+  for (const layout of mnx.layouts ?? []) {
+    const staves = new Set<string>()
+    layoutStaves.set(layout.id, staves)
+    fromLayout(layout.content, `layout ${layout.id ?? ''}`, staves)
+  }
 
   for (const [scoreIndex, score] of (mnx.scores ?? []).entries()) {
     const where = `score ${String(scoreIndex + 1)}`
@@ -208,8 +218,11 @@ export function danglingReferences(mnx: MNXDocument): string[] {
     for (const page of score.pages ?? []) {
       for (const system of page.systems) {
         check(`${where} system`, system.measure, measures)
+        check(`${where} system layout`, system.layout, layouts)
+        // A staff change draws on a staff of its own system.
+        const staves = layoutStaves.get(system.layout ?? score.layout) ?? new Set()
         for (const change of system.staffChanges ?? []) {
-          check(`${where} staff change`, change.staff, layoutStaves)
+          check(`${where} staff change`, change.staff, staves)
           check(`${where} staff change start`, change.start.measure, measures)
           check(`${where} staff change end`, change.end?.measure, measures)
           fromSources(change.sources, `${where} staff change`)

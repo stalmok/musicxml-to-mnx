@@ -702,20 +702,19 @@ describe('a loss the schema has no home for', () => {
     ).toEqual([])
   })
 
-  // Hiding a staff is score structure, and a layout omitting the staff can
-  // state it, so the hiding is a converter gap rather than a format limit.
-  test('reports hiding a staff as a gap, apart from the appearance', () => {
+  // A system that draws no staff is not built.
+  test('reports hiding the only staff as a gap', () => {
     expect(
       codes(
         measure(
           note(''),
           '<divisions>4</divisions>' +
-            '<staff-details print-object="no" print-spacing="yes" number="1"/>',
+            '<staff-details print-object="no" print-spacing="no" number="1"/>',
         ),
       ),
     ).toEqual([
       'unsupported:element Hiding a staff with <staff-details print-object="no"> is not ' +
-        'converted yet.',
+        'converted yet where the part changes instrument or the system has no other staff.',
     ])
   })
 
@@ -732,7 +731,7 @@ describe('a loss the schema has no home for', () => {
       ),
     ).toEqual([
       'unsupported:element Hiding a staff with <staff-details print-object="no"> is not ' +
-        'converted yet.',
+        'converted yet where the part changes instrument or the system has no other staff.',
       'unrepresentable:element <staff-size> cannot be expressed in MNX.',
     ])
   })

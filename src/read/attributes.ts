@@ -22,7 +22,15 @@ import type {
 import { WarningCollector } from './collector.js'
 import { readColor } from './color.js'
 import type { XmlElement } from '../xml/parse.js'
-import { attribute, child, children, requireChild, text, trimmedText } from '../xml/tree.js'
+import {
+  attribute,
+  child,
+  children,
+  peekAttribute,
+  requireChild,
+  text,
+  trimmedText,
+} from '../xml/tree.js'
 import { ElementReader } from './element.js'
 import type { Stated } from './element.js'
 import { readDivisions } from './divisions.js'
@@ -193,8 +201,8 @@ export function readAttributes(
   }
 
   // Each statement in <staff-details> is read on its own, and the sweep
-  // reports the rest by name. A staff hidden with print-object="no" has a home
-  // in MNX's layouts that is not built yet; its print-spacing goes with it.
+  // reports the rest by name. A hidden staff is left out of the layout of its
+  // system, and the space print-spacing keeps open for it has no home.
   // The line count goes into the measure's staffConfigs. The size has no home
   // unless it states the default. MusicXML allows one <staff-details> per
   // staff, and one <staff-lines> in each.
@@ -204,14 +212,19 @@ export function readAttributes(
     // positive integer. A line count for a staff past the part's staves is
     // reported below.
     const named = readAttributeInRange(details.element, 'number', path, 1, Number.MAX_SAFE_INTEGER)
-    if (attribute(details.element, 'print-object') === 'no') {
-      attribute(details.element, 'print-spacing')
-      warnings.add(
-        'unsupported:element',
-        'Hiding a staff with <staff-details print-object="no"> is not converted yet.',
-        context,
+    const drawn = attribute(details.element, 'print-object')
+    if (drawn !== undefined) {
+      state.hiddenStaves.take(
+        named ?? 1,
+        drawn === 'no',
+        position,
         details.element,
+        warnings,
+        context,
       )
+    }
+    if (drawn !== 'no' || peekAttribute(details.element, 'print-spacing') !== 'yes') {
+      attribute(details.element, 'print-spacing')
     }
     // MusicXML states a non-negative count, and MNX can draw a staff with no
     // lines. MNX holds a config in force until another replaces it, so a

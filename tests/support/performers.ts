@@ -108,22 +108,33 @@ export function performerFaults(document: MNXDocument): string[] {
   const indexes = measureIndexes(document)
   const players = new Map<string, number>()
 
-  // The parts each staff of the layout draws in each measure.
+  const systems = (document.scores ?? []).flatMap(({ layout, pages }) =>
+    (pages ?? []).flatMap((page) =>
+      page.systems.map((system) => ({ ...system, layout: system.layout ?? layout })),
+    ),
+  )
+  // The layout each measure is drawn by. A document states one score.
+  const drawnBy = document.global.measures.map(
+    (_, at) =>
+      systems.filter(({ measure }) => (indexes.get(measure) ?? NaN) <= at).at(-1)?.layout ??
+      document.scores?.[0]?.layout,
+  )
+
+  // The parts each staff of a layout draws in each measure the layout draws.
   const staves: { id: string | undefined; drawn: Set<string>[] }[] = []
-  const fromLayout = (content: MNXSystemLayoutContent): void => {
+  const fromLayout = (content: MNXSystemLayoutContent, layout: string | undefined): void => {
     for (const item of content) {
       if (item.type === 'group') {
-        fromLayout(item.content)
+        fromLayout(item.content, layout)
         continue
       }
-      const drawn = () => new Set(item.sources.map(({ part }) => part))
-      staves.push({ id: item.id, drawn: document.global.measures.map(drawn) })
+      const drawn = drawnBy.map(
+        (id) => new Set(id === layout ? item.sources.map(({ part }) => part) : []),
+      )
+      staves.push({ id: item.id, drawn })
     }
   }
-  for (const layout of document.layouts ?? []) fromLayout(layout.content)
-  const systems = (document.scores ?? []).flatMap(({ pages }) =>
-    (pages ?? []).flatMap((page) => page.systems),
-  )
+  for (const { id, content } of document.layouts ?? []) fromLayout(content, id)
   systems.forEach((system, index) => {
     const from = indexes.get(system.measure) ?? NaN
     const next = systems[index + 1]

@@ -1040,6 +1040,13 @@ export interface InstrumentChange {
   readonly measure: number
 }
 
+/** A staff of a part that a system does not draw. */
+export interface HiddenStaff {
+  readonly part: string
+  /** The staff, counted from 1. */
+  readonly staff: number
+}
+
 /** What holds for every lyric of one verse line. */
 export interface LyricLineMetadata {
   readonly label?: string
@@ -1069,6 +1076,11 @@ export interface Score {
   readonly lyricLines: readonly string[]
   /** What the source states about those lines, for the lines it does so for. */
   readonly lyricLineMetadata?: ReadonlyMap<string, LyricLineMetadata>
+  /**
+   * The staves left out of a system, keyed by the measure the system starts at,
+   * counted from zero. A system draws one staff at least.
+   */
+  readonly hiddenStaves?: ReadonlyMap<number, readonly HiddenStaff[]>
   /** The SMuFL font the score is engraved in, where the source names one. */
   readonly musicFont?: string
   /**

@@ -900,6 +900,8 @@ export interface MNXStaffChange {
 export interface MNXSystem {
   /** The id of the global measure the system starts at. */
   measure: string
+  /** The id of the layout the system is drawn by, in place of the score's. */
+  layout?: string
   staffChanges?: MNXStaffChange[]
 }
 

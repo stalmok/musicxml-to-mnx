@@ -1332,7 +1332,7 @@ describe('a part id the output cannot carry as it stands', () => {
       // The two reasons a part is renamed read differently, so the report
       // says which one this is.
       expect(warnings[0]?.message).toContain(
-        'the converter gives events, notes, kit components, measures, layout staves and the layout',
+        'the converter gives events, notes, kit components, measures, layout staves and layouts',
       )
     },
   )
@@ -1351,8 +1351,7 @@ describe('a part id the output cannot carry as it stands', () => {
     expect(warnings).toEqual([])
   })
 
-  // src/ids.ts builds GENERATED_ID_PATTERN from the prefixes countedId and
-  // LAYOUT_ID use. This checks it against every id a conversion writes.
+  // src/ids.ts builds GENERATED_ID_PATTERN from the prefixes countedId uses. This checks it against every id a conversion writes.
   test('states the shape of every id the converter generates', () => {
     const { mnx } = convertValid(
       score(

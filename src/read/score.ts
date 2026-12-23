@@ -56,6 +56,8 @@ import { readNote } from './notes.js'
 import { readPartList } from './partList.js'
 import { hasSeveralStaves, opensMultimeasureRest, soundingVoices, voiceNames } from './readAhead.js'
 import type { PartList } from './partList.js'
+import { hiddenBySystem } from './hiddenStaves.js'
+import type { HiddenStaves } from './hiddenStaves.js'
 import { LyricLines } from './lyricLines.js'
 import { readPrint } from './print.js'
 import { IdGenerator } from './idGenerator.js'
@@ -91,6 +93,8 @@ interface PartReading {
   statesLateKey: readonly boolean[]
   /** The instruments the part is split into, where it changes between them. */
   instruments: PlayedInstruments | undefined
+  /** The staves of the part the source hides. */
+  hiddenStaves: HiddenStaves
   /** The <sound tempo> statements of each of its measures, by position. */
   soundTempos: readonly (readonly SoundTempo[])[]
   /** The signs each of its measures marks only for playback, by position. */
@@ -356,7 +360,19 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
   const splits = readings.map(
     ({ instruments }, index) => instruments && { ...instruments, flips: flips[index] ?? [] },
   )
-  return splitParts(named, splits, concertKeys)
+  const hiddenStaves = hiddenBySystem(
+    named,
+    readings.map((reading) => ({
+      hidden: reading.hiddenStaves,
+      split: reading.instruments !== undefined,
+    })),
+    warnings,
+  )
+  return splitParts(
+    { ...named, ...(hiddenStaves.size > 0 ? { hiddenStaves } : {}) },
+    splits,
+    concertKeys,
+  )
 }
 
 /**
@@ -570,6 +586,7 @@ function readPart(
 
   return {
     instruments,
+    hiddenStaves: state.hiddenStaves,
     part: {
       id,
       name: partList.names.get(id),
@@ -889,6 +906,7 @@ function readMeasure(
   }
 
   state.transposition.settleMeasure(state.staves, warnings)
+  state.hiddenStaves.endMeasure(index, builder.furthest())
   state.instruments.endMeasure(state.transposition.inForce)
   const { key, statesLateKey, time } = signatures.settle(builder.furthest())
   const jump = onePerMeasure(
