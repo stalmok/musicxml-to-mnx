@@ -14,10 +14,12 @@ import type {
   Note,
   Pitch,
   SequenceItem,
+  TargetTie,
   TieTarget,
 } from '../model/score.js'
 import { reportAt } from './collector.js'
 import type { WarningCollector, WrittenAt } from './collector.js'
+import type { Draft } from './draft.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
 import type { TiesOn } from './lines.js'
 import { inTimeOrder, openedIn, pairSpans, voiceKey } from './spanPairing.js'
@@ -377,6 +379,34 @@ function isBefore(a: Instant, b: Instant): boolean {
   return a.grace === true && b.grace !== true
 }
 
+/** A tie within one line, and where its two notes are. */
+interface TieInLine {
+  readonly tie: Draft<TargetTie>
+  readonly start: LinePlace
+  readonly stop: LinePlace
+}
+
+/**
+ * Marks the ties of each arpeggio written out before the chord it is tied to.
+ * Such a tie runs over other events of its line, and each of those is tied to
+ * the chord too.
+ */
+function markArpeggios(ties: readonly TieInLine[]): void {
+  // The events tied to each event, by the line and how far it had sounded.
+  const tiedTo = new Map<string, Set<number>>()
+  const chordOf = ({ stop }: TieInLine): string => voiceKey(stop.voice, String(stop.sounded))
+  for (const joined of ties) {
+    const events = tiedTo.get(chordOf(joined)) ?? new Set()
+    tiedTo.set(chordOf(joined), events.add(joined.start.sounded))
+  }
+  for (const joined of ties) {
+    const { start, stop, tie } = joined
+    const between = stop.sounded - start.sounded - 1
+    const over = [...(tiedTo.get(chordOf(joined)) ?? [])].filter((at) => at > start.sounded)
+    if (between > 0 && over.length === between) tie.arpeggio = true
+  }
+}
+
 export class TieResolver implements PartCollector {
   // Both ends of every tie in the part, paired once all of them are in.
   readonly #tieEnds: TieEnd[] = []
@@ -568,6 +598,7 @@ export class TieResolver implements PartCollector {
       'backwards-stop': 'A tie would end before it starts, and is not carried over.',
       'unclosed-start': 'A tie starts on a note that nothing ties to, and is not carried over.',
     }
+    const inOneLine: TieInLine[] = []
     const join = (
       open: OpenTie,
       stop: StopEnd<TieStopAt> & LinedTiePlace,
@@ -586,19 +617,20 @@ export class TieResolver implements PartCollector {
         return
       }
 
-      open.note.ties = [
-        ...open.note.ties,
-        {
-          kind: 'target',
-          target: stop.stop.note.id,
-          // Compared by the sequences the two notes are written in, not by
-          // the source's <voice>: a line laid over its own voice is a
-          // sequence of its own, with a name of its own.
-          crossVoice: start.line?.voice !== stop.line?.voice,
-          ...(this.#jumps(start, stop) ? { crossJump: true as const } : {}),
-          ...(open.side !== undefined ? { side: open.side } : {}),
-        },
-      ]
+      const tie: Draft<TargetTie> = {
+        kind: 'target',
+        target: stop.stop.note.id,
+        // Compared by the sequences the two notes are written in, not by
+        // the source's <voice>: a line laid over its own voice is a
+        // sequence of its own, with a name of its own.
+        crossVoice: start.line?.voice !== stop.line?.voice,
+        ...(this.#jumps(start, stop) ? { crossJump: true as const } : {}),
+        ...(open.side !== undefined ? { side: open.side } : {}),
+      }
+      open.note.ties = [...open.note.ties, tie]
+      if (start.line && stop.line && !tie.crossVoice && !tie.crossJump) {
+        inOneLine.push({ tie, start: start.line, stop: stop.line })
+      }
     }
     const voiceSounds: VoiceSounds = (voice, measure) =>
       this.#soundingByMeasure[measure]?.has(voice) === true
@@ -636,6 +668,7 @@ export class TieResolver implements PartCollector {
     for (const [end, { where, message }] of unpaired) {
       if (!overJumps.has(end)) reportAt(where, 'unclosed:spanner', message, warnings)
     }
+    markArpeggios(inOneLine)
     this.#tieEnds.length = 0
   }
 

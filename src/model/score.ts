@@ -74,6 +74,8 @@ export interface TargetTie {
   readonly crossVoice: boolean
   /** True where the note is reached by a jump, as in a second ending. */
   readonly crossJump?: true
+  /** True where the tie runs over other notes of an arpeggio, to the chord they are all tied to. */
+  readonly arpeggio?: true
   /** Which side the tie is drawn on, where the source states it. */
   readonly side?: CurveSide
 }

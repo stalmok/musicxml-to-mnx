@@ -1290,7 +1290,9 @@ function writeTies(ties: readonly Tie[]): MNXTie[] {
             ? { targetType: 'crossJump' as const }
             : tie.crossVoice
               ? { targetType: 'crossVoice' as const }
-              : {}),
+              : tie.arpeggio
+                ? { targetType: 'arpeggio' as const }
+                : {}),
         }
       : // A let-ring tie has no target: it rings out with no ending note.
         { lv: true }),
