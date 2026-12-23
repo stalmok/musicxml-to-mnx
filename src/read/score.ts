@@ -36,7 +36,8 @@ import { readAttributes } from './attributes.js'
 import type { MeasureRepeatReading } from './attributes.js'
 import { Endings, readBarline } from './barlines.js'
 import type { EndingStart, EndingStop } from './barlines.js'
-import { DirectionVoices, readDirection } from './directions.js'
+import { DirectionVoices, readDirection, readNoteDynamics } from './directions.js'
+import type { DirectionReading } from './directions.js'
 import { RestatedMarks } from './restatedMarks.js'
 import { readSound, soundSigns } from './sounds.js'
 import type { SoundTempo } from './sounds.js'
@@ -720,6 +721,13 @@ function readMeasure(
     opensMultimeasureRest(element),
   )
 
+  let noteStart = builder.position()
+  const takeMarks = (reading: Pick<DirectionReading, 'dynamics' | 'texts' | 'voice'>): void => {
+    dynamics.push(...reading.dynamics)
+    texts.push(...reading.texts)
+    collectors.directionVoices.add(index, reading.voice)
+  }
+
   // Walked in document order, because MusicXML states a measure as one stream
   // with a cursor running through it: what a <note> means depends on the
   // <backup> before it, and on the <divisions> in force by the time it is
@@ -756,7 +764,10 @@ function readMeasure(
         signatures.convertKeys()
         state.tunings.reach(state.transposition, builder.position())
         state.instruments.reach(state.transposition.inForce)
+        // A note of a chord starts where the chord does.
+        if (!found.children.some(({ name }) => name === 'chord')) noteStart = builder.position()
         readNote(reader, state, index, builder, warnings, context, measurePath)
+        takeMarks(readNoteDynamics(reader, noteStart, state, warnings, context, measurePath))
         break
 
       case 'direction': {
@@ -771,8 +782,7 @@ function readMeasure(
           context,
           measurePath,
         )
-        dynamics.push(...reading.dynamics)
-        texts.push(...reading.texts)
+        takeMarks(reading)
         tempos.push(...reading.tempos)
         segnos.push(...reading.segnos)
         codas.push(...reading.codas)
@@ -780,7 +790,6 @@ function readMeasure(
         jumps.push(...reading.jumps)
         soundTempos.push(...reading.soundTempos)
         undrawn.push(...reading.undrawn)
-        collectors.directionVoices.add(index, reading.voice)
         break
       }
 

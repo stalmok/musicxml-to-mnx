@@ -341,6 +341,53 @@ export function readDirection(
   return reading
 }
 
+/**
+ * The dynamics a <note> states in its <notations>, which may repeat, as the
+ * <dynamics> in one may. `at` is where the note starts.
+ */
+export function readNoteDynamics(
+  note: ElementReader,
+  at: Fraction,
+  state: PartState,
+  warnings: WarningCollector,
+  context: ReportContext,
+  path: DocumentPath,
+): Pick<DirectionReading, 'dynamics' | 'texts' | 'voice'> {
+  const dynamics: Dynamic[] = []
+  const texts: MeasureText[] = []
+  const blocks = note.blocks('notations').flatMap((notations) => notations.blocks('dynamics'))
+  if (blocks.length === 0) return { dynamics, texts, voice: undefined }
+
+  const staffElement = note.child('staff')
+  const named = staffElement ? readIntegerInRange(staffElement, path, 1, state.staves) : 1
+  const staff = state.severalStaves ? named : undefined
+  const voiceElement = note.child('voice')
+  const voice = voiceElement && stated(voiceNamed(voiceElement), voiceElement)
+  for (const block of blocks) {
+    const placement = placementOf(block.element)
+    const wording = new PendingWording()
+    const marks = readDynamics(block, at, staff, placement, wording, warnings, context)
+    dynamics.push(...marks)
+    const trailing = wording.take()
+    if (trailing === undefined) continue
+    const last = marks.at(-1)
+    if (last) {
+      last.suffix = trailing.text
+      continue
+    }
+    const place: TextPlace = { position: at, staff, ...(placement ? { placement } : {}) }
+    const where = writtenAt(trailing.element, context, warnings)
+    texts.push(loneWording({ text: trailing.text, place, where }, warnings))
+  }
+  if (voice === undefined) return { dynamics, texts, voice }
+  for (const mark of [...dynamics, ...texts]) mark.voice = voice.value
+  return {
+    dynamics,
+    texts,
+    voice: { value: voice.value, where: writtenAt(voice.element, context, warnings) },
+  }
+}
+
 // The value of each attribute that draws a word as plain text, which MNX
 // text is. Any other value is reported by the sweep.
 const PLAIN_WORDS: Readonly<Record<string, (value: string) => boolean>> = {
