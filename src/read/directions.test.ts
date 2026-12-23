@@ -2721,6 +2721,48 @@ describe('words', () => {
 })
 
 // MusicXML writes a symbol between words by its SMuFL glyph name.
+describe('a direction MusicXML has no element for', () => {
+  const other = (attributes: string, body = '') =>
+    read(
+      inMeasure(direction(`<other-direction${attributes}>${body}</other-direction>`) + note('C')),
+    )
+
+  test('is a text of the glyph it names', () => {
+    const { measure, warnings } = other(' smufl="pictGong"')
+
+    expect(measure?.texts.map((text) => text.chunks)).toStrictEqual([[{ glyph: 'pictGong' }]])
+    expect(warnings).toEqual([])
+  })
+
+  // The text says what the glyph stands for.
+  test('is drawn as its glyph where it holds text too', () => {
+    const { measure, warnings } = other(' smufl="pictGong"', 'gong')
+
+    expect(measure?.texts.map((text) => text.chunks)).toStrictEqual([[{ glyph: 'pictGong' }]])
+    expect(warnings).toEqual([])
+  })
+
+  test('loses nothing where it states nothing', () => {
+    const { measure, warnings } = other('', ' ')
+
+    expect(measure?.texts).toEqual([])
+    expect(warnings).toEqual([])
+  })
+
+  // MuseScore names "noSym" for a symbol it has no glyph name for.
+  test.each([
+    ['text alone', '', 'Natural'],
+    ['a glyph that is hidden', ' smufl="pictGong" print-object="no"', ''],
+    ['a name that is no glyph', ' smufl="noSym"', ''],
+    ['a name with a space', ' smufl="a gong"', ''],
+  ])('is reported once where it states %s', (_what, attributes, body) => {
+    const { measure, warnings } = other(attributes, body)
+
+    expect(measure?.texts).toEqual([])
+    expect(warnings.map((w) => [w.element, w.attribute])).toEqual([['other-direction', undefined]])
+  })
+})
+
 describe('symbol', () => {
   test('writes a symbol between words as a glyph of the same text', () => {
     const { mnx, warnings } = convertValid(

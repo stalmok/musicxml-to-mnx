@@ -15,7 +15,7 @@ import type { ReadJump, UndrawnSign } from './globalMeasures.js'
 import { reportAt, writtenAt } from './collector.js'
 import type { ReportContext, WarningCollector, WrittenAt } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
-import { attribute, peekAttribute, text, trimmedText } from '../xml/tree.js'
+import { attribute, peekAttribute, peeking, text, trimmedText } from '../xml/tree.js'
 import { readColor } from './color.js'
 import { divisionsInForce, wholeNotesOf } from './divisions.js'
 import { stated } from './element.js'
@@ -247,6 +247,10 @@ export function readDirection(
           reading.codas.push({ value: readSign(found, at, warnings, context), element: found })
           break
         default: {
+          if (found.name === 'other-direction' && readOtherDirection(directionType, found, words)) {
+            written.push(found)
+            break
+          }
           // Accounted for by the warning below, which names the whole of it.
           directionType.skip(found.name)
           const loss = elementLoss(found.name)
@@ -397,6 +401,31 @@ function readSymbol(
     readPlainDrawing(directionType, found)
     words.push({ value: { glyph }, element: found })
   }
+}
+
+/**
+ * Adds the glyph an <other-direction> draws to the words of its direction. Its
+ * text says what the glyph stands for, and is not drawn. Returns false where it
+ * names no glyph that is drawn. One stating nothing at all loses nothing.
+ */
+function readOtherDirection(
+  directionType: ElementReader,
+  found: XmlElement,
+  words: Stated<TextChunk>[],
+): boolean {
+  const glyph = peekAttribute(found, 'smufl')
+  if (glyph === undefined && peeking(() => trimmedText(found)) === '') {
+    directionType.readWhole(found)
+    return true
+  }
+  // MuseScore writes "noSym" for a symbol it has no glyph name for.
+  if (glyph === undefined || glyph === 'noSym' || !GLYPH_NAME.test(glyph)) return false
+  if (peekAttribute(found, 'print-object') === 'no') return false
+  readPlainDrawing(directionType, found)
+  for (const name of ['smufl', 'print-object']) attribute(found, name)
+  text(found)
+  words.push({ value: { glyph }, element: found })
+  return true
 }
 
 /**
