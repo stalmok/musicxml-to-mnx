@@ -3196,6 +3196,56 @@ describe('the voice a direction names', () => {
     ])
   })
 
+  describe('on an octave shift', () => {
+    const shifts = (...starts: [voice: string, type: string][]) =>
+      convertValid(
+        twoVoices(
+          starts
+            .map(([voice, type], at) =>
+              named(`<octave-shift type="${type}" number="${String(at + 1)}"/>`, voice),
+            )
+            .join(''),
+          starts
+            .map(([voice], at) =>
+              named(`<octave-shift type="stop" number="${String(at + 1)}"/>`, voice),
+            )
+            .join(''),
+        ),
+      )
+
+    test('is written where two voices each start one at one point', () => {
+      const { mnx, warnings } = shifts(['1', 'down'], ['2', 'up'])
+
+      expect(
+        mnx.parts[0]?.measures[0]?.ottavas?.map(({ value, voice }) => [value, voice]),
+      ).toStrictEqual([
+        [1, '1'],
+        [-1, '2'],
+      ])
+      expect(warnings).toEqual([])
+    })
+
+    // A lone shift is drawn over the staff, so it moves every note under it.
+    test('is not written where one voice starts one', () => {
+      const { mnx, warnings } = shifts(['1', 'down'])
+
+      expect(mnx.parts[0]?.measures[0]?.ottavas?.map((ottava) => 'voice' in ottava)).toEqual([
+        false,
+      ])
+      expect(warnings).toEqual([])
+    })
+
+    test('is reported where no note of the measure is in it', () => {
+      const { mnx, warnings } = shifts(['1', 'down'], ['3', 'up'])
+
+      expect(mnx.parts[0]?.measures[0]?.ottavas?.map(({ voice }) => voice)).toEqual([
+        '1',
+        undefined,
+      ])
+      expect(warnings.map((w) => [w.code, w.element])).toEqual([['inconsistent:voice', 'voice']])
+    })
+  })
+
   // As in "p <", where the level and the hairpin are one mark.
   test('writes no voice on a level and a hairpin starting at one point', () => {
     const { mnx } = convertValid(

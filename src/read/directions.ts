@@ -10,7 +10,16 @@
 import type { DocumentPath } from '../errors.js'
 import { addFractions, compareFractions, fraction } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
-import type { Coda, Dynamic, Fine, MeasureText, Segno, Tempo, TextChunk } from '../model/score.js'
+import type {
+  Coda,
+  Dynamic,
+  Fine,
+  MeasureText,
+  Ottava,
+  Segno,
+  Tempo,
+  TextChunk,
+} from '../model/score.js'
 import type { ReadJump, UndrawnSign } from './globalMeasures.js'
 import { reportAt, writtenAt } from './collector.js'
 import type { ReportContext, WarningCollector, WrittenAt } from './collector.js'
@@ -93,13 +102,12 @@ export function readDirection(
 
   // MusicXML allows one <voice> on a direction. It names the voice of the
   // note the direction is drawn by, where MNX narrows a mark to one voice,
-  // so DirectionVoices decides which texts and dynamics keep it. An octave
-  // shift keeps none, so it moves every note it covers.
+  // so DirectionVoices decides which marks keep it.
   const voiceElement = element.child('voice')
   const voice = voiceElement && stated(voiceNamed(voiceElement), voiceElement)
-  // Whether the direction starts a hairpin, or words a hairpin's stop, which
-  // takes the voice.
-  let marksHairpin = false
+  // Whether the direction starts a hairpin or an octave shift, or words a
+  // hairpin's stop, which takes the voice.
+  let marksSpan = false
 
   const at = offsetPosition(element, position, state, warnings, context)
   const place: TextPlace = {
@@ -161,18 +169,23 @@ export function readDirection(
         case 'octave-shift':
           // Read plainly, being an empty element.
           directionType.children('octave-shift')
-          readOctaveShift(
-            found,
-            at,
-            position,
-            graceAtCursor,
-            measure,
-            staff,
-            placement,
-            state,
-            warnings,
-            context,
-          )
+          if (
+            readOctaveShift(
+              found,
+              at,
+              position,
+              graceAtCursor,
+              measure,
+              staff,
+              placement,
+              voice?.value,
+              state,
+              warnings,
+              context,
+            )
+          ) {
+            marksSpan = true
+          }
           break
         case 'wedge': {
           // Read plainly, being an empty element.
@@ -190,7 +203,7 @@ export function readDirection(
             context,
           )
           if (wedge?.edge === 'start') {
-            marksHairpin = true
+            marksSpan = true
             if (voice !== undefined) wedge.hairpin.voice = voice.value
             const prefix = wording.take()
             if (prefix !== undefined) wedge.hairpin.prefix = prefix.text
@@ -201,7 +214,7 @@ export function readDirection(
             // after the stop closes the same stop.
             const suffix = wording.take()
             if (suffix !== undefined) {
-              marksHairpin = true
+              marksSpan = true
               wedge.stop.wording = {
                 text: suffix.text,
                 place,
@@ -268,7 +281,7 @@ export function readDirection(
         where: writtenAt(trailing.element, context, warnings),
       }
       if (closeWithWording(lastMark, wording)) {
-        marksHairpin = true
+        marksSpan = true
       } else {
         lone.push({ text: loneWording(wording, warnings), element: trailing.element })
         written.push(trailing.element)
@@ -341,7 +354,7 @@ export function readDirection(
     for (const dynamic of reading.dynamics) dynamic.voice = voice.value
   }
   // Only a direction with a mark to state it on names a voice in the measure.
-  if (voice && (reading.texts.length > 0 || reading.dynamics.length > 0 || marksHairpin)) {
+  if (voice && (reading.texts.length > 0 || reading.dynamics.length > 0 || marksSpan)) {
     reading.voice = { value: voice.value, where: writtenAt(voice.element, context, warnings) }
   }
 
@@ -647,11 +660,20 @@ export interface NamedVoice {
   readonly where: WrittenAt
 }
 
+/** A mark MNX can narrow to one voice. */
+type VoicedMark = MeasureText | Dynamic | Ottava
+
+function kindOf(mark: VoicedMark): 'text' | 'ottava' | 'hairpin' | 'level' {
+  if ('chunks' in mark) return 'text'
+  if (!('kind' in mark)) return 'ottava'
+  return mark.kind === 'gradual' ? 'hairpin' : 'level'
+}
+
 /**
  * Settles the voice each direction names, once the whole part is read and
  * its hairpins have joined their measures. MusicXML names the voice of the
  * note a direction is drawn by, and MNX narrows a mark with a voice to that
- * voice alone. So a text or a dynamic keeps its voice only where two voices
+ * voice alone. So a mark keeps its voice only where two voices
  * each state a mark of the same kind at the same point on one staff, which
  * shows each mark is for its own voice. MNX names a voice by the sequence that states it, so
  * a voice no sequence of the measure has is reported, and its mark applies
@@ -673,15 +695,14 @@ export class DirectionVoices implements PartCollector {
     measures.forEach(({ measure }, index) => {
       const named = this.#named.get(index)
       if (named === undefined) return
-      const marks: (MeasureText | Dynamic)[] = [...measure.texts, ...measure.dynamics]
+      const marks: VoicedMark[] = [...measure.texts, ...measure.dynamics, ...measure.ottavas]
       // The marks naming a voice, by kind, staff and point. A level and a
       // hairpin starting together, as in "p <", are one mark's two parts.
-      const byPoint = new Map<string, { mark: MeasureText | Dynamic; voice: string }[]>()
+      const byPoint = new Map<string, { mark: VoicedMark; voice: string }[]>()
       for (const mark of marks) {
         if (mark.voice === undefined) continue
-        const kind = 'chunks' in mark ? 'text' : mark.kind === 'gradual' ? 'hairpin' : 'level'
         const point =
-          `${kind} ${String(mark.staff)} ` +
+          `${kindOf(mark)} ${String(mark.staff)} ` +
           `${String(mark.position.num)}/${String(mark.position.den)}`
         const group = byPoint.get(point) ?? []
         byPoint.set(point, [...group, { mark, voice: mark.voice }])

@@ -751,6 +751,11 @@ export interface Ottava {
   readonly staff: number | undefined
   /** Which side of the staff it is drawn on, where the source states it. */
   readonly placement?: 'above' | 'below'
+  /**
+   * The voice it moves, where the source narrows it to one. Absent means every
+   * voice. Settled once the part is read.
+   */
+  voice?: string
 }
 
 /** A symbol drawn among the words of a text, by its SMuFL glyph name. */

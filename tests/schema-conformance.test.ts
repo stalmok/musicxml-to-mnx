@@ -280,7 +280,6 @@ const NOT_MODELLED: Readonly<Record<string, { properties: readonly string[]; why
   MNXGradualDynamic: { properties: ['visuallyContinues', 'voice'], why: DYNAMIC_NOT_MODELLED },
   MNXRelativeDynamic: { properties: ['visuallyContinues', 'voice'], why: DYNAMIC_NOT_MODELLED },
   MNXAccentDynamic: { properties: ['visuallyContinues', 'voice'], why: DYNAMIC_NOT_MODELLED },
-  MNXOttava: { properties: ['voice'], why: 'The voice an octave shift applies to.' },
   MNXMeasureRepeat: {
     properties: ['counter', 'displayNumber', 'staffPosition'],
     why: 'How a simile sign is drawn and counted.',

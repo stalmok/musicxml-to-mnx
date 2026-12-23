@@ -69,6 +69,8 @@ function startingShift(
  * how far the written pitch sits below the sounded one, so the same 8va is a
  * positive 1. Both formats put the sounding pitch on the notes, so nothing is
  * transposed; this says only how the passage is drawn.
+ *
+ * Returns whether a shift starts here.
  */
 export function readOctaveShift(
   found: XmlElement,
@@ -78,10 +80,11 @@ export function readOctaveShift(
   measure: number,
   staff: number | undefined,
   placement: 'above' | 'below' | undefined,
+  voice: string | undefined,
   state: PartState,
   warnings: WarningCollector,
   context: ReportContext,
-): void {
+): boolean {
   const type = attribute(found, 'type')
   const number = attribute(found, 'number') ?? '1'
   // Read before the edges split, because a stop or continue restates the
@@ -97,10 +100,10 @@ export function readOctaveShift(
     // from where the cursor stood, not from where an <offset> draws the stop:
     // an offset moves the sign on the page, not the music it covers.
     state.spanners.stopOttava(number, measure, position, cursor, graceAtCursor, staff, where)
-    return
+    return false
   }
   // "continue" marks a point partway along one, which MNX has no need of.
-  if (type === 'continue') return
+  if (type === 'continue') return false
 
   const value = startingShift(found, type, size, warnings, context)
   if (value === undefined) {
@@ -108,12 +111,20 @@ export function readOctaveShift(
     // "stop" and "continue" are handled above, so an unknown type can only be
     // meant as a start.
     state.spanners.dropOttavaStart(number, measure, position, staff, where)
-    return
+    return false
   }
 
   state.spanners.startOttava(
-    { measure, position, value, staff, ...(placement !== undefined ? { placement } : {}) },
+    {
+      measure,
+      position,
+      value,
+      staff,
+      ...(placement !== undefined ? { placement } : {}),
+      ...(voice !== undefined ? { voice } : {}),
+    },
     number,
     where,
   )
+  return true
 }
