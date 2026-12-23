@@ -569,6 +569,17 @@ describe('first and second time endings', () => {
     expect(warnings.map((w) => w.code)).toEqual(['inconsistent:barline'])
   })
 
+  test('is reported in document order where two starts at one edge differ', () => {
+    const { warnings } = read(
+      left('<ending number="1" type="start"/>') +
+        left('<ending number="2" type="start"/>') +
+        NOTE +
+        right('<bar-style>wibble</bar-style><ending number="1" type="stop"/>'),
+    )
+
+    expect(warnings.map((w) => w.element)).toEqual(['ending', 'bar-style'])
+  })
+
   test.each([
     ['says nothing of a part that restates it with no color', '#FF0000', undefined, []],
     [

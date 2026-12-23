@@ -12,7 +12,7 @@
 
 import type { Fraction } from '../fraction.js'
 import type { BarlineType, Coda, Fermata, RepeatEnd, Segno } from '../model/score.js'
-import type { ReportContext, WarningCollector } from './collector.js'
+import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
 import { restatesColor, sameNumbers, sameRepeatEnd } from './globalMeasures.js'
 import type { ReadGlobalMeasure } from './globalMeasures.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
@@ -611,6 +611,9 @@ export function restatesStop(first: EndingStop, second: EndingStop): boolean {
   return first.open === second.open && restatesColor(first, second)
 }
 
+/** An ending's start or stop, and the place a warning about it takes. */
+type Placed<T> = T & { readonly place: WarningPlace }
+
 function addTo<T>(map: Map<number, T[]>, at: number, found: T): void {
   map.set(at, [...(map.get(at) ?? []), found])
 }
@@ -627,16 +630,22 @@ function addTo<T>(map: Map<number, T[]>, at: number, found: T): void {
 export class Endings implements PartCollector {
   readonly #partId: string
   // The starts and the stops, keyed by the index of the measure each belongs to.
-  readonly #starts = new Map<number, EndingStart[]>()
-  readonly #stops = new Map<number, EndingStop[]>()
+  readonly #starts = new Map<number, Placed<EndingStart>[]>()
+  readonly #stops = new Map<number, Placed<EndingStop>[]>()
 
   constructor(partId: string) {
     this.#partId = partId
   }
 
-  add(at: number, start: EndingStart | undefined, stop: EndingStop | undefined): void {
-    if (start) addTo(this.#starts, start.acrossEdge ? at + 1 : at, start)
-    if (stop) addTo(this.#stops, stop.acrossEdge ? at - 1 : at, stop)
+  add(
+    at: number,
+    start: EndingStart | undefined,
+    stop: EndingStop | undefined,
+    warnings: WarningCollector,
+  ): void {
+    const place = warnings.reserve()
+    if (start) addTo(this.#starts, start.acrossEdge ? at + 1 : at, { ...start, place })
+    if (stop) addTo(this.#stops, stop.acrossEdge ? at - 1 : at, { ...stop, place })
   }
 
   finish(measures: readonly PartMeasure[], warnings: WarningCollector): void {
@@ -649,8 +658,9 @@ export class Endings implements PartCollector {
         ['start', laterStarts.filter((one) => start && !restatesStart(start, one))],
         ['stop', laterStops.filter((one) => stop && !restatesStop(stop, one))],
       ] as const) {
-        for (const { element, acrossEdge } of differing) {
-          warnings.add(
+        for (const { element, acrossEdge, place } of differing) {
+          warnings.addAt(
+            place,
             'inconsistent:barline',
             `Two barlines of this measure state different ending ${name}s. The first is the one ` +
               'converted.',

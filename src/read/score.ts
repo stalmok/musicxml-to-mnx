@@ -877,7 +877,7 @@ function readMeasure(
         barline ??= reading.barline
         repeatStart ||= reading.repeatStart
         repeatEnd ??= reading.repeatEnd
-        collectors.endings.add(index, reading.endingStart, reading.endingStop)
+        collectors.endings.add(index, reading.endingStart, reading.endingStop, warnings)
         fermata ??= reading.fermata
         // Collected with the signs the directions read, so a sign stated
         // twice over is settled in one place for both forms.
