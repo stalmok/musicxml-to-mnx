@@ -241,7 +241,8 @@ export class SlurResolver implements PartCollector {
   /**
    * The same, for the event a slur ends on. A note of a chord can write the
    * stop after the chord's own note starts the next slur of that number. The
-   * stops of an event go first, because a slur cannot start and end on one.
+   * stops of an event go first, as written, because a slur cannot start and end
+   * on one.
    */
   stopSlur(
     event: Event,
@@ -253,7 +254,9 @@ export class SlurResolver implements PartCollector {
     grace: boolean,
     where: WrittenAt,
   ): void {
-    this.#slurEnds.splice(this.#firstOn(event), 0, {
+    let at = this.#firstOn(event)
+    while (this.#slurEnds[at]?.kind === 'stop') at += 1
+    this.#slurEnds.splice(at, 0, {
       kind: 'stop',
       number,
       measure,
