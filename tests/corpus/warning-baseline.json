@@ -197,7 +197,6 @@
     "direction@system": 2,
     "sound@dynamics": 6,
     "extend": 52,
-    "staff-details": 5,
     "staff-layout": 14
   },
   "arne-the-family-quarrel": {
@@ -704,7 +703,6 @@
     "direction@system": 1,
     "other-notation": 1,
     "extend": 2,
-    "other-direction": 4,
     "sound@dynamics": 11
   },
   "beethoven-4-die-ehre-gottes-aus-der-natur": {
@@ -1558,7 +1556,6 @@
     "sound@dynamics": 9,
     "stem": 24,
     "notehead": 24,
-    "other-direction": 24,
     "tie": 24
   },
   "brahms-4-wiegenlied": {
@@ -2593,8 +2590,7 @@
     "metronome@parentheses": 1,
     "direction@system": 1,
     "sound@dynamics": 29,
-    "extend": 21,
-    "other-direction": 1
+    "extend": 21
   },
   "coleridge-taylor-viking-song": {
     "midi-device": 3,
@@ -2623,7 +2619,6 @@
     "note": 9,
     "extend": 5,
     "sound@dynamics": 2,
-    "other-direction": 2,
     "time": 1,
     "note@print-object": 3
   },
@@ -3675,7 +3670,6 @@
     "extend": 6,
     "sound@dynamics": 26,
     "dashes": 6,
-    "other-direction": 1,
     "dot@placement": 2,
     "pedal": 2
   },
@@ -3706,7 +3700,6 @@
     "identification": 1,
     "measure@implicit": 2,
     "sound@dynamics": 74,
-    "other-direction": 3,
     "cue": 2,
     "type@size": 5,
     "other-notation": 1,
@@ -3952,7 +3945,6 @@
     "dashes": 4,
     "non-arpeggiate": 1,
     "dot@placement": 2,
-    "other-direction": 2,
     "stem": 1,
     "type@size": 1
   },
@@ -4595,7 +4587,6 @@
     "type@size": 16,
     "ending": 2,
     "turn": 1,
-    "staff-details": 2,
     "note": 12,
     "note@print-object": 5,
     "ending@print-object": 1,
@@ -6872,8 +6863,8 @@
     "pedal": 100,
     "dashes": 8,
     "notehead": 40,
-    "staff-details": 20,
-    "time@print-object": 6
+    "time@print-object": 6,
+    "staff-details@print-spacing": 18
   },
   "mackenzie-1-the-first-rose": {
     "midi-device": 2,
@@ -7165,8 +7156,7 @@
     "inverted-mordent": 25,
     "trill-mark": 4,
     "wavy-line": 8,
-    "dot@placement": 27,
-    "staff-details": 18
+    "dot@placement": 27
   },
   "massenet-elegie": {
     "midi-device": 2,
@@ -8019,7 +8009,6 @@
     "measure": 15,
     "sound@tempo": 1,
     "dot@placement": 2,
-    "other-direction": 1,
     "direction@placement": 3
   },
   "parratt-11-a-thousand-years-by-sea-and-land": {
@@ -8642,7 +8631,6 @@
     "movement-number": 1,
     "movement-title": 1,
     "identification": 1,
-    "staff-details": 1,
     "sound@tempo": 1,
     "direction@system": 1,
     "note": 1,
@@ -10886,7 +10874,6 @@
     "movement-title": 1,
     "mode": 1,
     "accidental-mark": 1,
-    "detached-legato": 1,
     "scoop": 1,
     "plop": 1,
     "doit": 1,

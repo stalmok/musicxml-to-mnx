@@ -37,6 +37,7 @@ import {
   collectStarts,
   differingLyricLines,
   drawnKeyDisagreements,
+  drawnStaves,
   layoutLosses,
   measureLengthDisagreements,
   misplacedVoices,
@@ -704,11 +705,19 @@ function sourceWords(root: XmlElement): { texts: string[]; jumpWordings: number 
         .filter((measure) => measure.name === 'measure')
         .forEach((measure, index) => {
           for (const direction of measure.children.filter((c) => c.name === 'direction')) {
+            // An <other-direction> draws the glyph it names, where it is shown.
+            const glyphOf = (c: XmlElement) => {
+              const glyph = c.attributes['smufl']
+              const shown = c.attributes['print-object'] !== 'no' && glyph !== 'noSym'
+              return c.name === 'other-direction' && shown ? glyph : undefined
+            }
             const written = (name: string) =>
               direction.children
                 .filter((c) => c.name === 'direction-type')
-                .flatMap((type) => type.children.filter((c) => c.name === name))
-                .map((c) => c.rawText)
+                .flatMap((type) => type.children)
+                .map((c) =>
+                  c.name === name ? c.rawText : ((name === 'words' ? glyphOf(c) : '') ?? ''),
+                )
                 .join('')
                 .trim()
             const at = `${String(partIndex + 1)} ${String(index + 1)}: `
@@ -1221,7 +1230,15 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
   // with no label reference hides its part's name, and a multi-staff part
   // written as bare sibling staves loses its grand staff.
   test('keeps part names and grand staves stated in the layout', () => {
-    expect(layoutLosses(mnx)).toEqual([])
+    const { hiddenThroughout } = drawnStaves(parseXmlRoot(source), mnx)
+
+    expect(layoutLosses(mnx, hiddenThroughout)).toEqual([])
+  })
+
+  test('draws the staves in each system that the source draws there', () => {
+    const drawn = drawnStaves(parseXmlRoot(source), mnx)
+
+    expect(drawn.output).toEqual(drawn.source)
   })
 
   // The schema types a staff number as a bare integer, so it cannot check

@@ -1690,7 +1690,10 @@ export function sourceSlurSpans(root: XmlElement, misplaced: MisplacedVoices): S
  * and that every multi-staff part it draws is in exactly one braced group of
  * its own staves.
  */
-export function layoutLosses(converted: MNXDocument): string[] {
+export function layoutLosses(
+  converted: MNXDocument,
+  hidden: ReadonlySet<string> = new Set(),
+): string[] {
   // The later parts of a performer are drawn on the staves of the first.
   const document = asWritten(converted)
   const layouts = document.layouts ?? []
@@ -1758,11 +1761,15 @@ export function layoutLosses(converted: MNXDocument): string[] {
       }
     }
   }
-  for (const layout of layouts) walk(layout.content, false)
+  // A system that hides a staff names a layout of its own, which drawnStaves
+  // compares.
+  const main = layouts.find(({ id }) => id === document.scores?.[0]?.layout) ?? layouts[0]
+  walk(main?.content ?? [], false)
 
   const losses: string[] = []
   const reached = new Set<string>()
   document.parts.forEach((part, index) => {
+    if (part.id !== undefined && hidden.has(part.id)) return
     if (part.id !== undefined && drawn.has(part.id) && !reached.has(part.id)) {
       reached.add(part.id)
       return
@@ -1781,6 +1788,105 @@ export function layoutLosses(converted: MNXDocument): string[] {
     }
   }
   return losses
+}
+
+/**
+ * The staves each system draws, by the source and by the output, as one line
+ * for each system, such as "m5: P1/1 P2/1". A staff is hidden from a
+ * <staff-details print-object="no"> to the next that shows it, and left out of a
+ * system hidden from its first note to its last.
+ */
+export function drawnStaves(
+  root: XmlElement,
+  converted: MNXDocument,
+): { source: string[]; output: string[]; hiddenThroughout: Set<string> } {
+  const document = asWritten(converted)
+  const count = document.global.measures.length
+  const split = new Set((converted.performers ?? []).map(({ parts }) => parts[0]))
+  const sourceParts = root.children.filter((one) => one.name === 'part')
+  const measuresOf = sourceParts.map((part) => part.children.filter((m) => m.name === 'measure'))
+  const starts = Array.from({ length: count }, (_, index) => index).filter(
+    (index) =>
+      index === 0 ||
+      measuresOf.some((measures) =>
+        measures[index]?.children.some(
+          (one) =>
+            one.name === 'print' &&
+            (one.attributes['new-system'] === 'yes' || one.attributes['new-page'] === 'yes'),
+        ),
+      ),
+  )
+
+  // Whether each staff is hidden at each of its notes, or once in a measure
+  // that has none, keyed by "part/staff".
+  const hiddenAt = new Map<string, boolean[]>()
+  const all: string[] = []
+  document.parts.forEach((part, index) => {
+    for (let staff = 1; staff <= (part.staves ?? 1); staff += 1) {
+      const name = `${part.id ?? String(index + 1)}/${String(staff)}`
+      all.push(name)
+      let hidden = false
+      hiddenAt.set(
+        name,
+        (measuresOf[index] ?? []).map((measure) => {
+          const seen: boolean[] = []
+          for (const one of measure.children) {
+            if (one.name === 'note' || one.name === 'forward') seen.push(hidden)
+            if (one.name !== 'attributes') continue
+            for (const details of one.children) {
+              const drawn = details.attributes['print-object']
+              if (details.name !== 'staff-details' || drawn === undefined) continue
+              if (Number(details.attributes['number'] ?? 1) === staff) hidden = drawn === 'no'
+            }
+          }
+          if (seen.length === 0) seen.push(hidden)
+          return !split.has(part.id ?? '') && seen.every(Boolean)
+        }),
+      )
+    }
+  })
+  const source = starts.map((start, index) => {
+    const end = starts[index + 1] ?? count
+    const drawn = all.filter((name) => !hiddenAt.get(name)?.slice(start, end).every(Boolean))
+    return `m${String(start + 1)}: ${(drawn.length > 0 ? drawn : all).join(' ')}`
+  })
+
+  const layouts = new Map(document.layouts?.map(({ id, content }) => [id, content]))
+  const named = new Map(document.global.measures.map(({ id }, index) => [id, index + 1]))
+  const [score] = document.scores ?? []
+  const stavesOf = (layout: string | undefined): string => {
+    const content = layouts.get(layout)
+    if (content === undefined) return all.join(' ')
+    const drawn = new Set<string>()
+    const walk = (items: readonly (MNXStaffGroup | MNXLayoutStaff)[]): void => {
+      for (const item of items) {
+        if (item.type === 'group') walk(item.content)
+        else for (const { part, staff } of item.sources) drawn.add(`${part}/${String(staff ?? 1)}`)
+      }
+    }
+    walk(content)
+    return all.filter((name) => drawn.has(name)).join(' ')
+  }
+  const systems = (score?.pages ?? []).flatMap((page) => page.systems)
+  const output =
+    systems.length === 0
+      ? [`m1: ${stavesOf(score?.layout)}`]
+      : systems.map(
+          ({ measure, layout }) =>
+            `m${String(named.get(measure))}: ${stavesOf(layout ?? score?.layout)}`,
+        )
+  const hiddenThroughout = new Set(
+    document.parts.flatMap(({ id, staves }) =>
+      id !== undefined &&
+      systems.length === 0 &&
+      Array.from({ length: staves ?? 1 }, (_, at) => `${id}/${String(at + 1)}`).every(
+        (name) => !(source[0] ?? '').slice(source[0]?.indexOf(' ')).split(' ').includes(name),
+      )
+        ? [id]
+        : [],
+    ),
+  )
+  return { source, output, hiddenThroughout }
 }
 
 /**
