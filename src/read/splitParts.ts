@@ -41,7 +41,6 @@ export function splitAt(
     measure: number
     from: Fraction
     to: Fraction
-    grace: boolean
   }[] = []
   const stay = measures.every(({ sequences, measureRepeat = 0 }, measure) => {
     if (
@@ -50,24 +49,22 @@ export function splitAt(
     ) {
       return false
     }
-    if (stretches.opening(measure) === stretches.closing(measure)) return true
-    return sequences.every(({ content }) => {
+    for (const { content } of sequences) {
       let to = fraction(0)
-      return content.every((item) => {
+      for (const item of content) {
         const from = to
         to = addFractions(from, itemLength(item))
-        const [stretch, ...others] = new Set(
-          notesIn(item).map(({ id }) => played.stretchOf.get(id) as number),
-        )
-        if (stretch === undefined) return true
-        spans.push({ stretch, measure, from, to, grace: item.kind === 'grace' })
+        const [first] = notesIn(item)
+        if (first === undefined) continue
+        const stretch = stretches.ofNote(first.id)
+        spans.push({ stretch, measure, from, to })
         const start = starts.get(stretch) ?? stretches.get(stretch).position
         if (stretches.get(stretch).measure === measure && compareFractions(from, start) < 0) {
           starts.set(stretch, from)
         }
-        return others.length === 0
-      })
-    })
+      }
+    }
+    return true
   })
   if (!stay) return undefined
 
@@ -75,10 +72,9 @@ export function splitAt(
     const position = starts.get(index)
     if (position === undefined) return stretch
     const { instrument, measure, start } = stretch
-    // The grace notes of the instrument before can stand where the tuplet starts.
+    // Only grace notes of the instrument before can stand where the tuplet starts.
     const afterGrace = spans.some(
       (span) =>
-        span.grace &&
         span.stretch === index - 1 &&
         span.measure === measure &&
         compareFractions(span.from, position) === 0,

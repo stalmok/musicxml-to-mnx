@@ -903,7 +903,7 @@ function settlePartKeys(
     {
       transpositions: instruments.transpositions,
       at: (index) => stretch(index).instrument,
-      statesLateKeyIn: (index) => index >= 0 && instruments.statesLateKeyIn(stretch(index).measure),
+      statesLateKeyIn: (index) => instruments.statesLateKeyIn(stretch(index).measure),
     },
   )
   const disagreeing = new Set(

@@ -313,7 +313,7 @@ function cutOttava(
     const covered = (events[stretch] ?? [])
       .filter(({ staves }) => staves.has(ottava.staff ?? 1))
       .map(({ at }) => at)
-      .filter((at) => stretch > first || comparePlaces(at, start) >= 0)
+      .filter((at) => comparePlaces(at, start) >= 0)
       .sort((one, other) => comparePlaces(one, other) || graceOrder(one, other))
     const [opens] = covered
     const closes = covered.at(-1)
@@ -327,7 +327,7 @@ function cutOttava(
     const at = stretch === first ? index : opens.measure
     // Grace notes stand before the last event, so the end has to say which it is.
     const onGraced = covered.some(
-      (at) => at !== closes && comparePlaces(at, closes) === 0 && at.graceIndex !== undefined,
+      (at) => comparePlaces(at, closes) === 0 && at.graceIndex !== undefined,
     )
     const end = stretch === last ? ottava.end : onGraced ? { graceIndex: 0, ...closes } : closes
     pieces.push([at, { ...ottava, ...placeOf(from), end }])

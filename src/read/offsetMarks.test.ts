@@ -269,6 +269,26 @@ describe('an offset that is not applied', () => {
     expect(lost).toEqual([['unrepresentable:element', 'offset', 2]])
   })
 
+  test('is one carried over a <print> that breaks nothing', () => {
+    const { dynamics, lost } = convert(
+      BAR,
+      `<print new-system="no" new-page="no"/>${direction(P, -1)}${BAR}`,
+    )
+
+    expect(dynamics).toEqual([[['p', '7/16']], []])
+    expect(lost).toEqual([])
+  })
+
+  test('moves the start of an octave shift inside its measure', () => {
+    const { part } = convert(
+      direction('<octave-shift type="down" size="8"/>', 4) +
+        BAR +
+        direction('<octave-shift type="stop" size="8"/>'),
+    )
+
+    expect(part[0]?.ottavas?.[0]?.position.fraction).toEqual([1, 4])
+  })
+
   test('is one on over a page the first measure opens, which breaks nothing', () => {
     const { dynamics, lost } = convert(`<print new-page="yes"/>${BAR}`, direction(P, -1) + BAR)
 
@@ -277,9 +297,12 @@ describe('an offset that is not applied', () => {
   })
 
   test('is one of a rehearsal mark, which names its measure', () => {
-    const { texts, lost } = convert(BAR, direction('<rehearsal>A</rehearsal>', -1) + BAR)
+    const { texts, lost } = convert(
+      BAR,
+      direction(`<rehearsal>A</rehearsal>|${words('a tempo')}`, -1) + BAR,
+    )
 
-    expect(texts).toEqual([[], ['0/1']])
+    expect(texts).toEqual([[], ['0/1', '0/1']])
     expect(lost).toContainEqual(['unrepresentable:element', 'offset', 2])
   })
 

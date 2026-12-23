@@ -163,6 +163,22 @@ describe('a name that changes at a system', () => {
     expect(lost).toEqual([])
   })
 
+  test.each([
+    ['before', print(short('Picc.'), SYSTEM), BREAK, 'no'],
+    ['after', BREAK, print(short('Picc.'), SYSTEM), 'yes'],
+  ])('takes a layout in the order of the systems, %s a staff is hidden', (_, second, third, on) => {
+    const hide = (print: string) =>
+      `<attributes><staff-details print-object="${print}"/></attributes>`
+    const { mnx } = convert(
+      `${FLUTE}<score-part id="P2"><part-name>Oboe</part-name></score-part>`,
+      ['', second, third],
+      ['', on === 'no' ? '' : hide('no'), on === 'no' ? hide('no') : hide('yes')],
+    )
+    const systems = mnx.scores?.[0]?.pages?.flatMap((page) => page.systems)
+
+    expect(systems?.map(({ layout }) => layout)).toEqual([undefined, 'layout2', 'layout3'])
+  })
+
   test('stands beside a staff the system hides', () => {
     const { systems } = convert(
       `${FLUTE}<score-part id="P2"><part-name>Oboe</part-name></score-part>`,

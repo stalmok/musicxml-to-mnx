@@ -1260,6 +1260,178 @@ describe('a mark over a change of instrument', () => {
     ])
   })
 
+  test('is a beam whose inner beam is all in one piece', () => {
+    const { mnx } = convert(
+      beamed('C', 'eighth', 'begin') +
+        beamed('C', 'eighth', 'continue') +
+        attributes(IN_B_FLAT) +
+        beamed('C', '16th', 'continue', 'begin') +
+        beamed('C', '16th', 'end', 'end') +
+        beamed('C', 'eighth', 'begin') +
+        beamed('C', 'eighth', 'end') +
+        QUARTER,
+    )
+
+    expect(beamsOf(mnx)).toEqual([
+      [[[2, undefined]]],
+      [
+        [
+          [2, [2]],
+          [2, undefined],
+        ],
+      ],
+    ])
+  })
+
+  test('leaves a beam inside a tuplet with its notes', () => {
+    const beams = ['begin', 'continue', 'end']
+    let place = 0
+    const beamedTriplet = triplet()
+      .replaceAll('<duration>2', '<duration>1')
+      .replaceAll('<type>quarter</type>', '<type>eighth</type>')
+      .replaceAll(
+        '</time-modification>',
+        () => `</time-modification><beam number="1">${String(beams[place++])}</beam>`,
+      )
+    const { mnx, losses } = convert(QUARTER + attributes(IN_B_FLAT) + beamedTriplet + HALF)
+
+    expect(beamsOf(mnx)).toEqual([[undefined], [[[3, undefined]]]])
+    expect(losses).toEqual([])
+  })
+
+  const DOWN = direction('<octave-shift type="down" size="8"/>')
+  const STOP = direction('<octave-shift type="stop" size="8"/>')
+  const REST_QUARTER = QUARTER.replace(/<pitch>.*?<\/pitch>/, '<rest/>')
+  const ottavasOf = (mnx: MNXDocument) =>
+    mnx.parts.map(({ measures }) =>
+      measures.map(({ ottavas }) => ottavas?.map(({ position, end }) => [position, end])),
+    )
+  const NEXT = [[{ fraction: [0, 1] }, at('m2', 0, 1)]]
+
+  test.each([
+    ['the last of two grace notes', HALF + QUARTER + QUARTER + GRACE + GRACE, [1, 1, 1]],
+    ['a note of a tuplet', HALF + triplet(), [5, 6]],
+    ['a rest', HALF + QUARTER + REST_QUARTER, [3, 4]],
+    ['a note with grace notes elsewhere', HALF + GRACE + QUARTER + QUARTER, [3, 4]],
+    [
+      'the last event of two voices',
+      HALF + QUARTER + QUARTER + '<backup><duration>4</duration></backup>' + inVoice(2, HALF),
+      [3, 4],
+    ],
+    [
+      'an event of two voices',
+      `${HALF}${HALF}<backup><duration>4</duration></backup>${inVoice(2, HALF + HALF)}`,
+      [1, 2],
+    ],
+    [
+      'a note above the grace notes that end another voice',
+      `${HALF}${QUARTER}${QUARTER}<backup><duration>4</duration></backup>` +
+        inVoice(2, HALF + QUARTER + GRACE),
+      [3, 4, 0],
+    ],
+  ])('is an octave shift that ends an instrument on %s', (_, first, [num, den, graceIndex]) => {
+    const { mnx } = convert(DOWN + first, attributes(IN_B_FLAT) + note('D') + STOP)
+
+    expect(ottavasOf(mnx)).toEqual([
+      [
+        [
+          [
+            { fraction: [0, 1] },
+            {
+              measure: 'm1',
+              position: {
+                fraction: [num, den],
+                ...(graceIndex === undefined ? {} : { graceIndex }),
+              },
+            },
+          ],
+        ],
+        undefined,
+      ],
+      [undefined, NEXT],
+    ])
+  })
+
+  test('is an octave shift written at the end of the measure before its first note', () => {
+    const { mnx } = convert(note('C') + DOWN, HALF + attributes(IN_B_FLAT) + HALF + STOP)
+
+    expect(ottavasOf(mnx)).toEqual([
+      [[[{ fraction: [1, 1] }, at('m2', 0, 1)]], undefined],
+      [undefined, [[{ fraction: [1, 2] }, at('m2', 1, 2)]]],
+    ])
+  })
+
+  test('is an octave shift the next instrument reaches after a gap', () => {
+    const on = (staff: number, body: string) =>
+      body
+        .replaceAll('</type>', `</type><staff>${String(staff)}</staff>`)
+        .replaceAll('</direction>', `<staff>${String(staff)}</staff></direction>`)
+    const { mnx } = convert(
+      attributes('<staves>2</staves>') +
+        on(1, HALF) +
+        attributes(IN_B_FLAT) +
+        on(1, HALF) +
+        '<backup><duration>4</duration></backup>' +
+        attributes(CONCERT) +
+        on(2, DOWN + inVoice(2, HALF)) +
+        attributes(IN_B_FLAT) +
+        '<forward><duration>1</duration></forward>' +
+        on(2, inVoice(2, QUARTER) + STOP),
+    )
+
+    expect(ottavasOf(mnx)).toEqual([
+      [[[{ fraction: [0, 1] }, at('m1', 0, 1)]]],
+      [[[{ fraction: [3, 4] }, at('m1', 3, 4)]]],
+    ])
+  })
+
+  test('is a hairpin that ends at the same beat of a later measure', () => {
+    const { mnx } = convert(
+      wedge('crescendo') + HALF + attributes(IN_B_FLAT) + HALF,
+      HALF + wedge('stop') + HALF,
+    )
+
+    expect(
+      mnx.parts.map(({ measures: [measure] }) =>
+        measure?.dynamics?.map((mark) => mark.type === 'gradual' && mark.end),
+      ),
+    ).toEqual([[at('m1', 1, 2)], [at('m2', 1, 2)]])
+  })
+
+  test.each([
+    ['in a measure of rest', wedge('crescendo') + REST, [0, 1]],
+    [
+      'where a voice rests through the measure',
+      HALF + wedge('crescendo') + '<backup><duration>2</duration></backup>' + inVoice(2, REST),
+      [1, 2],
+    ],
+    [
+      'where another voice ends',
+      HALF +
+        wedge('crescendo') +
+        HALF +
+        '<backup><duration>4</duration></backup>' +
+        inVoice(2, HALF),
+      [1, 2],
+    ],
+  ])('is a hairpin that starts before the barline, %s', (_, second, start) => {
+    const { mnx } = convert(note('C'), second, attributes(IN_B_FLAT) + note('D') + wedge('stop'))
+
+    expect(mnx.parts[0]?.measures[1]?.dynamics?.map(({ position }) => position)).toEqual([
+      { fraction: start },
+    ])
+  })
+
+  test('is a hairpin that starts at a barline before grace notes of its instrument', () => {
+    const { mnx } = convert(
+      note('C') + wedge('crescendo'),
+      GRACE + attributes(IN_B_FLAT) + note('D') + wedge('stop'),
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.dynamics).toHaveLength(1)
+    expect(mnx.parts[1]?.measures[1]?.dynamics).toHaveLength(1)
+  })
+
   test('is reported once for the marks of a kind that one change cuts', () => {
     const tied = (step: string, type: string, chord = '') =>
       note(step, { notations: `<tied type="${type}"/>` }).replace('<note>', `<note>${chord}`)
@@ -1452,6 +1624,84 @@ describe('a change of instrument at a point the two instruments share', () => {
     expect(losses.map(([code]) => code)).toEqual(['unsupported:transposition-change'])
   })
 
+  test('is at the start of such a tuplet after notes at that beat of the measure before', () => {
+    const { mnx } = convert(HALF + HALF, HALF + attributes(IN_B_FLAT) + RESTING_TRIPLET)
+
+    expect(changesOf(mnx)?.[1]).toEqual(['p1', 'm2', position(1, 2)])
+  })
+
+  test('is after the grace notes at the start of a measure', () => {
+    const { mnx, sounded, losses } = convert(note('C'), GRACE + attributes(IN_B_FLAT) + note('D'))
+
+    expect(changesOf(mnx)?.[1]).toEqual(['p1', 'm2', position(0, 1, 0)])
+    expect(sounded).toEqual(['C5 ', '- C5'])
+    expect(losses).toEqual([])
+  })
+
+  test('ends in a new system after the grace notes that open it', () => {
+    const { mnx } = convert(
+      note('C'),
+      attributes(IN_B_FLAT) + note('D'),
+      '<print new-system="yes"/>' + GRACE + attributes(CONCERT) + note('D'),
+    )
+    const systems = mnx.scores?.[0]?.pages?.flatMap((page) => page.systems)
+
+    expect(systems?.map(({ staffChanges }) => staffChanges?.map(({ end }) => end))).toEqual([
+      [undefined],
+      [{ measure: 'm3', position: position(0, 1, 0) }],
+    ])
+  })
+
+  test('states no grace index where the grace notes of a voice are at an earlier beat', () => {
+    const { mnx } = convert(
+      HALF + GRACE + '<forward><duration>1</duration></forward>' + attributes(IN_B_FLAT) + QUARTER,
+    )
+
+    expect(changesOf(mnx)?.[1]).toEqual(['p1', 'm1', position(3, 4)])
+  })
+
+  test('is not made where both instruments play grace notes there', () => {
+    const { mnx, losses } = convert(
+      HALF +
+        GRACE +
+        attributes(IN_B_FLAT) +
+        '<backup><duration>2</duration></backup><forward><duration>2</duration></forward>' +
+        inVoice(2, GRACE + HALF),
+    )
+
+    expect(mnx.parts).toHaveLength(1)
+    expect(losses.map(([code]) => code)).toEqual(['unsupported:transposition-change'])
+  })
+
+  test('leaves a kit note before the first pitched note with its instrument', () => {
+    const struck = QUARTER.replace(
+      /<pitch>.*?<\/pitch>/,
+      '<unpitched><display-step>C</display-step><display-octave>5</display-octave></unpitched>',
+    )
+    const { mnx, losses } = convert(
+      attributes('<clef><sign>G</sign><line>2</line></clef>') +
+        struck +
+        QUARTER +
+        attributes(IN_B_FLAT) +
+        HALF,
+    )
+
+    expect(mnx.parts.map(({ kit }) => Object.keys(kit ?? {}).length)).toEqual([1, 0])
+    expect(losses).toEqual([])
+  })
+
+  test('leaves out a voice where its instrument does not play', () => {
+    const { mnx } = convert(
+      HALF +
+        attributes(IN_B_FLAT) +
+        HALF +
+        '<backup><duration>1</duration></backup>' +
+        inVoice(2, QUARTER),
+    )
+
+    expect(mnx.parts.map(({ measures }) => measures[0]?.sequences.length)).toEqual([1, 2])
+  })
+
   test('leaves the arpeggio of a grace chord with its notes', () => {
     const { mnx, losses } = convert(
       HALF +
@@ -1562,6 +1812,29 @@ describe('an octave shift over a change of instrument on a grand staff', () => {
   })
 })
 
+describe('an octave shift beside a change of instrument on a grand staff', () => {
+  test('is not reported where one instrument plays through it', () => {
+    const { mnx, losses } = convert(
+      attributes('<staves>2</staves>') +
+        note('C').replace('</type>', '</type><staff>1</staff>') +
+        '<backup><duration>4</duration></backup>' +
+        direction('<octave-shift type="down" size="8"/>').replace(
+          '</direction>',
+          '<staff>2</staff></direction>',
+        ) +
+        REST.replace('</voice>', '</voice><staff>2</staff>').replace('<voice>1', '<voice>2') +
+        direction('<octave-shift type="stop" size="8"/>').replace(
+          '</direction>',
+          '<staff>2</staff></direction>',
+        ),
+      attributes(IN_B_FLAT) + note('D').replace('</type>', '</type><staff>1</staff>'),
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.ottavas).toHaveLength(1)
+    expect(losses).toEqual([])
+  })
+})
+
 describe('the key signature of an instrument that enters inside a measure', () => {
   const TRANSPOSED = QUARTER + attributes(IN_B_FLAT) + QUARTER
 
@@ -1571,6 +1844,27 @@ describe('the key signature of an instrument that enters inside a measure', () =
   ])('is reported there where it keeps the one before and %s', (_, first) => {
     const { losses } = convert(attributes(key(0)) + first, note('D'))
 
+    expect(losses).toEqual([['unrepresentable:cross-part-key', 'key', 1]])
+  })
+
+  test('is reported for the last of several instruments', () => {
+    const list =
+      `<score-part id="P1"><part-name>Reed</part-name>${setUp('I1', 'Flute')}` +
+      `${setUp('I2', 'Oboe')}${setUp('I3', 'Clarinet')}</score-part>`
+    const by = (instrument: string, body: string) =>
+      body.replace('<voice>', `<instrument id="${instrument}"/><voice>`)
+    const { mnx, losses } = convertParts(
+      list,
+      partOf('P1', [
+        attributes(key(0)) +
+          by('I1', HALF) +
+          by('I2', QUARTER) +
+          attributes(IN_B_FLAT) +
+          by('I3', QUARTER),
+      ]),
+    )
+
+    expect(mnx.parts).toHaveLength(3)
     expect(losses).toEqual([['unrepresentable:cross-part-key', 'key', 1]])
   })
 })
