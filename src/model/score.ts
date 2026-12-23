@@ -453,6 +453,11 @@ export interface GraceGroup {
   slashed: boolean
   /** Where its time comes from, where the source says. */
   graceType: GraceType | undefined
+  /**
+   * The color every note of the group is drawn in, as six hex digits with no
+   * alpha. Filled in once the whole part is read.
+   */
+  color?: string | undefined
 }
 
 /**

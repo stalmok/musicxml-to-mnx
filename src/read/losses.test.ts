@@ -785,21 +785,10 @@ describe('the part list', () => {
 })
 
 // MNX states a color on a grace group and on no other note.
-describe('the color of a note', () => {
-  const colored = (body: string) =>
-    measure(
-      `<note color="#FF0000">${body}<pitch><step>C</step><octave>4</octave></pitch>` +
-        (body === '' ? '<duration>4</duration>' : '') +
-        '<type>quarter</type></note>' +
-        note(''),
-    )
+test('reports the color of a note', () => {
+  const { warnings } = read(measure(note('').replace('<note>', '<note color="#FF0000">')))
 
-  test.each([
-    ['a note', '', 'unrepresentable:attribute'],
-    ['a grace note', '<grace/>', 'unsupported:attribute'],
-  ])('is reported on %s', (_what, body, code) => {
-    const { warnings } = read(colored(body))
-
-    expect(warnings.map((w) => [w.code, w.element, w.attribute])).toEqual([[code, 'note', 'color']])
-  })
+  expect(warnings.map((w) => [w.code, w.element, w.attribute])).toEqual([
+    ['unrepresentable:attribute', 'note', 'color'],
+  ])
 })

@@ -382,6 +382,8 @@ export interface MNXGraceGroup {
   content: MNXEvent[]
   slash?: boolean
   graceType?: MNXGraceType
+  /** The color of the group and everything in it. */
+  color?: string
 }
 
 /** A tremolo written across two notes, played as a rapid alternation. */

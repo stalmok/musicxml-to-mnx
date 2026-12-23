@@ -1065,6 +1065,7 @@ function writeItem(item: SequenceItem, referenced: ReadonlySet<string>): MNXSequ
         // taking its time from the note before, its default. MusicXML states
         // no default of its own.
         ...(item.graceType !== undefined ? { graceType: item.graceType } : {}),
+        ...(item.color !== undefined ? { color: item.color } : {}),
         content: item.content.map((event) => writeEvent(event, referenced)),
       }
 

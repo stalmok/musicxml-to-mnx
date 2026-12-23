@@ -148,17 +148,6 @@ export function readNote(
   const duration = readDuration(element, state, warnings, context, path)
   const written = readWrittenValue(element, path)
   const graceElement = element.child('grace')
-  // MNX states a color on a grace group and on no other note, so only a grace
-  // note's could be converted.
-  if (graceElement && attribute(element.element, 'color') !== undefined) {
-    warnings.add(
-      'unsupported:attribute',
-      'The "color" of a grace note is not converted yet.',
-      context,
-      element.element,
-      'color',
-    )
-  }
 
   // Which sequence of its voice this note is written in, settled before
   // anything asks the voice what is open around it.
@@ -421,6 +410,7 @@ export function readNote(
       graceSideToKeep(element, graceElement, voice, warnings, context),
       staff,
     )
+    state.graceColors.take(event.id, element.element, warnings, context)
     readEventSpanners(
       element,
       notations,
@@ -563,6 +553,7 @@ function readChordMember(
   // A chord cannot be part grace note and part full note. The note the chord
   // opened with decides, and a member marked the other way is reported.
   const joinsGrace = chord.last.duration === undefined
+  if (joinsGrace) state.graceColors.take(chord.last.event.id, element.element, warnings, context)
   if (joinsGrace === (graceElement === undefined)) {
     warnings.add(
       'inconsistent:grace',

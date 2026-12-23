@@ -584,6 +584,7 @@ function readPart(
     state.slurs,
     state.ties,
     state.signatures,
+    state.graceColors,
     ...Object.values(collectors),
     new RestatedMarks(),
     new MultimeasureRests(id),

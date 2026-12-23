@@ -264,10 +264,6 @@ const NOT_MODELLED: Readonly<Record<string, { properties: readonly string[]; why
     properties: ['staff'],
     why: 'A tuplet drawn on a staff other than the one its voice sits on.',
   },
-  MNXGraceGroup: {
-    properties: ['color'],
-    why: 'The colour a grace group is drawn in.',
-  },
   MNXMultiNoteTremolo: {
     properties: ['individualDuration'],
     why: 'The value each note of the pair is played at, as against the value they are written with.',

@@ -730,11 +730,11 @@ describe('where a grace group takes its time from', () => {
   // The member's own attributes are read so that restating the group's is not
   // reported; the rest of its <grace> is still swept.
   test('reports an unread attribute on a chord member grace', () => {
-    const { warnings } = read(
-      measure(graceNote('') + chordMember('color="#FF0000"') + note('C', 1)),
-    )
+    const { warnings } = read(measure(graceNote('') + chordMember('dynamics="80"') + note('C', 1)))
 
-    expect(warnings.map((w) => [w.code, w.attribute])).toEqual([['unsupported:attribute', 'color']])
+    expect(warnings.map((w) => [w.code, w.attribute])).toEqual([
+      ['unsupported:attribute', 'dynamics'],
+    ])
   })
 })
 

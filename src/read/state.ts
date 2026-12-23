@@ -1,6 +1,7 @@
 // What the readers of one part share: the running state a measure cannot be
 // read without.
 
+import { GraceColors } from './graceColors.js'
 import { HiddenStaves } from './hiddenStaves.js'
 import type { LyricLines } from './lyricLines.js'
 import type { OpenExtenders } from './lyrics.js'
@@ -143,6 +144,8 @@ export interface PartState {
   transposition: PartTransposition
   /** Which instrument plays each measure. */
   instruments: InstrumentChanges
+  /** The colors of the part's grace notes, which their groups share. */
+  graceColors: GraceColors
   /** The staves the source hides. */
   hiddenStaves: HiddenStaves
   /** How the strings are tuned, from the part's <staff-tuning>s. */
@@ -210,6 +213,7 @@ export function newPartState(
     transposition: new PartTransposition(),
     instruments: new InstrumentChanges(),
     tunings: new StringTunings(),
+    graceColors: new GraceColors(),
     hiddenStaves: new HiddenStaves(),
   }
 }
