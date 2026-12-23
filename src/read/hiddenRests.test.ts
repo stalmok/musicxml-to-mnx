@@ -299,6 +299,22 @@ describe('a hidden rest that fills the measure', () => {
     expect(warnings).toEqual([])
   })
 
+  test.each([
+    ['marked as the measure’s', hiddenMeasure(12)],
+    ['written as a whole rest', hiddenMeasure(12, '<type>whole</type>')],
+  ])('lasts as long as a measure shorter than the time signature, %s', (_, rest) => {
+    expect(convert(rest)).toMatchObject({ content: [space(1, 4)], warnings: [] })
+  })
+
+  test('is drawn as an event under a fermata beside a grace note', () => {
+    const { content, warnings } = convert(
+      GRACE + hiddenMeasure(48, '<notations><fermata/></notations>'),
+    )
+
+    expect(content).toMatchObject([{ type: 'grace' }, { rest: {}, fermata: {} }])
+    expect(warnings).toEqual([drawnAnyway])
+  })
+
   // A duration of zero says nothing about how long the rest lasts.
   test.each([
     ['marked as the measure’s', hiddenMeasure(0)],
