@@ -1520,6 +1520,15 @@ describe('a rest filling a measure a grace note leads into', () => {
     expect(kinds(rest).warnings).toEqual([['unrepresentable:element', 'tremolo', 1]])
   })
 
+  test('reports a detached legato on it once', () => {
+    const rest = irregularRest.replace(
+      '</note>',
+      '<notations><articulations><detached-legato/></articulations></notations></note>',
+    )
+
+    expect(kinds(rest).warnings).toEqual([['unrepresentable:element', 'detached-legato', 1]])
+  })
+
   // A slur passing over the rest needs nothing of it.
   test('reports only what the rest carries beside what it cannot', () => {
     const rest = irregularRest.replace(

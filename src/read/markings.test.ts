@@ -64,6 +64,38 @@ describe('articulations', () => {
     expect(warnings).toEqual([])
   })
 
+  // MusicXML's detached legato is a tenuto line over a staccato dot.
+  test('reads a detached legato as a tenuto and a staccato', () => {
+    const { events, warnings } = read(
+      note(articulations('<detached-legato placement="below"/><accent/>')),
+    )
+
+    expect(events[0]?.markings).toEqual({
+      accent: { placement: undefined },
+      staccato: { placement: 'below' },
+      tenuto: { placement: 'below' },
+    })
+    expect(warnings).toEqual([])
+  })
+
+  test('reads one detached legato from the notes of a chord', () => {
+    const marks = `<notations>${articulations('<detached-legato/>')}</notations>`
+    const member = note('', marks).replace('<note>', '<note><chord/>')
+    const { events, warnings } = read(note('', marks) + member)
+
+    expect(Object.keys(events[0]?.markings ?? {})).toEqual(['staccato', 'tenuto'])
+    expect(warnings).toEqual([])
+  })
+
+  test('reports the staccato a detached legato states again', () => {
+    const { events, warnings } = read(note(articulations('<staccato/><detached-legato/>')))
+
+    expect(Object.keys(events[0]?.markings ?? {})).toEqual(['staccato', 'tenuto'])
+    expect(warnings.map((w) => [w.code, w.element])).toEqual([
+      ['unrepresentable:marking', 'detached-legato'],
+    ])
+  })
+
   test('keeps which side of the notes a mark is drawn on', () => {
     const { events } = read(note(articulations('<accent placement="above"/>')))
 
@@ -141,13 +173,11 @@ describe('articulations', () => {
     ])
   })
 
-  test('reports the marks event-markings has no room for', () => {
-    const { events, warnings } = read(
-      note(articulations('<detached-legato/><other-articulation/>')),
-    )
+  test('reports a mark event-markings has no room for', () => {
+    const { events, warnings } = read(note(articulations('<other-articulation/>')))
 
     expect(events[0]?.markings).toEqual({})
-    expect(warnings.map((w) => w.element)).toEqual(['detached-legato', 'other-articulation'])
+    expect(warnings.map((w) => w.element)).toEqual(['other-articulation'])
   })
 
   // Exporters put a tie in one <notations> and an articulation in another.
@@ -684,13 +714,13 @@ describe('marks on the notes of a chord', () => {
     const { warnings } = read(
       chord(
         marks,
-        articulations('<staccato/><detached-legato/>') +
+        articulations('<staccato/><other-articulation/>') +
           '<technical><fingering>2</fingering></technical>',
       ),
     )
 
     expect(warnings.map((w) => [w.code, w.element])).toEqual([
-      ['unsupported:element', 'detached-legato'],
+      ['unsupported:element', 'other-articulation'],
       ['unrepresentable:element', 'fingering'],
     ])
   })

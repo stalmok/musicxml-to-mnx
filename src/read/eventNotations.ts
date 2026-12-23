@@ -36,23 +36,24 @@ export type EventNotation = {
 // except a doit, falloff, scoop or plop, which a note's markings hold and
 // readNoteMarkings reads. A tremolo is not an articulation: it is written among
 // the ornaments, and read with the beam count it needs. Keyed by the mark, so
-// the compiler demands an entry for every kind the model holds.
+// the compiler demands an entry for every kind the model holds. A detached
+// legato is drawn as a tenuto line and a staccato dot, so it is both marks.
 const ARTICULATIONS: Record<
   Exclude<MarkingKind, 'tremolo' | 'bowDirection' | 'caesura'>,
-  string
+  readonly string[]
 > = {
-  accent: 'accent',
-  staccato: 'staccato',
-  staccatissimo: 'staccatissimo',
-  tenuto: 'tenuto',
-  spiccato: 'spiccato',
-  stress: 'stress',
-  unstress: 'unstress',
-  softAccent: 'soft-accent',
-  strongAccent: 'strong-accent',
+  accent: ['accent'],
+  staccato: ['staccato', 'detached-legato'],
+  staccatissimo: ['staccatissimo'],
+  tenuto: ['tenuto', 'detached-legato'],
+  spiccato: ['spiccato'],
+  stress: ['stress'],
+  unstress: ['unstress'],
+  softAccent: ['soft-accent'],
+  strongAccent: ['strong-accent'],
   // MusicXML files a breath mark among the articulations; MNX states it
   // beside them, under its own name.
-  breath: 'breath-mark',
+  breath: ['breath-mark'],
 }
 
 // MusicXML's bow marks, keyed by the way the bow travels, which is what MNX
@@ -80,8 +81,8 @@ export function readEventNotations(notations: readonly ElementReader[]): readonl
   const written: EventNotation[] = []
   for (const block of notations) {
     for (const articulations of block.blocks('articulations')) {
-      for (const [kind, name] of entriesOf(ARTICULATIONS)) {
-        for (const found of children(articulations.element, name)) {
+      for (const [kind, names] of entriesOf(ARTICULATIONS)) {
+        for (const found of names.flatMap((name) => children(articulations.element, name))) {
           written.push({ kind, found, block: articulations, notations: block })
         }
       }
