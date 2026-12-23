@@ -52,7 +52,9 @@ function convert(...parts: string[][]) {
   const notes = measures.flatMap((measure, at) =>
     measure.sequences.flatMap(({ content }) =>
       content.flatMap((item) =>
-        'notes' in item ? (item.notes ?? []).map((one) => ({ one, at: at + 1 })) : [],
+        (item.type === 'grace' ? item.content : 'notes' in item ? [item] : []).flatMap((event) =>
+          (event.notes ?? []).map((one) => ({ one, at: at + 1 })),
+        ),
       ),
     ),
   )
@@ -92,15 +94,15 @@ describe('a tie into a later ending', () => {
     })
   })
 
-  // The first ending goes back to the start of the repeat, not on to the second.
-  test('is not taken by a tie that starts in the first ending', () => {
+  // Each start has a stop of its own, so the source leaves nothing to a jump.
+  test('is not read where the first ending ties into the second', () => {
     expect(convert([START, ending(1, note({ ties: ['stop', 'start'] })), ending(2, STOP)])).toEqual(
       {
         ties: [
           [1, 2, undefined],
-          [1, 3, 'crossJump'],
+          [2, 3, undefined],
         ],
-        lost: [['unclosed:spanner', 'tie', 2]],
+        lost: [],
       },
     )
   })
@@ -113,6 +115,20 @@ describe('a tie into a later ending', () => {
       [1, 2, undefined],
       [1, 3, 'crossJump'],
     ])
+  })
+
+  test('is not the tie of a grace note into the first note of that ending', () => {
+    const grace =
+      '<note><grace/><pitch><step>C</step><octave>4</octave></pitch><tie type="start"/>' +
+      '<voice>1</voice><type>eighth</type><notations><tied type="start"/></notations></note>'
+
+    expect(convert([START, ending(1, STOP), ending(2, grace + STOP)])).toEqual({
+      ties: [
+        [1, 2, undefined],
+        [3, 3, undefined],
+      ],
+      lost: [],
+    })
   })
 
   test('is a jump where the voice rests through the first ending', () => {
