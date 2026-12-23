@@ -140,13 +140,30 @@ export function writtenFor(
   return written.filter((notation) => notation.kind === kind)
 }
 
-/** MNX keys the marks by name, so a second of one kind on a note has no home. */
+/**
+ * MNX keys the marks by name, so a second of one kind on a note has no home.
+ * `earlier` holds the elements reported already, because a detached legato is
+ * two marks.
+ */
 export function reportSecondMark(
   kind: MarkingKind,
   found: XmlElement,
+  earlier: Set<XmlElement>,
   warnings: WarningCollector,
   context: ReportContext,
 ): void {
+  if (earlier.has(found)) return
+  earlier.add(found)
+  if (found.name === 'detached-legato') {
+    warnings.addWhole(
+      'unrepresentable:marking',
+      'An event carries a <detached-legato> and a tenuto or a staccato beside it, and MNX ' +
+        'states one of each kind. The first is the one converted.',
+      context,
+      found,
+    )
+    return
+  }
   warnings.addWhole(
     'unrepresentable:marking',
     kind === 'bowDirection'
@@ -281,6 +298,7 @@ export function reconcile(
 ): readonly XmlElement[] {
   const own: XmlElement[] = []
   const extraFermatas: EventNotation[] = []
+  const reported = new Set<XmlElement>()
   const seen = new Map<EventNotation['kind'], number>()
   for (const notation of member) {
     const { kind, found } = notation
@@ -299,12 +317,14 @@ export function reconcile(
       own.push(found)
     } else if (kind === 'tuplet' || position === 0) {
       notation.block.read(found)
+      if (reported.has(found)) continue
+      reported.add(found)
       reportDisagreement(kind, found, peer !== undefined, warnings, context)
     } else if (kind === 'fermata') {
       extraFermatas.push(notation)
     } else if (kind !== 'multiNoteTremolo') {
       notation.block.read(found)
-      reportSecondMark(kind, found, warnings, context)
+      reportSecondMark(kind, found, reported, warnings, context)
     }
     // A second two-note tremolo marker stays unread, as it does on the
     // chord's own note.

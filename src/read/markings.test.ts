@@ -96,6 +96,26 @@ describe('articulations', () => {
     ])
   })
 
+  test('reports a detached legato once where both its marks are stated', () => {
+    const { events, warnings } = read(note(articulations('<detached-legato/><tenuto/><staccato/>')))
+
+    expect(Object.keys(events[0]?.markings ?? {})).toEqual(['staccato', 'tenuto'])
+    expect(warnings.map((w) => [w.code, w.element])).toEqual([
+      ['unrepresentable:marking', 'detached-legato'],
+    ])
+    expect(warnings[0]?.message).toContain('a tenuto or a staccato beside it')
+  })
+
+  test('reports a detached legato of one note of a chord once', () => {
+    const marks = `<notations>${articulations('<detached-legato/>')}</notations>`
+    const member = note('', marks).replace('<note>', '<note><chord/>')
+    const { warnings } = read(note('') + member)
+
+    expect(warnings.map((w) => [w.code, w.element])).toEqual([
+      ['inconsistent:marking', 'detached-legato'],
+    ])
+  })
+
   test('keeps which side of the notes a mark is drawn on', () => {
     const { events } = read(note(articulations('<accent placement="above"/>')))
 

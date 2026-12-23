@@ -200,6 +200,7 @@ export function readMarkings(
   // Held as a draft: each notation the note carries sets its own key as it
   // is read, and the event takes the finished set.
   const markings: Draft<Markings> = {}
+  const reported = new Set<XmlElement>()
 
   for (const mark of writtenMarks(written, warnings, context)) {
     const { kind, marking, found, block } = mark
@@ -210,7 +211,7 @@ export function readMarkings(
     // for a second fermata. The one warning accounts for the rejected mark
     // whole, its side included, which a caesura does not otherwise read.
     if (markings[kind] !== undefined) {
-      reportSecondMark(kind, found, warnings, context)
+      reportSecondMark(kind, found, reported, warnings, context)
       continue
     }
     setMarking(markings, mark)
