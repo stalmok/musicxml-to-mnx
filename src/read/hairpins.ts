@@ -42,7 +42,7 @@ export type WedgeReading =
 export function readWedge(
   found: XmlElement,
   { measure, position }: PartPosition,
-  carriedFrom: PartPosition | undefined,
+  cursor: PartPosition,
   overGrace: number,
   slot: number,
   staff: number | undefined,
@@ -69,7 +69,7 @@ export function readWedge(
       overGrace,
       staff,
       where,
-      carriedFrom,
+      cursor,
     )
     // What a niente here means depends on the hairpin it closes, which the
     // pairing settles.
@@ -103,7 +103,7 @@ export function readWedge(
       // The stop the source wrote for this hairpin goes with it, unreported: a
       // stop states its type as the word "stop", handled above, so an unknown
       // type can only be meant as a start.
-      state.spanners.dropWedgeStart(number, measure, position, staff, where, carriedFrom)
+      state.spanners.dropWedgeStart(number, measure, position, staff, where, cursor)
     }
     return undefined
   }
@@ -121,7 +121,7 @@ export function readWedge(
     ...(placement !== undefined ? { placement } : {}),
     slot,
   }
-  state.spanners.startWedge(hairpin, number, where, carriedFrom)
+  state.spanners.startWedge(hairpin, number, where, cursor)
   return { edge: 'start', hairpin }
 }
 

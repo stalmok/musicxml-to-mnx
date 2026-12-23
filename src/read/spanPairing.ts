@@ -14,11 +14,11 @@ export interface EndPlace {
   /** Where it is written, which is what puts the ends in order. */
   position: Fraction
   /**
-   * Where the source writes it, where an <offset> carries it into another
-   * measure. This puts it in order instead, because the offset moves the mark
-   * and not the end it belongs to.
+   * Where the source writes it, for a span an <offset> can move. The ends of
+   * such a span are in the order of the places they are written at, because an
+   * offset moves the mark and not the end it belongs to.
    */
-  carriedFrom?: Pick<EndPlace, 'measure' | 'position'> | undefined
+  cursor?: Pick<EndPlace, 'measure' | 'position'>
   /**
    * The place it marks. The two differ for the stop of an octave
    * shift: MNX states the end as the place of the last event covered, and
@@ -263,6 +263,16 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
       continue
     }
 
+    // Two offsets can bring the ends of a span to one point.
+    if (
+      noLength &&
+      coversMeasure === started.measure &&
+      compareFractions(end.covers, started.position) === 0
+    ) {
+      noLength(started, end)
+      continue
+    }
+
     join(started.payload, end, started)
   }
 
@@ -363,11 +373,22 @@ export function inTimeOrder<E extends EndPlace & { kind: 'start' | 'stop' }>(
   ends: readonly E[],
   atSamePoint: SamePoint,
 ): E[] {
+  const placeOf = (end: E) => end.cursor ?? end
+  const instantAt = ({ measure, position }: Pick<EndPlace, 'measure' | 'position'>) =>
+    JSON.stringify([measure, position.num, position.den])
+  // Where an offset moves an end written at an instant, the ends there are not
+  // at one point, and only the document says which comes first.
+  const asWritten = new Set(
+    ends
+      .map((end) => instantAt(placeOf(end)))
+      .filter((at, index) => at !== instantAt(ends[index] as E)),
+  )
   return [...ends].sort((a, b) => {
-    const [placeA, placeB] = [a.carriedFrom ?? a, b.carriedFrom ?? b]
+    const [placeA, placeB] = [placeOf(a), placeOf(b)]
     if (placeA.measure !== placeB.measure) return placeA.measure - placeB.measure
     const byPosition = compareFractions(placeA.position, placeB.position)
     if (byPosition !== 0) return byPosition
+    if (asWritten.has(instantAt(placeA))) return 0
     // A grace note sounds before the beat, so its end comes first whichever
     // order the document writes the two in. Another voice can write the
     // other end of the slur ahead of the grace note that opens it.

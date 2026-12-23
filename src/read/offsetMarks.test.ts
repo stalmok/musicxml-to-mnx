@@ -232,6 +232,74 @@ describe('a mark carried into another measure', () => {
     expect([...back.lost, ...on.lost]).toEqual([])
   })
 
+  // Both ends are written at one cursor, or one of them has an offset that
+  // stays in its measure. The source writes them in the right order.
+  test.each([
+    [
+      'at the start',
+      [direction(wedge('crescendo')) + direction(wedge('stop'), 12) + BAR, BAR],
+      [['increasing', 'm1 0/1', 'm2 1/4']],
+    ],
+    [
+      'before the last note',
+      [QUARTER + direction(wedge('crescendo')) + direction(wedge('stop'), 8) + QUARTER, BAR],
+      [['increasing', 'm1 1/4', 'm2 1/4']],
+    ],
+    [
+      'with an offset on both',
+      [direction(wedge('crescendo'), 4) + direction(wedge('stop'), 12) + BAR, BAR],
+      [['increasing', 'm1 1/4', 'm2 1/4']],
+    ],
+    [
+      'twice',
+      [
+        QUARTER + direction(wedge('crescendo')) + direction(wedge('stop'), 6) + QUARTER,
+        QUARTER + direction(wedge('diminuendo')) + direction(wedge('stop'), 6) + QUARTER,
+        BAR,
+      ],
+      [
+        ['increasing', 'm1 1/4', 'm2 1/8'],
+        ['decreasing', 'm2 1/4', 'm3 1/8'],
+      ],
+    ],
+    [
+      'after the notes, with offsets back',
+      [BAR, BAR + direction(wedge('crescendo'), -12) + direction(wedge('stop'), -4)],
+      [['increasing', 'm1 1/4', 'm2 1/4']],
+    ],
+    [
+      'with offsets back at two points',
+      [BAR, QUARTER + direction(wedge('crescendo'), -6) + QUARTER + direction(wedge('stop'), -4)],
+      [['increasing', 'm1 3/8', 'm2 1/4']],
+    ],
+  ])('is an end of a hairpin written %s', (_, measures, expected) => {
+    const { part, lost } = convert(...measures)
+
+    expect(
+      part.flatMap(({ dynamics = [] }, index) =>
+        dynamics.map((mark) =>
+          mark.type === 'gradual'
+            ? [
+                mark.wedgeType,
+                `m${String(index + 1)} ${mark.position.fraction.join('/')}`,
+                `${mark.end.measure} ${mark.end.position.fraction.join('/')}`,
+              ]
+            : [],
+        ),
+      ),
+    ).toEqual(expected)
+    expect(lost).toEqual([])
+  })
+
+  test('is a hairpin end that offsets bring to the point of its start', () => {
+    const { dynamics, lost } = convert(
+      direction(wedge('crescendo'), 4) + BAR + direction(wedge('stop'), -4),
+    )
+
+    expect(dynamics).toEqual([[]])
+    expect(lost).toEqual([['unclosed:spanner', 'wedge', 1]])
+  })
+
   test('is a tempo another part disagrees with, reported where it is written', () => {
     const tempo = (bpm: number, offset?: number) =>
       direction(

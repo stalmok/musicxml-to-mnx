@@ -194,7 +194,7 @@ export function readDirection(
           const wedge = readWedge(
             found,
             offset.drawn,
-            leaves ? { measure, position } : undefined,
+            { measure, position },
             overGrace,
             state.marks.of(reading.measure).dynamics.length + reading.dynamics.length,
             staff,
