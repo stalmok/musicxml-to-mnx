@@ -161,7 +161,7 @@ export function writeMnx(score: Score, options: WriterOptions = {}): MNXDocument
   // staff sources have something to point at. The id is written verbatim:
   // the reader renames any part id MNX's id pattern cannot state.
   const parts = score.parts.map((part) =>
-    writePart(part, survey.referenced, names, layouts !== undefined, score.musicFont),
+    writePart(part, survey.referenced, names, layouts !== undefined, score),
   )
   const scores = writeScores(score, names, layouts, options.scoreName ?? DEFAULT_SCORE_NAME)
   const performers = writePerformers(score, names)
@@ -279,6 +279,11 @@ function writeStaffChanges(
   return written
 }
 
+/** Whether the part is written at another pitch than it sounds. */
+const movesPitches = ({ transposition }: Part): boolean =>
+  transposition !== undefined &&
+  (transposition.staffDistance !== 0 || transposition.halfSteps !== 0)
+
 const startsSystem = (measure: GlobalMeasure | undefined): boolean =>
   measure !== undefined && (measure.systemBreak || measure.pageBreak)
 
@@ -288,8 +293,9 @@ const writesPages = (score: Score): boolean =>
 /**
  * The scores object: one score, written when the source draws a
  * multi-measure rest or states a system or page break, or when the document
- * has a layout. A staff change stands in a system, so a performer writes the
- * page structure too. Those are the only things this converter states on it.
+ * has a layout, or draws a part at another pitch than it sounds. A staff
+ * change stands in a system, so a performer writes the page structure too.
+ * Those are the only things this converter states on it.
  *
  * A score is the only thing that can name a layout, so a document with a
  * layout needs one even with nothing else to say.
@@ -331,7 +337,9 @@ function writeScores(
     pages.push({ systems })
   }
 
-  if (rests.length === 0 && pages.length === 0 && layouts === undefined) return {}
+  const useWritten = score.concertPitch !== true && score.parts.some(movesPitches)
+
+  if (rests.length === 0 && pages.length === 0 && layouts === undefined && !useWritten) return {}
 
   // MNX requires a score name. A work's title names the work, not a score of
   // it, so the caller's name is used, else a placeholder.
@@ -342,6 +350,8 @@ function writeScores(
         ...(layouts !== undefined ? { layout: layouts.score } : {}),
         ...(rests.length > 0 ? { multimeasureRests: rests } : {}),
         ...(pages.length > 0 ? { pages } : {}),
+        // MNX reads a score without it as drawn at concert pitch.
+        ...(useWritten ? { useWritten } : {}),
       },
     ],
   }
@@ -736,7 +746,7 @@ function writePart(
   referenced: ReadonlySet<string>,
   names: MeasureNames,
   withId: boolean,
-  musicFont: string | undefined,
+  { musicFont, concertPitch }: Score,
 ): MNXPart {
   return {
     ...(withId ? { id: part.id } : {}),
@@ -759,6 +769,8 @@ function writePart(
             ...(part.transposition.keyFifthsFlipAt !== undefined
               ? { keyFifthsFlipAt: part.transposition.keyFifthsFlipAt }
               : {}),
+            // A concert score can still write a part an octave from where it sounds.
+            ...(concertPitch === true && movesPitches(part) ? { prefersWrittenPitches: true } : {}),
           },
         }
       : {}),

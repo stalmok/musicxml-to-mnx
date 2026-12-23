@@ -1109,4 +1109,6 @@ export interface Score {
    * draws none of its own. Absent in a score with no lyrics.
    */
   readonly statesAllLyricExtenders?: boolean
+  /** True where the source draws its transposing parts at concert pitch. */
+  readonly concertPitch?: boolean
 }

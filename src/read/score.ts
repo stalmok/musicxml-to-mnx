@@ -163,13 +163,15 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
   // its own. Everything else the document holds is read here or reported.
   reader.skip('part')
 
-  // <defaults> is page geometry with no home in MNX, except its
-  // <music-font>: the family names the SMuFL font the score is engraved in,
+  // <defaults> is page geometry with no home in MNX, except the elements
+  // read here. Its <music-font>: the family names the SMuFL font the score is engraved in,
   // which is MNX's part.smuflFont. The family is carried, and anything else
   // in the element is reported as having no home. MusicXML allows one
   // <defaults> and one <music-font> in it.
   // A <lyric-language> has a home as well, on the verse lines, and may repeat.
+  // <concert-score> says the score is drawn at concert pitch.
   let musicFont: string | undefined
+  let concertPitch = false
   const lyricLines = new LyricLines()
   for (const defaults of reader.children('defaults')) {
     reader.readWhole(defaults)
@@ -185,7 +187,14 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
       reportUnreadAttributes(language, warnings, {})
       reportUnreadText(language, warnings, {})
     }
-    if (defaults.children.some((found) => found.name !== 'music-font' && !languages.has(found))) {
+    for (const concert of children(defaults, 'concert-score')) {
+      concertPitch = true
+      reportUnreadAttributes(concert, warnings, {})
+      reportUnreadText(concert, warnings, {})
+    }
+    const isRead = (found: XmlElement) =>
+      found.name === 'music-font' || found.name === 'concert-score' || languages.has(found)
+    if (!defaults.children.every(isRead)) {
       const loss = elementLoss('defaults')
       warnings.add(loss.code, `<defaults> ${loss.ending}`, {}, defaults)
     } else {
@@ -354,6 +363,7 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
       ...(declaresBeams ? { declaresBeams } : {}),
       ...(declaresAccidentals ? { declaresAccidentals } : {}),
       ...(sungLines.length > 0 ? { statesAllLyricExtenders: true } : {}),
+      ...(concertPitch ? { concertPitch } : {}),
     },
     readings,
     warnings,

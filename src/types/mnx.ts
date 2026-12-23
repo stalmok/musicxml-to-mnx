@@ -923,7 +923,7 @@ export interface MNXScore {
   layout?: string
   multimeasureRests?: MNXMultimeasureRest[]
   pages?: MNXPage[]
-  /** Whether to draw the written note values rather than the sounding ones. */
+  /** Whether to draw transposing parts at written pitch rather than concert pitch. */
   useWritten?: boolean
 }
 
@@ -978,8 +978,8 @@ export interface MNXDocument {
   /** Written only when a part of the source changes instrument. */
   performers?: MNXPerformer[]
   /**
-   * Written only when the document has a layout, or the source draws a
-   * multi-measure rest or states a system or page break.
+   * Written only when the document has a layout, a part transposes, or the
+   * source draws a multi-measure rest or states a system or page break.
    */
   scores?: MNXScore[]
 }

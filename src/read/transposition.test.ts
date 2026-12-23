@@ -1633,3 +1633,63 @@ describe('a note in a part that flips its key signature', () => {
     expect(second?.sequences[0]?.fullMeasure).toBeDefined()
   })
 })
+
+// MNX draws a score at concert pitch unless it states otherwise, and MusicXML
+// draws every note as it is written.
+describe('the pitch the score is drawn at', () => {
+  const NOTE =
+    '<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>'
+  const drawn = (defaults: string, ...transposes: string[]) =>
+    convertValid(
+      `<score-partwise>${defaults}<part-list>` +
+        transposes.map((_, at) => `<score-part id="P${String(at + 1)}"/>`).join('') +
+        '</part-list>' +
+        transposes
+          .map(
+            (transpose, at) =>
+              `<part id="P${String(at + 1)}"><measure number="1"><attributes>` +
+              `<divisions>1</divisions>${transpose}</attributes>${NOTE}</measure></part>`,
+          )
+          .join('') +
+        '</score-partwise>',
+    )
+  const CONCERT = '<defaults><concert-score/></defaults>'
+  const OCTAVE_DOWN =
+    '<transpose><chromatic>0</chromatic><octave-change>-1</octave-change></transpose>'
+  const IN_C = '<transpose><chromatic>0</chromatic></transpose>'
+
+  test('states a written-pitch score where a part transposes', () => {
+    const { mnx } = drawn('', '', IN_B_FLAT)
+    expect(mnx.scores).toStrictEqual([{ name: 'Score', useWritten: true }])
+    expect(mnx.parts[1]?.transposition).toStrictEqual({
+      interval: { halfSteps: 2, staffDistance: 1 },
+    })
+  })
+
+  test('states it where a part transposes by an octave only', () => {
+    expect(drawn('', OCTAVE_DOWN).mnx.scores).toStrictEqual([{ name: 'Score', useWritten: true }])
+  })
+
+  test('states no score where no part moves its pitches', () => {
+    expect(drawn('', '').mnx.scores).toBeUndefined()
+    expect(drawn('', IN_C).mnx.scores).toBeUndefined()
+  })
+
+  // MusicXML allows only an octave transposition in a concert score.
+  test('draws a part a concert score transposes by an octave as it is written', () => {
+    const { mnx, warnings } = drawn(CONCERT, '', OCTAVE_DOWN)
+    expect(mnx.scores).toBeUndefined()
+    expect(mnx.parts.map(({ transposition }) => transposition)).toStrictEqual([
+      undefined,
+      { interval: { halfSteps: 12, staffDistance: 7 }, prefersWrittenPitches: true },
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  test('reports the rest of a <defaults> that states a concert score', () => {
+    const { warnings } = drawn('<defaults><concert-score/><staff-layout/></defaults>', OCTAVE_DOWN)
+    expect(warnings.map(({ code, element }) => [code, element])).toEqual([
+      ['unrepresentable:element', 'defaults'],
+    ])
+  })
+})
