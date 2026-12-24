@@ -251,9 +251,10 @@ function cutHairpin(
     first += 1
     start = startOf(next)
   }
-  if (last <= first) return [[start.measure, { ...hairpin, ...placeOf(start) }]]
+  const { graceIndex: _, ...unplaced } = hairpin
+  if (last <= first) return [[start.measure, { ...unplaced, ...placeOf(start) }]]
 
-  const { value, prefix, suffix, staffEnd, ...drawn } = hairpin
+  const { value, prefix, suffix, staffEnd, ...drawn } = unplaced
   const pieces: [number, GradualDynamic][] = []
   for (let stretch = first; stretch <= last; stretch += 1) {
     const opens = stretches.get(stretch)
@@ -303,17 +304,19 @@ function cutOttava(
   stretches: Stretches,
   report: Report,
 ): [number, Ottava][] {
-  const start = { measure: index, position: ottava.position }
+  const { graceIndex: _, ...unplaced } = ottava
+  const start: SpanStop = { measure: index, ...placeOf(ottava) }
   const first = stretches.ofMark(index, ottava)
   const last = stretches.at(ottava.end.measure, ottava.end.position, ottava.end.graceIndex)
   if (first === last) return [[index, ottava]]
 
   const pieces: [number, Ottava][] = []
   for (let stretch = first; stretch <= last; stretch += 1) {
-    const covered = (events[stretch] ?? [])
+    const onStaff = (events[stretch] ?? [])
       .filter(({ staves }) => staves.has(ottava.staff ?? 1))
       .map(({ at }) => at)
-      .filter((at) => comparePlaces(at, start) >= 0)
+    const covered = onStaff
+      .filter((at) => comparePlaces(at, start) > 0 || standsBy(at, start))
       .sort((one, other) => comparePlaces(one, other) || graceOrder(one, other))
     const [opens] = covered
     const closes = covered.at(-1)
@@ -326,11 +329,11 @@ function cutOttava(
         : { position: opens.position, ...(comparePlaces(opens, change) === 0 ? change : {}) }
     const at = stretch === first ? index : opens.measure
     // Grace notes stand before the last event, so the end has to say which it is.
-    const onGraced = covered.some(
+    const onGraced = onStaff.some(
       (at) => comparePlaces(at, closes) === 0 && at.graceIndex !== undefined,
     )
     const end = stretch === last ? ottava.end : onGraced ? { graceIndex: 0, ...closes } : closes
-    pieces.push([at, { ...ottava, ...placeOf(from), end }])
+    pieces.push([at, { ...unplaced, ...placeOf(from), end }])
   }
   // Over no event of its staff, it is kept where it starts and draws nothing.
   if (pieces.length === 0) {
@@ -342,6 +345,10 @@ function cutOttava(
 
 const comparePlaces = (one: SpanStop, other: SpanStop): number =>
   one.measure - other.measure || compareFractions(one.position, other.position)
+
+/** Whether an event stands at a start, and not before it among the grace notes there. */
+const standsBy = (event: SpanStop, start: SpanStop): boolean =>
+  comparePlaces(event, start) === 0 && (event.graceIndex ?? 0) <= (start.graceIndex ?? Infinity)
 
 /** Grace notes count back from the note after them. */
 const graceOrder = (one: SpanStop, other: SpanStop): number =>

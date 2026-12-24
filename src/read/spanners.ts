@@ -40,6 +40,7 @@ export interface OpenOttava {
   readonly placement?: 'above' | 'below'
   /** The voice the direction names. */
   readonly voice?: string
+  graceIndex?: number
 }
 
 /** An end of an octave shift, with the voice its direction names. */
@@ -62,6 +63,7 @@ export interface OpenHairpin {
   voice?: string
   prefix?: string
   suffix?: string
+  graceIndex?: number
   /**
    * How many other dynamics the measure held when the hairpin was read, which
    * is where it goes among them, so the measure keeps the order of the source.
@@ -269,6 +271,7 @@ export class SpannerResolver implements PartCollector {
         if (open.voice !== undefined) hairpin.voice = open.voice
         if (open.prefix !== undefined) hairpin.prefix = open.prefix
         if (open.suffix !== undefined) hairpin.suffix = open.suffix
+        if (open.graceIndex !== undefined) hairpin.graceIndex = open.graceIndex
         built.set(open, hairpin)
         closed.set(stop, hairpin)
       },
@@ -507,6 +510,7 @@ export class SpannerResolver implements PartCollector {
         }
         if (open.placement !== undefined) ottava.placement = open.placement
         if (open.voice !== undefined) ottava.voice = open.voice
+        if (open.graceIndex !== undefined) ottava.graceIndex = open.graceIndex
         measures[open.measure]?.ottavas.push(ottava)
       },
       (reason, end) => {

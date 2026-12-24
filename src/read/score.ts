@@ -855,6 +855,7 @@ function readMeasure(
           context,
           measurePath,
         )
+        graceMarks.addBeforeNext(reading.atCursor, reading.staff)
         takeMarks(reading, reading.measure)
         const marks = state.marks.of(reading.measure)
         marks.tempos.push(...reading.tempos)

@@ -25,6 +25,7 @@ import type { ElementReader, Stated } from './element.js'
 import { voiceNamed } from './noteStatement.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
 import { parseDecimal, parseExactDecimal, readIntegerInRange } from './numbers.js'
+import type { GracedMark } from './graceMarks.js'
 import type { GraceNotesAt } from './timeline.js'
 import type { OpenHairpin, WedgeStop } from './spanners.js'
 import { placementOf } from './marks.js'
@@ -56,6 +57,10 @@ export interface DirectionReading {
   undrawn: Stated<UndrawnSign>[]
   /** The voice the direction names, where it states a text or a dynamic. */
   voice: NamedVoice | undefined
+  /** The marks that start where the direction is written, and not at an offset from it. */
+  atCursor: GracedMark[]
+  /** The staff the direction is on, where the part has more than one. */
+  staff: number | undefined
 }
 
 export function readDirection(
@@ -88,6 +93,8 @@ export function readDirection(
     soundTempos: [],
     undrawn: [],
     voice: undefined,
+    atCursor: [],
+    staff: undefined,
   }
 
   // A direction says which staff it belongs under. A tempo is the score's,
@@ -111,6 +118,7 @@ export function readDirection(
   // Whether the direction starts a hairpin or an octave shift, or words a
   // hairpin's stop, which takes the voice.
   let marksSpan = false
+  const starts: GracedMark[] = []
 
   const place: TextPlace = {
     position: at,
@@ -127,7 +135,8 @@ export function readDirection(
   // are counted only where that is the cursor: the source says nothing about
   // which grace note an offset falls beside, so none is named.
   const graceAtCursor = graceNotesAt(position, staff)
-  const overGrace = !leaves && compareFractions(at, position) === 0 ? graceAtCursor : 0
+  const staysAtCursor = !leaves && compareFractions(at, position) === 0
+  const overGrace = staysAtCursor ? graceAtCursor : 0
 
   // The <words> and <symbol>s of one direction are drawn as one text, in
   // document order, and its <rehearsal> marks as another.
@@ -168,26 +177,27 @@ export function readDirection(
             reading.tempos.push({ value: tempo, element: found, context })
           }
           break
-        case 'octave-shift':
+        case 'octave-shift': {
           // Read plainly, being an empty element.
           directionType.children('octave-shift')
-          if (
-            readOctaveShift(
-              found,
-              offset.drawn,
-              { measure, position },
-              graceAtCursor,
-              staff,
-              placement,
-              voice?.value,
-              state,
-              warnings,
-              context,
-            )
-          ) {
+          const shift = readOctaveShift(
+            found,
+            offset.drawn,
+            { measure, position },
+            graceAtCursor,
+            staff,
+            placement,
+            voice?.value,
+            state,
+            warnings,
+            context,
+          )
+          if (shift) {
             marksSpan = true
+            starts.push(shift)
           }
           break
+        }
         case 'wedge': {
           // Read plainly, being an empty element.
           directionType.children('wedge')
@@ -205,6 +215,7 @@ export function readDirection(
           )
           if (wedge?.edge === 'start') {
             marksSpan = true
+            starts.push(wedge.hairpin)
             if (voice !== undefined) wedge.hairpin.voice = voice.value
             const prefix = wording.take()
             if (prefix !== undefined) wedge.hairpin.prefix = prefix.text
@@ -392,6 +403,10 @@ export function readDirection(
   if (voice && (reading.texts.length > 0 || reading.dynamics.length > 0 || marksSpan)) {
     reading.voice = { value: voice.value, where: writtenAt(voice.element, context, warnings) }
   }
+
+  // The wording at a hairpin's stop can still become a text at the place.
+  if (staysAtCursor) reading.atCursor = [place, ...reading.dynamics, ...reading.texts, ...starts]
+  reading.staff = staff
 
   return reading
 }

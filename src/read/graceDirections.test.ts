@@ -1,0 +1,220 @@
+// Where a direction starts a mark among grace notes. Grace notes take none of
+// the measure's time, so they stand at the position of the note they ornament. MNX
+// reads a position with no grace index as before all of them, and counts back
+// from the note, which is 0.
+
+import { describe, expect, test } from 'vitest'
+import { convertValid } from '../../tests/support/convert.js'
+
+const direction = (type: string, more = '') =>
+  `<direction><direction-type>${type}</direction-type>${more}</direction>`
+const note = (staff = 1, voice = 1) =>
+  '<note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration>' +
+  `<voice>${String(voice)}</voice><type>quarter</type><staff>${String(staff)}</staff></note>`
+const grace = (staff = 1, chord = false) =>
+  `<note><grace/>${chord ? '<chord/>' : ''}<pitch><step>${chord ? 'F' : 'D'}</step>` +
+  `<octave>5</octave></pitch><voice>1</voice><type>eighth</type>` +
+  `<staff>${String(staff)}</staff></note>`
+const back = (by: number) => `<backup><duration>${String(by)}</duration></backup>`
+const DYNAMIC = '<dynamics><p/></dynamics>'
+const P = direction(DYNAMIC)
+
+const attributes = (staves: number, more = '') =>
+  `<attributes><divisions>1</divisions><staves>${String(staves)}</staves>${more}</attributes>`
+
+function convert(body: string, staves = 1) {
+  const { mnx, warnings } = convertValid(
+    '<score-partwise><part-list><score-part id="P1"><part-name>Flute</part-name></score-part>' +
+      `</part-list><part id="P1"><measure number="1">${attributes(staves)}${body}</measure></part>` +
+      '</score-partwise>',
+  )
+  return { mnx, lost: warnings.map(({ code, element }) => [code, element]) }
+}
+
+/** The position each mark starts at, as quarters of the measure and the grace index. */
+function placed(body: string, staves = 1) {
+  const {
+    dynamics = [],
+    text = [],
+    ottavas = [],
+  } = convert(body, staves).mnx.parts[0]?.measures[0] ?? {}
+  return [...dynamics, ...text, ...ottavas].map(({ position }) => [
+    position && position.fraction[0] / position.fraction[1],
+    position?.graceIndex,
+  ])
+}
+
+describe('a mark that starts among grace notes', () => {
+  test.each([
+    ['a dynamic', DYNAMIC, ''],
+    ['a text', '<words>dolce</words>', ''],
+    ['a rehearsal mark', '<rehearsal enclosure="none">A</rehearsal>', ''],
+    ['wording alone', '<dynamics><other-dynamics>dolce</other-dynamics></dynamics>', ''],
+    ['a hairpin', '<wedge type="crescendo"/>', direction('<wedge type="stop"/>')],
+    [
+      'an octave shift',
+      '<octave-shift type="down" size="8"/>',
+      direction('<octave-shift type="stop" size="8"/>'),
+    ],
+  ])('is on the note after them where it is %s', (_, type, stop) => {
+    expect(placed(note() + grace() + grace() + direction(type) + note() + stop)).toEqual([
+      [0.25, 0],
+    ])
+  })
+
+  test('is on the next grace note', () => {
+    expect(placed(grace() + P + grace() + grace() + note())).toEqual([[0, 2]])
+  })
+
+  test('counts a chord of grace notes once', () => {
+    expect(placed(grace() + P + grace() + grace(1, true) + note())).toEqual([[0, 1]])
+  })
+
+  test('is after the grace notes that end a measure', () => {
+    expect(placed(note() + grace() + P)).toEqual([[0.25, 0]])
+  })
+
+  test('states no grace index before them', () => {
+    expect(placed(P + grace() + note())).toEqual([[0, undefined]])
+  })
+
+  test('states no grace index after the note they ornament', () => {
+    expect(placed(grace() + note() + P + note())).toEqual([[0.25, undefined]])
+  })
+
+  test('states no grace index where another voice is written after them', () => {
+    expect(placed(note() + grace() + note() + back(1) + P + note(1, 2))).toEqual([
+      [0.25, undefined],
+    ])
+  })
+})
+
+describe('an offset on a direction among grace notes', () => {
+  const offset = (type: string, by: number) => direction(type, `<offset>${String(by)}</offset>`)
+
+  test('leaves the grace index out where it moves the mark', () => {
+    expect(
+      placed(
+        note() +
+          grace() +
+          offset(DYNAMIC, 1) +
+          offset('<wedge type="crescendo"/>', -1) +
+          offset('<octave-shift type="down" size="8"/>', 1) +
+          note() +
+          note() +
+          direction('<wedge type="stop"/>') +
+          direction('<octave-shift type="stop" size="8"/>'),
+      ),
+    ).toEqual([
+      [0.5, undefined],
+      [0, undefined],
+      [0.5, undefined],
+    ])
+  })
+
+  test('keeps it where it is zero', () => {
+    expect(placed(grace() + offset(DYNAMIC, 0) + note())).toEqual([[0, 0]])
+  })
+})
+
+describe('a direction in a part of two staves', () => {
+  const onStaff = (staff: number) => direction(DYNAMIC, `<staff>${String(staff)}</staff>`)
+
+  test.each([
+    ['on the staff of the grace notes', onStaff(2), 0],
+    ['on every staff', P, 0],
+    ['on the other staff', onStaff(1), undefined],
+  ])('counts the grace notes it applies to %s', (_, mark, graceIndex) => {
+    expect(placed(grace(2) + mark + note(2), 2)).toEqual([[0, graceIndex]])
+  })
+})
+
+test('wording left over at the stop of a hairpin is on the note after the grace notes', () => {
+  const worded = (wedge: string, words: string) =>
+    direction(
+      `<wedge type="${wedge}"/><dynamics><other-dynamics>${words}</other-dynamics></dynamics>`,
+    )
+  const { mnx } = convert(
+    worded('crescendo', 'poco') + note() + grace() + worded('stop', 'subito') + note(),
+  )
+
+  expect(mnx.parts[0]?.measures[0]?.text).toMatchObject([
+    { text: [{ text: 'subito' }], position: { fraction: [1, 4], graceIndex: 0 } },
+  ])
+})
+
+describe('a mark that starts after grace notes where the part changes instrument', () => {
+  const change =
+    '<attributes><transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose></attributes>'
+  const split = (first: string, second: string) => {
+    const { mnx, warnings } = convertValid(
+      '<score-partwise><part-list><score-part id="P1"><part-name>Flute</part-name></score-part>' +
+        `</part-list><part id="P1"><measure number="1">${attributes(1)}${first}</measure>` +
+        `<measure number="2">${second}</measure></part></score-partwise>`,
+    )
+    // The start and the end of each mark, by the part and the measure it is in.
+    const spans = mnx.parts.map(({ measures }) =>
+      measures.map(({ dynamics = [], ottavas = [] }) =>
+        [...dynamics, ...ottavas].map((mark) => [
+          mark.position,
+          'end' in mark ? mark.end.position : undefined,
+        ]),
+      ),
+    )
+    return { spans, lost: warnings.map(({ code }) => code) }
+  }
+  const at = (num: number, den: number, graceIndex?: number) => ({
+    fraction: [num, den],
+    ...(graceIndex === undefined ? {} : { graceIndex }),
+  })
+  // Each with where it ends, and where its first piece does.
+  const SPANS = [
+    ['a hairpin', '<wedge type="crescendo"/>', '<wedge type="stop"/>', at(1, 4), at(0, 1)],
+    [
+      'an octave shift',
+      '<octave-shift type="down" size="8"/>',
+      '<octave-shift type="stop" size="8"/>',
+      at(0, 1),
+      at(1, 4, 0),
+    ],
+  ] as const
+
+  test('is the mark of the instrument that enters there', () => {
+    const { spans, lost } = split(note() + grace() + P + change + note(), note())
+
+    expect(spans).toEqual([
+      [[], []],
+      [[[at(1, 4, 0), undefined]], []],
+    ])
+    expect(lost).toEqual([])
+  })
+
+  test.each(SPANS)(
+    'keeps the grace index on the first piece alone of %s',
+    (_, start, stop, end, cut) => {
+      const { spans } = split(
+        note() + grace() + direction(start) + note(),
+        change + note() + direction(stop),
+      )
+
+      expect(spans[0]).toEqual([[[at(1, 4, 0), cut]], []])
+      expect(spans[1]).toEqual([[], [[at(0, 1), end]]])
+    },
+  )
+
+  test.each(SPANS)(
+    'gives %s after the last grace notes to the next instrument',
+    (_, start, stop, end) => {
+      const { spans, lost } = split(
+        note() + grace() + direction(start),
+        change + note() + direction(stop),
+      )
+
+      expect(spans).toEqual([
+        [[], []],
+        [[], [[at(0, 1), end]]],
+      ])
+      expect(lost).toEqual([])
+    },
+  )
+})

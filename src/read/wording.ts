@@ -9,7 +9,10 @@ import { reportAt } from './collector.js'
 import type { WarningCollector, WrittenAt } from './collector.js'
 
 /** Where a direction draws its text, and the voice it names. */
-export type TextPlace = Pick<MeasureText, 'position' | 'staff' | 'placement' | 'voice'>
+export type TextPlace = Pick<
+  MeasureText,
+  'position' | 'staff' | 'placement' | 'voice' | 'graceIndex'
+>
 
 /** Dynamic wording, and where it is written so a report can point at it. */
 export interface Wording {

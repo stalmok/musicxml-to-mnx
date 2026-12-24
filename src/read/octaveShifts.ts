@@ -8,6 +8,7 @@ import type { XmlElement } from '../xml/parse.js'
 import { attribute } from '../xml/tree.js'
 import { parseWholeNumber } from './numbers.js'
 import type { PartPosition } from './measureMarks.js'
+import type { OpenOttava } from './spanners.js'
 import type { PartState } from './state.js'
 
 // How far MusicXML's octave-shift sizes move the music, in octaves, each way
@@ -70,7 +71,7 @@ function startingShift(
  * positive 1. Both formats put the sounding pitch on the notes, so nothing is
  * transposed; this says only how the passage is drawn.
  *
- * Returns whether a shift starts here.
+ * Returns the shift that starts here, if one does.
  */
 export function readOctaveShift(
   found: XmlElement,
@@ -83,7 +84,7 @@ export function readOctaveShift(
   state: PartState,
   warnings: WarningCollector,
   context: ReportContext,
-): boolean {
+): OpenOttava | undefined {
   // An offset moves the sign on the page, not the music the shift covers. An end
   // carried into another measure stays at the cursor for that reason.
   const { measure, position } = drawn.measure === cursor.measure ? drawn : cursor
@@ -110,10 +111,10 @@ export function readOctaveShift(
       voice,
       where,
     )
-    return false
+    return undefined
   }
   // "continue" marks a point partway along one, which MNX has no need of.
-  if (type === 'continue') return false
+  if (type === 'continue') return undefined
 
   const value = startingShift(found, type, size, warnings, context)
   if (value === undefined) {
@@ -121,20 +122,17 @@ export function readOctaveShift(
     // "stop" and "continue" are handled above, so an unknown type can only be
     // meant as a start.
     state.spanners.dropOttavaStart(number, measure, position, staff, voice, where)
-    return false
+    return undefined
   }
 
-  state.spanners.startOttava(
-    {
-      measure,
-      position,
-      value,
-      staff,
-      ...(placement !== undefined ? { placement } : {}),
-      ...(voice !== undefined ? { voice } : {}),
-    },
-    number,
-    where,
-  )
-  return true
+  const shift: OpenOttava = {
+    measure,
+    position,
+    value,
+    staff,
+    ...(placement !== undefined ? { placement } : {}),
+    ...(voice !== undefined ? { voice } : {}),
+  }
+  state.spanners.startOttava(shift, number, where)
+  return shift
 }
