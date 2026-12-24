@@ -89,6 +89,45 @@ describe('a mark that starts among grace notes', () => {
   })
 })
 
+describe('a mark that another voice writes again', () => {
+  const again = (mark: string) => back(1) + mark + note(1, 2)
+
+  test.each([
+    ['a dynamic', P, ''],
+    ['a text', direction('<words>dolce</words>'), ''],
+    ['a hairpin', direction('<wedge type="crescendo"/>'), direction('<wedge type="stop"/>')],
+  ])('is written once, on the note after the grace notes, where it is %s', (_, mark, stop) => {
+    expect(placed(grace() + mark + note() + stop + again(mark) + stop)).toEqual([[0, 0]])
+  })
+
+  test('is written once where the voice with the grace notes comes second', () => {
+    expect(placed(P + note(1, 2) + back(1) + grace() + P + note())).toEqual([[0, 0]])
+  })
+
+  test('is a mark of its own on another of the grace notes', () => {
+    expect(placed(grace() + P + grace() + P + note())).toEqual([
+      [0, 1],
+      [0, 0],
+    ])
+  })
+
+  test("is written once where it is the wording of a hairpin's stop", () => {
+    const wording = '<dynamics><other-dynamics>subito</other-dynamics></dynamics>'
+    const { mnx } = convert(
+      direction(
+        '<wedge type="crescendo"/><dynamics><other-dynamics>poco</other-dynamics></dynamics>',
+      ) +
+        note() +
+        grace() +
+        direction(`<wedge type="stop"/>${wording}`) +
+        direction(wording) +
+        note(),
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.text).toHaveLength(1)
+  })
+})
+
 describe('an offset on a direction among grace notes', () => {
   const offset = (type: string, by: number) => direction(type, `<offset>${String(by)}</offset>`)
 

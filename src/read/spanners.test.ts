@@ -424,20 +424,24 @@ describe('ties', () => {
     low + '<backup><duration>4</duration></backup>' + body
   const rest = '<note><rest/><duration>4</duration><type>quarter</type><voice>1</voice></note>'
 
+  // Where no rest of its line stands between the two notes.
+  const NEXT = { nextNote: true }
+
   const graceE = (body: string): string =>
     '<note><grace/><pitch><step>E</step><octave>4</octave></pitch>' +
     `<type>eighth</type><voice>1</voice>${body}</note>`
 
   test.each([
-    ['across rests of more than one measure', [over(rest)]],
-    ['across a measure that leaves the voice out', [note('G', '', '2')]],
-    ['across a measure of rests in one line', [rest]],
-    ['after its pitch sounds in an earlier measure', [over(rest)], [note('E')]],
+    ['across rests of more than one measure', {}, [over(rest)]],
+    ['across a measure that leaves the voice out', NEXT, [note('G', '', '2')]],
+    ['across a measure of rests in one line', NEXT, [rest]],
+    ['after its pitch sounds in an earlier measure', {}, [over(rest)], [note('E')]],
     [
       'while another voice sounds its pitch',
+      {},
       [over(rest) + '<backup><duration>4</duration></backup>' + note('E', '', '2')],
     ],
-  ])('joins a tie within a laid-over line %s', (_, between, before: string[] = []) => {
+  ])('joins a tie within a laid-over line %s', (_, next, between, before: string[] = []) => {
     const { notes, warnings } = readAllVoices(
       measures(
         ...[
@@ -451,8 +455,8 @@ describe('ties', () => {
     const tying = notes.filter((n) => n.ties.length > 0)
     const stopped = notes.filter((n) => n.pitch.step === 'E').at(-1)
 
-    expect(tying.map((n) => n.ties)).toMatchObject([
-      [{ kind: 'target', target: stopped?.id, crossVoice: false }],
+    expect(tying.map((n) => n.ties)).toEqual([
+      [{ kind: 'target', target: stopped?.id, crossVoice: false, ...next }],
     ])
     expect(warnings.map((w) => w.code)).not.toContain('unclosed:spanner')
   })
@@ -605,44 +609,52 @@ describe('ties', () => {
   test.each([
     [
       'across rests, both ends written first',
+      {},
       under(note('E', tied('start')), high),
       under(rest, rest),
       stopAbove,
     ],
     [
       'across rests, both ends written second',
+      {},
       over(note('E', tied('start'))),
       under(rest, rest),
       over(note('E', tied('stop')), lowC),
     ],
     [
       'across a measure the other line sounds',
+      {},
       over(note('E', tied('start'))),
       over(rest),
       stopAbove,
     ],
     [
       'across a measure that leaves the voice out',
+      NEXT,
       under(note('E', tied('start')), high),
       note('G', '', '2'),
       stopAbove,
     ],
     [
       'from a measure that sounds one line',
+      {},
       note('E', tied('start')),
       rest,
       over(note('E', tied('stop'))),
     ],
-  ])('keeps a tie within a laid-over line that crosses the other %s', (_, first, second, third) => {
-    const { notes, warnings } = readAllVoices(measures(DIVISIONS + first, second, third))
-    const started = notes.find((n) => n.ties.length > 0)
-    const stopped = notes.filter((n) => n.pitch.step === 'E').at(-1)
+  ])(
+    'keeps a tie within a laid-over line that crosses the other %s',
+    (_, next, first, second, third) => {
+      const { notes, warnings } = readAllVoices(measures(DIVISIONS + first, second, third))
+      const started = notes.find((n) => n.ties.length > 0)
+      const stopped = notes.filter((n) => n.pitch.step === 'E').at(-1)
 
-    expect(started?.ties).toMatchObject([
-      { kind: 'target', target: stopped?.id, crossVoice: false },
-    ])
-    expect(warnings.map((w) => w.code)).not.toContain('unclosed:spanner')
-  })
+      expect(started?.ties).toEqual([
+        { kind: 'target', target: stopped?.id, crossVoice: false, ...next },
+      ])
+      expect(warnings.map((w) => w.code)).not.toContain('unclosed:spanner')
+    },
+  )
 
   test('keeps a tie within a laid-over line that crosses the other in a voice the source leaves unnamed', () => {
     const source = measures(
@@ -861,11 +873,11 @@ describe('ties', () => {
         (n) => n.pitch?.step === 'E',
       )
 
-      expect(upperStart?.ties).toMatchObject([
-        { kind: 'target', target: upperStop?.id, crossVoice: false },
+      expect(upperStart?.ties).toEqual([
+        { kind: 'target', target: upperStop?.id, crossVoice: false, ...(graced === 0 ? {} : NEXT) },
       ])
-      expect(lowerStart?.ties).toMatchObject([
-        { kind: 'target', target: lowerStop?.id, crossVoice: false },
+      expect(lowerStart?.ties).toEqual([
+        { kind: 'target', target: lowerStop?.id, crossVoice: false, ...(graced === 1 ? {} : NEXT) },
       ])
       expect(warnings.map((w) => w.code)).not.toContain('unclosed:spanner')
     },

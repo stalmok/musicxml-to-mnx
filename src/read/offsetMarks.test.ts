@@ -147,6 +147,13 @@ describe('a mark carried into another measure', () => {
     expect(mnx.parts[0]?.measures.map(({ dynamics }) => dynamics?.length)).toEqual([1, undefined])
   })
 
+  test('stays in an implicit measure that a rest fills', () => {
+    const rest = '<note><rest measure="yes"/><voice>1</voice></note>'
+    const { dynamics } = convertOpening(PICKUP, direction(P, 8) + rest, BAR)
+
+    expect(dynamics).toEqual([[['p', '1/2']], []])
+  })
+
   test('stands in the one before that', () => {
     const { dynamics, lost } = convert(BAR, BAR, direction(P, -12) + BAR)
 

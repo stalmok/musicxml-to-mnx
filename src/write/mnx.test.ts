@@ -664,7 +664,7 @@ describe('ties and slurs', () => {
     expect(firstEvent(score)?.notes?.[0]?.ties).toStrictEqual([{ lv: true }])
   })
 
-  test('says nothing about the target type of a tie past another event', () => {
+  test('states no target type where the model gives a tie none', () => {
     const note = writeValid(joined()).parts[0]?.measures[0]?.sequences[0]?.content[0]
 
     expect(JSON.stringify(note)).not.toContain('targetType')
