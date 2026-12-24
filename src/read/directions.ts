@@ -59,6 +59,8 @@ export interface DirectionReading {
   voice: NamedVoice | undefined
   /** The marks and the ends of spans that stand where the direction is written, and not at an offset from it. */
   atCursor: GracedMark[]
+  /** The hairpin stops of the direction. */
+  wedgeStops: WedgeStop[]
   /** The staff the direction is on, where the part has more than one. */
   staff: number | undefined
 }
@@ -94,6 +96,7 @@ export function readDirection(
     undrawn: [],
     voice: undefined,
     atCursor: [],
+    wedgeStops: [],
     staff: undefined,
   }
 
@@ -119,7 +122,6 @@ export function readDirection(
   // hairpin's stop, which takes the voice.
   let marksSpan = false
   const starts: GracedMark[] = []
-  const wedgeStops: GracedMark[] = []
   const shiftStops: GracedMark[] = []
 
   const place: TextPlace = {
@@ -225,7 +227,7 @@ export function readDirection(
             if (prefix !== undefined) wedge.hairpin.prefix = prefix.text
             lastMark = { kind: 'mark', mark: wedge.hairpin }
           } else if (wedge) {
-            wedgeStops.push(wedge.stop)
+            reading.wedgeStops.push(wedge.stop)
             // Wording at a closing edge trails the mark. Words pending at the
             // stop wait on it until the pairing names the hairpin. Wording
             // after the stop closes the same stop.
@@ -414,7 +416,7 @@ export function readDirection(
   if (staysAtCursor) {
     const tempos = reading.tempos.map(({ value }) => value)
     const drawn = [place, ...reading.dynamics, ...reading.texts, ...tempos]
-    reading.atCursor.push(...drawn, ...starts, ...wedgeStops)
+    reading.atCursor.push(...drawn, ...starts, ...reading.wedgeStops)
   }
   reading.staff = staff
 

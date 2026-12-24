@@ -878,6 +878,7 @@ function readMeasure(
           measurePath,
         )
         graceMarks.addBeforeNext(reading.atCursor, reading.staff)
+        for (const stop of reading.wedgeStops) stop.graceNotesBefore = graceMarks.written
         takeMarks(reading, reading.measure)
         const marks = state.marks.of(reading.measure)
         marks.tempos.push(...reading.tempos)

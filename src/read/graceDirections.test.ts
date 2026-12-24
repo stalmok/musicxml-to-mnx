@@ -569,6 +569,57 @@ describe('a span over grace notes alone', () => {
       spans: [[place(0, 1, 1), place(0, 1, graceIndex)]],
       lost: [],
     })
+    expect(spans(start + grace() + end + note()).spans).toEqual([
+      [place(0, 1), place(0, 1, graceIndex)],
+    ])
+    expect(spans(start + grace() + end + grace() + note()).spans).toEqual([
+      [place(0, 1), place(0, 1, graceIndex + 1)],
+    ])
+  })
+
+  test.each(SPANS)('follows %s in each of two voices', (_, start, end) => {
+    const body = start + note() + end + start + grace() + grace() + end + note()
+    const found = spans(body + back(2) + inSecond(body)).spans
+
+    expect(found).toContainEqual([place(1, 4), place(1, 4, 1)])
+  })
+
+  test('takes no stop that restates the one before the grace notes', () => {
+    const { spans: found } = spans(
+      shift +
+        note() +
+        shiftStop +
+        shift +
+        grace() +
+        note() +
+        note() +
+        shiftStop +
+        back(3) +
+        inSecond(note() + grace() + shiftStop + note() + note()),
+    )
+
+    expect(found).toContainEqual([place(1, 4), place(1, 2)])
+  })
+
+  test('takes no stop of a hairpin that names its staff only where it starts', () => {
+    const { spans: found, lost } = spans(
+      crescendo.replace('</direction>', '<staff>1</staff></direction>') +
+        note() +
+        crescendo +
+        grace() +
+        note() +
+        note() +
+        stop +
+        back(3) +
+        inSecond(note() + stop + note() + note()),
+      2,
+    )
+
+    expect(found).toEqual([
+      [place(0, 1), place(1, 4, 1)],
+      [place(1, 4), place(3, 4)],
+    ])
+    expect(lost).toEqual([])
   })
 
   test.each(SPANS)('follows %s that ends before them', (_, start, end) => {

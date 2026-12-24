@@ -79,6 +79,8 @@ export interface OpenHairpin {
  * after this stop, although the music puts that start earlier.
  */
 export interface WedgeStop extends GracedMark {
+  /** How many grace notes of its voice are written before it at its point. */
+  graceNotesBefore?: number
   /** Wording at the closing edge. It waits until the pairing says which
    * hairpin the stop closes, and becomes that hairpin's suffix. */
   wording?: Wording
@@ -147,8 +149,8 @@ const startsAt = (open: OpenHairpin | OpenOttava, measure: number, position: Fra
 const overGraceNotes = (open: OpenHairpin | OpenOttava, stop: EndPlace): boolean =>
   startsAt(open, stop.measure, stop.covers) &&
   open.graceIndex !== undefined &&
-  stop.coversGraceIndex !== undefined &&
-  open.graceIndex >= stop.coversGraceIndex
+  stop.graceIndex !== undefined &&
+  open.graceIndex > stop.graceIndex
 
 export class SpannerResolver implements PartCollector {
   // Both ends of every hairpin in the part, paired once all of them are in.
@@ -268,7 +270,9 @@ export class SpannerResolver implements PartCollector {
         if (stop.coversGraceIndex !== undefined) {
           // Over one grace note, it ends at the note after it, or it has no length.
           const overOne =
-            open.graceIndex === stop.coversGraceIndex && startsAt(open, stop.measure, stop.covers)
+            startsAt(open, stop.measure, stop.covers) &&
+            (open.graceIndex === stop.coversGraceIndex ||
+              (open.graceIndex === BEFORE_GRACE_NOTES && stop.stop.graceNotesBefore === 1))
           end.graceIndex = stop.coversGraceIndex - (overOne ? 1 : 0)
         }
         const hairpin: Draft<GradualDynamic> = {
@@ -444,7 +448,9 @@ export class SpannerResolver implements PartCollector {
       })
       ends.forEach((end, at) => {
         const index = indexes[at] as number
-        if (index !== BEFORE_GRACE_NOTES) end.coversGraceIndex = index + 1
+        if (index === BEFORE_GRACE_NOTES) return
+        end.graceIndex = index
+        end.coversGraceIndex = index + 1
       })
     }
 

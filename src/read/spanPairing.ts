@@ -45,6 +45,11 @@ export interface EndPlace {
    */
   afterGraceNotes?: boolean
   /**
+   * Which note at its position a stop is written before, where it follows grace
+   * notes there. Counted as coversGraceIndex is, once the measure is whole.
+   */
+  graceIndex?: number
+  /**
    * Whether it is written at the end of its measure, the instant the next
    * measure begins. Settled once the measure is whole, and only for a hairpin.
    */
@@ -182,7 +187,9 @@ interface Pairing<T, S, P extends EndPlace> {
  *
  * Where `overGraceNotes` is given, such a stop is first joined to a start at its
  * point that has grace notes between the two. They take no time, so the order in
- * time alone puts the stop before that start.
+ * time alone puts the stop before that start. A start with a stop of its own
+ * ahead is left to it where the stop can close another span, or where one has
+ * closed at that point.
  *
  * A stop at the instant of one that closed a span restates it, as an
  * exporter writing each voice's own directions does. It takes a start of no
@@ -213,6 +220,8 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
   const taken = new Set<SpanEnd<T, S> | DroppedStopEnd>()
   // The last stop at each instant to close a span.
   const closing = new Map<string, (StopEnd<S> | DroppedStopEnd) & P>()
+  // The points where a span has closed.
+  const closedAt = new Set<string>()
 
   for (const [index, end] of ordered.entries()) {
     if (end.kind === 'start') {
@@ -229,9 +238,9 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
     const elsewhere = waiting.every((start) => start.staff !== undefined && end.staff !== undefined)
     const restated = closing.get(instantOf(end))
     const reached = findLastOpened(waiting, (start) => claim.reaches(start, end))
-    const opensNext = (start: (StartEnd<T> | DroppedStartEnd) & P): boolean =>
-      restated !== undefined && closedAhead(ordered, ordered.indexOf(start), start)
-    if (!own && overGraceNotes && !end.dropped && end.coversGraceIndex !== undefined) {
+    const hasOwnStop = (start: (StartEnd<T> | DroppedStartEnd) & P): boolean =>
+      closedAhead(ordered, ordered.indexOf(start), start)
+    if (!own && overGraceNotes && !end.dropped && end.graceIndex !== undefined) {
       const start = startAtInstant(
         ordered,
         index,
@@ -239,9 +248,11 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
         taken,
         (later) => !later.dropped && overGraceNotes(later.payload, end),
       )
-      if (start && !start.dropped && !opensNext(start)) {
+      const otherwise = reached !== undefined || closedAt.has(pointOf(end))
+      if (start && !start.dropped && !(otherwise && hasOwnStop(start))) {
         taken.add(start)
         closing.set(instantOf(end), end)
+        closedAt.add(pointOf(end))
         join(start.payload, end, start)
         continue
       }
@@ -249,7 +260,7 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
     let restatesOnly = false
     if (!own && elsewhere && noLength && !end.dropped) {
       const start = startAtInstant(ordered, index, end, taken)
-      const restates = start !== undefined && opensNext(start)
+      const restates = start !== undefined && restated !== undefined && hasOwnStop(start)
       if (start && !restates) {
         taken.add(start)
         noLength(start, end)
@@ -268,6 +279,7 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
     }
     waiting.splice(waiting.indexOf(started), 1)
     closing.set(instantOf(end), end)
+    closedAt.add(pointOf(end))
     // The drop was reported where the end was read; the other end goes with it.
     if (started.dropped || end.dropped) continue
 
@@ -352,6 +364,11 @@ function closedAhead<E extends EndPlace & { kind: 'start' | 'stop' }>(
  * point and, where grace notes sit there, the one it marks.
  */
 function instantOf(stop: EndPlace): string {
+  return `${pointOf(stop)} ${String(stop.coversGraceIndex)}`
+}
+
+/** The point a stop is written at, with its number, voice and staff. */
+function pointOf(stop: EndPlace): string {
   return JSON.stringify([
     stop.number,
     stop.voice,
@@ -359,7 +376,6 @@ function instantOf(stop: EndPlace): string {
     stop.measure,
     stop.position.num,
     stop.position.den,
-    stop.coversGraceIndex,
   ])
 }
 
@@ -418,7 +434,8 @@ export function inTimeOrder<E extends EndPlace & { kind: 'start' | 'stop' }>(
     // other end of the slur ahead of the grace note that opens it.
     if ((a.grace ?? false) !== (b.grace ?? false)) return a.grace ? -1 : 1
     if (atSamePoint === 'stop-first' && a.kind !== b.kind) return a.kind === 'stop' ? -1 : 1
-    return 0
+    // Only a stop states one, and one that states none is before the grace notes.
+    return Math.sign((b.graceIndex ?? Infinity) - (a.graceIndex ?? Infinity)) || 0
   })
 }
 

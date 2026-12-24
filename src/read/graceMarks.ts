@@ -55,6 +55,12 @@ export class GraceMarks {
   // The marks written since that note with no grace note of their staff before them.
   #waiting: { marks: readonly GracedMark[]; staff: number | undefined }[] = []
   #index: number | undefined
+  #written = 0
+
+  /** How many grace notes are written since the last note that is not one. */
+  get written(): number {
+    return this.#written
+  }
 
   /** Takes the next note of the measure and the marks it carries. */
   add(note: XmlElement, marks: readonly GracedMark[]): void {
@@ -63,6 +69,7 @@ export class GraceMarks {
       if (children(note, 'grace').length > 0) {
         for (const mark of this.#run) mark.graceIndex = (mark.graceIndex ?? 0) + 1
         this.#standBefore(staffOf(note))
+        this.#written += 1
         this.#index = 1
       } else {
         this.#endRun()
@@ -107,6 +114,7 @@ export class GraceMarks {
     this.#run = []
     this.#waiting = []
     this.#staves.clear()
+    this.#written = 0
   }
 }
 
