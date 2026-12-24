@@ -297,3 +297,92 @@ describe('a mark that starts after grace notes where the part changes instrument
     },
   )
 })
+
+describe('a clef, a line count or a tempo among grace notes', () => {
+  const clef = (sign: string, line: number, staff = '') =>
+    `<attributes><clef${staff}><sign>${sign}</sign><line>${String(line)}</line></clef></attributes>`
+  const BASS = clef('F', 4)
+  const ALTO = clef('C', 3)
+  const LINES =
+    '<attributes><staff-details><staff-lines>1</staff-lines></staff-details></attributes>'
+  const tempo = (bpm: number) =>
+    direction(
+      `<metronome><beat-unit>quarter</beat-unit><per-minute>${String(bpm)}</per-minute></metronome>`,
+    )
+  const FAST = tempo(120)
+  const read = (body: string, staves = 1) => {
+    const { mnx, lost } = convert(body, staves)
+    const { clefs = [], staffConfigs = [] } = mnx.parts[0]?.measures[0] ?? {}
+    const tempos = (mnx.global.measures[0]?.tempos ?? []).map(({ location }) => location)
+    return {
+      places: [...[...clefs, ...staffConfigs].map(({ position }) => position), ...tempos],
+      signs: clefs.map((each) => each.clef.sign),
+      lost,
+    }
+  }
+  const at = (num: number, den: number, graceIndex?: number) => ({
+    fraction: [num, den],
+    ...(graceIndex === undefined ? {} : { graceIndex }),
+  })
+
+  describe.each([
+    ['a clef', BASS],
+    ['a line count', LINES],
+    ['a tempo', FAST],
+  ])('where it is %s', (_, mark) => {
+    test.each([
+      ['after them', note() + grace() + mark + note(), at(1, 4, 0)],
+      ['between them', note() + grace() + mark + grace() + note(), at(1, 4, 1)],
+      ['before them', note() + mark + grace() + note(), at(1, 4)],
+      ['after the last of the measure', note() + grace() + mark, at(1, 4, 0)],
+      ['after those that open the measure', grace() + mark + note(), at(0, 1, 0)],
+      ['before those that open the measure', mark + grace() + note(), undefined],
+      ['on a note with none', note() + mark + note(), at(1, 4)],
+    ])('states its place %s', (_place, body, place) => {
+      expect(read(body).places).toEqual([place])
+    })
+
+    test('is written once where another voice writes it again', () => {
+      expect(read(grace() + mark + note() + back(1) + mark + note(1, 2)).places).toEqual([
+        at(0, 1, 0),
+      ])
+    })
+  })
+
+  test.each([
+    ['a clef', BASS],
+    ['a tempo', FAST],
+  ])('takes its place from the voice with the grace notes where it is %s', (_, mark) => {
+    expect(read(mark + note(1, 2) + back(1) + grace() + mark + note()).places).toEqual([
+      at(0, 1, 0),
+    ])
+  })
+
+  test('is a clef for the grace notes and another for their note', () => {
+    expect(read(note() + BASS + grace() + ALTO + note())).toEqual({
+      places: [at(1, 4), at(1, 4, 0)],
+      signs: ['F', 'C'],
+      lost: [],
+    })
+  })
+
+  test('is a tempo for the grace notes and another for their note', () => {
+    const { places, lost } = read(note() + FAST + grace() + tempo(60) + note())
+
+    expect(places).toEqual([at(1, 4), at(1, 4, 0)])
+    expect(lost).toEqual([])
+  })
+
+  test('replaces another clef written before the same grace note', () => {
+    expect(read(grace() + BASS + ALTO + note())).toEqual({
+      places: [at(0, 1, 0)],
+      signs: ['C'],
+      lost: [['unrepresentable:clef', 'clef']],
+    })
+  })
+
+  test('counts the grace notes of the staff of the clef', () => {
+    expect(read(grace(2) + clef('F', 4, ' number="2"') + note(2), 2).places).toEqual([at(0, 1, 0)])
+    expect(read(note() + grace(2) + BASS + note(2), 2).places).toEqual([at(1, 4)])
+  })
+})

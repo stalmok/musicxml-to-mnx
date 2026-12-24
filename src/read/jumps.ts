@@ -9,6 +9,7 @@ import type { GlobalMeasure, JumpType, Segno } from '../model/score.js'
 import type { WarningCollector } from './collector.js'
 import type { Stated } from './element.js'
 import type { ReadGlobalMeasure, ReadJump, UndrawnSign } from './globalMeasures.js'
+import { settleGraceIndex } from './graceMarks.js'
 
 /** A point in the score: a measure index and a location in that measure. */
 interface Point {
@@ -133,7 +134,10 @@ export function settleJumps(
       const type = toCodas[index] ? 'toCoda' : replay?.settled[replay.end]
       return {
         ...measure,
-        tempos: tempos.map((tempo) => tempo.value),
+        tempos: tempos.map(({ value }) => {
+          settleGraceIndex(value)
+          return value
+        }),
         number: number?.value,
         barline: barline?.value,
         repeatEnd: repeatEnd?.value,

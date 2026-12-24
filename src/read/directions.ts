@@ -405,7 +405,10 @@ export function readDirection(
   }
 
   // The wording at a hairpin's stop can still become a text at the place.
-  if (staysAtCursor) reading.atCursor = [place, ...reading.dynamics, ...reading.texts, ...starts]
+  if (staysAtCursor) {
+    const tempos = reading.tempos.map(({ value }) => value)
+    reading.atCursor = [place, ...reading.dynamics, ...reading.texts, ...tempos, ...starts]
+  }
   reading.staff = staff
 
   return reading

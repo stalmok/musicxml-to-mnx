@@ -12,10 +12,35 @@ export interface GracedMark {
 
 /**
  * The index of a mark written before all the grace notes at its position, until
- * RestatedMarks has told it from one written where none stand. MNX states it with
- * no index.
+ * settleGraceIndex. It tells the mark from one written where none stand. MNX states
+ * both with no index.
  */
 export const BEFORE_GRACE_NOTES = Infinity
+
+/** Leaves out the index of a mark written before all the grace notes, as MNX states it. */
+export function settleGraceIndex(mark: GracedMark): void {
+  if (mark.graceIndex === BEFORE_GRACE_NOTES) delete mark.graceIndex
+}
+
+/**
+ * Whether two marks at one position can be on the same note. A mark with no grace
+ * index is written where its voice has no grace notes, so it can be one that another
+ * voice writes anywhere among its own.
+ */
+export function canShareNote(one: GracedMark, other: GracedMark): boolean {
+  return (
+    one.graceIndex === undefined ||
+    other.graceIndex === undefined ||
+    one.graceIndex === other.graceIndex
+  )
+}
+
+/** Gives a mark with no grace index the one of the same mark in another voice. */
+export function takeGraceIndex(mark: GracedMark, same: GracedMark): void {
+  if (mark.graceIndex === undefined && same.graceIndex !== undefined) {
+    mark.graceIndex = same.graceIndex
+  }
+}
 
 /**
  * Gives each mark among grace notes its grace index. The index counts back from the

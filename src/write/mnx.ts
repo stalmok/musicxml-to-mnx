@@ -760,9 +760,13 @@ function writeTempo(tempo: Tempo): MNXTempo {
   return {
     value: writeNoteValue(tempo.value),
     bpm: tempo.bpm,
-    // A tempo at the start of the measure needs no position.
-    ...(tempo.position.num === 0 ? {} : { location: writePosition(tempo.position) }),
+    ...(opensMeasure(tempo) ? {} : { location: writePosition(tempo.position, tempo.graceIndex) }),
   }
+}
+
+/** Whether a mark is at the start of its measure, before any grace notes, where it needs no position. */
+function opensMeasure({ position, graceIndex }: { position: Fraction; graceIndex?: number }) {
+  return isZero(position) && graceIndex === undefined
 }
 
 function writePosition(position: Fraction, graceIndex?: number): MNXRhythmicPosition {
@@ -1011,8 +1015,7 @@ function writeClef(clef: Clef): MNXPositionedClef {
       ...(clef.hide ? { hide: true } : {}),
       ...(clef.color !== undefined ? { color: clef.color } : {}),
     },
-    // A clef at the start of the measure needs no position.
-    ...(clef.position.num === 0 ? {} : { position: writePosition(clef.position) }),
+    ...(opensMeasure(clef) ? {} : { position: writePosition(clef.position, clef.graceIndex) }),
     ...(clef.staff !== undefined ? { staff: clef.staff } : {}),
   }
 }
@@ -1020,8 +1023,9 @@ function writeClef(clef: Clef): MNXPositionedClef {
 function writeStaffConfig(config: StaffConfig): MNXPositionedStaffConfig {
   return {
     config: { lines: config.lines },
-    // A config taking effect at the start of the measure needs no position.
-    ...(config.position.num === 0 ? {} : { position: writePosition(config.position) }),
+    ...(opensMeasure(config)
+      ? {}
+      : { position: writePosition(config.position, config.graceIndex) }),
     ...(config.staff !== undefined ? { staff: config.staff } : {}),
   }
 }
@@ -1031,7 +1035,7 @@ function writeStringConfig(config: StringConfig): MNXPositionedStringConfig {
   const tuned = (pitch: Pitch) => ({ pitch: writePitch(pitch) })
   return {
     config: { strings: [tuned(top), ...rest.map(tuned)] },
-    ...(config.position.num === 0 ? {} : { position: writePosition(config.position) }),
+    ...(opensMeasure(config) ? {} : { position: writePosition(config.position) }),
   }
 }
 

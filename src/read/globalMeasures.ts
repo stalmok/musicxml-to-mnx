@@ -16,6 +16,7 @@ import type {
 } from '../model/score.js'
 import type { ReportContext, WarningCollector } from './collector.js'
 import type { Stated } from './element.js'
+import { canShareNote, takeGraceIndex } from './graceMarks.js'
 import type { StatedTempo } from './measureMarks.js'
 
 /**
@@ -314,9 +315,15 @@ function mergeTempos(
 ): StatedTempo[] {
   const merged = [...existing]
   for (const tempo of found) {
-    if (merged.some((other) => sameTempo(other.value, tempo.value))) continue
+    const same = merged.find((other) => sameTempo(other.value, tempo.value))
+    if (same) {
+      takeGraceIndex(same.value, tempo.value)
+      continue
+    }
     const at = merged.findIndex(
-      (other) => compareFractions(other.value.position, tempo.value.position) === 0,
+      ({ value }) =>
+        compareFractions(value.position, tempo.value.position) === 0 &&
+        canShareNote(value, tempo.value),
     )
     if (at >= 0) {
       // A mark below existing.length is an earlier part's, and one at or past

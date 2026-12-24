@@ -37,7 +37,7 @@ import { Endings, RepeatsAcrossEdges, readBarline } from './barlines.js'
 import type { Neighbors } from './barlines.js'
 import { DirectionVoices, readDirection, readNoteDynamics } from './directions.js'
 import type { DirectionReading } from './directions.js'
-import { GraceMarks } from './graceMarks.js'
+import { canShareNote, GraceMarks, settleGraceIndex, takeGraceIndex } from './graceMarks.js'
 import { RestatedMarks } from './restatedMarks.js'
 import { readSound, soundSigns } from './sounds.js'
 import { requireDuration } from './divisions.js'
@@ -833,6 +833,9 @@ function readMeasure(
           measurePath,
         )
         signatures.add(reading, builder.position())
+        for (const { value: placed } of [...reading.clefs, ...reading.staffConfigs]) {
+          graceMarks.addBeforeNext([placed], placed.staff ?? 1)
+        }
         clefs.push(...reading.clefs)
         staffConfigs.push(...reading.staffConfigs)
         multimeasureRests.push(...reading.multimeasureRests)
@@ -1159,9 +1162,21 @@ function oneMultimeasureRest(
 }
 
 /**
+ * Whether two clefs or two line counts take effect on one staff at one point. One
+ * that names no staff is for the first, as MNX reads it.
+ */
+function atSamePoint(one: Clef | StaffConfig, other: Clef | StaffConfig): boolean {
+  return (
+    (one.staff ?? 1) === (other.staff ?? 1) &&
+    compareFractions(one.position, other.position) === 0 &&
+    canShareNote(one, other)
+  )
+}
+
+/**
  * Drops a clef that another clef replaces at the same point on the same
  * staff, which exporters write when the clef in force is restated after the
- * barline. MNX draws one clef at a point, so the one the following notes
+ * barline. A clef for grace notes is at another point than one for their note. MNX draws one clef at a point, so the one the following notes
  * obey, which is the last declared, is the one converted.
  */
 function dedupeClefs(
@@ -1169,11 +1184,6 @@ function dedupeClefs(
   warnings: WarningCollector,
   context: ReportContext,
 ): Clef[] {
-  // A clef naming no staff draws the first, so the two ways of naming staff 1
-  // are the same staff.
-  const staffOf = (clef: Clef) => clef.staff ?? 1
-  const atSamePoint = (one: Clef, other: Clef) =>
-    staffOf(one) === staffOf(other) && compareFractions(one.position, other.position) === 0
   const values = clefs.map((clef) => clef.value)
   return clefs
     .filter(({ value: clef, element }, index) => {
@@ -1193,9 +1203,10 @@ function dedupeClefs(
     })
     .map(({ value: kept }) => {
       // The same clef drawn once and hidden once at a point is drawn there.
-      const drawn = values.some(
-        (other) => atSamePoint(other, kept) && sameClef(other, kept) && !other.hide,
-      )
+      const same = values.filter((other) => atSamePoint(other, kept) && sameClef(other, kept))
+      for (const other of same) takeGraceIndex(kept, other)
+      settleGraceIndex(kept)
+      const drawn = same.some((other) => !other.hide)
       return kept.hide && drawn ? { ...kept, hide: false } : kept
     })
 }
@@ -1210,16 +1221,10 @@ function dedupeStaffConfigs(
   warnings: WarningCollector,
   context: ReportContext,
 ): StaffConfig[] {
-  // A config naming no staff draws the first, as MNX reads it, so the two
-  // ways of naming staff 1 are the same staff.
-  const staffOf = (config: StaffConfig) => config.staff ?? 1
   return configs
     .filter(({ value: config, element }, index) => {
       const replacing = configs.find(
-        ({ value: later }, at) =>
-          at > index &&
-          staffOf(later) === staffOf(config) &&
-          compareFractions(later.position, config.position) === 0,
+        ({ value: later }, at) => at > index && atSamePoint(later, config),
       )
       if (replacing) {
         warnings.add(
@@ -1232,7 +1237,10 @@ function dedupeStaffConfigs(
       }
       return replacing === undefined
     })
-    .map((config) => config.value)
+    .map(({ value: config }) => {
+      settleGraceIndex(config)
+      return config
+    })
 }
 
 /**

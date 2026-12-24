@@ -533,6 +533,8 @@ export interface Clef {
   readonly staff: number | undefined
   /** Where in the measure it is drawn: zero unless the clef changes partway. */
   readonly position: Fraction
+  /** Which note at the position it is on, where grace notes stand there. See SpanStop. */
+  graceIndex?: number
   /**
    * Octaves the clef is transposed for drawing, as a treble-8 clef sits an
    * octave below a plain treble, and whether the 8 or 15 is drawn. Undefined
@@ -562,6 +564,8 @@ export interface StaffConfig {
   readonly staff: number | undefined
   /** Where in the measure it takes effect: zero unless it changes partway. */
   readonly position: Fraction
+  /** Which note at the position it is on, where grace notes stand there. See SpanStop. */
+  graceIndex?: number
 }
 
 /**
@@ -912,6 +916,8 @@ export interface TimeSignature {
 /** A tempo mark: this many of the given note value per minute. */
 export interface Tempo {
   readonly position: Fraction
+  /** Which note at the position it is on, where grace notes stand there. See SpanStop. */
+  graceIndex?: number
   readonly value: NoteValue
   readonly bpm: number
 }
