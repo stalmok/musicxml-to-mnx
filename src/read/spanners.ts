@@ -442,8 +442,8 @@ export class SpannerResolver implements PartCollector {
             .map(({ stop }) => stop.graceIndex)
             .filter((index) => index !== undefined),
         )
-        const [index] = inOtherVoices
-        if (index !== undefined && inOtherVoices.size === 1) return index
+        const [index, another] = inOtherVoices
+        if (index !== undefined && another === undefined) return index
         return end.afterGraceNotes ? 0 : BEFORE_GRACE_NOTES
       })
       ends.forEach((end, at) => {

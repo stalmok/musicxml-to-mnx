@@ -260,7 +260,7 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
     let restatesOnly = false
     if (!own && elsewhere && noLength && !end.dropped) {
       const start = startAtInstant(ordered, index, end, taken)
-      const restates = start !== undefined && restated !== undefined && hasOwnStop(start)
+      const restates = start !== undefined && closedAt.has(pointOf(end)) && hasOwnStop(start)
       if (start && !restates) {
         taken.add(start)
         noLength(start, end)

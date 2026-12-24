@@ -35,11 +35,9 @@ export function canShareNote(one: GracedMark, other: GracedMark): boolean {
   )
 }
 
-/** Gives a mark with no grace index the one of the same mark in another voice. */
+/** Gives a mark the grace index of the same mark in another voice, on a note the two can share. */
 export function takeGraceIndex(mark: GracedMark, same: GracedMark): void {
-  if (mark.graceIndex === undefined && same.graceIndex !== undefined) {
-    mark.graceIndex = same.graceIndex
-  }
+  if (same.graceIndex !== undefined) mark.graceIndex = same.graceIndex
 }
 
 /**

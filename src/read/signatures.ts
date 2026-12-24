@@ -664,9 +664,7 @@ export interface KeyedInstruments {
   /** The instrument that plays a measure, as its place in `transpositions`. */
   readonly at: (measure: number) => number
   /** The instruments the part changes to after the start of a measure, in time. */
-  readonly within: (
-    measure: number,
-  ) => readonly { instrument: number; position: Fraction; graceIndex?: 0 }[]
+  readonly within: (measure: number) => readonly { instrument: number; position: Fraction }[]
   /** The keys a measure writes after its start or after grace notes there. */
   readonly lateKeysIn: (measure: number) => readonly LateSignature<Key>[]
 }
@@ -834,7 +832,7 @@ function settlePartKeys(
 ): KeysAcrossParts & { contributed: (Key | undefined)[] } {
   const stretches = found.flatMap((_, measure) =>
     [
-      { instrument: instruments.at(measure), position: fraction(0), graceIndex: undefined },
+      { instrument: instruments.at(measure), position: fraction(0) },
       ...instruments.within(measure),
     ].map((played, place) => ({ ...played, measure, opens: place === 0 })),
   )
@@ -847,10 +845,9 @@ function settlePartKeys(
   const statesKeyAfter = (index: number): boolean => {
     const { measure, position } = stretch(index)
     const next = stretches[index + 1]
+    // Only grace notes can stand between two instruments at one point.
     const entersAfterGraceNotes =
-      next?.measure === measure &&
-      next.graceIndex === 0 &&
-      compareFractions(next.position, position) === 0
+      next?.measure === measure && compareFractions(next.position, position) === 0
     const within = instruments
       .lateKeysIn(measure)
       .filter(

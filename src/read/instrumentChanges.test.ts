@@ -2131,6 +2131,10 @@ describe('the key signature of an instrument that enters inside a measure', () =
       GRACE + attributes(key(2)) + HALF + attributes(IN_B_FLAT) + HALF,
     ],
     [
+      'enters after later grace notes',
+      GRACE + attributes(key(2)) + HALF + GRACE + attributes(IN_B_FLAT) + HALF,
+    ],
+    [
       'enters after grace notes that follow the key',
       GRACE + attributes(key(2)) + GRACE + attributes(IN_B_FLAT) + note('D'),
     ],

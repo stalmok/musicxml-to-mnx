@@ -288,6 +288,22 @@ describe('a mark that starts after grace notes where the part changes instrument
     },
   )
 
+  // The octave shift names no staff, and the first staff has no notes for it.
+  test('ends an octave shift over no note of its staff where it starts', () => {
+    const { mnx } = convertValid(
+      '<score-partwise><part-list><score-part id="P1"><part-name>Harp</part-name></score-part>' +
+        `</part-list><part id="P1"><measure number="1">${attributes(2)}` +
+        `${direction('<octave-shift type="down" size="8"/>')}${grace(2)}${note(2)}</measure>` +
+        `<measure number="2">${change}${note(2)}` +
+        `${direction('<octave-shift type="stop" size="8"/>')}</measure></part></score-partwise>`,
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.ottavas).toMatchObject([
+      { position: at(0, 1), end: { measure: 'm1', position: at(0, 1) } },
+    ])
+    expect(mnx.parts[0]?.measures[0]?.ottavas?.[0]?.end.position).toStrictEqual(at(0, 1))
+  })
+
   test('gives a hairpin to the next instrument past the grace notes of another voice', () => {
     const start = direction('<wedge type="crescendo"/>')
     const other = back(1) + (note() + grace()).replaceAll('<voice>1<', '<voice>2<')
@@ -524,6 +540,32 @@ describe('the end of a span among the grace notes of two voices', () => {
     ).toEqual({ ends: [place(1, 4, 1)], lost: [] })
   })
 
+  test('is its own where two voices end a hairpin on different grace notes', () => {
+    const [, start, stop] = SPANS[0]
+    const first = start + note() + grace() + stop + grace() + note()
+    const second = inSecond(start + note() + grace() + stop + note())
+    const plain = (start + note() + stop + note()).replaceAll('<voice>1<', '<voice>3<')
+
+    expect(new Set(spanOf(first + back(2) + second).ends)).toEqual(
+      new Set([place(1, 4, 2), place(1, 4, 1)]),
+    )
+    expect(spanOf(plain + back(2) + first + back(2) + second).ends).toContainEqual(place(1, 4))
+  })
+
+  test.each([
+    ['number', ' number="2"', ''],
+    ['staff', '', '<staff>2</staff>'],
+  ])('is not that of a hairpin with another %s', (_, number, staff) => {
+    const [, start, stop] = SPANS[0]
+    const other = (type: string) => direction(`<wedge type="${type}"${number}/>`, staff)
+    const body = start + note() + grace() + stop + note()
+
+    expect(
+      spanOf(other('diminuendo') + note(2, 2) + other('stop') + note(2, 2) + back(2) + body, 2)
+        .ends,
+    ).toEqual([place(1, 4), place(1, 4, 1)])
+  })
+
   test('is the same whichever voice restates the hairpin first', () => {
     const [, start, stop] = SPANS[0]
     const graced = start + note() + grace() + stop + note()
@@ -579,9 +621,68 @@ describe('a span over grace notes alone', () => {
 
   test.each(SPANS)('follows %s in each of two voices', (_, start, end) => {
     const body = start + note() + end + start + grace() + grace() + end + note()
-    const found = spans(body + back(2) + inSecond(body)).spans
+    const { spans: found, lost } = spans(body + back(2) + inSecond(body))
 
     expect(found).toContainEqual([place(1, 4), place(1, 4, 1)])
+    // An octave shift that a second voice ends again is reported.
+    if (start === shift) return
+    expect(found).toEqual([
+      [place(0, 1), place(1, 4)],
+      [place(1, 4), place(1, 4, 1)],
+    ])
+    expect(lost).toEqual([])
+  })
+
+  test('takes no second stop that another voice states', () => {
+    const body = crescendo + grace() + grace() + stop + note()
+
+    expect(spans(body + back(1) + inSecond(grace() + grace() + stop + note()))).toEqual({
+      spans: [[place(0, 1), place(0, 1, 1)]],
+      lost: [],
+    })
+  })
+
+  test('takes no stop that restates one between the grace notes', () => {
+    const { spans: found } = spans(
+      crescendo +
+        grace() +
+        grace() +
+        stop +
+        crescendo +
+        grace() +
+        note() +
+        note() +
+        stop +
+        back(2) +
+        inSecond(grace() + stop + note() + note()),
+    )
+
+    expect(found).toEqual([
+      [place(0, 1), place(0, 1, 2)],
+      [place(0, 1, 1), place(1, 2)],
+    ])
+  })
+
+  test.each([
+    ['later in the measure', note() + note() + grace() + stop + note(), place(1, 2, 1)],
+    [
+      'at the same beat of the next measure',
+      `${note()}</measure><measure number="2">${grace()}${stop}${note()}`,
+      place(0, 1, 1),
+    ],
+  ])('ends a hairpin on the last grace note where that is %s', (_, rest, end) => {
+    expect(spans(grace() + crescendo + grace() + rest)).toEqual({
+      spans: [[place(0, 1, 1), end]],
+      lost: [],
+    })
+  })
+
+  test('is not ended by a stop at the barline before it', () => {
+    const { mnx } = convert(
+      `${note()}${grace()}${stop}</measure><measure number="2">${crescendo}${grace()}${note()}`,
+    )
+
+    expect(mnx.parts[0]?.measures.map(({ dynamics }) => dynamics)).toEqual([undefined, undefined])
   })
 
   test('takes no stop that restates the one before the grace notes', () => {
@@ -655,6 +756,20 @@ describe('a span over grace notes alone', () => {
     expect(
       spans(other + crescendo + grace() + grace() + stop + moved + note() + note()).spans,
     ).toContainEqual([place(0, 1), place(0, 1, 1)])
+  })
+
+  test('is kept where a stop with no start follows', () => {
+    expect(spans(crescendo + grace() + grace() + stop + note() + stop)).toEqual({
+      spans: [[place(0, 1), place(0, 1, 1)]],
+      lost: [['unclosed:spanner', 'wedge']],
+    })
+  })
+
+  test('is reported once where its start has no meaning', () => {
+    expect(spans(crescendo.replace('crescendo', 'swell') + grace() + stop + note())).toEqual({
+      spans: [],
+      lost: [['unresolved:attribute-value', 'wedge']],
+    })
   })
 
   test('is reported where it covers none', () => {
