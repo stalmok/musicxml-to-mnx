@@ -39,7 +39,7 @@ import {
   readInteger,
   readIntegerInRange,
 } from './numbers.js'
-import { canTranspose, MOST_STAVES, readTransposes } from './partTransposition.js'
+import { MOST_STAVES, readTransposes } from './partTransposition.js'
 import { staffLinesOf, staffPositionOfLine } from './state.js'
 import type { PartState } from './state.js'
 import { readStrings } from './stringTunings.js'
@@ -293,7 +293,7 @@ export function readAttributes(
   // Read ahead of the measure, which moves each note by its place in time.
   // Read here for the values the source has wrong and for the sweep.
   readTransposes(element, state.staves, path)
-  if (canTranspose(element.element)) state.transposition.reserve(warnings, context)
+  state.transposition.reserve(element.element, warnings, context)
 
   // MusicXML allows one key and one time signature per staff, and MNX states
   // them for the whole score. The measure settles what the staves state,

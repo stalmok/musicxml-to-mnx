@@ -43,16 +43,14 @@ interface StatedTransposition {
 export interface PlacedAttributes {
   readonly element: XmlElement
   readonly position: Fraction
-  /** The grace notes written at its point just before it, which it does not move. */
-  readonly graceNotes: readonly XmlElement[]
+  /**
+   * The notes that take no time written at its point just before it, and the
+   * keys before those. It does not move them.
+   */
+  readonly before: readonly XmlElement[]
 }
 
-/** Whether an <attributes> can change the transposition the notes follow. */
-export function canTranspose(attributes: XmlElement): boolean {
-  return attributes.children.some(({ name }) => name === 'transpose' || name === 'staves')
-}
-
-/** The time in a measure from one such <attributes> to the next. */
+/** The time in a measure from one placed <attributes> to the next. */
 interface Passage {
   readonly from: Fraction
   readonly inForce: Transposition | undefined
@@ -134,7 +132,7 @@ export class PartTransposition {
   #staffCount = 1
   /** The passages of the measure, in time. The first starts it. */
   #passages: [Passage, ...Passage[]] = [UNTRANSPOSED]
-  /** The passage of each grace note written just before an <attributes> at its point. */
+  /** The passage of each note and key an <attributes> at its point does not move. */
   #passageOf = new Map<XmlElement, number>()
   /** The passage of the note or rest reached last, and at the end of a measure its last one. */
   #current = 0
@@ -142,6 +140,8 @@ export class PartTransposition {
   #reached = new Map<number, Fraction>()
   /** The first passage of the measure with a pitched note. */
   #firstPitched: number | undefined
+  /** The <attributes> of the measure that a report can be about. */
+  #reportable = new Set<XmlElement>()
   /** Every <transpose> the measure states, in time. */
   #stated: XmlElement[] = []
   /** Where the reports about the measure's statements go, once it is read. */
@@ -182,16 +182,24 @@ export class PartTransposition {
     this.#reached = new Map()
     this.#firstPitched = undefined
     this.#stated = []
+    this.#reportable = new Set()
     const inTime = [...placed].sort((a, b) => compareFractions(a.position, b.position))
-    for (const { element, position, graceNotes } of inTime) {
-      for (const note of graceNotes) this.#passageOf.set(note, this.#passages.length - 1)
-      this.#passages.push({ from: position, ...this.#take(element) })
+    for (const { element, position, before } of inTime) {
+      const last = this.#passages.length - 1
+      for (const kept of before) this.#passageOf.set(kept, last)
+      const passage = { from: position, ...this.#take(element) }
+      this.#passages.push(passage)
+      const changes = !sameTransposition(passage.inForce, this.#passage(last).inForce)
+      if (changes || child(element, 'transpose')) this.#reportable.add(element)
     }
   }
 
-  /** Moves to a note or a rest that starts at `position`. */
+  /**
+   * Moves to a note or a rest that starts at `position`. A chord member is
+   * played with the note it joins, so no move is made to it.
+   */
   moveTo(position: Fraction, note: XmlElement): void {
-    this.#current = this.#passageOf.get(note) ?? this.#passageAt(position)
+    this.#current = this.#passageFor(note, position)
     const first = this.#reached.get(this.#current)
     if (first === undefined || compareFractions(position, first) < 0) {
       this.#reached.set(this.#current, position)
@@ -205,9 +213,9 @@ export class PartTransposition {
     return inForce ? soundingPitch(written, inForce) : written
   }
 
-  /** The key the music sounds in, from the fifths the part writes at `position`. */
-  concertFifths(written: number, position: Fraction): number {
-    const inForce = this.at(position)
+  /** The key the music sounds in, from the fifths a <key> at `position` writes. */
+  concertFifths(written: number, position: Fraction, key: XmlElement): number {
+    const { inForce } = this.#passage(this.#passageFor(key, position))
     return inForce ? concertFifths(written, inForce) : written
   }
 
@@ -217,25 +225,28 @@ export class PartTransposition {
   }
 
   /**
-   * Records a key converted at `position`, to be checked against the
-   * transposition the part is fixed in. A key after the note that fixes the
-   * part is not checked.
+   * Records a <key> converted at `position`, to be checked against the
+   * transposition the part is fixed in, and reported at `element`. A key after
+   * the note that fixes the part is not checked.
    */
   keyConverted(
     position: Fraction,
+    key: XmlElement,
     place: WarningPlace,
     context: ReportContext,
     element: XmlElement,
   ): void {
     if (this.#fixed) return
-    const passage = this.#passageAt(position)
+    const passage = this.#passageFor(key, position)
     const transposition = this.#passage(passage).inForce
     this.#keysInMeasure.push({ transposition, passage, place, context, element })
   }
 
-  /** Keeps the place in the report of a measure's first statement that can change the transposition. */
-  reserve(warnings: WarningCollector, context: ReportContext): void {
-    this.#report ??= { place: warnings.reserve(), context }
+  /** Keeps the place in the report of the measure's first <attributes> that a report can be about. */
+  reserve(attributes: XmlElement, warnings: WarningCollector, context: ReportContext): void {
+    if (this.#reportable.has(attributes)) {
+      this.#report ??= { place: warnings.reserve(), context }
+    }
   }
 
   /**
@@ -254,7 +265,9 @@ export class PartTransposition {
     const first = this.#firstPitched
     const fixedHere = !this.#fixed && first !== undefined
     this.#unfixedKeys.push(
-      ...this.#keysInMeasure.filter(({ passage }) => !fixedHere || passage < first),
+      ...this.#keysInMeasure
+        .filter(({ passage }) => !fixedHere || passage < first)
+        .sort((a, b) => a.passage - b.passage),
     )
     this.#keysInMeasure = []
     if (fixedHere) this.#fix(warnings, this.#passage(first).inForce)
@@ -389,6 +402,11 @@ export class PartTransposition {
 
   #passage(index: number): Passage {
     return this.#passages[index] ?? this.#passages[0]
+  }
+
+  /** The passage a note or a key at `position` is in. */
+  #passageFor(element: XmlElement, position: Fraction): number {
+    return this.#passageOf.get(element) ?? this.#passageAt(position)
   }
 
   /** The last passage that starts at or before `position`. */

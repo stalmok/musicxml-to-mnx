@@ -1063,6 +1063,104 @@ describe('a change of instrument in a measure of several voices', () => {
     expect(mnx.global.measures[0]?.key).toEqual({ fifths: 1 })
     expect(losses.map(([code]) => code)).not.toContain('unsupported:transposition-change')
   })
+
+  test('leaves a key written before a grace note before it as the first instrument reads it', () => {
+    const { mnx, losses } = convert(
+      attributes(key(2)) + GRACE + attributes(IN_B_FLAT, key(4)) + note('D'),
+    )
+
+    expect(mnx.global.measures[0]?.key).toEqual({ fifths: 2 })
+    expect(losses.map(([code]) => code)).not.toContain('inconsistent:key')
+  })
+
+  test('moves a key written just before it', () => {
+    const { mnx } = convert(attributes(key(2)) + attributes(IN_B_FLAT) + note('D'))
+
+    expect(mnx.global.measures[0]?.key).toEqual({ fifths: 0 })
+  })
+
+  test('leaves a key between two changes and before a grace note in the first', () => {
+    const { mnx } = convert(attributes(key(2), IN_B_FLAT) + GRACE + attributes(IN_F) + note('D'))
+
+    expect(mnx.global.measures[0]?.key).toEqual({ fifths: 0 })
+  })
+
+  test.each([
+    ['in the chord', '<grace/><chord/>'],
+    ['with no <grace> of its own', '<chord/>'],
+  ])('plays a grace chord written around it on one instrument, a member %s', (_, start) => {
+    const member = note('A')
+      .replace('<note>', `<note>${start}`)
+      .replace('<duration>4</duration>', '')
+    const { mnx } = convert(
+      HALF + GRACE.replace('</note>', '</note>' + attributes(IN_B_FLAT)) + member + HALF,
+    )
+
+    const chords = mnx.parts.flatMap(({ measures }) =>
+      measures.flatMap(({ sequences }) =>
+        sequences.flatMap(({ content }) =>
+          content.flatMap((item) => (item.type === 'grace' ? item.content : [])),
+        ),
+      ),
+    )
+    expect(chords).toMatchObject([
+      { notes: [{ pitch: { step: 'D' } }, { pitch: { step: 'A', octave: 5 } }] },
+    ])
+  })
+
+  // A source can leave out a <duration>, and the ratio after the first note of a tuplet.
+  test('stands after a tuplet whose notes state no <duration>', () => {
+    const bare = (notations = '', ratio = '') =>
+      '<note><pitch><step>G</step><octave>5</octave></pitch><voice>1</voice>' +
+      `<type>quarter</type>${ratio}<notations>${notations}</notations></note>`
+    const { mnx, sounded } = convert(
+      bare(
+        '<tuplet type="start"/>',
+        '<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes>' +
+          '</time-modification>',
+      ) +
+        bare() +
+        bare('<tuplet type="stop"/>') +
+        attributes(IN_B_FLAT) +
+        HALF,
+    )
+
+    expect(sounded[1]).toBe('F5')
+    expect(mnx.performers?.[0]?.instrumentChanges?.[1]?.location).toEqual({
+      measure: 'm1',
+      position: { fraction: [1, 2] },
+    })
+  })
+
+  test('stands after a rest that lasts the measure another part states the time of', () => {
+    const time = attributes('<time><beats>4</beats><beat-type>4</beat-type></time>')
+    const { sounded } = convertParts(
+      `${FLUTE}<score-part id="P2"><part-name>Clarinet</part-name></score-part>`,
+      partOf('P1', [time + note('C'), note('C')]),
+      partOf('P2', [
+        inVoice(2, note('D')) +
+          BACK +
+          REST.replace('<duration>4</duration>', '') +
+          attributes(IN_B_FLAT),
+        note('D'),
+      ]),
+    )
+
+    expect(sounded).toEqual(['C5 C5', 'D5+- -', '- C5'])
+  })
+
+  test('is written out in the transposition of its first key in time where no note is pitched', () => {
+    const { mnx } = convert(
+      HALF_REST +
+        attributes(IN_B_FLAT, key(1)) +
+        HALF_REST +
+        BACK +
+        attributes(key(0)) +
+        inVoice(2, HALF_REST + HALF_REST),
+    )
+
+    expect(mnx.parts[0]?.transposition).toBeUndefined()
+  })
 })
 
 describe('a mark over a change of instrument', () => {

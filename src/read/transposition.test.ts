@@ -1218,6 +1218,21 @@ describe('a part stating more than one transposition', () => {
     ])
   })
 
+  test('reports staves that disagree where the <transpose> is, not at a <staves> before it', () => {
+    const { warnings } = read(
+      '<score-partwise><part id="P1"><measure number="1">' +
+        '<attributes><divisions>4</divisions><staves>2</staves></attributes>\n' +
+        '<attributes><key><key-step>B</key-step><key-alter>-1</key-alter></key></attributes>\n' +
+        '<attributes><transpose number="1"><diatonic>-1</diatonic><chromatic>-2</chromatic>' +
+        `</transpose></attributes>${NOTE}</measure></part></score-partwise>`,
+    )
+
+    expect(warnings.map((w) => [w.element, w.context.line])).toEqual([
+      ['key', 2],
+      ['transpose', 3],
+    ])
+  })
+
   test('reports a change of instrument that changes back within the measure', () => {
     const { warnings } = read(
       '<score-partwise><part id="P1">' +

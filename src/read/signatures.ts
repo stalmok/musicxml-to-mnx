@@ -11,23 +11,19 @@
 
 import { unlessRefused } from '../errors.js'
 import type { DocumentPath } from '../errors.js'
-import { addFractions, compareFractions, divideFractions, fraction, negate } from '../fraction.js'
+import { compareFractions, fraction } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { Key, TimeSignature, Transposition } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
-import { attribute, child, children, peeking, requireChild, trimmedText } from '../xml/tree.js'
+import { child, children, peeking, requireChild } from '../xml/tree.js'
 import { firstTimeStated } from './attributes.js'
 import type { AttributesReading, StaffSignature } from './attributes.js'
 import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
-import { ASSUMED_DIVISIONS, lengthOfDuration, readDivisions } from './divisions.js'
-import { noteLength } from './duration.js'
+import { ASSUMED_DIVISIONS } from './divisions.js'
 import type { KeysAcrossParts, ReadGlobalMeasure } from './globalMeasures.js'
-import { endsTwoNoteTremolo } from './eventNotations.js'
-import { parseExactDecimal } from './numbers.js'
+import { walkMeasure } from './measureWalk.js'
 import { KEY, lengthOfTime, reportLate, sameMeter, TIME } from './partSignatures.js'
 import type { HeldSignature, SignatureKind } from './partSignatures.js'
-import { canTranspose } from './partTransposition.js'
-import type { PlacedAttributes } from './partTransposition.js'
 import type { PartState } from './state.js'
 import {
   concertFifths,
@@ -36,7 +32,6 @@ import {
   writtenFifths,
   writtenFifthsWithFlip,
 } from './transposition.js'
-import { writtenValueOf } from './writtenValues.js'
 
 /**
  * A key or time signature stated after the start of a measure. A statement
@@ -160,7 +155,7 @@ export class MeasureSignatures {
             ...stated,
             value: {
               ...stated.value,
-              fifths: transposition.concertFifths(stated.value.fifths, at),
+              fifths: transposition.concertFifths(stated.value.fifths, at, first),
             },
           }
         : stated,
@@ -169,7 +164,7 @@ export class MeasureSignatures {
     group.statements.push(...keys)
     const key = keys.map((stated) => stated.value).find((stated) => stated !== undefined)
     if (key) {
-      transposition.keyConverted(at, group.place, this.#context, statingOf(keys, first))
+      transposition.keyConverted(at, first, group.place, this.#context, statingOf(keys, first))
     }
     if (compareFractions(at, fraction(0)) === 0) {
       if (!this.#keySettled) this.#key = key
@@ -586,8 +581,6 @@ export interface MeasureTimes {
    * it changes the time signature.
    */
   stated: TimeSignature | undefined
-  /** The <attributes> that can change the transposition, where they stand in the measure. */
-  transposing: readonly PlacedAttributes[]
 }
 
 /**
@@ -595,12 +588,8 @@ export interface MeasureTimes {
  * part itself: a statement at the start can follow notes written before a
  * <backup>, and those are measured against it, and a part that states none
  * of its own runs to the barline the other parts state, and those may be read
- * after it. A <transpose> after a <backup> can move notes written before it,
- * so where each stands is read ahead too. The cursor moves by the rules the
- * measure builder's does. The first time signature at the start stands, and
- * the last one after it opens the next measure. The part reader reports or
- * refuses whatever here is broken, so nothing here reports anything, and a
- * value it cannot read counts as nothing.
+ * after it. The first statement at the start stands, and the last one after it
+ * opens the next measure.
  */
 export function timesInForce(part: XmlElement): MeasureTimes[] {
   return peeking(() => readTimesInForce(part))
@@ -618,80 +607,18 @@ function readTimesInForce(part: XmlElement): MeasureTimes[] {
     let atStart: TimeSignature | undefined
     let late = false
     let lastLate: TimeSignature | undefined
-    let cursor = fraction(0)
-    const transposing: PlacedAttributes[] = []
-    // The grace notes at the cursor, since the last <attributes> in transposing.
-    let graceNotes: XmlElement[] = []
-    const durationOf = (found: XmlElement) => {
-      const duration = child(found, 'duration')
-      return duration && unlessRefused(() => lengthOfDuration(duration, divisions, []))
-    }
-    // A note's own <time-modification> states every ratio around it, nested
-    // ones and a two-note tremolo's multiplied. A note of a two-note tremolo
-    // stating none still lasts half its written value, as the builder reads it.
-    // The part reader measures some notes by what is open around them and
-    // passes over their ratio's counts, so any positive count is read here.
-    const ratioOf = (found: XmlElement) => {
-      const ratio = child(found, 'time-modification')
-      const count = (name: string) => {
-        const stated = ratio && child(ratio, name)
-        const value = stated && parseExactDecimal(trimmedText(stated))
-        return value && compareFractions(value, fraction(0)) > 0 ? value : undefined
-      }
-      const actual = count('actual-notes')
-      const normal = count('normal-notes')
-      if (actual && normal) return divideFractions(normal, actual)
-      return inTwoNoteTremolo(found) ? fraction(1, 2) : fraction(1)
-    }
-    // A grace note takes none of the measure's time, whatever it states. A
-    // note stating no <duration> lasts its written value as its ratio scales
-    // it, except a rest marked as the measure's, which lasts the measure where
-    // a time signature says how long that is. That is the one in force when
-    // the rest is reached, since its length is what places a later statement.
-    // In an unmetered measure it is the one the part stated before, which the
+    // A rest marked as the measure's lasts the time signature in force where
+    // it is reached, since its length is what places a later statement. In an
+    // unmetered measure that is the one the part stated before, which the
     // score keeps in force.
-    const lasts = (found: XmlElement) => {
-      if (child(found, 'grace')) return fraction(0)
-      const rest = child(found, 'rest')
+    const measureLasts = () => {
       const measured = opens ?? converted
-      const length = noteLength(
-        durationOf(found),
-        rest && measured && attribute(rest, 'measure') === 'yes'
-          ? lengthOfTime(measured)
-          : undefined,
-        unlessRefused(() =>
-          writtenValueOf(child(found, 'type'), children(found, 'dot').length, []),
-        ),
-        ratioOf(found),
-      )
-      return length ?? fraction(0)
+      return measured && lengthOfTime(measured)
     }
-    for (const found of measure.children) {
-      if (found.name === 'forward' || found.name === 'backup') {
-        const by = durationOf(found) ?? fraction(0)
-        cursor = addFractions(cursor, found.name === 'forward' ? by : negate(by))
-        graceNotes = []
-      } else if (found.name === 'note' && !child(found, 'chord')) {
-        // Written out, a note before the measure start stands at the start.
-        if (compareFractions(cursor, fraction(0)) < 0) cursor = fraction(0)
-        cursor = addFractions(cursor, lasts(found))
-      }
-      if (found.name === 'note') {
-        if (child(found, 'grace')) graceNotes.push(found)
-        else graceNotes = []
-      }
-      if (found.name !== 'attributes') continue
-      if (canTranspose(found)) {
-        const position = compareFractions(cursor, fraction(0)) < 0 ? fraction(0) : cursor
-        transposing.push({ element: found, position, graceNotes })
-        graceNotes = []
-      }
-      const stated = child(found, 'divisions')
-      const count = stated && unlessRefused(() => readDivisions(stated, []))
-      if (count) divisions = count
-      if (!child(found, 'time')) continue
+    divisions = walkMeasure(measure, divisions, measureLasts, (found, at) => {
+      if (found.name !== 'attributes' || !child(found, 'time')) return
       const time = unlessRefused(() => firstTimeStated(found))
-      if (compareFractions(cursor, fraction(0)) > 0) {
+      if (compareFractions(at, fraction(0)) > 0) {
         late = true
         lastLate = time
         inForce = time
@@ -701,24 +628,12 @@ function readTimesInForce(part: XmlElement): MeasureTimes[] {
         opens = time
         if (!late) inForce = time
       }
-    }
+    })
     const stated = settled ? atStart : held
     converted = stated ?? converted
     held = lastLate && !TIME.same(lastLate, converted) ? lastLate : undefined
-    return { inForce: opens, stated, transposing }
+    return { inForce: opens, stated }
   })
-}
-
-/**
- * Whether a note starts or stops a two-note tremolo. A note can carry more
- * than one <notations> and <ornaments>, so all are searched.
- */
-function inTwoNoteTremolo(note: XmlElement): boolean {
-  return children(note, 'notations').some((notations) =>
-    children(notations, 'ornaments').some((ornaments) =>
-      children(ornaments, 'tremolo').some(endsTwoNoteTremolo),
-    ),
-  )
 }
 
 /** A measure as far as its key goes. */

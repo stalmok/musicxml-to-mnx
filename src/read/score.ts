@@ -69,6 +69,7 @@ import { LyricLines } from './lyricLines.js'
 import { MeasureMarks } from './measureMarks.js'
 import type { SoundTempo } from './measureMarks.js'
 import { labelsBySystem, NameChanges } from './nameChanges.js'
+import { placeAttributes } from './measureWalk.js'
 import { readPrint } from './print.js'
 import { IdGenerator } from './idGenerator.js'
 import { mergeGlobalMeasures, sameFermata, restatesColor, sameRepeatEnd } from './globalMeasures.js'
@@ -86,7 +87,7 @@ import {
   settleKeysAcrossParts,
   timesDisagree,
 } from './signatures.js'
-import type { LateSignature, MeasureTimes } from './signatures.js'
+import type { LateSignature } from './signatures.js'
 import { measureLength, newPartState } from './state.js'
 import { attributeLoss, elementLoss } from './unrepresentable.js'
 import type { PartState } from './state.js'
@@ -274,7 +275,7 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
       partList,
       ids,
       lyricLines,
-      times,
+      times.map(({ inForce }) => inForce),
       scoreTimes,
       endings,
       systems,
@@ -554,7 +555,7 @@ function readPart(
   partList: PartList,
   ids: IdGenerator,
   lyricLines: LyricLines,
-  partTimes: readonly MeasureTimes[],
+  partTimes: readonly (TimeSignature | undefined)[],
   scoreTimes: readonly (TimeSignature | undefined)[],
   endings: ReadonlyMap<number, number>,
   systems: ReadonlySet<number>,
@@ -580,6 +581,8 @@ function readPart(
   reportUnreadText(element, warnings, { part: id })
 
   const names = { name: partList.names.get(id), shortName: partList.shortNames.get(id) }
+  // A measure is read in the part's own time signature, or else the score's.
+  const times = partTimes.map((time, index) => time ?? scoreTimes[index])
   const state = newPartState(
     ids,
     voiceNames(element),
@@ -588,10 +591,7 @@ function readPart(
     endings,
     new NameChanges(names),
     new MeasureMarks(
-      partTimes.map(({ inForce }, index) => {
-        const signature = inForce ?? scoreTimes[index]
-        return signature && lengthOfTime(signature)
-      }),
+      times.map((time) => time && lengthOfTime(time)),
       systems,
     ),
     partList.soundsByInstrument.get(id),
@@ -602,9 +602,9 @@ function readPart(
     measureRepeats: new MeasureRepeats(id),
     directionVoices: new DirectionVoices(),
   }
+  const placed = placeAttributes(element, times)
   const readings = children(element, 'measure').map((measureElement, index, all) => {
-    const times = partTimes[index]
-    state.transposition.startMeasure(times?.transposing ?? [])
+    state.transposition.startMeasure(placed[index] ?? [])
     return readMeasure(
       measureElement,
       index,
@@ -612,7 +612,7 @@ function readPart(
       id,
       state,
       collectors,
-      times?.inForce,
+      times[index],
       scoreTimes[index],
       warnings,
       partPath,
@@ -760,7 +760,7 @@ function readMeasure(
   // measure begins, so the notes written before it are measured against it.
   // A part stating no time signature, or one stating it is unmetered, runs to
   // the barline the score states.
-  state.time = opensWith ?? scoreTime
+  state.time = opensWith
 
   const clefs: Stated<Clef>[] = []
   const staffConfigs: Stated<StaffConfig>[] = []
@@ -831,8 +831,10 @@ function readMeasure(
 
       case 'note': {
         // A note of a chord starts where the chord does.
-        if (!found.children.some(({ name }) => name === 'chord')) noteStart = builder.position()
-        state.transposition.moveTo(noteStart, found)
+        if (!found.children.some(({ name }) => name === 'chord')) {
+          noteStart = builder.position()
+          state.transposition.moveTo(noteStart, found)
+        }
         state.instruments.reach(state.transposition.inForce)
         readNote(reader, state, index, builder, warnings, context, measurePath)
         state.instruments.sound(noteStart, builder.position())
