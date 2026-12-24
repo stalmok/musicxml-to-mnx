@@ -186,6 +186,19 @@ describe('a direction in a part of two staves', () => {
     expect(placed(first + grace(2) + second + note(2), 2)).toHaveLength(marks)
   })
 
+  test('waits for the grace notes of its staff past those of the other', () => {
+    expect(placed(onStaff(1) + grace(2) + grace(1) + onStaff(1) + note(1), 2)).toEqual([
+      [0, undefined],
+      [0, 0],
+    ])
+  })
+
+  test('is not before the grace notes of the other staff', () => {
+    const second = grace(1) + onStaff(1) + note(1)
+
+    expect(placed(onStaff(1) + grace(2) + note(2, 2) + back(1) + second, 2)).toEqual([[0, 0]])
+  })
+
   test.each([
     ['on the staff of the grace notes', onStaff(2), 0],
     ['on every staff', P, 0],

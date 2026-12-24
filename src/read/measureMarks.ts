@@ -122,7 +122,7 @@ export class MeasureMarks {
   #metered(measure: number): Fraction | undefined {
     const signature = this.#signatures[measure]
     const pickup = this.#pickups().get(measure)
-    // The notes can run on over a rest that writes the measure again.
+    // A measure rest of another voice can follow the notes with no <backup>.
     return signature && pickup && compareFractions(pickup, signature) < 0 ? pickup : signature
   }
 }

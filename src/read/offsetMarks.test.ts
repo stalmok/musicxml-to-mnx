@@ -147,6 +147,25 @@ describe('a mark carried into another measure', () => {
     expect(mnx.parts[0]?.measures.map(({ dynamics }) => dynamics?.length)).toEqual([1, undefined])
   })
 
+  test('stays in a pickup whose first voice fills it past the second', () => {
+    const second = QUARTER.replace('<voice>1</voice>', '<voice>2</voice>')
+    const back = '<backup><duration>8</duration></backup>'
+    const { dynamics } = convertOpening(
+      PICKUP,
+      QUARTER + QUARTER + back + second + direction(P, 4),
+      BAR,
+    )
+
+    expect(dynamics).toEqual([[['p', '1/2']], []])
+  })
+
+  test('counts from the time signature where a measure rest follows the notes with no backup', () => {
+    const rest = '<note><rest measure="yes"/><duration>8</duration><voice>2</voice></note>'
+    const { dynamics } = convertOpening(PICKUP, direction(P, 12) + BAR + rest, BAR)
+
+    expect(dynamics).toEqual([[], [['p', '1/4']]])
+  })
+
   test('counts from the time signature of its own part', () => {
     const time = (beats: number) =>
       `<attributes><divisions>4</divisions><time><beats>${String(beats)}</beats>` +
