@@ -69,7 +69,7 @@ import { LyricLines } from './lyricLines.js'
 import { MeasureMarks } from './measureMarks.js'
 import type { SoundTempo } from './measureMarks.js'
 import { labelsBySystem, NameChanges } from './nameChanges.js'
-import { placeAttributes } from './measureWalk.js'
+import { meteredLengths, placeAttributes } from './measureWalk.js'
 import { readPrint } from './print.js'
 import { IdGenerator } from './idGenerator.js'
 import { mergeGlobalMeasures, sameFermata, restatesColor, sameRepeatEnd } from './globalMeasures.js'
@@ -267,16 +267,24 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
   const scoreTimes = scoreTimesInForce(
     timedParts.map(({ times }) => times.map(({ stated }) => stated)),
   )
+  // A measure is read in the part's own time signature, or else the score's.
+  const readParts = timedParts.map(({ element, times }) => ({
+    element,
+    times: times.map(({ inForce }, index) => inForce ?? scoreTimes[index]),
+  }))
+  let metered: ReturnType<typeof meteredLengths> | undefined
+  const lengthsOnce = () => (metered ??= meteredLengths(readParts))
   const endings = laterEndings(root)
   const systems = brokenSystems(root)
-  const readings = timedParts.map(({ element, times }) =>
+  const readings = readParts.map(({ element, times }) =>
     readPart(
       element,
       partList,
       ids,
       lyricLines,
-      times.map(({ inForce }) => inForce),
+      times,
       scoreTimes,
+      lengthsOnce,
       endings,
       systems,
       warnings,
@@ -555,8 +563,9 @@ function readPart(
   partList: PartList,
   ids: IdGenerator,
   lyricLines: LyricLines,
-  partTimes: readonly (TimeSignature | undefined)[],
+  times: readonly (TimeSignature | undefined)[],
   scoreTimes: readonly (TimeSignature | undefined)[],
+  metered: () => readonly (Fraction | undefined)[],
   endings: ReadonlyMap<number, number>,
   systems: ReadonlySet<number>,
   warnings: WarningCollector,
@@ -581,8 +590,6 @@ function readPart(
   reportUnreadText(element, warnings, { part: id })
 
   const names = { name: partList.names.get(id), shortName: partList.shortNames.get(id) }
-  // A measure is read in the part's own time signature, or else the score's.
-  const times = partTimes.map((time, index) => time ?? scoreTimes[index])
   const state = newPartState(
     ids,
     voiceNames(element),
@@ -590,10 +597,7 @@ function readPart(
     lyricLines,
     endings,
     new NameChanges(names),
-    new MeasureMarks(
-      times.map((time) => time && lengthOfTime(time)),
-      systems,
-    ),
+    new MeasureMarks(metered, systems),
     partList.soundsByInstrument.get(id),
   )
   const collectors: MeasureCollectors = {

@@ -62,15 +62,18 @@ export const FARTHEST_OFFSET = 2
 
 export class MeasureMarks {
   readonly #marks: Marks[] = []
-  /** The length of each measure by its time signature, where one is in force. */
-  readonly #signatures: readonly (Fraction | undefined)[]
+  /**
+   * The length of each measure with a time signature in force, asked for where
+   * an offset needs it.
+   */
+  readonly #metered: () => readonly (Fraction | undefined)[]
   /** The measures that start a system after the first. */
   readonly #systems: ReadonlySet<number>
   /** The length of each measure read so far. */
   readonly #lengths: Fraction[] = []
 
-  constructor(signatures: readonly (Fraction | undefined)[], systems: ReadonlySet<number>) {
-    this.#signatures = signatures
+  constructor(metered: () => readonly (Fraction | undefined)[], systems: ReadonlySet<number>) {
+    this.#metered = metered
     this.#systems = systems
   }
 
@@ -85,8 +88,8 @@ export class MeasureMarks {
   /**
    * The measure a point stands in, which is given by the measure being read and
    * can lie before or after it. A barline is the end of the measure before it.
-   * A measure to come is as long as its time signature, and one with none in
-   * force has no end that is known.
+   * A measure with no time signature in force has no end that is known until it
+   * is read.
    */
   reach({
     measure,
@@ -101,12 +104,11 @@ export class MeasureMarks {
       if (this.#systems.has(at + 1)) return 'over a break'
       rest = addFractions(rest, length)
     }
-    for (;;) {
-      const length = this.#signatures[at]
-      if (length === undefined || compareFractions(rest, length) <= 0) break
+    const metered = this.#metered()
+    for (let length; (length = metered[at]) && compareFractions(rest, length) > 0;) {
       at += 1
       if (at - measure > FARTHEST_OFFSET) return 'too far'
-      if (at === this.#signatures.length) return 'past the end'
+      if (at === metered.length) return 'past the end'
       if (this.#systems.has(at)) return 'over a break'
       rest = subtractFractions(rest, length)
     }

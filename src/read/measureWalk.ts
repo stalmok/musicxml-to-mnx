@@ -1,5 +1,5 @@
 // The cursor through a measure, walked ahead of the reader to find where the
-// measure's statements stand in time. The cursor moves by the rules the
+// measure's statements stand in time, and where a pickup ends. The cursor moves by the rules the
 // measure builder's does. The part reader reports or refuses whatever is
 // broken, so nothing here reports anything, and a value it cannot read counts
 // as nothing.
@@ -100,7 +100,7 @@ export function placeAttributes(
     return children(part, 'measure').map((measure, index) => {
       const attributes = children(measure, 'attributes')
       if (!attributes.some(canTranspose)) {
-        divisions = attributes.reduce((before, each) => divisionsAfter(each, before), divisions)
+        divisions = attributes.reduce(divisionsAfterEach, divisions)
         return []
       }
       const placed: PlacedAttributes[] = []
@@ -128,6 +128,63 @@ export function placeAttributes(
     })
   })
 }
+
+/** A part, and the time signature each of its measures is read in. */
+export interface TimedPart {
+  readonly element: XmlElement
+  readonly times: readonly (TimeSignature | undefined)[]
+}
+
+/**
+ * How long each measure of the score with a time signature in force lasts. A
+ * pickup lasts as long as its longest part, and any other its time signature.
+ * An implicit measure is read as a pickup, whichever part states it.
+ */
+export function meteredLengths(parts: readonly TimedPart[]): (Fraction | undefined)[] {
+  return peeking(() => {
+    const measured = parts.map(({ element, times }) => ({
+      measures: children(element, 'measure'),
+      times,
+    }))
+    const pickups = new Set(
+      measured.flatMap(({ measures }) =>
+        measures.flatMap((measure, index) =>
+          attribute(measure, 'implicit') === 'yes' ? [index] : [],
+        ),
+      ),
+    )
+    const lengths: (Fraction | undefined)[] = []
+    for (const { measures, times } of measured) {
+      let divisions = ASSUMED_DIVISIONS
+      measures.forEach((measure, index) => {
+        const time = times[index]
+        let lasts = time && lengthOfTime(time)
+        if (pickups.has(index)) {
+          let furthest = fraction(0)
+          const signature = lasts
+          divisions = walkMeasure(
+            measure,
+            divisions,
+            () => signature,
+            (_found, _from, to) => {
+              if (compareFractions(to, furthest) > 0) furthest = to
+            },
+          )
+          // The cursor can run on over a rest that writes the measure again.
+          if (lasts && compareFractions(furthest, lasts) < 0) lasts = furthest
+        } else {
+          divisions = children(measure, 'attributes').reduce(divisionsAfterEach, divisions)
+        }
+        const longest = lengths[index]
+        lengths[index] = lasts && longest && compareFractions(longest, lasts) > 0 ? longest : lasts
+      })
+    }
+    return lengths
+  })
+}
+
+const divisionsAfterEach = (before: Fraction, attributes: XmlElement): Fraction =>
+  divisionsAfter(attributes, before)
 
 /** The divisions in force after an <attributes>. */
 function divisionsAfter(attributes: XmlElement, before: Fraction): Fraction {

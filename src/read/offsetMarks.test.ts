@@ -22,18 +22,30 @@ const F = '<dynamics><f/></dynamics>'
 const words = (text: string) => `<words>${text}</words>`
 const wedge = (type: string) => `<wedge type="${type}"/>`
 
+/** Starts a measure that need not last its time signature. */
+const PICKUP = '<measure number="0" implicit="yes">'
+
 /** Converts measures of 2/4, in four divisions to the quarter note. */
 const convert = (...measures: string[]) => convertOpening('<measure number="1">', ...measures)
 
 /** The same, with the start tag of the first measure. */
-function convertOpening(first: string, ...measures: string[]) {
+const convertOpening = (first: string, ...measures: string[]) =>
+  convertAll(
+    ...measures.map((body, at): [string, string] => [
+      at === 0 ? first : `<measure number="${String(at + 1)}">`,
+      body,
+    ]),
+  )
+
+/** The same, with the start tag of each measure. */
+function convertAll(...measures: [string, string][]) {
   const { mnx, warnings } = convertValid(
     score(
       '<part id="P1">' +
         measures
           .map(
-            (body, at) =>
-              (at === 0 ? first : `<measure number="${String(at + 1)}">`) +
+            ([start, body], at) =>
+              start +
               (at === 0
                 ? '<attributes><divisions>4</divisions>' +
                   '<time><beats>2</beats><beat-type>4</beat-type></time></attributes>'
@@ -86,11 +98,53 @@ describe('a mark carried into another measure', () => {
 
   // A pickup is shorter than its time signature.
   test('stands in the one before, counted back from where that one ends', () => {
-    const pickup = `<measure number="0" implicit="yes">`
-    const { dynamics, lost } = convertOpening(pickup, QUARTER, direction(P, -1) + BAR)
+    const { dynamics, lost } = convertOpening(PICKUP, QUARTER, direction(P, -1) + BAR)
 
     expect(dynamics).toEqual([[['p', '3/16']], []])
     expect(lost).toEqual([['unrepresentable:attribute', 'measure', 1]])
+  })
+
+  test('stands in the one after a pickup, counted from where the pickup ends', () => {
+    const { dynamics } = convertOpening(PICKUP, QUARTER + direction(P, 4), BAR)
+
+    expect(dynamics).toEqual([[], [['p', '1/4']]])
+  })
+
+  test('stands in the one after a pickup to come', () => {
+    const { dynamics } = convertAll(
+      ['<measure number="1">', BAR + direction(P, 6)],
+      [PICKUP, QUARTER],
+      ['<measure number="2">', BAR],
+    )
+
+    expect(dynamics).toEqual([[], [], [['p', '1/8']]])
+  })
+
+  test('is the end of a hairpin written in a pickup', () => {
+    const { part } = convertOpening(
+      PICKUP,
+      direction(wedge('crescendo')) + QUARTER + direction(wedge('stop'), 4),
+      BAR,
+    )
+
+    expect(part[0]?.dynamics).toMatchObject([
+      { type: 'gradual', end: { measure: 'm2', position: { fraction: [1, 4] } } },
+    ])
+  })
+
+  test('stays in a pickup that another part fills', () => {
+    const measures = (first: string) =>
+      `${PICKUP}<attributes><divisions>4</divisions><time><beats>2</beats>` +
+      `<beat-type>4</beat-type></time></attributes>${first}</measure>` +
+      `<measure number="1">${BAR}</measure>`
+    const { mnx } = convertValid(
+      score(
+        `<part id="P1">${measures(direction(P, 4))}</part>` +
+          `<part id="P2">${measures(QUARTER)}</part>`,
+      ),
+    )
+
+    expect(mnx.parts[0]?.measures.map(({ dynamics }) => dynamics?.length)).toEqual([1, undefined])
   })
 
   test('stands in the one before that', () => {
