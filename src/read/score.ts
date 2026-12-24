@@ -38,6 +38,7 @@ import type { Neighbors } from './barlines.js'
 import { DirectionVoices, readDirection, readNoteDynamics } from './directions.js'
 import type { DirectionReading } from './directions.js'
 import { canShareNote, GraceMarks, settleGraceIndex, takeGraceIndex } from './graceMarks.js'
+import type { GracedMark } from './graceMarks.js'
 import { RestatedMarks } from './restatedMarks.js'
 import { readSound, soundSigns } from './sounds.js'
 import { requireDuration } from './divisions.js'
@@ -832,7 +833,9 @@ function readMeasure(
           context,
           measurePath,
         )
-        signatures.add(reading, builder.position())
+        const place: GracedMark = {}
+        graceMarks.addBeforeNext([place], undefined)
+        signatures.add(reading, builder.position(), place)
         for (const { value: placed } of [...reading.clefs, ...reading.staffConfigs]) {
           graceMarks.addBeforeNext([placed], placed.staff ?? 1)
         }

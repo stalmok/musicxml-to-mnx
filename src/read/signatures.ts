@@ -20,6 +20,7 @@ import { firstTimeStated } from './attributes.js'
 import type { AttributesReading, StaffSignature } from './attributes.js'
 import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
 import { ASSUMED_DIVISIONS } from './divisions.js'
+import type { GracedMark } from './graceMarks.js'
 import type { KeysAcrossParts, ReadGlobalMeasure } from './globalMeasures.js'
 import { walkMeasure } from './measureWalk.js'
 import { KEY, lengthOfTime, reportLate, sameMeter, TIME } from './partSignatures.js'
@@ -59,7 +60,10 @@ interface StatedAt<T> {
 /** What a measure converts once its signatures are settled. */
 export interface SettledSignatures {
   key: Key | undefined
-  /** The keys the measure writes after its start. The last is for the next measure. */
+  /**
+   * The keys the measure writes after its start or after grace notes there. The last
+   * is for the next measure.
+   */
   lateKeys: readonly LateSignature<Key>[]
   time: TimeSignature | undefined
 }
@@ -83,6 +87,8 @@ export class MeasureSignatures {
   #timeSettled = false
   // Key and time signatures stated after the measure start.
   readonly #lateKeys: LateSignature<Key>[] = []
+  // Keys stated at the measure start, and where each stands among grace notes there.
+  readonly #startKeys: { place: GracedMark; stated: LateSignature<Key> }[] = []
   readonly #lateTimes: LateSignature<TimeSignature>[] = []
   // Every key and time signature stated where the measure begins, whichever
   // block states it, settled once the measure is whole. Each is reported
@@ -106,12 +112,15 @@ export class MeasureSignatures {
     this.#path = path
   }
 
-  /** Takes what one <attributes> block states, read at `at` in the measure. */
-  add(reading: AttributesReading, at: Fraction): void {
+  /**
+   * Takes what one <attributes> block states, read at `at` in the measure. `place`
+   * says where it stands among grace notes there, once they are read.
+   */
+  add(reading: AttributesReading, at: Fraction, place: GracedMark): void {
     const atStart = compareFractions(at, fraction(0)) === 0
     const [firstKey] = reading.keys
     if (firstKey) {
-      this.#addKeys(reading.keys, at, firstKey.element)
+      this.#addKeys(reading.keys, at, place, firstKey.element)
     }
     // Taken after the key, and before the settlement of the time blocks
     // around it, so the reports of one block read in the order it states
@@ -147,7 +156,12 @@ export class MeasureSignatures {
    * Moves the keys stated at one point to the keys the music sounds in, with
    * the transposition in force there, and settles where each stands.
    */
-  #addKeys(written: readonly StaffSignature<Key>[], at: Fraction, first: XmlElement): void {
+  #addKeys(
+    written: readonly StaffSignature<Key>[],
+    at: Fraction,
+    place: GracedMark,
+    first: XmlElement,
+  ): void {
     const { transposition } = this.#state
     const keys = written.map((stated) =>
       stated.value
@@ -166,11 +180,13 @@ export class MeasureSignatures {
     if (key) {
       transposition.keyConverted(at, first, group.place, this.#context, statingOf(keys, first))
     }
+    const stated = { value: key, at, element: statingOf(keys, first) }
     if (compareFractions(at, fraction(0)) === 0) {
       if (!this.#keySettled) this.#key = key
       this.#keySettled = true
+      this.#startKeys.push({ place, stated })
     } else {
-      this.#lateKeys.push({ value: key, at, element: statingOf(keys, first) })
+      this.#lateKeys.push(stated)
     }
   }
 
@@ -245,7 +261,10 @@ export class MeasureSignatures {
       )
     }
 
-    return { key, lateKeys: this.#lateKeys, time }
+    const afterGraceNotes = this.#startKeys
+      .filter(({ place }) => place.graceIndex === 0)
+      .map(({ stated }) => stated)
+    return { key, lateKeys: [...afterGraceNotes, ...this.#lateKeys], time }
   }
 
   #statedAt<T>(groups: StatedAt<T>[], at: Fraction, first: XmlElement): StatedAt<T> {
@@ -645,8 +664,10 @@ export interface KeyedInstruments {
   /** The instrument that plays a measure, as its place in `transpositions`. */
   readonly at: (measure: number) => number
   /** The instruments the part changes to after the start of a measure, in time. */
-  readonly within: (measure: number) => readonly { instrument: number; position: Fraction }[]
-  /** The keys a measure writes after its start. */
+  readonly within: (
+    measure: number,
+  ) => readonly { instrument: number; position: Fraction; graceIndex?: 0 }[]
+  /** The keys a measure writes after its start or after grace notes there. */
   readonly lateKeysIn: (measure: number) => readonly LateSignature<Key>[]
 }
 
@@ -813,7 +834,7 @@ function settlePartKeys(
 ): KeysAcrossParts & { contributed: (Key | undefined)[] } {
   const stretches = found.flatMap((_, measure) =>
     [
-      { instrument: instruments.at(measure), position: fraction(0) },
+      { instrument: instruments.at(measure), position: fraction(0), graceIndex: undefined },
       ...instruments.within(measure),
     ].map((played, place) => ({ ...played, measure, opens: place === 0 })),
   )
@@ -826,12 +847,16 @@ function settlePartKeys(
   const statesKeyAfter = (index: number): boolean => {
     const { measure, position } = stretch(index)
     const next = stretches[index + 1]
+    const entersAfterGraceNotes =
+      next?.measure === measure &&
+      next.graceIndex === 0 &&
+      compareFractions(next.position, position) === 0
     const within = instruments
       .lateKeysIn(measure)
       .filter(
         ({ at }) =>
-          compareFractions(at, position) > 0 &&
-          (next?.measure !== measure || compareFractions(at, next.position) <= 0),
+          (next?.measure !== measure || compareFractions(at, next.position) <= 0) &&
+          (compareFractions(at, position) > 0 || entersAfterGraceNotes),
       )
     return within.at(-1)?.value !== undefined
   }

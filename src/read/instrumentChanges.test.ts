@@ -2108,6 +2108,38 @@ describe('the key signature of an instrument that enters inside a measure', () =
     expect(losses.map(([code]) => code)).not.toContain('unrepresentable:cross-part-key')
   })
 
+  const GRACE = QUARTER.replace('<note>', '<note><grace/>').replace('<duration>1</duration>', '')
+
+  // Two sharps, and four on an instrument in B flat, both sound as D major.
+  test.each([
+    ['with its transposition', GRACE + attributes(key(4), IN_B_FLAT)],
+    ['before its transposition', GRACE + attributes(key(4)) + attributes(IN_B_FLAT)],
+  ])('is not reported where it is stated after grace notes at the start, %s', (_, change) => {
+    const { mnx, losses } = convert(attributes(key(2)) + change + note('D'), note('D'))
+
+    expect(convert(change + note('D')).losses).toEqual([])
+
+    expect(mnx.parts).toHaveLength(2)
+    expect(mnx.global.measures[0]?.key?.fifths).toBe(2)
+    expect(losses).toEqual([])
+  })
+
+  test.each([
+    ['states none after grace notes at the start', GRACE + attributes(IN_B_FLAT) + note('D')],
+    [
+      'enters after the note of the grace notes',
+      GRACE + attributes(key(2)) + HALF + attributes(IN_B_FLAT) + HALF,
+    ],
+    [
+      'enters after grace notes that follow the key',
+      GRACE + attributes(key(2)) + GRACE + attributes(IN_B_FLAT) + note('D'),
+    ],
+  ])('is reported where the instrument %s', (_, body) => {
+    const { losses } = convert(attributes(key(2)) + body)
+
+    expect(losses).toEqual([['unrepresentable:cross-part-key', 'key', 1]])
+  })
+
   test('is reported for the last of several instruments', () => {
     const list =
       `<score-part id="P1"><part-name>Reed</part-name>${setUp('I1', 'Flute')}` +
