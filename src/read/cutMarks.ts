@@ -91,7 +91,7 @@ export function cutMarks(
     for (const dynamic of measure.dynamics) {
       const pieces: [number, Dynamic][] =
         dynamic.kind === 'gradual'
-          ? cutHairpin(dynamic, index, ends[index], stretches, report)
+          ? cutHairpin(dynamic, index, ends[index], events, stretches, report)
           : [[index, dynamic]]
       for (const [at, piece] of pieces) dynamics[at]?.push(piece)
     }
@@ -223,6 +223,7 @@ function cutHairpin(
   hairpin: GradualDynamic,
   index: number,
   measureEnd: Fraction | undefined,
+  events: readonly (readonly PlacedEvent[] | undefined)[],
   stretches: Stretches,
   report: Report,
 ): [number, GradualDynamic][] {
@@ -239,14 +240,19 @@ function cutHairpin(
   ) {
     last -= 1
   }
-  // One written at the barline the next instrument starts at starts with it.
+  // One written at the barline the next instrument starts at starts with it, unless
+  // grace notes of the one before stand after it.
   const next = first < last ? stretches.get(first + 1) : undefined
   if (
     next?.measure === index + 1 &&
     isZero(next.position) &&
     next.graceIndex === undefined &&
     measureEnd !== undefined &&
-    compareFractions(hairpin.position, measureEnd) >= 0
+    compareFractions(hairpin.position, measureEnd) >= 0 &&
+    !(events[first] ?? []).some(
+      ({ at, staves }) =>
+        standsBy(at, start) && (hairpin.staff === undefined || staves.has(hairpin.staff)),
+    )
   ) {
     first += 1
     start = startOf(next)

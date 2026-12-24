@@ -268,6 +268,43 @@ describe('a mark that starts after grace notes where the part changes instrument
     expect(lost).toEqual([])
   })
 
+  test.each([
+    ['before the only one', '', undefined],
+    ['before the last of two', grace(), 1],
+  ])(
+    'cuts a hairpin that starts among the last grace notes of a measure %s',
+    (_, first, graceIndex) => {
+      const start = direction('<wedge type="crescendo"/>')
+      const { spans, lost } = split(
+        note() + first + start + grace(),
+        change + note() + direction('<wedge type="stop"/>'),
+      )
+
+      expect(spans).toEqual([
+        [[[at(1, 4, graceIndex), at(0, 1)]], []],
+        [[], [[at(0, 1), at(1, 4)]]],
+      ])
+      expect(lost).toEqual(['unrepresentable:instrument-change'])
+    },
+  )
+
+  test('gives a hairpin to the next instrument past the grace notes of another staff', () => {
+    const { mnx, warnings } = convertValid(
+      '<score-partwise><part-list><score-part id="P1"><part-name>Harp</part-name></score-part>' +
+        `</part-list><part id="P1"><measure number="1">${attributes(2)}` +
+        `${note(2, 2)}${grace(2).replace('<voice>1', '<voice>2')}${back(1)}${note()}` +
+        `${direction('<wedge type="crescendo"/>', '<staff>1</staff>')}</measure>` +
+        `<measure number="2">${change}${note()}` +
+        `${direction('<wedge type="stop"/>', '<staff>1</staff>')}</measure></part></score-partwise>`,
+    )
+
+    expect(mnx.parts.map(({ measures }) => measures.map((each) => each.dynamics?.length))).toEqual([
+      [undefined, undefined],
+      [undefined, 1],
+    ])
+    expect(warnings).toEqual([])
+  })
+
   test('is a hairpin over the last grace note before the change', () => {
     const { spans, lost } = split(
       note() +
