@@ -11,6 +11,13 @@ export interface GracedMark {
 }
 
 /**
+ * The index of a mark written before all the grace notes at its position, until
+ * RestatedMarks has told it from one written where none stand. MNX states it with
+ * no index.
+ */
+export const BEFORE_GRACE_NOTES = Infinity
+
+/**
  * Gives each mark among grace notes its grace index. The index counts back from the
  * note the grace notes ornament, which is 0, so it is known only once the last
  * of them is read. It is left out where no grace note comes before the note.
@@ -20,6 +27,8 @@ export class GraceMarks {
   #run: GracedMark[] = []
   // The staves of those grace notes.
   readonly #staves = new Set<number>()
+  // The marks written since that note with no grace note of their staff before them.
+  #waiting: { marks: readonly GracedMark[]; staff: number | undefined }[] = []
   #index: number | undefined
 
   /** Takes the next note of the measure and the marks it carries. */
@@ -28,7 +37,7 @@ export class GraceMarks {
     if (children(note, 'chord').length === 0) {
       if (children(note, 'grace').length > 0) {
         for (const mark of this.#run) mark.graceIndex = (mark.graceIndex ?? 0) + 1
-        this.#staves.add(staffOf(note))
+        this.#standBefore(staffOf(note))
         this.#index = 1
       } else {
         this.#endRun()
@@ -45,7 +54,10 @@ export class GraceMarks {
    * after it. One for a staff with none of the grace notes is not among them.
    */
   addBeforeNext(marks: readonly GracedMark[], staff: number | undefined): void {
-    if (staff === undefined ? this.#staves.size === 0 : !this.#staves.has(staff)) return
+    if (staff === undefined ? this.#staves.size === 0 : !this.#staves.has(staff)) {
+      this.#waiting.push({ marks, staff })
+      return
+    }
     for (const mark of marks) mark.graceIndex = 0
     this.#run.push(...marks)
   }
@@ -56,8 +68,19 @@ export class GraceMarks {
     this.#index = undefined
   }
 
+  /** Notes a grace note on a staff, which the marks waiting for one stand before. */
+  #standBefore(staff: number): void {
+    this.#staves.add(staff)
+    this.#waiting = this.#waiting.filter((waiting) => {
+      if (waiting.staff !== undefined && waiting.staff !== staff) return true
+      for (const mark of waiting.marks) mark.graceIndex = BEFORE_GRACE_NOTES
+      return false
+    })
+  }
+
   #endRun(): void {
     this.#run = []
+    this.#waiting = []
     this.#staves.clear()
   }
 }

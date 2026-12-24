@@ -111,6 +111,22 @@ describe('a mark that another voice writes again', () => {
     ])
   })
 
+  test('is a mark of its own before the grace notes', () => {
+    const marked = note().replace('</note>', `<notations>${DYNAMIC}</notations></note>`)
+    const both = [
+      [0, undefined],
+      [0, 0],
+    ]
+
+    expect(placed(P + grace() + marked)).toEqual(both)
+    expect(placed(P + grace() + P + note())).toEqual(both)
+  })
+
+  test('is written once before the grace notes of the other voice', () => {
+    expect(placed(P + grace() + note() + again(P))).toEqual([[0, undefined]])
+    expect(placed(P + note(1, 2) + back(1) + P + grace() + note())).toEqual([[0, undefined]])
+  })
+
   test("is written once where it is the wording of a hairpin's stop", () => {
     const wording = '<dynamics><other-dynamics>subito</other-dynamics></dynamics>'
     const { mnx } = convert(
@@ -158,6 +174,17 @@ describe('an offset on a direction among grace notes', () => {
 
 describe('a direction in a part of two staves', () => {
   const onStaff = (staff: number) => direction(DYNAMIC, `<staff>${String(staff)}</staff>`)
+
+  test.each([
+    ['those of its staff', onStaff(2), 2],
+    ['those of its staff, after others', grace(1) + onStaff(2), 2],
+    ['those of any staff where it names none', P, 2],
+    ['none on the other staff', onStaff(1), 1],
+  ])('stands before the grace notes after it, %s', (_, first, marks) => {
+    const second = first.replace(grace(1), '')
+
+    expect(placed(first + grace(2) + second + note(2), 2)).toHaveLength(marks)
+  })
 
   test.each([
     ['on the staff of the grace notes', onStaff(2), 0],

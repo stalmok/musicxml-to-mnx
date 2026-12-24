@@ -1,6 +1,7 @@
 // A mark the source states twice at one place: each voice restating a mark
 // its staff shares, or one direction written twice over.
 
+import { BEFORE_GRACE_NOTES } from './graceMarks.js'
 import type { GracedMark } from './graceMarks.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
 
@@ -20,9 +21,9 @@ export class RestatedMarks implements PartCollector {
 }
 
 /**
- * Removes each mark that states what one before it in the list states. A voice
- * with no grace notes restates a mark another voice writes after its own, so a
- * mark with no grace index is the same as one with any.
+ * Removes each mark that states what one before it in the list states. A mark
+ * with no grace index is written where its voice has no grace notes, so it
+ * restates one that another voice writes anywhere among its own.
  */
 function dropRepeats(marks: GracedMark[]): void {
   const seen = new Map<string, GracedMark[]>()
@@ -47,4 +48,5 @@ function dropRepeats(marks: GracedMark[]): void {
     kept += 1
   }
   marks.length = kept
+  for (const mark of marks) if (mark.graceIndex === BEFORE_GRACE_NOTES) delete mark.graceIndex
 }
