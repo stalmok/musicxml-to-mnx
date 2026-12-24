@@ -26,7 +26,7 @@ import { voiceNamed } from './noteStatement.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
 import { parseDecimal, parseExactDecimal, readIntegerInRange } from './numbers.js'
 import type { GracedMark } from './graceMarks.js'
-import type { GraceNotesAt } from './timeline.js'
+import type { HasGraceNotesAt } from './timeline.js'
 import type { OpenHairpin, WedgeStop } from './spanners.js'
 import { placementOf } from './marks.js'
 import { FARTHEST_OFFSET } from './measureMarks.js'
@@ -57,7 +57,7 @@ export interface DirectionReading {
   undrawn: Stated<UndrawnSign>[]
   /** The voice the direction names, where it states a text or a dynamic. */
   voice: NamedVoice | undefined
-  /** The marks that start where the direction is written, and not at an offset from it. */
+  /** The marks and the ends of spans that stand where the direction is written, and not at an offset from it. */
   atCursor: GracedMark[]
   /** The staff the direction is on, where the part has more than one. */
   staff: number | undefined
@@ -66,7 +66,7 @@ export interface DirectionReading {
 export function readDirection(
   element: ElementReader,
   position: Fraction,
-  graceNotesAt: GraceNotesAt,
+  hasGraceNotesAt: HasGraceNotesAt,
   measure: number,
   state: PartState,
   warnings: WarningCollector,
@@ -119,6 +119,8 @@ export function readDirection(
   // hairpin's stop, which takes the voice.
   let marksSpan = false
   const starts: GracedMark[] = []
+  const wedgeStops: GracedMark[] = []
+  const shiftStops: GracedMark[] = []
 
   const place: TextPlace = {
     position: at,
@@ -127,16 +129,16 @@ export function readDirection(
     ...(voice !== undefined ? { voice: voice.value } : {}),
   }
 
-  // How many grace notes stand at the cursor and were written before this
+  // Whether grace notes stand at the cursor and were written before this
   // direction. A span stopping there is drawn over them, so its end names the
   // last of them rather than the place they all share. An octave shift reads
-  // its end from the cursor whatever an <offset> says, so it counts them
-  // either way. A hairpin is drawn where the offset puts it, and grace notes
-  // are counted only where that is the cursor: the source says nothing about
+  // its end from the cursor whatever an <offset> says, so it looks for them
+  // either way. A hairpin is drawn where the offset puts it, and looks for
+  // them only where that is the cursor: the source says nothing about
   // which grace note an offset falls beside, so none is named.
-  const graceAtCursor = graceNotesAt(position, staff)
+  const graceAtCursor = hasGraceNotesAt(position, staff)
   const staysAtCursor = !leaves && compareFractions(at, position) === 0
-  const overGrace = staysAtCursor ? graceAtCursor : 0
+  const overGrace = staysAtCursor && graceAtCursor
 
   // The <words> and <symbol>s of one direction are drawn as one text, in
   // document order, and its <rehearsal> marks as another.
@@ -192,9 +194,11 @@ export function readDirection(
             warnings,
             context,
           )
-          if (shift) {
+          if (shift?.edge === 'start') {
             marksSpan = true
-            starts.push(shift)
+            starts.push(shift.shift)
+          } else if (shift) {
+            shiftStops.push(shift.stop)
           }
           break
         }
@@ -221,6 +225,7 @@ export function readDirection(
             if (prefix !== undefined) wedge.hairpin.prefix = prefix.text
             lastMark = { kind: 'mark', mark: wedge.hairpin }
           } else if (wedge) {
+            wedgeStops.push(wedge.stop)
             // Wording at a closing edge trails the mark. Words pending at the
             // stop wait on it until the pairing names the hairpin. Wording
             // after the stop closes the same stop.
@@ -405,9 +410,11 @@ export function readDirection(
   }
 
   // The wording at a hairpin's stop can still become a text at the place.
+  reading.atCursor = shiftStops
   if (staysAtCursor) {
     const tempos = reading.tempos.map(({ value }) => value)
-    reading.atCursor = [place, ...reading.dynamics, ...reading.texts, ...tempos, ...starts]
+    const drawn = [place, ...reading.dynamics, ...reading.texts, ...tempos]
+    reading.atCursor.push(...drawn, ...starts, ...wedgeStops)
   }
   reading.staff = staff
 

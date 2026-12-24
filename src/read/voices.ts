@@ -403,9 +403,9 @@ export class MeasureBuilder {
     }
   }
 
-  /** See MeasureTimeline.graceNotesAt. */
-  graceNotesAt(position: Fraction, staff?: number): number {
-    return this.#timeline.graceNotesAt(position, staff)
+  /** See MeasureTimeline.hasGraceNotesAt. */
+  hasGraceNotesAt(position: Fraction, staff?: number): boolean {
+    return this.#timeline.hasGraceNotesAt(position, staff)
   }
 
   /**

@@ -43,7 +43,7 @@ export function readWedge(
   found: XmlElement,
   { measure, position }: PartPosition,
   cursor: PartPosition,
-  overGrace: number,
+  afterGraceNotes: boolean,
   slot: number,
   staff: number | undefined,
   placement: 'above' | 'below' | undefined,
@@ -60,13 +60,12 @@ export function readWedge(
 
   if (type === 'stop') {
     // Grace notes written before the stop are drawn under the hairpin. Which
-    // of them it ends on is settled once the measure is whole, because the
-    // ones read after it decide how MNX numbers the ones read before it.
+    // of them it ends on is settled once the measure is whole.
     const stop = state.spanners.stopWedge(
       number,
       measure,
       position,
-      overGrace,
+      afterGraceNotes,
       staff,
       where,
       cursor,

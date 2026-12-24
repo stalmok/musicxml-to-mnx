@@ -40,11 +40,10 @@ export interface EndPlace {
    */
   coversMeasure?: number
   /**
-   * How many grace notes stood where a stop was written, at the point it was
-   * written. The grace notes read after it belong on the far side of it, so
-   * the index above cannot be settled until the measure is whole.
+   * Whether grace notes of its staff stand where a stop is written, before it in
+   * the document, in any voice.
    */
-  graceWritten?: number
+  afterGraceNotes?: boolean
   /**
    * Whether it is written at the end of its measure, the instant the next
    * measure begins. Settled once the measure is whole, and only for a hairpin.

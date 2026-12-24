@@ -862,7 +862,7 @@ function readMeasure(
         const reading = readDirection(
           reader,
           builder.position(),
-          (at, staff) => builder.graceNotesAt(at, staff),
+          (at, staff) => builder.hasGraceNotesAt(at, staff),
           index,
           state,
           warnings,

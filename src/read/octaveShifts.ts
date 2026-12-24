@@ -8,6 +8,7 @@ import type { XmlElement } from '../xml/parse.js'
 import { attribute } from '../xml/tree.js'
 import { parseWholeNumber } from './numbers.js'
 import type { PartPosition } from './measureMarks.js'
+import type { GracedMark } from './graceMarks.js'
 import type { OpenOttava } from './spanners.js'
 import type { PartState } from './state.js'
 
@@ -60,6 +61,10 @@ function startingShift(
   return shift[type]
 }
 
+/** Which end of an octave shift an <octave-shift> marked. */
+export type OctaveShiftReading =
+  { edge: 'start'; shift: OpenOttava } | { edge: 'stop'; stop: GracedMark }
+
 /**
  * An octave shift: a stretch drawn an octave or more from where it sounds, to
  * keep it off the ledger lines.
@@ -71,20 +76,20 @@ function startingShift(
  * positive 1. Both formats put the sounding pitch on the notes, so nothing is
  * transposed; this says only how the passage is drawn.
  *
- * Returns the shift that starts here, if one does.
+ * Returns the end of a shift that stands here, if one does.
  */
 export function readOctaveShift(
   found: XmlElement,
   drawn: PartPosition,
   cursor: PartPosition,
-  graceAtCursor: number,
+  afterGraceNotes: boolean,
   staff: number | undefined,
   placement: 'above' | 'below' | undefined,
   voice: string | undefined,
   state: PartState,
   warnings: WarningCollector,
   context: ReportContext,
-): OpenOttava | undefined {
+): OctaveShiftReading | undefined {
   // An offset moves the sign on the page, not the music the shift covers. An end
   // carried into another measure stays at the cursor for that reason.
   const { measure, position } = drawn.measure === cursor.measure ? drawn : cursor
@@ -101,17 +106,17 @@ export function readOctaveShift(
     // Which event the shift ends on is settled once the measure is whole,
     // because a <backup> can write that event after this stop. It is read
     // from where the cursor stood, not from where an <offset> draws the stop.
-    state.spanners.stopOttava(
+    const stop = state.spanners.stopOttava(
       number,
       measure,
       position,
       cursor.position,
-      graceAtCursor,
+      afterGraceNotes,
       staff,
       voice,
       where,
     )
-    return undefined
+    return { edge: 'stop', stop }
   }
   // "continue" marks a point partway along one, which MNX has no need of.
   if (type === 'continue') return undefined
@@ -134,5 +139,5 @@ export function readOctaveShift(
     ...(voice !== undefined ? { voice } : {}),
   }
   state.spanners.startOttava(shift, number, where)
-  return shift
+  return { edge: 'start', shift }
 }

@@ -15,8 +15,8 @@ export interface CoveredEvent {
   graceIndex?: number
 }
 
-/** How many grace notes stand at a point, on the staff given or any. */
-export type GraceNotesAt = (position: Fraction, staff?: number) => number
+/** Whether grace notes stand at a point, on the staff given or any. */
+export type HasGraceNotesAt = (position: Fraction, staff?: number) => boolean
 
 /** What the end of a span asks of the events of its measure. */
 export interface EventTimeline {
@@ -24,7 +24,6 @@ export interface EventTimeline {
   lastEventBefore(position: Fraction, staff?: number): CoveredEvent | undefined
   /** The last event of the measure on each staff that has one. */
   lastEvents(): ReadonlyMap<number, CoveredEvent>
-  graceNotesAt: GraceNotesAt
 }
 
 /**
@@ -66,23 +65,20 @@ export class MeasureTimeline implements EventTimeline {
   }
 
   /**
-   * How many grace notes stand at a point, on a staff or across them all.
-   * Asked twice about a span's stop: at the cursor while the measure is being
-   * read, which counts the grace notes written before the stop, and again
-   * once the measure is whole, which counts them all. MNX numbers a grace
-   * note back from the note it ornaments, so the two counts together say
-   * which one the stop was written after.
+   * Whether grace notes stand at a point, on a staff or across them all. Asked
+   * about a span's stop at the cursor while the measure is being read, so
+   * only the grace notes written before the stop count.
    *
    * A staff narrows it to that staff's own events, as an octave shift's end
    * does, so grace notes under the other hand do not answer for this one.
    */
-  graceNotesAt(position: Fraction, staff?: number): number {
-    return this.#starts.filter(
+  hasGraceNotesAt(position: Fraction, staff?: number): boolean {
+    return this.#starts.some(
       (event) =>
         event.grace &&
         (staff === undefined || (event.staff ?? 1) === staff) &&
         compareFractions(event.start, position) === 0,
-    ).length
+    )
   }
 
   /** The same as lastEventBefore, where no point asks for the last event of the measure. */

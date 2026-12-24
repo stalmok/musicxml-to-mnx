@@ -386,3 +386,59 @@ describe('a clef, a line count or a tempo among grace notes', () => {
     expect(read(note() + grace(2) + BASS + note(2), 2).places).toEqual([at(1, 4)])
   })
 })
+
+describe('the end of a span among the grace notes of two voices', () => {
+  const inSecond = (body: string) => body.replaceAll('<voice>1<', '<voice>2<')
+  const spanOf = (body: string, staves = 1) => {
+    const { mnx, lost } = convert(body, staves)
+    const { dynamics = [], ottavas = [] } = mnx.parts[0]?.measures[0] ?? {}
+    return {
+      ends: [...dynamics, ...ottavas].map((span) => 'end' in span && span.end.position),
+      lost,
+    }
+  }
+  const at = (num: number, den: number, graceIndex?: number) => ({
+    fraction: [num, den],
+    ...(graceIndex === undefined ? {} : { graceIndex }),
+  })
+  const SPANS = [
+    ['a hairpin', direction('<wedge type="crescendo"/>'), direction('<wedge type="stop"/>')],
+    [
+      'an octave shift',
+      direction('<octave-shift type="down" size="8"/>'),
+      direction('<octave-shift type="stop" size="8"/>'),
+    ],
+  ] as const
+  const OTHER = inSecond(note() + grace() + grace() + note())
+
+  test.each(SPANS)('counts those of the voice of the stop, for %s', (_, start, stop) => {
+    const first = start + note() + grace() + stop + note()
+
+    expect(spanOf(first + back(2) + OTHER)).toEqual({ ends: [at(1, 4, 1)], lost: [] })
+    expect(spanOf(OTHER + back(2) + first)).toEqual({ ends: [at(1, 4, 1)], lost: [] })
+  })
+
+  test('is before the grace notes of its voice where the stop is written before them', () => {
+    const { ends } = spanOf(OTHER + back(2) + SPANS[0][1] + note() + SPANS[0][2] + grace() + note())
+
+    expect(ends).toEqual([at(1, 4)])
+  })
+
+  test('is on the last one before it where the voice of the stop has none', () => {
+    const [, start, stop] = SPANS[0]
+    const later = back(2) + OTHER.replaceAll('<voice>2<', '<voice>3<')
+
+    expect(
+      spanOf(note() + grace() + note() + back(2) + start + note(1, 2) + stop + note(1, 2) + later),
+    ).toEqual({ ends: [at(1, 4, 1)], lost: [] })
+  })
+
+  test('is the same whichever voice restates the hairpin first', () => {
+    const [, start, stop] = SPANS[0]
+    const graced = start + note() + grace() + stop + note()
+    const plain = start + note(1, 2) + stop + note(1, 2)
+
+    expect(spanOf(graced + back(2) + plain)).toEqual({ ends: [at(1, 4, 1)], lost: [] })
+    expect(spanOf(plain + back(2) + graced)).toEqual({ ends: [at(1, 4, 1)], lost: [] })
+  })
+})
