@@ -34,7 +34,11 @@ import {
   sequencesPastTime,
 } from './support/extents.js'
 import { performerFaults } from './support/performers.js'
-import { danglingReferences, jumpsWithoutOneDestination } from './support/references.js'
+import {
+  danglingReferences,
+  jumpsWithoutOneDestination,
+  misstatedTieTargets,
+} from './support/references.js'
 import { schemaErrors } from './support/schema.js'
 import {
   crowdedMeasureRests,
@@ -136,6 +140,7 @@ function firstFailure(
     ...misplacedMultimeasureRests(mnx),
     ...sequencesPastTime(mnx),
     ...danglingReferences(mnx),
+    ...misstatedTieTargets(mnx),
     ...performerFaults(mnx),
   ]
   if (misplaced.length > 0) return { file, kind: 'schema', detail: misplaced[0] ?? '' }

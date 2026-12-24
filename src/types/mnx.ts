@@ -69,8 +69,8 @@ export interface MNXLyrics {
   lines?: Record<string, MNXLyricLine>
 }
 
-/** How a tie's target relates to the note it starts from. Absent means the
- * same voice's next note. */
+/** How a tie's target relates to the note it starts from. MNX leaves the
+ * meaning of an absent type undefined. */
 export type MNXTieTargetType = 'nextNote' | 'crossVoice' | 'arpeggio' | 'crossJump'
 
 export interface MNXTie {

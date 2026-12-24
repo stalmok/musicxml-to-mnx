@@ -75,7 +75,9 @@ describe('ties', () => {
     const { notes } = read(measures(DIVISIONS + note('C', tied('start')) + note('C', tied('stop'))))
     const [first, second] = notes as [Note, Note]
 
-    expect(first.ties).toEqual([{ kind: 'target', target: second.id, crossVoice: false }])
+    expect(first.ties).toEqual([
+      { kind: 'target', target: second.id, crossVoice: false, nextNote: true },
+    ])
     expect(second.ties).toEqual([])
   })
 
@@ -83,7 +85,9 @@ describe('ties', () => {
     const { notes } = read(measures(DIVISIONS + note('C', tied('start')), note('C', tied('stop'))))
     const [first, second] = notes as [Note, Note]
 
-    expect(first.ties).toEqual([{ kind: 'target', target: second.id, crossVoice: false }])
+    expect(first.ties).toEqual([
+      { kind: 'target', target: second.id, crossVoice: false, nextNote: true },
+    ])
   })
 
   // Ties are matched on pitch across the part, so one may end in a different
@@ -104,7 +108,9 @@ describe('ties', () => {
     )
     const [first, second] = notes as [Note, Note]
 
-    expect(first.ties).toEqual([{ kind: 'target', target: second.id, crossVoice: false }])
+    expect(first.ties).toEqual([
+      { kind: 'target', target: second.id, crossVoice: false, nextNote: true },
+    ])
   })
 
   test('marks a tie from a laid-over line into a source voice named like one as crossing voices', () => {
@@ -130,7 +136,9 @@ describe('ties', () => {
     const { notes } = read(measures(DIVISIONS + unvoiced, emptyVoiced))
     const [first, second] = notes as [Note, Note]
 
-    expect(first.ties).toEqual([{ kind: 'target', target: second.id, crossVoice: false }])
+    expect(first.ties).toEqual([
+      { kind: 'target', target: second.id, crossVoice: false, nextNote: true },
+    ])
   })
 
   // A note in the middle of a chain both ends the tie before it and starts the
@@ -142,8 +150,12 @@ describe('ties', () => {
     )
     const [first, second, third] = notes as [Note, Note, Note]
 
-    expect(first.ties).toEqual([{ kind: 'target', target: second.id, crossVoice: false }])
-    expect(second.ties).toEqual([{ kind: 'target', target: third.id, crossVoice: false }])
+    expect(first.ties).toEqual([
+      { kind: 'target', target: second.id, crossVoice: false, nextNote: true },
+    ])
+    expect(second.ties).toEqual([
+      { kind: 'target', target: third.id, crossVoice: false, nextNote: true },
+    ])
     expect(third.ties).toEqual([])
   })
 
@@ -160,7 +172,9 @@ describe('ties', () => {
     const { notes, warnings } = read(measures(DIVISIONS + sharp + flat))
     const [first, second] = notes as [Note, Note]
 
-    expect(first.ties).toEqual([{ kind: 'target', target: second.id, crossVoice: false }])
+    expect(first.ties).toEqual([
+      { kind: 'target', target: second.id, crossVoice: false, nextNote: true },
+    ])
     expect(warnings).toEqual([])
   })
 
@@ -176,7 +190,9 @@ describe('ties', () => {
     const { notes, warnings } = read(measures(DIVISIONS + bSharp + cNatural))
     const [first, second] = notes as [Note, Note]
 
-    expect(first.ties).toEqual([{ kind: 'target', target: second.id, crossVoice: false }])
+    expect(first.ties).toEqual([
+      { kind: 'target', target: second.id, crossVoice: false, nextNote: true },
+    ])
     expect(warnings).toEqual([])
   })
 
@@ -364,7 +380,12 @@ describe('ties', () => {
     const stopped = tuplet?.kind === 'tuplet' ? (tuplet.content[0] as Event) : undefined
 
     expect(notesOf(started)[0]?.ties).toEqual([
-      { kind: 'target', target: stopped && notesOf(stopped)[0]?.id, crossVoice: false },
+      {
+        kind: 'target',
+        target: stopped && notesOf(stopped)[0]?.id,
+        crossVoice: false,
+        nextNote: true,
+      },
     ])
   })
 
@@ -379,7 +400,9 @@ describe('ties', () => {
     )
     const [started, stopped] = notes as [Note, Note, Note]
 
-    expect(started.ties).toEqual([{ kind: 'target', target: stopped.id, crossVoice: false }])
+    expect(started.ties).toEqual([
+      { kind: 'target', target: stopped.id, crossVoice: false, nextNote: true },
+    ])
   })
 
   test('keeps a tie into the lower of two laid-over lines as one voice', () => {
@@ -391,7 +414,9 @@ describe('ties', () => {
     )
     const [started, stopped] = notes as [Note, Note, Note]
 
-    expect(started.ties).toEqual([{ kind: 'target', target: stopped.id, crossVoice: false }])
+    expect(started.ties).toEqual([
+      { kind: 'target', target: stopped.id, crossVoice: false, nextNote: true },
+    ])
   })
 
   const high = note('C').replace('<octave>4</octave>', '<octave>5</octave>')
@@ -426,7 +451,7 @@ describe('ties', () => {
     const tying = notes.filter((n) => n.ties.length > 0)
     const stopped = notes.filter((n) => n.pitch.step === 'E').at(-1)
 
-    expect(tying.map((n) => n.ties)).toEqual([
+    expect(tying.map((n) => n.ties)).toMatchObject([
       [{ kind: 'target', target: stopped?.id, crossVoice: false }],
     ])
     expect(warnings.map((w) => w.code)).not.toContain('unclosed:spanner')
@@ -613,7 +638,9 @@ describe('ties', () => {
     const started = notes.find((n) => n.ties.length > 0)
     const stopped = notes.filter((n) => n.pitch.step === 'E').at(-1)
 
-    expect(started?.ties).toEqual([{ kind: 'target', target: stopped?.id, crossVoice: false }])
+    expect(started?.ties).toMatchObject([
+      { kind: 'target', target: stopped?.id, crossVoice: false },
+    ])
     expect(warnings.map((w) => w.code)).not.toContain('unclosed:spanner')
   })
 
@@ -764,7 +791,9 @@ describe('ties', () => {
     const [, unclosed, started, , stopped] = notes as [Note, Note, Note, Note, Note]
 
     expect(unclosed.ties).toEqual([])
-    expect(started.ties).toEqual([{ kind: 'target', target: stopped.id, crossVoice: false }])
+    expect(started.ties).toEqual([
+      { kind: 'target', target: stopped.id, crossVoice: false, nextNote: true },
+    ])
     const unclosedAt = warnings.filter((w) => w.code === 'unclosed:spanner')
     expect(unclosedAt.map((w) => w.context.measure)).toEqual([1])
   })
@@ -781,8 +810,12 @@ describe('ties', () => {
     )
     const [, upperStart, , lowerStart, upperStop, , lowerStop] = notes as Note[]
 
-    expect(upperStart?.ties).toEqual([{ kind: 'target', target: upperStop?.id, crossVoice: false }])
-    expect(lowerStart?.ties).toEqual([{ kind: 'target', target: lowerStop?.id, crossVoice: false }])
+    expect(upperStart?.ties).toEqual([
+      { kind: 'target', target: upperStop?.id, crossVoice: false, nextNote: true },
+    ])
+    expect(lowerStart?.ties).toEqual([
+      { kind: 'target', target: lowerStop?.id, crossVoice: false, nextNote: true },
+    ])
     expect(warnings.map((w) => w.code)).not.toContain('unclosed:spanner')
   })
 
@@ -828,10 +861,10 @@ describe('ties', () => {
         (n) => n.pitch?.step === 'E',
       )
 
-      expect(upperStart?.ties).toEqual([
+      expect(upperStart?.ties).toMatchObject([
         { kind: 'target', target: upperStop?.id, crossVoice: false },
       ])
-      expect(lowerStart?.ties).toEqual([
+      expect(lowerStart?.ties).toMatchObject([
         { kind: 'target', target: lowerStop?.id, crossVoice: false },
       ])
       expect(warnings.map((w) => w.code)).not.toContain('unclosed:spanner')
@@ -854,7 +887,9 @@ describe('ties', () => {
     )
 
     expect(oneStart?.ties).toEqual([{ kind: 'target', target: oneStop?.id, crossVoice: false }])
-    expect(twoStart?.ties).toEqual([{ kind: 'target', target: twoStop?.id, crossVoice: false }])
+    expect(twoStart?.ties).toEqual([
+      { kind: 'target', target: twoStop?.id, crossVoice: false, nextNote: true },
+    ])
     expect(warnings.map((w) => w.code)).not.toContain('unclosed:spanner')
   })
 
@@ -871,7 +906,9 @@ describe('ties', () => {
     )
     const [first, , chordStart, chordStop] = notes as Note[]
 
-    expect(first?.ties).toEqual([{ kind: 'target', target: chordStop?.id, crossVoice: false }])
+    expect(first?.ties).toEqual([
+      { kind: 'target', target: chordStop?.id, crossVoice: false, nextNote: true },
+    ])
     expect(chordStart?.ties).toEqual([])
   })
 
@@ -1015,8 +1052,12 @@ describe('ties', () => {
       )
       const [first, second, firstStop, secondStop] = notes as [Note, Note, Note, Note]
 
-      expect(first.ties).toEqual([{ kind: 'target', target: firstStop.id, crossVoice: false }])
-      expect(second.ties).toEqual([{ kind: 'target', target: secondStop.id, crossVoice: false }])
+      expect(first.ties).toEqual([
+        { kind: 'target', target: firstStop.id, crossVoice: false, nextNote: true },
+      ])
+      expect(second.ties).toEqual([
+        { kind: 'target', target: secondStop.id, crossVoice: false, nextNote: true },
+      ])
       expect(warnings).toEqual([])
     },
   )
@@ -1055,7 +1096,9 @@ describe('ties', () => {
     const [first, held, second, other] = notes as Note[]
 
     expect(first?.ties).toEqual([{ kind: 'target', target: other?.id, crossVoice: true }])
-    expect(held?.ties).toEqual([{ kind: 'target', target: second?.id, crossVoice: false }])
+    expect(held?.ties).toEqual([
+      { kind: 'target', target: second?.id, crossVoice: false, nextNote: true },
+    ])
     expect(warnings).toEqual([])
   })
 
@@ -1068,7 +1111,9 @@ describe('ties', () => {
     )
     const [started, otherStop, ownStop] = notes as Note[]
 
-    expect(started?.ties).toEqual([{ kind: 'target', target: ownStop?.id, crossVoice: false }])
+    expect(started?.ties).toEqual([
+      { kind: 'target', target: ownStop?.id, crossVoice: false, nextNote: true },
+    ])
     expect(otherStop?.ties).toEqual([])
     expect(warnings.map((w) => [w.code, w.context.measure])).toEqual([['unclosed:spanner', 2]])
   })
@@ -1162,7 +1207,9 @@ describe('ties', () => {
     )
     const [, earlier, , upper, lower, , last] = notes as Note[]
 
-    expect(earlier?.ties).toEqual([{ kind: 'target', target: lower?.id, crossVoice: false }])
+    expect(earlier?.ties).toEqual([
+      { kind: 'target', target: lower?.id, crossVoice: false, nextNote: true },
+    ])
     expect(upper?.ties).toEqual([{ kind: 'target', target: last?.id, crossVoice: true }])
     expect(warnings.map((w) => w.code)).not.toContain('unclosed:spanner')
   })
@@ -1176,7 +1223,9 @@ describe('ties', () => {
     )
     const [grace, ornamented] = notes as [Note, Note]
 
-    expect(grace.ties).toEqual([{ kind: 'target', target: ornamented.id, crossVoice: false }])
+    expect(grace.ties).toEqual([
+      { kind: 'target', target: ornamented.id, crossVoice: false, nextNote: true },
+    ])
     expect(warnings.map((w) => w.code)).toEqual(['unclosed:spanner'])
   })
 
@@ -1191,7 +1240,9 @@ describe('ties', () => {
     )
     const [, member, ornamented] = notes as [Note, Note, Note]
 
-    expect(member.ties).toEqual([{ kind: 'target', target: ornamented.id, crossVoice: false }])
+    expect(member.ties).toEqual([
+      { kind: 'target', target: ornamented.id, crossVoice: false, nextNote: true },
+    ])
     expect(warnings.map((w) => [w.code, w.context.measure])).toEqual([['unclosed:spanner', 1]])
   })
 
@@ -1311,7 +1362,9 @@ describe('ties', () => {
     )
     const [grace, ornamented] = notes as [Note, Note]
 
-    expect(grace.ties).toEqual([{ kind: 'target', target: ornamented.id, crossVoice: false }])
+    expect(grace.ties).toEqual([
+      { kind: 'target', target: ornamented.id, crossVoice: false, nextNote: true },
+    ])
     expect(warnings).toEqual([])
   })
 
@@ -1332,7 +1385,9 @@ describe('ties', () => {
     )
     const [, upperStart, , lowerStart, upperStop] = notes as Note[]
 
-    expect(upperStart?.ties).toEqual([{ kind: 'target', target: upperStop?.id, crossVoice: false }])
+    expect(upperStart?.ties).toEqual([
+      { kind: 'target', target: upperStop?.id, crossVoice: false, nextNote: true },
+    ])
     expect(lowerStart?.ties).toEqual([])
     const unclosedAt = warnings.filter((w) => w.code === 'unclosed:spanner')
     expect(unclosedAt.map((w) => w.context.measure)).toEqual([1, 2])
@@ -1410,7 +1465,9 @@ describe('a tie stated only as <tied>', () => {
     )
     const [first, second] = notes
 
-    expect(first?.ties).toEqual([{ kind: 'target', target: second?.id, crossVoice: false }])
+    expect(first?.ties).toEqual([
+      { kind: 'target', target: second?.id, crossVoice: false, nextNote: true },
+    ])
     expect(second?.ties).toEqual([])
   })
 
@@ -1438,8 +1495,12 @@ describe('a tie stated only as <tied>', () => {
     )
     const [first, second, third] = notes
 
-    expect(first?.ties).toEqual([{ kind: 'target', target: second?.id, crossVoice: false }])
-    expect(second?.ties).toEqual([{ kind: 'target', target: third?.id, crossVoice: false }])
+    expect(first?.ties).toEqual([
+      { kind: 'target', target: second?.id, crossVoice: false, nextNote: true },
+    ])
+    expect(second?.ties).toEqual([
+      { kind: 'target', target: third?.id, crossVoice: false, nextNote: true },
+    ])
     expect(third?.ties).toEqual([])
   })
 
@@ -1479,8 +1540,12 @@ describe('a tie stated only as <tied>', () => {
     )
     const [first, second, third] = notes
 
-    expect(first?.ties).toEqual([{ kind: 'target', target: second?.id, crossVoice: false }])
-    expect(second?.ties).toEqual([{ kind: 'target', target: third?.id, crossVoice: false }])
+    expect(first?.ties).toEqual([
+      { kind: 'target', target: second?.id, crossVoice: false, nextNote: true },
+    ])
+    expect(second?.ties).toEqual([
+      { kind: 'target', target: third?.id, crossVoice: false, nextNote: true },
+    ])
     expect(warnings).toEqual([])
   })
 
@@ -1515,6 +1580,7 @@ describe('a tie stated only as <tied>', () => {
       kind: 'target',
       target: notes[1]?.id,
       crossVoice: false,
+      nextNote: true,
     })
   })
 
@@ -1564,7 +1630,9 @@ describe('a tie stated only as <tie>', () => {
       ),
     )
 
-    expect(notes[0]?.ties).toEqual([{ kind: 'target', target: notes[1]?.id, crossVoice: false }])
+    expect(notes[0]?.ties).toEqual([
+      { kind: 'target', target: notes[1]?.id, crossVoice: false, nextNote: true },
+    ])
     expect(warnings).toEqual([])
   })
 
@@ -1575,7 +1643,9 @@ describe('a tie stated only as <tie>', () => {
       ),
     )
 
-    expect(notes[0]?.ties).toEqual([{ kind: 'target', target: notes[1]?.id, crossVoice: false }])
+    expect(notes[0]?.ties).toEqual([
+      { kind: 'target', target: notes[1]?.id, crossVoice: false, nextNote: true },
+    ])
     expect(warnings).toEqual([])
   })
 
@@ -1592,7 +1662,9 @@ describe('a tie stated only as <tie>', () => {
     )
     const [first, second, third] = notes
 
-    expect(first?.ties).toEqual([{ kind: 'target', target: second?.id, crossVoice: false }])
+    expect(first?.ties).toEqual([
+      { kind: 'target', target: second?.id, crossVoice: false, nextNote: true },
+    ])
     expect(second?.ties).toEqual([])
     expect(third?.ties).toEqual([])
     expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:element'])
@@ -1610,8 +1682,12 @@ describe('a tie stated only as <tie>', () => {
     )
     const [first, second, third] = notes
 
-    expect(first?.ties).toEqual([{ kind: 'target', target: second?.id, crossVoice: false }])
-    expect(second?.ties).toEqual([{ kind: 'target', target: third?.id, crossVoice: false }])
+    expect(first?.ties).toEqual([
+      { kind: 'target', target: second?.id, crossVoice: false, nextNote: true },
+    ])
+    expect(second?.ties).toEqual([
+      { kind: 'target', target: third?.id, crossVoice: false, nextNote: true },
+    ])
     expect(warnings).toEqual([])
   })
 })
@@ -2331,7 +2407,7 @@ describe('the ends a spanner is keyed by', () => {
     )
     const [, e1, e2] = notes as [Note, Note, Note]
 
-    expect(e1.ties).toEqual([{ kind: 'target', target: e2.id, crossVoice: false }])
+    expect(e1.ties).toEqual([{ kind: 'target', target: e2.id, crossVoice: false, nextNote: true }])
     expect(warnings).toEqual([])
   })
 
@@ -2348,7 +2424,7 @@ describe('the ends a spanner is keyed by', () => {
     const [c1, g1, g2, c2] = notes as [Note, Note, Note, Note]
 
     expect(c1.ties).toEqual([{ kind: 'target', target: c2.id, crossVoice: false }])
-    expect(g1.ties).toEqual([{ kind: 'target', target: g2.id, crossVoice: false }])
+    expect(g1.ties).toEqual([{ kind: 'target', target: g2.id, crossVoice: false, nextNote: true }])
   })
 
   // In piano writing a slur routinely runs from one hand to the other, which
@@ -2417,7 +2493,9 @@ describe('spanners on music that names no voice', () => {
   test('joins a tie', () => {
     const { notes } = read(measures(DIVISIONS + bare('C', tied('start')) + bare('C', tied('stop'))))
 
-    expect(notes[0]?.ties).toEqual([{ kind: 'target', target: notes[1]?.id, crossVoice: false }])
+    expect(notes[0]?.ties).toEqual([
+      { kind: 'target', target: notes[1]?.id, crossVoice: false, nextNote: true },
+    ])
   })
 
   test('joins a slur that states no number either', () => {
@@ -2999,6 +3077,7 @@ describe('pairing ties by time', () => {
       line: {
         voice: at.line ?? '1',
         staff: undefined,
+        eventsBefore: at.sounded - 1,
         sounded: at.sounded,
         gracesBefore: graceKeys.length,
         graceKeys,

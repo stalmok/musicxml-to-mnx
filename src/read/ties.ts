@@ -91,12 +91,14 @@ export function tiePairing(note: Note | KitNote): string {
 }
 
 /**
- * Where a note is written: the voice and staff of its sequence, how far that
- * line has sounded, and what each grace note the line sounded just before it pairs by.
+ * Where a note is written: the voice and staff of its sequence, how many events
+ * and rests the line wrote before it, how far that line has sounded, and what
+ * each grace note the line sounded just before it pairs by.
  */
 interface LinePlace extends SoundedPlace {
   voice: string | undefined
   staff: number | undefined
+  eventsBefore: number
   graceKeys: readonly (readonly string[])[]
 }
 
@@ -143,6 +145,12 @@ function linePlacesOf(measures: readonly Measure[]): {
   const written: ReadonlyMap<string | undefined, number | undefined>[] = []
   const counts = new Map<string | undefined, SoundCount>()
   const graceRuns: GraceRuns = new Map()
+  const events = new Map<string | undefined, number>()
+  const countEvent = (voice: string | undefined): number => {
+    const before = events.get(voice) ?? 0
+    events.set(voice, before + 1)
+    return before
+  }
   const walk = (
     items: readonly SequenceItem[],
     voice: string | undefined,
@@ -154,6 +162,7 @@ function linePlacesOf(measures: readonly Measure[]): {
       if (item.kind === 'space') {
         graceRuns.set(voice, [])
       } else if (item.kind === 'event') {
+        const eventsBefore = countEvent(voice)
         if (item.body.kind === 'rest') {
           graceRuns.set(voice, [])
           continue
@@ -162,7 +171,7 @@ function linePlacesOf(measures: readonly Measure[]): {
         const notes = [...item.body.notes, ...item.body.kitNotes]
         const graceKeys = graceRuns.get(voice) ?? []
         for (const note of notes) {
-          places.set(note.id, { voice, staff, graceKeys, ...place })
+          places.set(note.id, { voice, staff, eventsBefore, graceKeys, ...place })
           const key = voiceKey(voice, tiePairing(note))
           const at = sounds.get(key)
           if (at) at.push(place.sounded)
@@ -176,6 +185,7 @@ function linePlacesOf(measures: readonly Measure[]): {
   }
   for (const measure of measures) {
     for (const sequence of measure.sequences) {
+      if (sequence.fullMeasure) countEvent(sequence.voice)
       walk(sequence.content, sequence.voice, sequence.staff, false)
     }
     written.push(new Map(measure.sequences.map((sequence) => [sequence.voice, sequence.staff])))
@@ -629,6 +639,7 @@ export class TieResolver implements PartCollector {
       }
       open.note.ties = [...open.note.ties, tie]
       if (start.line && stop.line && !tie.crossVoice && !tie.crossJump) {
+        if (stop.line.eventsBefore === start.line.eventsBefore + 1) tie.nextNote = true
         inOneLine.push({ tie, start: start.line, stop: stop.line })
       }
     }

@@ -664,9 +664,7 @@ describe('ties and slurs', () => {
     expect(firstEvent(score)?.notes?.[0]?.ties).toStrictEqual([{ lv: true }])
   })
 
-  // A tie to the same voice's next note is the ordinary one and states no
-  // target type.
-  test('says nothing about the target type of a tie within one voice', () => {
+  test('says nothing about the target type of a tie past another event', () => {
     const note = writeValid(joined()).parts[0]?.measures[0]?.sequences[0]?.content[0]
 
     expect(JSON.stringify(note)).not.toContain('targetType')

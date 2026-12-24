@@ -1,6 +1,7 @@
-// A chord written out as an arpeggio: each note is tied to the chord, over the
-// notes after it. MNX marks a tie over other events of an arpeggio, and the last
-// tie joins the next event, as any other.
+// What a tie says of the note it ends on. MNX leaves a tie with no target type
+// undefined, so a tie to the event after its own states nextNote. In a chord
+// written out as an arpeggio, each note is tied to the chord over the notes after
+// it: those ties state arpeggio, and the last, which joins the next event, nextNote.
 
 import { describe, expect, test } from 'vitest'
 import { convertValid } from '../../tests/support/convert.js'
@@ -28,6 +29,7 @@ const tied = (step: string, more: Written = {}) => note(step, { tie: 'start', ..
 const chord = (steps: string, voice = 1) =>
   [...steps].map((step, at) => note(step, { tie: 'stop', chord: at > 0, voice })).join('')
 const REST = '<note><rest/><duration>1</duration><voice>1</voice><type>quarter</type></note>'
+const WHOLE_REST = '<note><rest measure="yes"/><duration>4</duration><voice>1</voice></note>'
 
 /** Every tie as the step it starts on and its target type, and the warnings. */
 function convert(...measures: string[]) {
@@ -47,13 +49,64 @@ function convert(...measures: string[]) {
   const ties = (mnx.parts[0]?.measures ?? []).flatMap(({ sequences }) =>
     sequences.flatMap(({ content }) =>
       content
-        .flatMap((item) => (item.type === 'grace' ? item.content : [item]))
+        .flatMap((item) =>
+          item.type === 'grace' || item.type === 'tuplet' ? item.content : [item],
+        )
         .flatMap((item) => ('notes' in item ? (item.notes ?? []) : []))
         .flatMap((one) => (one.ties ?? []).map((tie) => [one.pitch.step, tie.targetType])),
     ),
   )
   return { ties, lost: warnings.map((w) => [w.code, w.element]) }
 }
+
+describe('a tie to the next event of its sequence', () => {
+  const stop = note('C', { tie: 'stop' })
+
+  test.each([
+    ['in its measure', [tied('C') + stop]],
+    ['over the barline', [tied('C'), stop]],
+    ['past silence', [tied('C') + '<forward><duration>1</duration></forward>' + stop]],
+    ['from a grace note', [tied('C', { grace: true }) + stop]],
+  ])('states that it ends on the next note %s', (_, measures) => {
+    const { ties, lost } = convert(...measures)
+
+    expect(ties).toEqual([['C', 'nextNote']])
+    expect(lost).toEqual([])
+  })
+
+  test('is found in a tuplet', () => {
+    const triplet = (step: string, tie?: 'start' | 'stop', bracket?: 'start' | 'stop') =>
+      `<note><pitch><step>${step}</step><octave>4</octave></pitch><duration>2</duration>` +
+      (tie ? `<tie type="${tie}"/>` : '') +
+      '<voice>1</voice><type>quarter</type><time-modification><actual-notes>3</actual-notes>' +
+      '<normal-notes>2</normal-notes></time-modification><notations>' +
+      (tie ? `<tied type="${tie}"/>` : '') +
+      (bracket ? `<tuplet type="${bracket}"/>` : '') +
+      '</notations></note>'
+    const { ties } = convert(
+      '<attributes><divisions>3</divisions></attributes>' +
+        triplet('D', undefined, 'start') +
+        triplet('C', 'start') +
+        triplet('C', 'stop', 'stop'),
+    )
+
+    expect(ties).toEqual([['C', 'nextNote']])
+  })
+})
+
+describe('a tie past another event', () => {
+  const stop = note('C', { tie: 'stop' })
+
+  test.each([
+    ['a rest', [tied('C') + REST + stop]],
+    ['a rest of the whole measure', [tied('C'), WHOLE_REST, stop]],
+    ['a grace note', [tied('C') + note('D', { grace: true }) + stop]],
+  ])('states no target type over %s', (_, measures) => {
+    const { ties } = convert(...measures)
+
+    expect(ties).toEqual([['C', undefined]])
+  })
+})
 
 describe('an arpeggio tied to its chord', () => {
   test('marks each tie over the notes after it', () => {
@@ -62,7 +115,7 @@ describe('an arpeggio tied to its chord', () => {
     expect(ties).toEqual([
       ['C', 'arpeggio'],
       ['E', 'arpeggio'],
-      ['G', undefined],
+      ['G', 'nextNote'],
     ])
     expect(lost).toEqual([])
   })
@@ -72,7 +125,7 @@ describe('an arpeggio tied to its chord', () => {
 
     expect(ties).toEqual([
       ['C', 'arpeggio'],
-      ['E', undefined],
+      ['E', 'nextNote'],
     ])
   })
 
@@ -81,7 +134,7 @@ describe('an arpeggio tied to its chord', () => {
 
     expect(ties).toEqual([
       ['C', 'arpeggio'],
-      ['E', undefined],
+      ['E', 'nextNote'],
     ])
   })
 
@@ -90,7 +143,7 @@ describe('an arpeggio tied to its chord', () => {
 
     expect(ties).toEqual([
       ['C', 'arpeggio'],
-      ['E', undefined],
+      ['E', 'nextNote'],
     ])
   })
 })

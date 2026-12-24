@@ -79,7 +79,7 @@ describe('a tie into a later ending', () => {
       convert([START, ending(1, STOP), ending(2, STOP), ending(3, STOP, 'discontinue')]),
     ).toEqual({
       ties: [
-        [1, 2, undefined],
+        [1, 2, 'nextNote'],
         [1, 3, 'crossJump'],
         [1, 4, 'crossJump'],
       ],
@@ -99,8 +99,8 @@ describe('a tie into a later ending', () => {
     expect(convert([START, ending(1, note({ ties: ['stop', 'start'] })), ending(2, STOP)])).toEqual(
       {
         ties: [
-          [1, 2, undefined],
-          [2, 3, undefined],
+          [1, 2, 'nextNote'],
+          [2, 3, 'nextNote'],
         ],
         lost: [],
       },
@@ -112,7 +112,7 @@ describe('a tie into a later ending', () => {
     const opens = ending(1, STOP).replace(/<barline location="right">.*$/, '')
 
     expect(convert([START, opens, left + ending(2, STOP)]).ties).toEqual([
-      [1, 2, undefined],
+      [1, 2, 'nextNote'],
       [1, 3, 'crossJump'],
     ])
   })
@@ -124,8 +124,8 @@ describe('a tie into a later ending', () => {
 
     expect(convert([START, ending(1, STOP), ending(2, grace + STOP)])).toEqual({
       ties: [
-        [1, 2, undefined],
-        [3, 3, undefined],
+        [1, 2, 'nextNote'],
+        [3, 3, 'nextNote'],
       ],
       lost: [],
     })
@@ -136,7 +136,7 @@ describe('a tie into a later ending', () => {
     const first = ending(1, STOP).replace(/^.*?<\/barline>/, '')
 
     expect(convert([START + start, first, ending(2, STOP)]).ties).toEqual([
-      [1, 2, undefined],
+      [1, 2, 'nextNote'],
       [1, 3, 'crossJump'],
     ])
   })
@@ -145,7 +145,7 @@ describe('a tie into a later ending', () => {
     expect(
       convert([note(), note(), ending(2, note())], [START, ending(1, STOP), STOP]).ties,
     ).toEqual([
-      [1, 2, undefined],
+      [1, 2, 'nextNote'],
       [1, 3, 'crossJump'],
     ])
   })
@@ -165,7 +165,7 @@ describe('a tie into a later ending', () => {
 
     expect(convert([START, opens, closes, ending(2, STOP)])).toEqual({
       ties: [
-        [1, 2, undefined],
+        [1, 2, 'nextNote'],
         [1, 4, 'crossJump'],
       ],
       lost: [],
@@ -176,7 +176,7 @@ describe('a tie into a later ending', () => {
     expect(
       convert([note(), ending(1, note()), ending(2, note())], [START, STOP, STOP]).ties,
     ).toEqual([
-      [1, 2, undefined],
+      [1, 2, 'nextNote'],
       [1, 3, 'crossJump'],
     ])
   })
@@ -190,9 +190,9 @@ describe('a tie into a later ending', () => {
     ])
 
     expect(ties).toEqual([
-      [1, 2, undefined],
+      [1, 2, 'nextNote'],
       [1, 3, 'crossJump'],
-      [1, 2, undefined],
+      [1, 2, 'nextNote'],
       [1, 3, 'crossJump'],
     ])
     expect(lost).toEqual([])
@@ -202,7 +202,7 @@ describe('a tie into a later ending', () => {
     expect(
       convert([START, ending(1, STOP), ending(2, note({ voice: 2, ties: ['stop'] }))]).ties,
     ).toEqual([
-      [1, 2, undefined],
+      [1, 2, 'nextNote'],
       [1, 3, 'crossJump'],
     ])
   })

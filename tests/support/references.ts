@@ -9,6 +9,7 @@ import type {
   MNXSequenceItem,
   MNXStaffSource,
   MNXSystemLayoutContent,
+  MNXTie,
 } from '../../src/index.js'
 
 /**
@@ -360,4 +361,48 @@ export function jumpsWithoutOneDestination(mnx: MNXDocument): string[] {
     }
   }
   return found
+}
+
+/**
+ * Every tie whose target type does not fit where its target is, as a short
+ * description. MNX states that a nextNote tie ends in the event that directly
+ * follows its own, and that a tie which ends in another sequence is crossVoice.
+ * A rest is an event, and silence is not. The schema checks none of this.
+ */
+export function misstatedTieTargets(mnx: MNXDocument): string[] {
+  const misstated: string[] = []
+  for (const [partIndex, part] of mnx.parts.entries()) {
+    // Each note's voice, and its event's place among the events of that voice.
+    const places = new Map<string, { voice: string | undefined; at: number }>()
+    const ties: { voice: string | undefined; at: number; where: string; tie: MNXTie }[] = []
+    const counts = new Map<string | undefined, number>()
+    for (const [measureIndex, { sequences }] of part.measures.entries()) {
+      const where = `part ${String(partIndex + 1)} measure ${String(measureIndex + 1)}`
+      for (const { voice, content, fullMeasure } of sequences) {
+        let at = counts.get(voice) ?? 0
+        if (fullMeasure) at += 1
+        for (const event of eventsOf(content)) {
+          for (const note of [...(event.notes ?? []), ...(event.kitNotes ?? [])]) {
+            if (note.id !== undefined) places.set(note.id, { voice, at })
+            for (const tie of note.ties ?? []) ties.push({ voice, at, where, tie })
+          }
+          at += 1
+        }
+        counts.set(voice, at)
+      }
+    }
+    for (const { voice, at, where, tie } of ties) {
+      const end = tie.target === undefined ? undefined : places.get(tie.target)
+      if (!end || tie.targetType === 'crossJump') continue
+      const type = tie.targetType ?? 'none'
+      const follows = end.voice === voice && end.at === at + 1
+      if ((end.voice !== voice) !== (type === 'crossVoice') || follows !== (type === 'nextNote')) {
+        misstated.push(
+          `${where} tie to "${tie.target ?? ''}" states ${type}, and ends ` +
+            (end.voice === voice ? `${String(end.at - at)} events on` : 'in another voice'),
+        )
+      }
+    }
+  }
+  return misstated
 }

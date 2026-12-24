@@ -1,8 +1,7 @@
 // Covers the parts of src/types/mnx.ts that the writer does not produce yet: a
-// tie targetType other than crossVoice, a relative dynamic, the useBeams and
-// useLyricExtenders support flags, the far ends of the note-value scale, a
-// caesura over a barline, a slide into or out of a note, and a lyric extender
-// line. Each fixture is typed as an MNXDocument, so TypeScript holds it to the
+// relative dynamic, the useBeams and useLyricExtenders support flags, the far
+// ends of the note-value scale, a caesura over a barline, a slide into or out of
+// a note, and a lyric extender line. Each fixture is typed as an MNXDocument, so TypeScript holds it to the
 // declared shape, and schemaErrors holds that shape to the schema.
 
 import { describe, expect, test } from 'vitest'
@@ -18,7 +17,6 @@ import type {
   MNXSequenceItem,
   MNXSupport,
   MNXTie,
-  MNXTieTargetType,
 } from '../src/index.js'
 
 /** One part, one voice, one quarter note on middle C. */
@@ -71,14 +69,6 @@ test('the base document the fixtures build on is itself legal MNX', () => {
 })
 
 describe('the type surface the writer does not yet emit is still legal MNX', () => {
-  test.each<MNXTieTargetType>(['nextNote', 'crossVoice', 'arpeggio', 'crossJump'])(
-    'a tie targetType of %s',
-    (targetType) => {
-      const tie: MNXTie = { target: 'x', targetType }
-      expect(schemaErrors(documentWith({ ties: [tie] }))).toEqual([])
-    },
-  )
-
   const start = { fraction: [0, 1] as [number, number] }
 
   // Each with only the fields its type requires.

@@ -1598,7 +1598,9 @@ describe('a note in a part that flips its key signature', () => {
         { pitch, diatonicDelta },
         { pitch, diatonicDelta },
       ])
-      expect(notes[0]?.ties).toEqual([{ kind: 'target', target: notes[1]?.id, crossVoice: false }])
+      expect(notes[0]?.ties).toEqual([
+        { kind: 'target', target: notes[1]?.id, crossVoice: false, nextNote: true },
+      ])
     },
   )
 
