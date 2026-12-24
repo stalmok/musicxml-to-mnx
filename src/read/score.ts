@@ -1188,6 +1188,14 @@ function dedupeClefs(
   context: ReportContext,
 ): Clef[] {
   const values = clefs.map((clef) => clef.value)
+  // A voice with no grace notes writes the clef again that another writes among its own.
+  for (const plain of values.filter(({ graceIndex }) => graceIndex === undefined)) {
+    const same = values.find(
+      (other) =>
+        other.graceIndex !== undefined && atSamePoint(other, plain) && sameClef(other, plain),
+    )
+    if (same) takeGraceIndex(plain, same)
+  }
   return clefs
     .filter(({ value: clef, element }, index) => {
       const replacing = values.find((later, at) => at > index && atSamePoint(later, clef))
@@ -1206,11 +1214,12 @@ function dedupeClefs(
     })
     .map(({ value: kept }) => {
       // The same clef drawn once and hidden once at a point is drawn there.
-      const same = values.filter((other) => atSamePoint(other, kept) && sameClef(other, kept))
-      for (const other of same) takeGraceIndex(kept, other)
-      settleGraceIndex(kept)
-      const drawn = same.some((other) => !other.hide)
-      return kept.hide && drawn ? { ...kept, hide: false } : kept
+      const drawn = values.some(
+        (other) => atSamePoint(other, kept) && sameClef(other, kept) && !other.hide,
+      )
+      const clef = kept.hide && drawn ? { ...kept, hide: false } : { ...kept }
+      settleGraceIndex(clef)
+      return clef
     })
 }
 

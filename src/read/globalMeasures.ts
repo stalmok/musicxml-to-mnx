@@ -351,6 +351,7 @@ function sameTempo(a: Tempo, b: Tempo): boolean {
     a.bpm === b.bpm &&
     a.value.base === b.value.base &&
     a.value.dots === b.value.dots &&
-    compareFractions(a.position, b.position) === 0
+    compareFractions(a.position, b.position) === 0 &&
+    canShareNote(a, b)
   )
 }

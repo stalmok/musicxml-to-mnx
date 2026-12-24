@@ -429,6 +429,25 @@ describe('a clef, a line count or a tempo among grace notes', () => {
     expect(lost).toEqual([])
   })
 
+  test('is the same tempo again after another for a grace note', () => {
+    const { places, lost } = read(FAST + grace() + tempo(60) + grace() + FAST + note())
+
+    expect(places).toEqual([undefined, at(0, 1, 1), at(0, 1, 0)])
+    expect(lost).toEqual([])
+  })
+
+  test.each([
+    ['after', (graced: string, plain: string) => graced + back(1) + plain],
+    ['before', (graced: string, plain: string) => plain + back(1) + graced],
+  ])('keeps the clef for the grace notes where a voice %s states the other', (_, both) => {
+    const graced = BASS + grace() + ALTO + note()
+    const { places, signs, lost } = read(both(graced, ALTO + note(1, 2)))
+
+    expect(new Set(places)).toEqual(new Set([undefined, at(0, 1, 0)]))
+    expect(new Set(signs)).toEqual(new Set(['F', 'C']))
+    expect(lost).toEqual([])
+  })
+
   test('replaces another clef written before the same grace note', () => {
     expect(read(grace() + BASS + ALTO + note())).toEqual({
       places: [at(0, 1, 0)],
