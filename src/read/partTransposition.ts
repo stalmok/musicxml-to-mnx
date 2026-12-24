@@ -10,10 +10,10 @@
 // are placed in time before its notes are read.
 //
 // A part that is not split where it changes instrument keeps the first
-// transposition in force at a pitched note, in time, and reports each change. A part
-// with no pitched note keeps the one its first key is converted with, or else
-// the last one in force. Together, the <transpose> statements before that point state where
-// the part starts, however many <attributes> they take.
+// transposition in force at a pitched note, in time, and reports each change.
+// A part with no pitched note keeps the one its first key is converted with,
+// or else the last one in force. Together, the <transpose> statements before
+// that point state where the part starts, however many <attributes> they take.
 
 import { unlessRefused } from '../errors.js'
 import type { DocumentPath } from '../errors.js'
@@ -186,11 +186,12 @@ export class PartTransposition {
     const inTime = [...placed].sort((a, b) => compareFractions(a.position, b.position))
     for (const { element, position, before } of inTime) {
       const last = this.#passages.length - 1
+      const statedBefore = this.#stated.length
       for (const kept of before) this.#passageOf.set(kept, last)
       const passage = { from: position, ...this.#take(element) }
       this.#passages.push(passage)
       const changes = !sameTransposition(passage.inForce, this.#passage(last).inForce)
-      if (changes || child(element, 'transpose')) this.#reportable.add(element)
+      if (changes || this.#stated.length > statedBefore) this.#reportable.add(element)
     }
   }
 

@@ -1109,7 +1109,15 @@ describe('a change of instrument in a measure of several voices', () => {
   })
 
   // A source can leave out a <duration>, and the ratio after the first note of a tuplet.
-  test('stands after a tuplet whose notes state no <duration>', () => {
+  test.each([
+    ['at its end', '', HALF, [1, 2]],
+    [
+      'a note after it',
+      HALF.replace('<duration>2</duration>', '').replace('half', 'quarter'),
+      QUARTER,
+      [3, 4],
+    ],
+  ])('stands %s in a tuplet whose notes state no <duration>', (_, between, after, fraction) => {
     const bare = (notations = '', ratio = '') =>
       '<note><pitch><step>G</step><octave>5</octave></pitch><voice>1</voice>' +
       `<type>quarter</type>${ratio}<notations>${notations}</notations></note>`
@@ -1121,15 +1129,57 @@ describe('a change of instrument in a measure of several voices', () => {
       ) +
         bare() +
         bare('<tuplet type="stop"/>') +
+        between +
         attributes(IN_B_FLAT) +
-        HALF,
+        after +
+        BACK +
+        // Reads the place the change has in time, not in the document.
+        inVoice(2, HALF_REST + QUARTER + QUARTER),
     )
 
-    expect(sounded[1]).toBe('F5')
+    expect(sounded[1]).toMatch(/^F5\+/)
     expect(mnx.performers?.[0]?.instrumentChanges?.[1]?.location).toEqual({
       measure: 'm1',
-      position: { fraction: [1, 2] },
+      position: { fraction },
     })
+  })
+
+  const WORDS = direction('<words>To Clarinet</words>')
+
+  test('moves a key written before a direction at its point', () => {
+    const { mnx } = convert(attributes(key(2)) + WORDS + attributes(IN_B_FLAT) + note('D'))
+
+    expect(mnx.global.measures[0]?.key).toEqual({ fifths: 0 })
+  })
+
+  test('leaves a grace note written before a direction at its point', () => {
+    const { mnx } = convert(HALF + GRACE + WORDS + attributes(IN_B_FLAT) + HALF)
+
+    expect(mnx.performers?.[0]?.instrumentChanges?.[1]?.location.position).toEqual({
+      fraction: [1, 2],
+      graceIndex: 0,
+    })
+  })
+
+  test('follows the one before it in the document where a <backup> reaches past the start', () => {
+    const { sounded } = convert(
+      attributes(IN_B_FLAT) +
+        note('G') +
+        '<backup><duration>8</duration></backup>' +
+        attributes(IN_F) +
+        inVoice(2, note('G')),
+    )
+
+    expect(sounded).toEqual(['C5+C5'])
+  })
+
+  test('reports a key that only a rest follows before it', () => {
+    const { mnx, losses } = convert(
+      attributes(key(2)) + HALF_REST + attributes(IN_B_FLAT) + half('D'),
+    )
+
+    expect(mnx.global.measures[0]?.key).toEqual({ fifths: 2 })
+    expect(losses).toContainEqual(['unsupported:transposition-change', 'key', 1])
   })
 
   test('stands after a rest that lasts the measure another part states the time of', () => {

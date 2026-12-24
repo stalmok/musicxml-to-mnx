@@ -320,6 +320,24 @@ describe('a string tuning', () => {
     expect(lowest(configs)).toEqual([['E1', 'E2']])
   })
 
+  test.each([
+    ['first', 2, 1],
+    ['last', 1, 2],
+  ])('moves at the first note in time after a change, written %s', (_, first, second) => {
+    const at = (beat: number, voice: number) =>
+      `<forward><duration>${String(beat)}</duration></forward>` +
+      note('').replace('<type>', `<voice>${String(voice)}</voice><type>`) +
+      `<backup><duration>${String(beat + 1)}</duration></backup>`
+    const { mnx } = convert(
+      attributes(details(BASS.join(''))) + note(''),
+      attributes(DOWN_AN_OCTAVE) + at(first, 1) + at(second, 2),
+    )
+
+    expect(mnx.parts[0]?.measures[1]?.stringConfigs?.map(({ position }) => position)).toEqual([
+      { fraction: [1, 4] },
+    ])
+  })
+
   test('changes where a string is added below or altered', () => {
     const { configs } = convert(
       attributes(details(tuned(1, 'A', 2) + tuned(2, 'D', 3))) + note(''),
