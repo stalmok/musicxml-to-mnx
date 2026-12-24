@@ -238,7 +238,7 @@ export function readNoteAt(
 
   return {
     id,
-    pitch: state.transposition.sounding(written, warnings),
+    pitch: state.transposition.sounding(written),
     ties: [],
     accidentalDisplay: readAccidentalDisplay(element, pitchElement, warnings, context),
     staff,

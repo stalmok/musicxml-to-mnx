@@ -294,6 +294,19 @@ describe('a string tuning', () => {
     expect(lowest(configs)).toEqual([['B1', 'E2']])
   })
 
+  test('sounds as the notes at its place in time where a voice goes back', () => {
+    const { configs } = convert(
+      note('') +
+        attributes(DOWN_AN_OCTAVE) +
+        note('') +
+        '<backup><duration>2</duration></backup>' +
+        attributes(details(BASS.join(''))) +
+        note('').replace('<type>', '<voice>2</voice><type>'),
+    )
+
+    expect(lowest(configs)).toEqual([['E2', 'E1']])
+  })
+
   test('changes where a string is added below or altered', () => {
     const { configs } = convert(
       attributes(details(tuned(1, 'A', 2) + tuned(2, 'D', 3))) + note(''),

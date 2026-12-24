@@ -383,6 +383,43 @@ export function drawnKeyDisagreements(
   return disagreements
 }
 
+/** What an element states as its <duration>, in divisions. */
+function divisionsLasted(item: XmlElement): number {
+  return Number(item.children.find((c) => c.name === 'duration')?.rawText.trim() ?? '0')
+}
+
+/**
+ * The <transpose> statements of a measure in time, which is where MusicXML has
+ * them take effect. The grace notes written just before one at its point sound
+ * by the one before it.
+ */
+function transposesInTime(
+  measure: XmlElement,
+  divisionsBefore: number,
+): { at: number; stated: SourceTranspose; graceNotes: ReadonlySet<XmlElement> }[] {
+  const found: ReturnType<typeof transposesInTime> = []
+  let divisions = divisionsBefore
+  let position = 0
+  let graceNotes = new Set<XmlElement>()
+  for (const item of measure.children) {
+    const has = (name: string) => item.children.some((c) => c.name === name)
+    if (item.name === 'attributes') {
+      const count = item.children.find((c) => c.name === 'divisions')?.rawText.trim()
+      if (count) divisions = Number(count)
+      const stated = statedTranspose(item)
+      if (stated) found.push({ at: Math.max(0, position), stated, graceNotes })
+    } else if (item.name === 'note' && has('grace')) {
+      graceNotes = new Set([...graceNotes, item])
+    } else if (item.name === 'note' || item.name === 'backup' || item.name === 'forward') {
+      graceNotes = new Set()
+      if (has('chord')) continue
+      if (item.name === 'note') position = Math.max(0, position)
+      position += ((item.name === 'backup' ? -1 : 1) * divisionsLasted(item)) / (divisions * 4)
+    }
+  }
+  return found.sort((a, b) => a.at - b.at)
+}
+
 /**
  * Every pitch in the source, one line per part and measure, read from the
  * XML.
@@ -420,14 +457,15 @@ export function sourcePitches(
           const byVoice = new Map<string, VoiceLines>()
           let voiceInForce = ''
           let position = 0
+          const transposes = transposesInTime(measure, divisions)
+          const opening = transpose
+          transpose = transposes.at(-1)?.stated ?? transpose
+          let noteStart = 0
 
           for (const item of measure.children) {
-            const durationOf = () =>
-              Number(item.children.find((c) => c.name === 'duration')?.rawText.trim() ?? '0') /
-              (divisions * 4)
+            const durationOf = () => divisionsLasted(item) / (divisions * 4)
 
             if (item.name === 'attributes') {
-              transpose = statedTranspose(item) ?? transpose
               const stated = item.children.find((c) => c.name === 'divisions')?.rawText.trim()
               if (stated) divisions = Number(stated)
               continue
@@ -455,6 +493,7 @@ export function sourcePitches(
               // A note written before the measure starts is written at the
               // start, as the converter does.
               position = Math.max(0, position)
+              noteStart = position
               const duration = durationOf()
               const free = (line: SourceLine) => line.end <= position + SETTLED
               const last = held.lines[held.active]
@@ -478,6 +517,7 @@ export function sourcePitches(
               held.active = index
               position += duration
             } else if (isGrace && !isChord) {
+              noteStart = Math.max(0, position)
               // A group taking its time from the note before it is drawn
               // after that note and stays in that note's line.
               const stealsPrevious =
@@ -503,7 +543,11 @@ export function sourcePitches(
                       octave: Number(text('octave')),
                       alter: text('alter') === '' ? 0 : statedAlter(Number(text('alter'))),
                     },
-                    transpose,
+                    transposes
+                      .filter(
+                        ({ at, graceNotes }) => at <= noteStart + SETTLED && !graceNotes.has(item),
+                      )
+                      .at(-1)?.stated ?? opening,
                   ),
                   -letters(partIndex, measureIndex),
                 ),

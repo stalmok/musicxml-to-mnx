@@ -947,6 +947,124 @@ describe('a part that changes instrument inside a measure', () => {
   })
 })
 
+describe('a change of instrument in a measure of several voices', () => {
+  const BACK = '<backup><duration>4</duration></backup>'
+  const half = (step: string) => HALF.replace('<step>G', `<step>${step}`)
+  const HALF_REST = HALF.replace(/<pitch>.*?<\/pitch>/, '<rest/>')
+
+  test.each([
+    [
+      'the first voice',
+      half('C') + attributes(IN_B_FLAT) + half('D') + BACK + inVoice(2, half('E') + half('F')),
+    ],
+    [
+      'the second voice',
+      half('C') + half('D') + BACK + inVoice(2, half('E') + attributes(IN_B_FLAT) + half('F')),
+    ],
+    [
+      'a pass of its own',
+      half('C') +
+        half('D') +
+        BACK +
+        inVoice(2, half('E') + half('F')) +
+        '<backup><duration>2</duration></backup>' +
+        attributes(IN_B_FLAT),
+    ],
+  ])('moves the notes after it in time where it is written in %s', (_, body) => {
+    const { sounded, losses } = convert(body)
+
+    expect(sounded).toEqual(['C5+E5', 'C5+E5'])
+    expect(losses).toEqual([])
+  })
+
+  test('leaves a note that sounds over it as the first instrument plays it', () => {
+    const { mnx, sounded, losses } = convert(
+      half('C') + attributes(IN_B_FLAT) + half('D') + BACK + inVoice(2, note('E')),
+      note('D'),
+    )
+
+    expect(sounded).toEqual(['C5+C5+E5 C5'])
+    expect(mnx.parts[0]?.transposition).toBeUndefined()
+    expect(losses).toEqual([['unsupported:transposition-change', 'transpose', 1]])
+  })
+
+  test('writes the part out in the transposition of the first note in time', () => {
+    const { mnx, sounded, losses } = convert(
+      HALF_REST + attributes(IN_B_FLAT) + half('D') + BACK + inVoice(2, note('E')),
+    )
+
+    expect(sounded).toEqual(['C5+E5'])
+    expect(mnx.parts[0]?.transposition).toBeUndefined()
+    expect(losses).toEqual([['unsupported:transposition-change', 'transpose', 1]])
+  })
+
+  test('leaves the last change in time in force for the next measure', () => {
+    const { sounded } = convert(
+      HALF +
+        QUARTER +
+        attributes(IN_F) +
+        QUARTER +
+        BACK +
+        inVoice(2, HALF_REST) +
+        attributes(IN_B_FLAT) +
+        inVoice(2, HALF_REST),
+      note('C'),
+    )
+
+    expect(sounded).toEqual(['G5 -', 'F5 -', 'C5 F4'])
+  })
+
+  // The grace note leads into the note at the change.
+  test.each([
+    [
+      'before',
+      half('E') +
+        GRACE +
+        half('F') +
+        BACK +
+        inVoice(2, half('C') + attributes(IN_B_FLAT) + half('D')),
+    ],
+    [
+      'after',
+      half('C') +
+        attributes(IN_B_FLAT) +
+        half('D') +
+        BACK +
+        inVoice(2, half('E') + GRACE + half('F')),
+    ],
+  ])('moves a grace note at its point in a voice written %s it', (_, body) => {
+    const { mnx, losses } = convert(body)
+
+    expect(mnx.performers?.[0]?.instrumentChanges?.[1]?.location).toEqual({
+      measure: 'm1',
+      position: { fraction: [1, 2] },
+    })
+    const graces = mnx.parts.map(({ measures }) =>
+      measures.flatMap(({ sequences }) =>
+        sequences.flatMap(({ content }) =>
+          content.flatMap((item) => (item.type === 'grace' ? item.content : [])),
+        ),
+      ),
+    )
+    expect(graces).toMatchObject([[], [{ notes: [{ pitch: { step: 'C', octave: 5 } }] }]])
+    expect(losses).toEqual([])
+  })
+
+  test('moves the key the music sounds in from its place in time', () => {
+    const { mnx, losses } = convert(
+      half('C') +
+        attributes(IN_B_FLAT) +
+        half('D') +
+        BACK +
+        attributes(key(1)) +
+        inVoice(2, half('E') + half('F')),
+    )
+
+    expect(mnx.global.measures[0]?.key).toEqual({ fifths: 1 })
+    expect(losses.map(([code]) => code)).not.toContain('unsupported:transposition-change')
+  })
+})
+
 describe('a mark over a change of instrument', () => {
   const message = (mark: string) =>
     `${mark} runs over a change of instrument. MNX gives each instrument a part of its own, and ` +
@@ -1612,12 +1730,12 @@ describe('a change of instrument at a point the two instruments share', () => {
   })
 
   test('is not made where the first instrument plays into such a tuplet', () => {
-    const eighth =
+    const intoTuplet =
       attributes('<divisions>2</divisions>') +
-      QUARTER.replace('quarter', 'eighth') +
+      QUARTER.replace('<duration>1', '<duration>3').replace('</type>', '</type><dot/>') +
       '<backup><duration>1</duration></backup>'
     const { mnx, losses } = convert(
-      HALF + eighth + attributes(IN_B_FLAT) + inVoice(2, RESTING_TRIPLET),
+      QUARTER + intoTuplet + attributes(IN_B_FLAT) + inVoice(2, RESTING_TRIPLET),
     )
 
     expect(mnx.parts).toHaveLength(1)

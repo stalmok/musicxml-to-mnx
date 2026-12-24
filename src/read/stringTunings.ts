@@ -51,17 +51,15 @@ interface StaffTuning {
 }
 
 export class StringTunings {
-  /** The statements read since the last note. */
-  #sinceNote: TuningStatement[] = []
   /** The measure's statements, in the order written. */
-  #inMeasure: SoundingStatement[] = []
+  #inMeasure: TuningStatement[] = []
   /** The tuning of each staff, at the pitches the source writes. */
   readonly #written = new Map<number, Strings>()
   /** The tuning of each staff, at the pitches it sounds. */
   readonly #sounding = new Map<number, Strings>()
   /** The staves the source has written a tuning for. */
   readonly #tuned = new Set<number>()
-  /** The transposition the last note was read in. */
+  /** The transposition of the last note in time of the measures before. */
   #transposition: Transposition | undefined
   /** The staff whose tuning the part takes: the first one tuned whole. */
   #leading: number | undefined
@@ -71,40 +69,12 @@ export class StringTunings {
     if (tuning.kind === 'whole' || (tuning.kind === 'retuned' && filled(tuning.accords, undefined)))
       this.#leading ??= staff
     this.#tuned.add(staff)
-    this.#sinceNote.push(statement)
+    this.#inMeasure.push(statement)
   }
 
   /** The staff a tuning that names none is for: the one tuned first, else the first. */
   get tunedStaff(): number {
     return this.#leading ?? 1
-  }
-
-  /**
-   * Gives the statements read since the last note the transposition they sound
-   * in. The <attributes> before a note can state it after the tuning.
-   */
-  #transpose(transposition: PartTransposition): void {
-    for (const statement of this.#sinceNote) {
-      this.#inMeasure.push({ ...statement, transposition: transposition.inForce })
-    }
-    this.#sinceNote = []
-  }
-
-  /**
-   * Takes in a note at `position`. Where the transposition has changed since
-   * the last one, a string sounds another pitch for the same written one, so
-   * the tunings in force move too.
-   */
-  reach(transposition: PartTransposition, position: Fraction): void {
-    if (!sameTransposition(this.#transposition, transposition.inForce)) {
-      const restated = new Set(this.#sinceNote.map(({ staff }) => staff))
-      for (const staff of this.#tuned) {
-        if (restated.has(staff)) continue
-        this.#sinceNote.push({ staff, position, tuning: { kind: 'moved' } })
-      }
-      this.#transposition = transposition.inForce
-    }
-    this.#transpose(transposition)
   }
 
   /**
@@ -118,8 +88,19 @@ export class StringTunings {
     warnings: WarningCollector,
     context: ReportContext,
   ): StringConfig[] {
-    this.#transpose(transposition)
-    const stated = this.#inMeasure
+    const stated: SoundingStatement[] = []
+    // Where the transposition changes, a string sounds another pitch for the
+    // same written one, so the tunings in force move too.
+    for (const { position, inForce } of transposition.played()) {
+      if (sameTransposition(this.#transposition, inForce)) continue
+      this.#transposition = inForce
+      for (const staff of this.#tuned) {
+        stated.push({ staff, position, tuning: { kind: 'moved' }, transposition: inForce })
+      }
+    }
+    for (const statement of this.#inMeasure) {
+      stated.push({ ...statement, transposition: transposition.at(statement.position) })
+    }
     this.#inMeasure = []
 
     const configs: StringConfig[] = []

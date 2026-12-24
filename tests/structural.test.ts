@@ -278,6 +278,26 @@ test('a transposing part is compared at the pitch it sounds', () => {
   expect(pitchesOf(mnx)).toEqual(inSource)
 })
 
+test('a change of transposition is compared by its place in time', () => {
+  const note = (step: string, voice: number, grace = '') =>
+    `<note>${grace}<pitch><step>${step}</step><octave>5</octave></pitch>` +
+    `${grace ? '' : '<duration>2</duration>'}<voice>${String(voice)}</voice><type>half</type></note>`
+  const source =
+    '<score-partwise><part id="P1"><measure number="1">' +
+    '<attributes><divisions>1</divisions></attributes>' +
+    `${note('C', 1)}${note('A', 1, '<grace/>')}` +
+    '<attributes><transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose>' +
+    `</attributes>${note('D', 1)}<backup><duration>4</duration></backup>` +
+    `${note('E', 2)}${note('G', 2)}</measure></part></score-partwise>`
+  const { mnx } = convertValid(source)
+
+  // The part is split, so the pitches are read from the source alone.
+  expect(sourcePitches(parseXmlRoot(source), () => 0)).toEqual([
+    'part 1 measure 1: C5 A5 C5 | E5 F5',
+  ])
+  expect(mnx.parts).toHaveLength(2)
+})
+
 // A B-flat clarinet in a score of five sharps writes five flats rather than
 // seven sharps. MNX draws the part by moving each note a letter up from its
 // sounding pitch, so the pitch it must state is the one spelled in the score's

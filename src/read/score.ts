@@ -86,7 +86,7 @@ import {
   settleKeysAcrossParts,
   timesDisagree,
 } from './signatures.js'
-import type { LateSignature } from './signatures.js'
+import type { LateSignature, MeasureTimes } from './signatures.js'
 import { measureLength, newPartState } from './state.js'
 import { attributeLoss, elementLoss } from './unrepresentable.js'
 import type { PartState } from './state.js'
@@ -274,7 +274,7 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
       partList,
       ids,
       lyricLines,
-      times.map(({ inForce }) => inForce),
+      times,
       scoreTimes,
       endings,
       systems,
@@ -554,7 +554,7 @@ function readPart(
   partList: PartList,
   ids: IdGenerator,
   lyricLines: LyricLines,
-  partTimes: readonly (TimeSignature | undefined)[],
+  partTimes: readonly MeasureTimes[],
   scoreTimes: readonly (TimeSignature | undefined)[],
   endings: ReadonlyMap<number, number>,
   systems: ReadonlySet<number>,
@@ -588,8 +588,8 @@ function readPart(
     endings,
     new NameChanges(names),
     new MeasureMarks(
-      partTimes.map((time, index) => {
-        const signature = time ?? scoreTimes[index]
+      partTimes.map(({ inForce }, index) => {
+        const signature = inForce ?? scoreTimes[index]
         return signature && lengthOfTime(signature)
       }),
       systems,
@@ -602,20 +602,22 @@ function readPart(
     measureRepeats: new MeasureRepeats(id),
     directionVoices: new DirectionVoices(),
   }
-  const readings = children(element, 'measure').map((measureElement, index, all) =>
-    readMeasure(
+  const readings = children(element, 'measure').map((measureElement, index, all) => {
+    const times = partTimes[index]
+    state.transposition.startMeasure(times?.transposing ?? [])
+    return readMeasure(
       measureElement,
       index,
       { previous: index > 0, next: index < all.length - 1 },
       id,
       state,
       collectors,
-      partTimes[index],
+      times?.inForce,
       scoreTimes[index],
       warnings,
       partPath,
-    ),
-  )
+    )
+  })
   const transposition = state.transposition.finish(warnings)
   // Settled once the whole part is in, because the document's order is not
   // the music's and an end can be measures from its start. Each reports what
@@ -828,14 +830,10 @@ function readMeasure(
       }
 
       case 'note': {
-        // The <attributes> before a note can state the transposition over
-        // several blocks, so the keys and the string tunings stated since the
-        // last note are converted here.
-        signatures.convertKeys()
-        state.tunings.reach(state.transposition, builder.position())
-        state.instruments.reach(state.transposition.inForce)
         // A note of a chord starts where the chord does.
         if (!found.children.some(({ name }) => name === 'chord')) noteStart = builder.position()
+        state.transposition.moveTo(noteStart, found)
+        state.instruments.reach(state.transposition.inForce)
         readNote(reader, state, index, builder, warnings, context, measurePath)
         state.instruments.sound(noteStart, builder.position())
         const reading = readNoteDynamics(reader, noteStart, state, warnings, context, measurePath)
@@ -960,7 +958,7 @@ function readMeasure(
     warnings.settleHeld()
   }
 
-  state.transposition.settleMeasure(state.staves, warnings)
+  state.transposition.settleMeasure(warnings)
   state.hiddenStaves.endMeasure(index, builder.furthest())
   state.instruments.endMeasure(state.transposition.inForce, element, warnings, context)
   const { key, lateKeys, time } = signatures.settle(builder.furthest())

@@ -237,9 +237,10 @@ const NOTE =
   '<note><pitch><step>C</step><octave>4</octave></pitch>' +
   '<duration>4</duration><type>quarter</type></note>'
 
-/** The same in another voice, over the note before it. */
+/** A half note in another voice, over the two quarter notes before it. */
 const OVER =
-  '<backup><duration>4</duration></backup>' + NOTE.replace('<type>', '<voice>2</voice><type>')
+  '<backup><duration>8</duration></backup>' +
+  NOTE.replace('<duration>4', '<duration>8').replace('<type>quarter', '<voice>2</voice><type>half')
 
 const REST = '<note><rest/><duration>4</duration><type>quarter</type></note>'
 
@@ -1224,7 +1225,7 @@ describe('a part stating more than one transposition', () => {
         `${NOTE}</measure>\n` +
         '<measure number="2"><attributes>' +
         '<transpose><diatonic>-2</diatonic><chromatic>-3</chromatic></transpose>' +
-        `</attributes>${NOTE}<attributes>${IN_B_FLAT}</attributes>${OVER}</measure>` +
+        `</attributes>${NOTE}<attributes>${IN_B_FLAT}</attributes>${NOTE}${OVER}</measure>` +
         '</part></score-partwise>',
     )
 
@@ -1241,7 +1242,7 @@ describe('a part stating more than one transposition', () => {
         `${NOTE}</measure>` +
         '<measure number="2"><attributes>' +
         '<transpose><diatonic>-2</diatonic><chromatic>-3</chromatic></transpose>' +
-        `</attributes>${NOTE}<attributes>${IN_B_FLAT}</attributes>${OVER}</measure>` +
+        `</attributes>${NOTE}<attributes>${IN_B_FLAT}</attributes>${NOTE}${OVER}</measure>` +
         '</part></score-partwise>',
     )
 
@@ -1251,6 +1252,7 @@ describe('a part stating more than one transposition', () => {
     expect(sounded).toEqual([
       { step: 'A', octave: 3, alter: 0 },
       { step: 'B', octave: 3, alter: -1 },
+      { step: 'A', octave: 3, alter: 0 },
     ])
   })
 

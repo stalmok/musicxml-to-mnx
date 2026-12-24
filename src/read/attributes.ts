@@ -17,7 +17,6 @@ import type {
   StaffConfig,
   TimeSignature,
   TimeUnit,
-  Transposition,
 } from '../model/score.js'
 import { WarningCollector } from './collector.js'
 import { readColor } from './color.js'
@@ -40,6 +39,7 @@ import {
   readInteger,
   readIntegerInRange,
 } from './numbers.js'
+import { canTranspose, MOST_STAVES, readTransposes } from './partTransposition.js'
 import { staffLinesOf, staffPositionOfLine } from './state.js'
 import type { PartState } from './state.js'
 import { readStrings } from './stringTunings.js'
@@ -163,7 +163,7 @@ export function readAttributes(
   const stavesElement = element.child('staves')
   if (stavesElement) {
     const had = state.staves
-    state.staves = readIntegerInRange(stavesElement, path, 1, 16)
+    state.staves = readIntegerInRange(stavesElement, path, 1, MOST_STAVES)
     state.mostStaves = Math.max(state.mostStaves, state.staves)
     // MNX states one count for the part, and a system layout leaves out the
     // staves dropped there.
@@ -181,8 +181,6 @@ export function readAttributes(
       staffKeys.set(staff, staffKeys.get(1))
       staffTimes.set(staff, staffTimes.get(1))
     }
-    // A staff the part drops loses the transposition it was given.
-    state.transposition.dropStaves(state.staves)
   }
 
   // The count of a part's instruments. The parts of a part split at each
@@ -292,7 +290,10 @@ export function readAttributes(
     }
   }
 
-  readTransposition(element, state, stavesElement, warnings, context, path)
+  // Read ahead of the measure, which moves each note by its place in time.
+  // Read here for the values the source has wrong and for the sweep.
+  readTransposes(element, state.staves, path)
+  if (canTranspose(element.element)) state.transposition.reserve(warnings, context)
 
   // MusicXML allows one key and one time signature per staff, and MNX states
   // them for the whole score. The measure settles what the staves state,
@@ -613,55 +614,6 @@ function readTimeDisplay(
     element,
   )
   return undefined
-}
-
-/**
- * The part's instrument transposition, from <transpose>. MusicXML states the
- * interval from the written pitch to the sounding one and MNX states it the
- * other way round, so both numbers are negated. See PartTransposition for how
- * the staves' statements combine.
- */
-function readTransposition(
-  element: ElementReader,
-  state: PartState,
-  // A <staves> in the same block, which can drop the staff the notes follow.
-  resized: XmlElement | undefined,
-  warnings: WarningCollector,
-  context: ReportContext,
-  path: DocumentPath,
-): void {
-  const stated = element.blocks('transpose').map((found) => {
-    // <chromatic> is the only one MusicXML requires; the others default to no
-    // change. <double> sounds a further octave away, which MNX's one interval
-    // cannot hold beside the transposition itself, so it is reported.
-    const diatonicElement = found.child('diatonic')
-    const octaveElement = found.child('octave-change')
-    const octaves = octaveElement ? readInteger(octaveElement, path) : 0
-    const diatonic = diatonicElement ? readInteger(diatonicElement, path) : 0
-    const chromaticElement =
-      found.child('chromatic') ?? requireChild(found.element, 'chromatic', path)
-    const chromatic = readInteger(chromaticElement, path)
-
-    const value: Transposition = {
-      staffDistance: opposite(diatonic + 7 * octaves),
-      halfSteps: opposite(chromatic + 12 * octaves),
-      // Settled once the whole score is in: whether the part flips its
-      // signature shows only against the key the rest of the score is in.
-      keyFifthsFlipAt: undefined,
-    }
-    // Bounded like a clef's.
-    const staff = readAttributeInRange(found.element, 'number', path, 1, state.staves)
-    return { value, staff, element: found.element }
-  })
-  state.transposition.takeStatements(stated, resized, state.staves, warnings, context)
-}
-
-/**
- * The same distance the other way. Zero is written without a sign, because a
- * part at concert pitch states no direction to be the opposite of.
- */
-function opposite(distance: number): number {
-  return distance === 0 ? 0 : -distance
 }
 
 /**

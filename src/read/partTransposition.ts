@@ -5,162 +5,244 @@
 // part. Each staff keeps the last one given to it, and a staff given none
 // sounds as written. The pitches follow the first staff that is given one.
 //
+// A <transpose> inside a measure moves the notes after it in time, in every
+// voice, wherever the document writes them. So the <attributes> of a measure
+// are placed in time before its notes are read.
+//
 // A part that is not split where it changes instrument keeps the first
-// transposition in force at a pitched note, and reports each change. A part
+// transposition in force at a pitched note, in time, and reports each change. A part
 // with no pitched note keeps the one its first key is converted with, or else
 // the last one in force. Together, the <transpose> statements before that point state where
 // the part starts, however many <attributes> they take.
 
+import { unlessRefused } from '../errors.js'
+import type { DocumentPath } from '../errors.js'
+import { compareFractions, fraction } from '../fraction.js'
+import type { Fraction } from '../fraction.js'
 import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
 import type { Pitch, Transposition } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
+import { child, peeking, requireChild } from '../xml/tree.js'
+import { ElementReader } from './element.js'
 import type { Stated } from './element.js'
 import { MOST_INSTRUMENTS } from './instrumentChanges.js'
+import { readAttributeInRange, readInteger, readIntegerInRange } from './numbers.js'
 import { concertFifths, sameTransposition, soundingPitch, writtenFifths } from './transposition.js'
 
+/** The most staves a part is written on. */
+export const MOST_STAVES = 16
+
 /** One <transpose>, with the staff it names, if any. */
-export interface StatedTransposition {
+interface StatedTransposition {
   readonly value: Transposition
   readonly staff: number | undefined
   readonly element: XmlElement
 }
 
+/** An <attributes> that can change the transposition, and where it stands in its measure. */
+export interface PlacedAttributes {
+  readonly element: XmlElement
+  readonly position: Fraction
+  /** The grace notes written at its point just before it, which it does not move. */
+  readonly graceNotes: readonly XmlElement[]
+}
+
+/** Whether an <attributes> can change the transposition the notes follow. */
+export function canTranspose(attributes: XmlElement): boolean {
+  return attributes.children.some(({ name }) => name === 'transpose' || name === 'staves')
+}
+
+/** The time in a measure from one such <attributes> to the next. */
+interface Passage {
+  readonly from: Fraction
+  readonly inForce: Transposition | undefined
+  /** What a change of transposition here is reported at. */
+  readonly statedBy: XmlElement | undefined
+}
+
+/**
+ * The <transpose> statements of an <attributes>. MusicXML states the interval
+ * from the written pitch to the sounding one and MNX states it the other way
+ * round, so both numbers are negated.
+ */
+export function readTransposes(
+  attributes: ElementReader,
+  staves: number,
+  path: DocumentPath,
+): StatedTransposition[] {
+  return attributes.blocks('transpose').map((found) => {
+    // <chromatic> is the only one MusicXML requires; the others default to no
+    // change. <double> sounds a further octave away, which MNX's one interval
+    // cannot hold beside the transposition itself, so it is reported.
+    const diatonicElement = found.child('diatonic')
+    const octaveElement = found.child('octave-change')
+    const octaves = octaveElement ? readInteger(octaveElement, path) : 0
+    const diatonic = diatonicElement ? readInteger(diatonicElement, path) : 0
+    const chromaticElement =
+      found.child('chromatic') ?? requireChild(found.element, 'chromatic', path)
+    const chromatic = readInteger(chromaticElement, path)
+
+    const value: Transposition = {
+      staffDistance: opposite(diatonic + 7 * octaves),
+      halfSteps: opposite(chromatic + 12 * octaves),
+      // Settled once the whole score is in: whether the part flips its
+      // signature shows only against the key the rest of the score is in.
+      keyFifthsFlipAt: undefined,
+    }
+    // Bounded like a clef's.
+    const staff = readAttributeInRange(found.element, 'number', path, 1, staves)
+    return { value, staff, element: found.element }
+  })
+}
+
+/**
+ * The same distance the other way. Zero is written without a sign, because a
+ * part at concert pitch states no direction to be the opposite of.
+ */
+function opposite(distance: number): number {
+  return distance === 0 ? 0 : -distance
+}
+
 /** A key converted before the part is fixed, with the transposition it was converted with. */
 interface UnfixedKey {
   readonly transposition: Transposition | undefined
+  readonly passage: number
   readonly place: WarningPlace
   readonly context: ReportContext
   readonly element: XmlElement
 }
 
-/** Where the reports about a measure's <transpose> statements go, once it is read. */
-interface MeasureCheck {
-  readonly place: WarningPlace
-  readonly context: ReportContext
-  /**
-   * The measure's first <transpose>, or the <staves> that changed the
-   * transposition in force where the measure states none.
-   */
-  element: XmlElement
-  /** Every <transpose> the measure states. */
-  readonly stated: Set<XmlElement>
-  /**
-   * The measure's first <transpose> or <staves> that puts the part in a
-   * transposition other than the one it is written out in.
-   */
-  change: XmlElement | undefined
-}
-
 const CONCERT_PITCH: Transposition = { staffDistance: 0, halfSteps: 0, keyFifthsFlipAt: undefined }
 
+const UNTRANSPOSED: Passage = { from: fraction(0), inForce: undefined, statedBy: undefined }
+
 export class PartTransposition {
-  /**
-   * The transposition in force now. Every pitch is carried by it to what the
-   * instrument sounds, and the key signature to the key the music sounds in.
-   * Undefined at concert pitch.
-   */
-  #inForce: Transposition | undefined
   /**
    * The one written out. Undefined until the part is fixed; a value of
    * undefined is concert pitch.
    */
   #fixed: { value: Transposition | undefined } | undefined
-  #unfixedKeys: UnfixedKey[] = []
+  /** The keys of the measures before this one. */
+  readonly #unfixedKeys: UnfixedKey[] = []
+  #keysInMeasure: UnfixedKey[] = []
   /**
    * What a <transpose> naming no staff gave. It gives every staff, including
    * any the part adds later, and clears what single staves were given before.
    */
   #every: Stated<Transposition> | undefined
-  #staves = new Map<number, Stated<Transposition>>()
-  #check: MeasureCheck | undefined
+  readonly #staves = new Map<number, Stated<Transposition>>()
+  #staffCount = 1
+  /** The passages of the measure, in time. The first starts it. */
+  #passages: [Passage, ...Passage[]] = [UNTRANSPOSED]
+  /** The passage of each grace note written just before an <attributes> at its point. */
+  #passageOf = new Map<XmlElement, number>()
+  /** The passage of the note or rest reached last, and at the end of a measure its last one. */
+  #current = 0
+  /** Where the first note or rest of each passage starts. */
+  #reached = new Map<number, Fraction>()
+  /** The first passage of the measure with a pitched note. */
+  #firstPitched: number | undefined
+  /** Every <transpose> the measure states, in time. */
+  #stated: XmlElement[] = []
+  /** Where the reports about the measure's statements go, once it is read. */
+  #report: { place: WarningPlace; context: ReportContext } | undefined
   /** The measures whose change puts the part in another transposition than it is written out in. */
   readonly #changes: { place: WarningPlace; context: ReportContext; element: XmlElement }[] = []
 
+  /**
+   * The transposition at the note or rest reached last, or at the end of the
+   * measure once it is settled. Undefined at concert pitch.
+   */
   get inForce(): Transposition | undefined {
-    return this.#inForce
+    return this.#passage(this.#current).inForce
+  }
+
+  /** The transposition in force at a point of the measure. */
+  at(position: Fraction): Transposition | undefined {
+    return this.#passage(this.#passageAt(position)).inForce
+  }
+
+  /** The transpositions the notes and rests of the measure are read in, with where each starts. */
+  played(): { position: Fraction; inForce: Transposition | undefined }[] {
+    return this.#passages.flatMap(({ inForce }, index) => {
+      const position = this.#reached.get(index)
+      return position ? [{ position, inForce }] : []
+    })
   }
 
   /**
-   * The pitch a written note sounds, by the transposition in force. The part
-   * is fixed in that transposition at its first pitched note.
+   * Opens a measure with every <attributes> in it that can change the
+   * transposition. A statement the source has wrong counts as none here: the
+   * attributes reader refuses it.
    */
-  sounding(written: Pitch, warnings: WarningCollector): Pitch {
-    this.#fix(warnings, this.#inForce)
-    return this.#inForce ? soundingPitch(written, this.#inForce) : written
+  startMeasure(placed: readonly PlacedAttributes[]): void {
+    this.#passages = [{ ...UNTRANSPOSED, inForce: this.inForce }]
+    this.#passageOf = new Map()
+    this.#current = 0
+    this.#reached = new Map()
+    this.#firstPitched = undefined
+    this.#stated = []
+    const inTime = [...placed].sort((a, b) => compareFractions(a.position, b.position))
+    for (const { element, position, graceNotes } of inTime) {
+      for (const note of graceNotes) this.#passageOf.set(note, this.#passages.length - 1)
+      this.#passages.push({ from: position, ...this.#take(element) })
+    }
   }
 
-  /** The key the music sounds in, from the fifths the part writes now. */
-  concertFifths(written: number): number {
-    return this.#inForce ? concertFifths(written, this.#inForce) : written
+  /** Moves to a note or a rest that starts at `position`. */
+  moveTo(position: Fraction, note: XmlElement): void {
+    this.#current = this.#passageOf.get(note) ?? this.#passageAt(position)
+    const first = this.#reached.get(this.#current)
+    if (first === undefined || compareFractions(position, first) < 0) {
+      this.#reached.set(this.#current, position)
+    }
   }
 
-  /** How many staff steps the part writes a pitch above the one it sounds now. */
+  /** The pitch a written note sounds, by the transposition at the note reached last. */
+  sounding(written: Pitch): Pitch {
+    this.#firstPitched = Math.min(this.#firstPitched ?? this.#current, this.#current)
+    const inForce = this.inForce
+    return inForce ? soundingPitch(written, inForce) : written
+  }
+
+  /** The key the music sounds in, from the fifths the part writes at `position`. */
+  concertFifths(written: number, position: Fraction): number {
+    const inForce = this.at(position)
+    return inForce ? concertFifths(written, inForce) : written
+  }
+
+  /** How many staff steps the part writes a pitch above the one it sounds at the note reached last. */
   get staffDistance(): number {
-    return this.#inForce?.staffDistance ?? 0
+    return this.inForce?.staffDistance ?? 0
   }
 
   /**
-   * Records a key converted now, to be checked against the transposition the
-   * part is fixed in. A key converted once the part is fixed is converted
-   * with that one.
+   * Records a key converted at `position`, to be checked against the
+   * transposition the part is fixed in. A key after the note that fixes the
+   * part is not checked.
    */
-  keyConverted(place: WarningPlace, context: ReportContext, element: XmlElement): void {
-    if (!this.#fixed) {
-      this.#unfixedKeys.push({ transposition: this.#inForce, place, context, element })
-    }
-  }
-
-  /**
-   * Takes in the <transpose> statements of one <attributes> block, in a part
-   * of `staves` staves. `resized` is a <staves> in the same block, which can
-   * drop the staff the notes follow. A block that drops it and states a
-   * <transpose> is read as one step.
-   */
-  takeStatements(
-    stated: readonly StatedTransposition[],
-    resized: XmlElement | undefined,
-    staves: number,
-    warnings: WarningCollector,
+  keyConverted(
+    position: Fraction,
+    place: WarningPlace,
     context: ReportContext,
+    element: XmlElement,
   ): void {
-    const [opening] = stated
-    if (!opening) {
-      if (resized === undefined) return
-      const change = this.#follow(staves, resized)
-      if (change) this.#measureCheck(warnings, context, resized).change ??= change
-      return
-    }
+    if (this.#fixed) return
+    const passage = this.#passageAt(position)
+    const transposition = this.#passage(passage).inForce
+    this.#keysInMeasure.push({ transposition, passage, place, context, element })
+  }
 
-    for (const { value, staff, element } of stated) {
-      if (staff === undefined) {
-        this.#every = { value, element }
-        this.#staves.clear()
-      } else {
-        this.#staves.set(staff, { value, element })
-      }
-    }
-    const check = this.#measureCheck(warnings, context, opening.element)
-    // A <staves> earlier in the measure may have opened the check.
-    if (check.stated.size === 0) check.element = opening.element
-    for (const { element } of stated) check.stated.add(element)
-    // Followed even where the measure has a change already, because the notes
-    // after this block sound by it.
-    const change = this.#follow(staves, opening.element)
-    check.change ??= change
+  /** Keeps the place in the report of a measure's first statement that can change the transposition. */
+  reserve(warnings: WarningCollector, context: ReportContext): void {
+    this.#report ??= { place: warnings.reserve(), context }
   }
 
   /**
-   * Drops what each staff past `staves` was given. Added back, such a staff
-   * takes the one every staff has.
-   */
-  dropStaves(staves: number): void {
-    for (const staff of this.#staves.keys()) if (staff > staves) this.#staves.delete(staff)
-  }
-
-  /**
-   * Reports what the <transpose> statements of a measure leave unconvertible,
-   * once the measure is read: a source can give each staff its own in
-   * separate <attributes>. Staves transposed by different intervals are
+   * Fixes the part at its first pitched note, once the measure is read, and
+   * reports what the <transpose> statements of the measure leave
+   * unconvertible: a source can give each staff its own in separate
+   * <attributes>. Staves transposed by different intervals are
    * reported at the <transpose> of this measure given to the first staff that
    * differs, or at the measure's first <transpose> where that staff was given
    * none here. A <transpose> that puts the part in a transposition other than
@@ -168,31 +250,39 @@ export class PartTransposition {
    * <transpose> of the measure is kept for reportChanges, even where a later
    * one changes back.
    */
-  settleMeasure(staves: number, warnings: WarningCollector): void {
-    const check = this.#check
-    if (check === undefined) return
-    this.#check = undefined
-
-    const given = this.#given(staves)
-    const first = given[0]?.value ?? CONCERT_PITCH
-    const differing = given.findIndex(
-      (one) => !sameTransposition(one?.value ?? CONCERT_PITCH, first),
+  settleMeasure(warnings: WarningCollector): void {
+    const first = this.#firstPitched
+    const fixedHere = !this.#fixed && first !== undefined
+    this.#unfixedKeys.push(
+      ...this.#keysInMeasure.filter(({ passage }) => !fixedHere || passage < first),
     )
-    if (differing !== -1) {
-      const named = given[differing]?.element
-      warnings.addAt(
-        check.place,
-        'unrepresentable:per-staff-transposition',
-        'The staves of this part are transposed by different intervals, and MNX states one ' +
-          'for the part. The notes follow the first staff that is given one.',
-        check.context,
-        named !== undefined && check.stated.has(named) ? named : check.element,
-      )
-    }
+    this.#keysInMeasure = []
+    if (fixedHere) this.#fix(warnings, this.#passage(first).inForce)
+    this.#current = this.#passages.length - 1
 
-    if (check.change !== undefined) {
-      this.#changes.push({ place: check.place, context: check.context, element: check.change })
-    }
+    const report = this.#report
+    if (report === undefined) return
+    this.#report = undefined
+
+    const change = this.#changeAfter(fixedHere ? first : 0)
+    if (change !== undefined) this.#changes.push({ ...report, element: change })
+
+    const at = this.#stated[0] ?? change
+    if (at === undefined) return
+    const given = this.#given()
+    const differing = given.findIndex(
+      (one) => !sameTransposition(one?.value ?? CONCERT_PITCH, given[0]?.value ?? CONCERT_PITCH),
+    )
+    if (differing === -1) return
+    const named = given[differing]?.element
+    warnings.addAt(
+      report.place,
+      'unrepresentable:per-staff-transposition',
+      'The staves of this part are transposed by different intervals, and MNX states one ' +
+        'for the part. The notes follow the first staff that is given one.',
+      report.context,
+      named !== undefined && this.#stated.includes(named) ? named : at,
+    )
   }
 
   /** Reports the changes of instrument of a part that is not split at them. */
@@ -220,7 +310,7 @@ export class PartTransposition {
    */
   finish(warnings: WarningCollector): Transposition | undefined {
     const [firstKey] = this.#unfixedKeys
-    return this.#fix(warnings, firstKey ? firstKey.transposition : this.#inForce)
+    return this.#fix(warnings, firstKey ? firstKey.transposition : this.inForce)
   }
 
   /**
@@ -239,7 +329,7 @@ export class PartTransposition {
     const differing = this.#unfixedKeys.find(
       (key) => writtenFifths(0, key.transposition) !== fifths,
     )
-    this.#unfixedKeys = []
+    this.#unfixedKeys.length = 0
     if (differing !== undefined) {
       warnings.addAt(
         differing.place,
@@ -254,39 +344,86 @@ export class PartTransposition {
     return transposition
   }
 
-  #measureCheck(
-    warnings: WarningCollector,
-    context: ReportContext,
-    element: XmlElement,
-  ): MeasureCheck {
-    return (this.#check ??= {
-      place: warnings.reserve(),
-      context,
-      element,
-      stated: new Set(),
-      change: undefined,
-    })
+  /**
+   * The first statement after `passage` that puts the part in another
+   * transposition than the one before it and the one it is written out in.
+   */
+  #changeAfter(passage: number): XmlElement | undefined {
+    const fixed = this.#fixed
+    if (fixed === undefined) return undefined
+    return this.#passages.find(
+      ({ inForce }, index) =>
+        index > passage &&
+        !sameTransposition(inForce, this.#passage(index - 1).inForce) &&
+        !sameTransposition(inForce, fixed.value),
+    )?.statedBy
   }
 
   /**
-   * Moves the notes to the transposition of the first staff given one. Where
-   * that changes the part to a transposition other than the one it is
-   * written out in, returns what to report the change at: the <transpose>
-   * now in force, or `cause` where no staff is given one.
+   * Takes in the statements of one <attributes>, and gives the transposition
+   * the notes follow after it: that of the first staff given one. A block that
+   * drops a staff and states a <transpose> is read as one step. A dropped
+   * staff that is added back takes the transposition every staff has.
    */
-  #follow(staves: number, cause: XmlElement): XmlElement | undefined {
-    const before = this.#inForce ?? CONCERT_PITCH
-    const inForce = this.#given(staves).find((one) => one !== undefined)
-    this.#inForce = inForce?.value
-    const now = inForce?.value ?? CONCERT_PITCH
-    const first = this.#fixed
-    if (first === undefined || sameTransposition(before, now)) return undefined
-    if (sameTransposition(first.value ?? CONCERT_PITCH, now)) return undefined
-    return inForce?.element ?? cause
+  #take(attributes: XmlElement): Omit<Passage, 'from'> {
+    const { stated, resized, staves } = peeking(() => readStatements(attributes))
+    if (staves !== undefined) {
+      this.#staffCount = staves
+      for (const staff of this.#staves.keys()) if (staff > staves) this.#staves.delete(staff)
+    }
+    for (const { value, staff, element } of stated) {
+      this.#stated.push(element)
+      if (staff === undefined) {
+        this.#every = { value, element }
+        this.#staves.clear()
+      } else {
+        this.#staves.set(staff, { value, element })
+      }
+    }
+    const inForce = this.#given().find((one) => one !== undefined)
+    return {
+      inForce: inForce?.value,
+      statedBy: inForce?.element ?? stated[0]?.element ?? resized,
+    }
+  }
+
+  #passage(index: number): Passage {
+    return this.#passages[index] ?? this.#passages[0]
+  }
+
+  /** The last passage that starts at or before `position`. */
+  #passageAt(position: Fraction): number {
+    let low = 0
+    let high = this.#passages.length - 1
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2)
+      if (compareFractions(this.#passage(middle).from, position) <= 0) low = middle
+      else high = middle - 1
+    }
+    return low
   }
 
   /** What each staff of the part was last given, by staff number from one. */
-  #given(staves: number): (Stated<Transposition> | undefined)[] {
-    return Array.from({ length: staves }, (_, i) => this.#staves.get(i + 1) ?? this.#every)
+  #given(): (Stated<Transposition> | undefined)[] {
+    return Array.from(
+      { length: this.#staffCount },
+      (_, i) => this.#staves.get(i + 1) ?? this.#every,
+    )
+  }
+}
+
+/** What an <attributes> states of the transposition, less what the source has wrong. */
+function readStatements(attributes: XmlElement): {
+  stated: readonly StatedTransposition[]
+  resized: XmlElement | undefined
+  staves: number | undefined
+} {
+  // MusicXML allows one <staves> in an <attributes>.
+  const resized = child(attributes, 'staves')
+  return {
+    stated:
+      unlessRefused(() => readTransposes(new ElementReader(attributes), MOST_STAVES, [])) ?? [],
+    resized,
+    staves: resized && unlessRefused(() => readIntegerInRange(resized, [], 1, MOST_STAVES)),
   }
 }
