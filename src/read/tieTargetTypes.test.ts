@@ -46,16 +46,18 @@ function convert(...measures: string[]) {
         '</part>',
     ),
   )
-  const ties = (mnx.parts[0]?.measures ?? []).flatMap(({ sequences }) =>
-    sequences.flatMap(({ content }) =>
-      content
-        .flatMap((item) =>
-          item.type === 'grace' || item.type === 'tuplet' ? item.content : [item],
-        )
-        .flatMap((item) => ('notes' in item ? (item.notes ?? []) : []))
-        .flatMap((one) => (one.ties ?? []).map((tie) => [one.pitch.step, tie.targetType])),
-    ),
-  )
+  const ties = mnx.parts
+    .flatMap(({ measures }) => measures)
+    .flatMap(({ sequences }) =>
+      sequences.flatMap(({ content }) =>
+        content
+          .flatMap((item) =>
+            item.type === 'grace' || item.type === 'tuplet' ? item.content : [item],
+          )
+          .flatMap((item) => ('notes' in item ? (item.notes ?? []) : []))
+          .flatMap((one) => (one.ties ?? []).map((tie) => [one.pitch.step, tie.targetType])),
+      ),
+    )
   return { ties, lost: warnings.map((w) => [w.code, w.element]) }
 }
 
@@ -174,6 +176,50 @@ describe('a tie over other events that is no arpeggio', () => {
     expect(ties).toEqual([
       ['C', 'crossVoice'],
       ['E', 'crossVoice'],
+    ])
+  })
+})
+
+describe('a tie in a part that changes instrument', () => {
+  const change = (diatonic: number, chromatic: number) =>
+    `<attributes><transpose><diatonic>${String(diatonic)}</diatonic>` +
+    `<chromatic>${String(chromatic)}</chromatic></transpose></attributes>`
+  const [CONCERT, B_FLAT] = [change(0, 0), change(-1, -2)]
+  const stop = note('C', { tie: 'stop' })
+
+  test('ends on the next note of its instrument past the notes of another', () => {
+    const { ties } = convert(B_FLAT + tied('C') + CONCERT + note('D') + B_FLAT + stop)
+
+    expect(ties).toEqual([['B', 'nextNote']])
+  })
+
+  test('ends past the measure its instrument rests while another plays', () => {
+    const unnamed = (body: string) => body.replaceAll('<voice>1</voice>', '')
+    const { ties } = convert(
+      B_FLAT + unnamed(tied('C')),
+      CONCERT + unnamed(WHOLE_REST).replace('<note>', '<note print-object="no">'),
+      B_FLAT + unnamed(stop),
+      CONCERT + unnamed(note('C')),
+    )
+
+    expect(ties).toEqual([['B', undefined]])
+  })
+
+  test('joins the notes of an arpeggio that stand together once split', () => {
+    const { ties } = convert(
+      B_FLAT +
+        tied('C') +
+        CONCERT +
+        tied('E') +
+        B_FLAT +
+        note('C', { tie: 'stop' }) +
+        CONCERT +
+        note('E', { tie: 'stop' }),
+    )
+
+    expect(ties).toEqual([
+      ['B', 'nextNote'],
+      ['E', 'nextNote'],
     ])
   })
 })

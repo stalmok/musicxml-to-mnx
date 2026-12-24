@@ -3089,7 +3089,6 @@ describe('pairing ties by time', () => {
       line: {
         voice: at.line ?? '1',
         staff: undefined,
-        eventsBefore: at.sounded - 1,
         sounded: at.sounded,
         gracesBefore: graceKeys.length,
         graceKeys,

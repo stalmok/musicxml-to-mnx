@@ -70,6 +70,7 @@ import { MeasureMarks } from './measureMarks.js'
 import type { SoundTempo } from './measureMarks.js'
 import { labelsBySystem, NameChanges } from './nameChanges.js'
 import { meteredLengths, placeAttributes } from './measureWalk.js'
+import { markNextNotes } from './nextNotes.js'
 import { readPrint } from './print.js'
 import { IdGenerator } from './idGenerator.js'
 import { mergeGlobalMeasures, sameFermata, restatesColor, sameRepeatEnd } from './globalMeasures.js'
@@ -413,7 +414,7 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
     readings.map(({ nameChanges }) => nameChanges),
     warnings,
   )
-  return splitParts(
+  const split = splitParts(
     {
       ...named,
       ...(hiddenStaves.size > 0 ? { hiddenStaves } : {}),
@@ -423,6 +424,8 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
     concertKeys,
     warnings,
   )
+  for (const { measures } of split.parts) markNextNotes(measures)
+  return split
 }
 
 /**
