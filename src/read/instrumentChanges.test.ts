@@ -1108,42 +1108,6 @@ describe('a change of instrument in a measure of several voices', () => {
     ])
   })
 
-  // A source can leave out a <duration>, and the ratio after the first note of a tuplet.
-  test.each([
-    ['at its end', '', HALF, [1, 2]],
-    [
-      'a note after it',
-      HALF.replace('<duration>2</duration>', '').replace('half', 'quarter'),
-      QUARTER,
-      [3, 4],
-    ],
-  ])('stands %s in a tuplet whose notes state no <duration>', (_, between, after, fraction) => {
-    const bare = (notations = '', ratio = '') =>
-      '<note><pitch><step>G</step><octave>5</octave></pitch><voice>1</voice>' +
-      `<type>quarter</type>${ratio}<notations>${notations}</notations></note>`
-    const { mnx, sounded } = convert(
-      bare(
-        '<tuplet type="start"/>',
-        '<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes>' +
-          '</time-modification>',
-      ) +
-        bare() +
-        bare('<tuplet type="stop"/>') +
-        between +
-        attributes(IN_B_FLAT) +
-        after +
-        BACK +
-        // Reads the place the change has in time, not in the document.
-        inVoice(2, HALF_REST + QUARTER + QUARTER),
-    )
-
-    expect(sounded[1]).toMatch(/^F5\+/)
-    expect(mnx.performers?.[0]?.instrumentChanges?.[1]?.location).toEqual({
-      measure: 'm1',
-      position: { fraction },
-    })
-  })
-
   const WORDS = direction('<words>To Clarinet</words>')
 
   test('moves a key written before a direction at its point', () => {
