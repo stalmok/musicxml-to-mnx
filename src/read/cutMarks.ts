@@ -231,9 +231,9 @@ function cutHairpin(
   let start: SpanStop = { measure: index, ...placeOf(hairpin) }
   let last = stretches.ofMark(end.measure, end)
   // One that ends where the next instrument starts ends with the one before.
-  const { measure, position } = stretches.get(last)
+  const { measure, position, graceIndex: entersAt } = stretches.get(last)
   if (
-    end.graceIndex === undefined &&
+    end.graceIndex === entersAt &&
     measure === end.measure &&
     compareFractions(position, end.position) === 0
   ) {

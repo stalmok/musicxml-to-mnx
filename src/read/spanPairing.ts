@@ -147,6 +147,8 @@ interface Pairing<T, S, P extends EndPlace> {
   atSamePoint?: SamePoint
   noLength?: (start: (StartEnd<T> | DroppedStartEnd) & P, stop: StopEnd<S> & P) => void
   claim?: Claim<P>
+  /** Whether grace notes stand between a start and a stop at one point. */
+  overGraceNotes?: (open: T, stop: StopEnd<S> & P) => boolean
   /**
    * Whether a stop that closes nothing states no more than the stop at its
    * instant that closed a span. Where it does, it is not reported.
@@ -178,6 +180,10 @@ interface Pairing<T, S, P extends EndPlace> {
  * one point with its stop first. Paired any other way, the stop closes
  * another staff's span, and its start takes some later stop of its number.
  *
+ * Where `overGraceNotes` is given, such a stop is first joined to a start at its
+ * point that has grace notes between the two. They take no time, so the order in
+ * time alone puts the stop before that start.
+ *
  * A stop at the instant of one that closed a span restates it, as an
  * exporter writing each voice's own directions does. It takes a start of no
  * length only where nothing else would close that start: a start with a stop
@@ -197,18 +203,20 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
     atSamePoint = 'stop-first',
     noLength,
     claim = { prefers: () => false, owns: openedIn, reaches: () => true },
+    overGraceNotes,
     repeats,
   }: Pairing<T, S, P> = {},
 ): void {
   const open = new Map<string, ((StartEnd<T> | DroppedStartEnd) & P)[]>()
   const ordered = inTimeOrder(ends, atSamePoint)
-  const noLengthStarts = new Set<SpanEnd<T, S> | DroppedStopEnd>()
+  // The starts taken by a stop that is ordered before them.
+  const taken = new Set<SpanEnd<T, S> | DroppedStopEnd>()
   // The last stop at each instant to close a span.
   const closing = new Map<string, (StopEnd<S> | DroppedStopEnd) & P>()
 
   for (const [index, end] of ordered.entries()) {
     if (end.kind === 'start') {
-      if (!noLengthStarts.has(end)) open.set(end.number, [...(open.get(end.number) ?? []), end])
+      if (!taken.has(end)) open.set(end.number, [...(open.get(end.number) ?? []), end])
       continue
     }
 
@@ -221,15 +229,29 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
     const elsewhere = waiting.every((start) => start.staff !== undefined && end.staff !== undefined)
     const restated = closing.get(instantOf(end))
     const reached = findLastOpened(waiting, (start) => claim.reaches(start, end))
+    const opensNext = (start: (StartEnd<T> | DroppedStartEnd) & P): boolean =>
+      restated !== undefined && closedAhead(ordered, ordered.indexOf(start), start)
+    if (!own && overGraceNotes && !end.dropped && end.coversGraceIndex !== undefined) {
+      const start = startAtInstant(
+        ordered,
+        index,
+        end,
+        taken,
+        (later) => !later.dropped && overGraceNotes(later.payload, end),
+      )
+      if (start && !start.dropped && !opensNext(start)) {
+        taken.add(start)
+        closing.set(instantOf(end), end)
+        join(start.payload, end, start)
+        continue
+      }
+    }
     let restatesOnly = false
     if (!own && elsewhere && noLength && !end.dropped) {
-      const start = startAtInstant(ordered, index, end, noLengthStarts)
-      const restates =
-        start !== undefined &&
-        restated !== undefined &&
-        closedAhead(ordered, ordered.indexOf(start), start)
+      const start = startAtInstant(ordered, index, end, taken)
+      const restates = start !== undefined && opensNext(start)
       if (start && !restates) {
-        noLengthStarts.add(start)
+        taken.add(start)
         noLength(start, end)
         continue
       }
@@ -266,7 +288,8 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
     if (
       noLength &&
       coversMeasure === started.measure &&
-      compareFractions(end.covers, started.position) === 0
+      compareFractions(end.covers, started.position) === 0 &&
+      !overGraceNotes?.(started.payload, end)
     ) {
       noLength(started, end)
       continue
@@ -292,17 +315,19 @@ function findLastOpened<E>(waiting: readonly E[], keeps: (start: E) => boolean):
 }
 
 /**
- * The first start after `index` that falls at the instant `stop` marks and
- * is not already taken.
+ * The first start after `index` that falls at the instant `stop` marks, is
+ * not already taken and satisfies the rule.
  */
 function startAtInstant<T, S, P extends EndPlace>(
   ordered: readonly ((SpanEnd<T, S> | DroppedStopEnd) & P)[],
   index: number,
   stop: EndPlace,
   taken: ReadonlySet<SpanEnd<T, S> | DroppedStopEnd>,
+  keeps: (start: (StartEnd<T> | DroppedStartEnd) & P) => boolean = () => true,
 ): ((StartEnd<T> | DroppedStartEnd) & P) | undefined {
   for (const later of ordered.slice(index + 1)) {
-    if (later.kind === 'start' && !taken.has(later) && startsWhereStops(later, stop)) return later
+    if (later.kind !== 'start' || taken.has(later) || !startsWhereStops(later, stop)) continue
+    if (keeps(later)) return later
   }
   return undefined
 }

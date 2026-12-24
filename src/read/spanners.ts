@@ -139,6 +139,17 @@ function wordingOf(hairpin: OpenHairpin): string {
     .join(' and ')
 }
 
+/** Whether a span starts at a point. */
+const startsAt = (open: OpenHairpin | OpenOttava, measure: number, position: Fraction): boolean =>
+  open.measure === measure && compareFractions(open.position, position) === 0
+
+/** Whether a span covers grace notes at the point it starts at, where it also stops. */
+const overGraceNotes = (open: OpenHairpin | OpenOttava, stop: EndPlace): boolean =>
+  startsAt(open, stop.measure, stop.covers) &&
+  open.graceIndex !== undefined &&
+  stop.coversGraceIndex !== undefined &&
+  open.graceIndex >= stop.coversGraceIndex
+
 export class SpannerResolver implements PartCollector {
   // Both ends of every hairpin in the part, paired once all of them are in.
   readonly #wedgeEnds: WedgeEnd[] = []
@@ -254,7 +265,12 @@ export class SpannerResolver implements PartCollector {
         // key as the beat itself. Assigned, not spread in, so the compiler
         // tells an absent key from an undefined one.
         const end: Draft<SpanStop> = { measure: stop.measure, position: stop.covers }
-        if (stop.coversGraceIndex !== undefined) end.graceIndex = stop.coversGraceIndex
+        if (stop.coversGraceIndex !== undefined) {
+          // Over one grace note, it ends at the note after it, or it has no length.
+          const overOne =
+            open.graceIndex === stop.coversGraceIndex && startsAt(open, stop.measure, stop.covers)
+          end.graceIndex = stop.coversGraceIndex - (overOne ? 1 : 0)
+        }
         const hairpin: Draft<GradualDynamic> = {
           kind: 'gradual',
           position: open.position,
@@ -287,6 +303,7 @@ export class SpannerResolver implements PartCollector {
         reportAt(end.where, 'unclosed:spanner', message, warnings)
       },
       {
+        overGraceNotes,
         noLength: (start) => {
           if (start.dropped) return
           const words = wordingOf(start.payload)
@@ -562,6 +579,7 @@ export class SpannerResolver implements PartCollector {
         )
       },
       {
+        overGraceNotes,
         claim: {
           prefers: (start, stop) => start.directionVoice === stop.directionVoice,
           owns: openedIn,
