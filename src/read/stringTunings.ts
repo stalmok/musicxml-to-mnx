@@ -59,8 +59,8 @@ export class StringTunings {
   readonly #sounding = new Map<number, Strings>()
   /** The staves the source has written a tuning for. */
   readonly #tuned = new Set<number>()
-  /** The transposition of the last note in time of the measures before. */
-  #transposition: Transposition | undefined
+  /** The transposition each staff's tuning sounds in. */
+  readonly #transpositions = new Map<number, Transposition | undefined>()
   /** The staff whose tuning the part takes: the first one tuned whole. */
   #leading: number | undefined
 
@@ -88,18 +88,26 @@ export class StringTunings {
     warnings: WarningCollector,
     context: ReportContext,
   ): StringConfig[] {
-    const stated: SoundingStatement[] = []
     // Where the transposition changes, a string sounds another pitch for the
-    // same written one, so the tunings in force move too.
-    for (const { position, inForce } of transposition.played()) {
-      if (sameTransposition(this.#transposition, inForce)) continue
-      this.#transposition = inForce
-      for (const staff of this.#tuned) {
-        stated.push({ staff, position, tuning: { kind: 'moved' }, transposition: inForce })
-      }
+    // same written one, so the tuning in force on a staff moves too: at the
+    // next note, or at the next tuning, which can name only some strings.
+    const stated: SoundingStatement[] = []
+    const move = (staff: number, position: Fraction, inForce: Transposition | undefined) => {
+      if (sameTransposition(this.#transpositions.get(staff), inForce)) return
+      this.#transpositions.set(staff, inForce)
+      stated.push({ staff, position, tuning: { kind: 'moved' }, transposition: inForce })
     }
-    for (const statement of this.#inMeasure) {
-      stated.push({ ...statement, transposition: transposition.at(statement.position) })
+    const inTime = [...transposition.played(), ...this.#inMeasure].sort((a, b) =>
+      compareFractions(a.position, b.position),
+    )
+    for (const each of inTime) {
+      if ('tuning' in each) {
+        const inForce = transposition.at(each.position)
+        move(each.staff, each.position, inForce)
+        stated.push({ ...each, transposition: inForce })
+      } else {
+        for (const staff of this.#tuned) move(staff, each.position, each.inForce)
+      }
     }
     this.#inMeasure = []
 

@@ -307,6 +307,19 @@ describe('a string tuning', () => {
     expect(lowest(configs)).toEqual([['E2', 'E1']])
   })
 
+  test('sounds as the note after it where the transposition changes back before that note', () => {
+    const concert = '<transpose><diatonic>0</diatonic><chromatic>0</chromatic></transpose>'
+    const { configs } = convert(
+      note('') +
+        attributes(DOWN_AN_OCTAVE + details(BASS.join(''))) +
+        '<forward><duration>1</duration></forward>' +
+        attributes(concert) +
+        note(''),
+    )
+
+    expect(lowest(configs)).toEqual([['E1', 'E2']])
+  })
+
   test('changes where a string is added below or altered', () => {
     const { configs } = convert(
       attributes(details(tuned(1, 'A', 2) + tuned(2, 'D', 3))) + note(''),
