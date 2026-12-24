@@ -62,18 +62,22 @@ export const FARTHEST_OFFSET = 2
 
 export class MeasureMarks {
   readonly #marks: Marks[] = []
-  /**
-   * The length of each measure with a time signature in force, asked for where
-   * an offset needs it.
-   */
-  readonly #metered: () => readonly (Fraction | undefined)[]
+  /** The length of each measure by its time signature, where one is in force. */
+  readonly #signatures: readonly (Fraction | undefined)[]
+  /** How long each pickup lasts, by its measure, asked for where an offset needs it. */
+  readonly #pickups: () => ReadonlyMap<number, Fraction>
   /** The measures that start a system after the first. */
   readonly #systems: ReadonlySet<number>
   /** The length of each measure read so far. */
   readonly #lengths: Fraction[] = []
 
-  constructor(metered: () => readonly (Fraction | undefined)[], systems: ReadonlySet<number>) {
-    this.#metered = metered
+  constructor(
+    signatures: readonly (Fraction | undefined)[],
+    pickups: () => ReadonlyMap<number, Fraction>,
+    systems: ReadonlySet<number>,
+  ) {
+    this.#signatures = signatures
+    this.#pickups = pickups
     this.#systems = systems
   }
 
@@ -88,8 +92,8 @@ export class MeasureMarks {
   /**
    * The measure a point stands in, which is given by the measure being read and
    * can lie before or after it. A barline is the end of the measure before it.
-   * A measure with no time signature in force has no end that is known until it
-   * is read.
+   * A measure not read yet is as long as its time signature, or as a pickup's
+   * notes, and one with no time signature in force has no end that is known.
    */
   reach({
     measure,
@@ -104,14 +108,21 @@ export class MeasureMarks {
       if (this.#systems.has(at + 1)) return 'over a break'
       rest = addFractions(rest, length)
     }
-    const metered = this.#metered()
-    for (let length; (length = metered[at]) && compareFractions(rest, length) > 0;) {
+    for (let length; (length = this.#metered(at)) && compareFractions(rest, length) > 0;) {
       at += 1
       if (at - measure > FARTHEST_OFFSET) return 'too far'
-      if (at === metered.length) return 'past the end'
+      if (at === this.#signatures.length) return 'past the end'
       if (this.#systems.has(at)) return 'over a break'
       rest = subtractFractions(rest, length)
     }
     return { measure: at, position: rest }
+  }
+
+  /** How long a measure with a time signature in force lasts. */
+  #metered(measure: number): Fraction | undefined {
+    const signature = this.#signatures[measure]
+    const pickup = this.#pickups().get(measure)
+    // The notes can run on over a rest that writes the measure again.
+    return signature && pickup && compareFractions(pickup, signature) < 0 ? pickup : signature
   }
 }

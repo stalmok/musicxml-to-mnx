@@ -136,47 +136,36 @@ export interface TimedPart {
 }
 
 /**
- * How long each measure of the score with a time signature in force lasts. A
- * pickup lasts as long as its longest part, and any other its time signature.
- * An implicit measure is read as a pickup, whichever part states it.
+ * How long each pickup of the score lasts, by its measure: as far as the notes
+ * of its longest part run. An implicit measure is read as a pickup, whichever
+ * part states it.
  */
-export function meteredLengths(parts: readonly TimedPart[]): (Fraction | undefined)[] {
+export function pickupLengths(parts: readonly TimedPart[]): Map<number, Fraction> {
   return peeking(() => {
     const measured = parts.map(({ element, times }) => ({
       measures: children(element, 'measure'),
       times,
     }))
-    const pickups = new Set(
-      measured.flatMap(({ measures }) =>
-        measures.flatMap((measure, index) =>
-          attribute(measure, 'implicit') === 'yes' ? [index] : [],
-        ),
-      ),
-    )
-    const lengths: (Fraction | undefined)[] = []
+    const lengths = new Map<number, Fraction>()
+    for (const { measures } of measured) {
+      measures.forEach((measure, index) => {
+        if (attribute(measure, 'implicit') === 'yes') lengths.set(index, fraction(0))
+      })
+    }
     for (const { measures, times } of measured) {
       let divisions = ASSUMED_DIVISIONS
       measures.forEach((measure, index) => {
-        const time = times[index]
-        let lasts = time && lengthOfTime(time)
-        if (pickups.has(index)) {
-          let furthest = fraction(0)
-          const signature = lasts
-          divisions = walkMeasure(
-            measure,
-            divisions,
-            () => signature,
-            (_found, _from, to) => {
-              if (compareFractions(to, furthest) > 0) furthest = to
-            },
-          )
-          // The cursor can run on over a rest that writes the measure again.
-          if (lasts && compareFractions(furthest, lasts) < 0) lasts = furthest
-        } else {
+        let longest = lengths.get(index)
+        if (longest === undefined) {
           divisions = children(measure, 'attributes').reduce(divisionsAfterEach, divisions)
+          return
         }
-        const longest = lengths[index]
-        lengths[index] = lasts && longest && compareFractions(longest, lasts) > 0 ? longest : lasts
+        const time = times[index]
+        const measureLasts = () => time && lengthOfTime(time)
+        divisions = walkMeasure(measure, divisions, measureLasts, (_found, _from, to) => {
+          if (longest && compareFractions(to, longest) > 0) longest = to
+        })
+        lengths.set(index, longest)
       })
     }
     return lengths

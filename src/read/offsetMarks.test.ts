@@ -147,6 +147,25 @@ describe('a mark carried into another measure', () => {
     expect(mnx.parts[0]?.measures.map(({ dynamics }) => dynamics?.length)).toEqual([1, undefined])
   })
 
+  test('counts from the time signature of its own part', () => {
+    const time = (beats: number) =>
+      `<attributes><divisions>4</divisions><time><beats>${String(beats)}</beats>` +
+      '<beat-type>4</beat-type></time></attributes>'
+    const measures = (beats: number, more: string) =>
+      `<measure number="1">${time(beats)}${QUARTER.repeat(beats)}${more}</measure>` +
+      `<measure number="2">${QUARTER.repeat(beats)}</measure>`
+    const { mnx } = convertValid(
+      score(
+        `<part id="P1">${measures(4, '')}</part>` +
+          `<part id="P2">${measures(3, direction(P, 4))}</part>`,
+      ),
+    )
+
+    expect(
+      mnx.parts[1]?.measures.map(({ dynamics }) => dynamics?.map(({ position }) => position)),
+    ).toEqual([undefined, [{ fraction: [1, 4] }]])
+  })
+
   test('stays in an implicit measure that a rest fills', () => {
     const rest = '<note><rest measure="yes"/><voice>1</voice></note>'
     const { dynamics } = convertOpening(PICKUP, direction(P, 8) + rest, BAR)

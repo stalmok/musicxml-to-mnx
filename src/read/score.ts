@@ -69,7 +69,7 @@ import { LyricLines } from './lyricLines.js'
 import { MeasureMarks } from './measureMarks.js'
 import type { SoundTempo } from './measureMarks.js'
 import { labelsBySystem, NameChanges } from './nameChanges.js'
-import { meteredLengths, placeAttributes } from './measureWalk.js'
+import { pickupLengths, placeAttributes } from './measureWalk.js'
 import { markNextNotes } from './nextNotes.js'
 import { readPrint } from './print.js'
 import { IdGenerator } from './idGenerator.js'
@@ -273,8 +273,8 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
     element,
     times: times.map(({ inForce }, index) => inForce ?? scoreTimes[index]),
   }))
-  let metered: ReturnType<typeof meteredLengths> | undefined
-  const lengthsOnce = () => (metered ??= meteredLengths(readParts))
+  let pickups: ReadonlyMap<number, Fraction> | undefined
+  const pickupsOnce = () => (pickups ??= pickupLengths(readParts))
   const endings = laterEndings(root)
   const systems = brokenSystems(root)
   const readings = readParts.map(({ element, times }) =>
@@ -285,7 +285,7 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
       lyricLines,
       times,
       scoreTimes,
-      lengthsOnce,
+      pickupsOnce,
       endings,
       systems,
       warnings,
@@ -568,7 +568,7 @@ function readPart(
   lyricLines: LyricLines,
   times: readonly (TimeSignature | undefined)[],
   scoreTimes: readonly (TimeSignature | undefined)[],
-  metered: () => readonly (Fraction | undefined)[],
+  pickups: () => ReadonlyMap<number, Fraction>,
   endings: ReadonlyMap<number, number>,
   systems: ReadonlySet<number>,
   warnings: WarningCollector,
@@ -600,7 +600,11 @@ function readPart(
     lyricLines,
     endings,
     new NameChanges(names),
-    new MeasureMarks(metered, systems),
+    new MeasureMarks(
+      times.map((time) => time && lengthOfTime(time)),
+      pickups,
+      systems,
+    ),
     partList.soundsByInstrument.get(id),
   )
   const collectors: MeasureCollectors = {
