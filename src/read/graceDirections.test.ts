@@ -288,6 +288,21 @@ describe('a mark that starts after grace notes where the part changes instrument
     },
   )
 
+  test('gives a hairpin to the next instrument past the grace notes of another voice', () => {
+    const start = direction('<wedge type="crescendo"/>')
+    const other = back(1) + (note() + grace()).replaceAll('<voice>1<', '<voice>2<')
+    const { spans, lost } = split(
+      note() + start + other,
+      change + note() + direction('<wedge type="stop"/>'),
+    )
+
+    expect(spans).toEqual([
+      [[], []],
+      [[], [[at(0, 1), at(1, 4)]]],
+    ])
+    expect(lost).toEqual([])
+  })
+
   test('gives a hairpin to the next instrument past the grace notes of another staff', () => {
     const { mnx, warnings } = convertValid(
       '<score-partwise><part-list><score-part id="P1"><part-name>Harp</part-name></score-part>' +

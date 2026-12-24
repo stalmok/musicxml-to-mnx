@@ -26,6 +26,7 @@ import type {
   Tuplet,
 } from '../model/score.js'
 import type { WarningCollector } from './collector.js'
+import { settleGraceIndex } from './graceMarks.js'
 import type { InstrumentStretch } from './instrumentChanges.js'
 import { itemLength, lengthOfQuantity, notesIn } from './sequenceItems.js'
 import type { Stretches } from './stretches.js'
@@ -91,7 +92,7 @@ export function cutMarks(
     for (const dynamic of measure.dynamics) {
       const pieces: [number, Dynamic][] =
         dynamic.kind === 'gradual'
-          ? cutHairpin(dynamic, index, ends[index], events, stretches, report)
+          ? cutHairpin(dynamic, index, ends[index], stretches, report)
           : [[index, dynamic]]
       for (const [at, piece] of pieces) dynamics[at]?.push(piece)
     }
@@ -223,7 +224,6 @@ function cutHairpin(
   hairpin: GradualDynamic,
   index: number,
   measureEnd: Fraction | undefined,
-  events: readonly (readonly PlacedEvent[] | undefined)[],
   stretches: Stretches,
   report: Report,
 ): [number, GradualDynamic][] {
@@ -241,7 +241,7 @@ function cutHairpin(
     last -= 1
   }
   // One written at the barline the next instrument starts at starts with it, unless
-  // grace notes of the one before stand after it.
+  // grace notes of the one before stand after it in its voice.
   const next = first < last ? stretches.get(first + 1) : undefined
   if (
     next?.measure === index + 1 &&
@@ -249,10 +249,7 @@ function cutHairpin(
     next.graceIndex === undefined &&
     measureEnd !== undefined &&
     compareFractions(hairpin.position, measureEnd) >= 0 &&
-    !(events[first] ?? []).some(
-      ({ at, staves }) =>
-        standsBy(at, start) && (hairpin.staff === undefined || staves.has(hairpin.staff)),
-    )
+    !hairpin.graceIndex
   ) {
     first += 1
     start = startOf(next)
@@ -344,7 +341,9 @@ function cutOttava(
   // Over no event of its staff, it is kept where it starts and draws nothing.
   if (pieces.length === 0) {
     report('ottava', last)
-    return [[index, { ...ottava, end: start }]]
+    const end = { ...start }
+    settleGraceIndex(end)
+    return [[index, { ...ottava, end }]]
   }
   return pieces
 }

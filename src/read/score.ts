@@ -425,7 +425,12 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
     concertKeys,
     warnings,
   )
-  for (const { measures } of split.parts) markNextNotes(measures)
+  for (const { measures } of split.parts) {
+    markNextNotes(measures)
+    for (const { dynamics, ottavas, texts } of measures) {
+      for (const mark of [...dynamics, ...ottavas, ...texts]) settleGraceIndex(mark)
+    }
+  }
   return split
 }
 

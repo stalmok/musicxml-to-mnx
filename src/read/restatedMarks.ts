@@ -1,7 +1,7 @@
 // A mark the source states twice at one place: each voice restating a mark
 // its staff shares, or one direction written twice over.
 
-import { canShareNote, settleGraceIndex, takeGraceIndex } from './graceMarks.js'
+import { canShareNote, takeGraceIndex } from './graceMarks.js'
 import type { GracedMark } from './graceMarks.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
 
@@ -42,5 +42,4 @@ function dropRepeats(marks: GracedMark[]): void {
     kept += 1
   }
   marks.length = kept
-  marks.forEach(settleGraceIndex)
 }
