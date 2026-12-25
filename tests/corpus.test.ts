@@ -24,6 +24,7 @@ import {
   misplacedMultimeasureRests,
   sequencesPastTime,
 } from './support/extents.js'
+import { recordingPositions, walkDisagreements } from './support/cursors.js'
 import { asWritten, performerFaults } from './support/performers.js'
 import {
   danglingReferences,
@@ -77,7 +78,8 @@ function refusalText(error: MusicXMLError): string {
 const attempted = songs().map((song) => {
   try {
     // eslint-disable-next-line no-restricted-syntax -- a refusal is an outcome here, and every song is checked against the schema below
-    return { ...song, ...convertMusicXML(song.source), rejected: undefined, crashed: undefined }
+    const { result, built } = recordingPositions(() => convertMusicXML(song.source))
+    return { ...song, ...result, built, rejected: undefined, crashed: undefined }
   } catch (error) {
     if (error instanceof MusicXMLError) {
       return { ...song, rejected: refusalText(error), crashed: undefined }
@@ -862,7 +864,7 @@ function namedTime(time: { count: number; unit: number } | undefined): string {
   return time ? `${String(time.count)}/${String(time.unit)}` : 'none'
 }
 
-describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
+describe.each(converted)('$name', ({ name, source, mnx, warnings, built }) => {
   test('produces MNX the spec schema accepts', () => {
     expect(schemaErrors(mnx)).toEqual([])
   })
@@ -1391,6 +1393,12 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
 
   test("states the score's time signature the read-ahead found", () => {
     expect(readAheadScoreTimeDisagreements(mnx, parseXmlRoot(source)).slice(0, 5)).toEqual([])
+  })
+
+  // The reader places a change of transposition and measures a pickup by the
+  // walk, before the builder reads the notes.
+  test('walks each measure ahead of the reader as the reader then reads it', () => {
+    expect(walkDisagreements(parseXmlRoot(source), built).slice(0, 5)).toEqual([])
   })
 
   test('fills every tuplet it writes', () => {
