@@ -79,6 +79,8 @@ const ACCEPTED: readonly AcceptedSilence[] = [
       'notations/slur[start]@placement=*',
       'notations/tied[start]@orientation=*',
       'notations/tied[start]@placement=*',
+      'notations/tied[let-ring]@orientation=*',
+      'notations/tied[let-ring]@placement=*',
     ],
     restatedBy: ['notations/*@orientation=*', 'notations/*@placement=*'],
   },
