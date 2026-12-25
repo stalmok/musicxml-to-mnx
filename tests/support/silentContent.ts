@@ -2,6 +2,8 @@
 // is taken out. The reader counts a value as converted once it is read, so the
 // loss report cannot see a value that is read and then not used.
 
+import { MusicXMLError } from '../../src/errors.js'
+import { InexactFractionError } from '../../src/fraction.js'
 import { WarningCollector } from '../../src/read/collector.js'
 import { isPresentationAttribute } from '../../src/read/element.js'
 import { readScore } from '../../src/read/score.js'
@@ -165,6 +167,7 @@ interface Conversion {
   readonly refused: boolean
 }
 
+/** Throws where the converter crashes, which is not a refusal. */
 function convertWithout(root: XmlElement, pieces: readonly Piece[]): Conversion {
   const collector = new WarningCollector()
   try {
@@ -172,6 +175,8 @@ function convertWithout(root: XmlElement, pieces: readonly Piece[]): Conversion 
     const warnings = collector.list()
     return { outcome: JSON.stringify([mnx, warnings]), warnings, refused: false }
   } catch (error) {
+    const refusal = error instanceof MusicXMLError || error instanceof InexactFractionError
+    if (!refusal) throw error
     return { outcome: String(error), warnings: [], refused: true }
   }
 }
@@ -220,7 +225,7 @@ class SongProbe {
 
   /**
    * Whether the measures around the piece convert to something else without it.
-   * The song then does too, and need not be converted to know that.
+   * That shows the converter uses the piece, so the song need not be converted.
    */
   changesExcerpt(piece: Piece): boolean {
     return this.#excerptChanges([piece])
