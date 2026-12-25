@@ -31,7 +31,7 @@ export function readTies(
 ): void {
   state.ties.sounding(pairedBy, voice, measureIndex, at, grace)
   const ties = element.children('tie')
-  const side = startTiedSide(tieds)
+  const side = tiedSide(tieds, ['start', 'continue'])
 
   // A tie is reported once the part is whole, so the element each edge is
   // written with is recorded with the edge.
@@ -62,7 +62,10 @@ export function readTies(
   const letRing =
     ties.some((tie) => attribute(tie, 'type') === 'let-ring') ||
     tieds.some((tied) => attribute(tied, 'type') === 'let-ring')
-  if (letRing) note.ties = [...note.ties, { kind: 'letRing' }]
+  if (letRing) {
+    const letRingSide = tiedSide(tieds, ['let-ring'])
+    note.ties = [...note.ties, { kind: 'letRing', ...(letRingSide ? { side: letRingSide } : {}) }]
+  }
 }
 
 /**
@@ -125,19 +128,23 @@ function tieEdges(
   ]
 }
 
-// The side a tie is drawn on, from its <tied> edges. MNX's tie states one
-// side, on the note it starts from, so the start's statement is the tie's:
-// a side stated on a stop is read and dropped, with the read accounting for
-// the attributes. A "continue" starts the next tie of a chain, so its side is
-// that tie's, as a start's is.
-function startTiedSide(tieds: readonly XmlElement[]): CurveSide | undefined {
+// The side a tie is drawn on, from its <tied> edges of the given types. MNX's
+// tie states one side, on the note it starts from, so the start's statement is
+// the tie's: a side stated on a stop is read and dropped, with the read
+// accounting for the attributes. A "continue" starts the next tie of a chain,
+// so its side is that tie's, as a start's is. A let-ring tie is its own tie,
+// with its own side.
+function tiedSide(
+  tieds: readonly XmlElement[],
+  types: readonly ('start' | 'continue' | 'let-ring')[],
+): CurveSide | undefined {
   let side: CurveSide | undefined
   for (const tied of tieds) {
     // A tie joins notes of one pitch, so its number tells it from no other.
     attribute(tied, 'number')
     const stated = curveSide(tied)
     const type = attribute(tied, 'type')
-    if (side === undefined && (type === 'start' || type === 'continue')) side = stated
+    if (side === undefined && types.some((wanted) => wanted === type)) side = stated
   }
   return side
 }

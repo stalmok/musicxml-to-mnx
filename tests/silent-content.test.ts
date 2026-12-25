@@ -54,10 +54,6 @@ const ACCEPTED: readonly AcceptedSilence[] = [
       'draws another symbol is not reported.',
     kinds: ['attributes/time@symbol=*'],
   },
-  {
-    reason: 'The side of a let-ring tie is not converted.',
-    kinds: ['notations/tied[let-ring]@orientation=*', 'notations/tied[let-ring]@placement=*'],
-  },
 
   // === Stated again in the same measure ===
   {

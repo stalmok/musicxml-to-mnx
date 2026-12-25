@@ -1718,6 +1718,45 @@ describe('let-ring and the drawn side', () => {
     expect(warnings).toEqual([])
   })
 
+  test.each([
+    ['orientation="over"', 'up'],
+    ['orientation="under"', 'down'],
+    ['placement="above"', 'up'],
+    ['orientation="under" placement="above"', 'down'],
+  ])('reads the side of a let-ring tie from %s', (stated, side) => {
+    const { mnx, warnings } = convertValid(
+      measures(DIVISIONS + note('C', `<notations><tied type="let-ring" ${stated}/></notations>`)),
+    )
+
+    expect(JSON.stringify(mnx)).toContain(`"ties":[{"lv":true,"side":"${side}"}]`)
+    expect(warnings).toEqual([])
+  })
+
+  // A note can end one tie and ring on, or start one and ring on. Each tie
+  // takes the side of its own <tied>.
+  test('keeps the side of a let-ring tie apart from the side of a started tie', () => {
+    const { notes } = read(
+      measures(
+        DIVISIONS +
+          note(
+            'C',
+            '<notations><tied type="start" orientation="over"/>' +
+              '<tied type="let-ring" orientation="under"/></notations>',
+          ) +
+          note(
+            'C',
+            '<notations><tied type="stop" orientation="over"/><tied type="let-ring"/></notations>',
+          ),
+      ),
+    )
+
+    expect(notes[0]?.ties.map((tie) => [tie.kind, tie.side])).toEqual([
+      ['letRing', 'down'],
+      ['target', 'up'],
+    ])
+    expect(notes[1]?.ties).toStrictEqual([{ kind: 'letRing' }])
+  })
+
   // MNX's tie states one side, on the note the tie starts from, so a note
   // whose edges state two sides gives the tie the first.
   test('takes the first side its edges state, not the last', () => {
