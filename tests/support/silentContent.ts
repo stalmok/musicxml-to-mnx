@@ -18,8 +18,9 @@ import type { Song } from './corpus.js'
  *
  * A kind is written `note/type=quarter` for an element, under its parent, and
  * `notations/slur[start]@placement=below` for an attribute. The brackets hold
- * the element's type, and the parentheses what a direction holds. A value is
- * given only where it is a keyword or a small number. A `*` stands for any
+ * the element's type. The parentheses hold what a direction holds, or tell a
+ * later note of a chord. A value is given only where it is a keyword or a small
+ * number. A `*` stands for any
  * text.
  */
 export interface AcceptedSilence {
@@ -27,10 +28,12 @@ export interface AcceptedSilence {
   readonly kinds: readonly string[]
   /**
    * The kinds that state the same thing in the same measure, in any part. The
-   * kind itself is always one of them. Taking all of them out must change
-   * something, or the content is not accepted.
+   * kind itself is always one of them. With all of them out but the piece,
+   * taking the piece out too must change something, or it is not accepted.
    */
   readonly restatedBy?: readonly string[]
+  /** Whether only the note, or other child of the measure, that holds the piece restates it. */
+  readonly inSameNote?: boolean
   /** The one song the kinds are accepted in, where they must change something in others. */
   readonly song?: string
 }
@@ -88,6 +91,9 @@ function labelOf(element: XmlElement): string {
     })
     return `direction(${[...new Set(holds)].sort().join(' ')})`
   }
+  if (element.name === 'note') {
+    return element.children.some(({ name }) => name === 'chord') ? 'note(chord)' : 'note'
+  }
   const type = element.attributes['type']
   return type !== undefined && KEYWORD.test(type) ? `${element.name}[${type}]` : element.name
 }
@@ -103,9 +109,13 @@ function piecesOf(root: XmlElement): Piece[] {
     parent.children.forEach((element, index) => {
       const chain = [...above, element]
       const measure = parent.name === 'part' ? index : within
-      const named = `${parent.name}/${labelOf(element)}`
+      const under = parent.name === 'note' ? labelOf(parent) : parent.name
+      const named = `${under}/${labelOf(element)}`
       const value = FREE_TEXT.has(element.name) ? '' : textValue(element.rawText.trim())
-      found.push({ kind: `${named}${value}`, element, attribute: undefined, chain, measure })
+      // What a <notations> holds is probed by itself.
+      if (element.name !== 'notations') {
+        found.push({ kind: `${named}${value}`, element, attribute: undefined, chain, measure })
+      }
       for (const [attribute, written] of Object.entries(element.attributes)) {
         if (isPresentationAttribute(attribute)) continue
         const free = FREE_ATTRIBUTES.has(attribute) || element.name === 'measure'
@@ -129,6 +139,10 @@ function byKind(pieces: readonly Piece[]): Map<string, Piece[]> {
   }
   return found
 }
+
+/** Whether one piece is the other, or an element the other is in or on. */
+const holds = (one: Piece, other: Piece): boolean =>
+  one === other || (one.attribute === undefined && other.chain.includes(one.element))
 
 /** What to leave out of a copy: whole elements, and attributes by element. */
 type Without = ReadonlyMap<XmlElement, 'whole' | ReadonlySet<string>>
@@ -207,6 +221,20 @@ const NOT_CARRIED: ReadonlySet<string> = new Set([
 const placeOf = (name: string | undefined, line: number | undefined): string =>
   `${name ?? ''} ${String(line)}`
 
+/**
+ * Whether the pieces change the conversion of the root without the others. A
+ * refusal without the others alone shows nothing.
+ */
+function changes(
+  root: XmlElement,
+  pieces: readonly Piece[],
+  others: readonly Piece[],
+  whole: Conversion,
+): boolean {
+  const before = others.length === 0 ? whole : convertWithout(root, others)
+  return !before.refused && convertWithout(root, [...others, ...pieces]).outcome !== before.outcome
+}
+
 /** Takes pieces out of one song. */
 class SongProbe {
   readonly #root: XmlElement
@@ -233,31 +261,41 @@ class SongProbe {
 
   /** Whether the song changes without the piece, or its report says the piece is lost. */
   accountsFor(piece: Piece): boolean {
-    return piece.chain.some((element) => this.#isReported(element)) || this.#songChanges([piece])
+    return this.#isReported(piece) || this.#songChanges([piece])
   }
 
-  /** Whether the piece, and all that restates it in its measure, change something together. */
-  isRestated(piece: Piece, restatedBy: readonly RegExp[]): boolean {
-    const together = this.#pieces.filter(
-      ({ kind, measure }) =>
-        measure === piece.measure &&
-        (kind === piece.kind || restatedBy.some((pattern) => pattern.test(kind))),
+  /** Whether the piece changes something once all that restates it is out. */
+  isRestated(piece: Piece, restatedBy: readonly RegExp[], inSameNote: boolean): boolean {
+    const others = this.#pieces.filter(
+      (other) =>
+        !holds(other, piece) &&
+        !holds(piece, other) &&
+        other.measure === piece.measure &&
+        (!inSameNote || other.chain[2] === piece.chain[2]) &&
+        (other.kind === piece.kind || restatedBy.some((pattern) => pattern.test(other.kind))),
     )
-    return this.#excerptChanges(together) || this.#songChanges(together)
+    return this.#excerptChanges([piece], others) || this.#songChanges([piece], others)
   }
 
-  /** A direction is reported where everything it holds is. */
-  #isReported(element: XmlElement): boolean {
-    if (this.#converted().notCarried.has(placeOf(element.name, element.line))) return true
-    if (element.name !== 'direction') return false
-    const holds = element.children
-      .filter(({ name }) => name === 'direction-type')
-      .flatMap(({ children }) => children)
-    return holds.length > 0 && holds.every((held) => this.#isReported(held))
+  /**
+   * Whether a warning says an element that holds the piece is lost. A direction
+   * is lost with all its direction types. Its <sound> is not part of them.
+   */
+  #isReported({ chain }: Piece): boolean {
+    const { notCarried } = this.#converted()
+    const isLost = ({ name, line }: XmlElement): boolean => notCarried.has(placeOf(name, line))
+    return chain.some((element, depth) => {
+      if (isLost(element)) return true
+      if (element.name !== 'direction' || chain[depth + 1]?.name === 'sound') return false
+      const types = element.children
+        .filter(({ name }) => name === 'direction-type')
+        .flatMap(({ children }) => children)
+      return types.length > 0 && types.every(isLost)
+    })
   }
 
   /** An excerpt the converter refuses shows nothing. */
-  #excerptChanges(pieces: readonly Piece[]): boolean {
+  #excerptChanges(pieces: readonly Piece[], others: readonly Piece[] = []): boolean {
     const measure = pieces[0]?.measure ?? 0
     let excerpt = this.#excerpts.get(measure)
     if (!excerpt) {
@@ -265,12 +303,11 @@ class SongProbe {
       excerpt = { root, whole: convertWithout(root, []) }
       this.#excerpts.set(measure, excerpt)
     }
-    const { root, whole } = excerpt
-    return !whole.refused && convertWithout(root, pieces).outcome !== whole.outcome
+    return changes(excerpt.root, pieces, others, excerpt.whole)
   }
 
-  #songChanges(pieces: readonly Piece[]): boolean {
-    return convertWithout(this.#root, pieces).outcome !== this.#converted().whole.outcome
+  #songChanges(pieces: readonly Piece[], others: readonly Piece[] = []): boolean {
+    return changes(this.#root, pieces, others, this.#converted().whole)
   }
 
   #converted(): { whole: Conversion; notCarried: ReadonlySet<string> } {
@@ -312,12 +349,13 @@ export function probeSilentContent(
   accepted: readonly AcceptedSilence[],
   most: number,
 ): ProbeResult {
-  const entries = accepted.flatMap(({ kinds, restatedBy, song }) =>
+  const entries = accepted.flatMap(({ kinds, restatedBy, inSameNote = false, song }) =>
     kinds.map((kind) => ({
       kind,
       song,
       matches: matcher(kind),
       restatedBy: restatedBy?.map(matcher),
+      inSameNote,
     })),
   )
   const used = new Set<string>()
@@ -333,15 +371,16 @@ export function probeSilentContent(
     )
     for (const piece of chosen) {
       const { kind, element } = piece
-      const changes = probe.changesExcerpt(piece)
-      if (!changes && probe.refused) break
+      const isUsed = probe.changesExcerpt(piece)
+      if (!isUsed && probe.refused) continue
       probed.set(kind, (probed.get(kind) ?? 0) + 1)
-      if (changes) continue
+      if (isUsed) continue
 
       const entry = entries.find(
         (one) => one.matches.test(kind) && (one.song ?? song.name) === song.name,
       )
-      const contradicted = entry?.restatedBy && !probe.isRestated(piece, entry.restatedBy)
+      const contradicted =
+        entry?.restatedBy && !probe.isRestated(piece, entry.restatedBy, entry.inSameNote)
       // An accepted kind is confirmed on a whole song once, to know it is used.
       if (entry && !contradicted && used.has(entry.kind)) continue
       if (probe.accountsFor(piece)) continue

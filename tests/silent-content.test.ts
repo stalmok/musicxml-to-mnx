@@ -27,31 +27,62 @@ const ACCEPTED: readonly AcceptedSilence[] = [
     kinds: ['note/beam=*', 'note/beam@number=2'],
     song: '23f-Tuplets-DurationButNoBracket',
   },
+  {
+    reason: 'An ending takes its number from its start. A stop that gives another is not reported.',
+    kinds: ['barline/ending[stop]@number*', 'barline/ending[discontinue]@number*'],
+  },
+  {
+    reason:
+      'A bracket runs over the whole chord. The notes that state its ends are not used, and one ' +
+      'over part of the chord is not reported.',
+    kinds: ['notations/non-arpeggiate[*]@type=*'],
+  },
+  {
+    reason:
+      'A chord takes its value, its stem and its slash from its first note. A later note that ' +
+      'states another, or the only stem or slash, is not reported.',
+    kinds: [
+      'note(chord)/type*',
+      'note(chord)/dot',
+      'note(chord)/stem=*',
+      'note(chord)/grace@slash=yes',
+    ],
+  },
+  {
+    reason:
+      'The score takes the symbol of a time signature from the first part. Another part that ' +
+      'draws another symbol is not reported.',
+    kinds: ['attributes/time@symbol=*'],
+  },
+  {
+    reason: 'The side of a let-ring tie is not converted.',
+    kinds: ['notations/tied[let-ring]@orientation=*', 'notations/tied[let-ring]@placement=*'],
+  },
 
   // === Stated again in the same measure ===
   {
     reason: 'A written value and a duration each give the other.',
     kinds: ['note/type*', 'note/duration*'],
     restatedBy: ['note/type*', 'note/duration*'],
+    inSameNote: true,
   },
   {
     reason: 'A tie is stated at both of its ends, by <tie> and by <tied>.',
     kinds: [
-      'note/tie[*',
-      'note/notations',
+      'note*/tie[*',
       'notations/tied[start]',
       'notations/tied[stop]',
       'notations/tied[*]@type=*',
     ],
-    restatedBy: ['note/tie[*', 'notations/tied[*'],
+    restatedBy: ['note*/tie[*', 'notations/tied[*'],
   },
   {
     reason: 'A curve states its side by its orientation and by its placement.',
     kinds: [
       'notations/slur[start]@orientation=*',
       'notations/slur[start]@placement=*',
-      'notations/tied[*]@orientation=*',
-      'notations/tied[*]@placement=*',
+      'notations/tied[start]@orientation=*',
+      'notations/tied[start]@placement=*',
     ],
     restatedBy: ['notations/*@orientation=*', 'notations/*@placement=*'],
   },
@@ -67,7 +98,6 @@ const ACCEPTED: readonly AcceptedSilence[] = [
       'barline/bar-style=*',
       'barline/fermata[upright]',
       'attributes/time',
-      'attributes/time@symbol=*',
       'attributes/measure-style',
       'measure-style/multiple-rest',
       'measure/print@new-page=yes',
@@ -80,20 +110,18 @@ const ACCEPTED: readonly AcceptedSilence[] = [
     restatedBy: [],
   },
   {
-    reason: 'Each note of a chord carries the roll or the bracket, the stem and the slash.',
+    reason: 'Each note of a chord carries its roll or its bracket.',
     kinds: [
       'notations/arpeggiate',
       'notations/arpeggiate@direction=*',
       'notations/non-arpeggiate[*]',
-      'note/stem=*',
-      'note/grace@slash=yes',
     ],
     restatedBy: ['notations/arpeggiate', 'notations/non-arpeggiate[*]'],
   },
   {
-    reason: 'The other notes of the tuplet state its ratio.',
+    reason: 'The first note of the tuplet states its ratio.',
     kinds: ['note/time-modification'],
-    restatedBy: [],
+    song: 'zumsteeg-2-der-geburtstag',
   },
 
   // === The value that holds where none is stated ===
@@ -107,7 +135,7 @@ const ACCEPTED: readonly AcceptedSilence[] = [
       'note/lyric@number=1',
       'part-list/part-group[*]@number=1',
       'attributes/staff-details@number=1',
-      'note/staff=1',
+      'note*/staff=1',
       'direction/staff=1',
     ],
   },
@@ -119,13 +147,21 @@ const ACCEPTED: readonly AcceptedSilence[] = [
     reason: 'What MusicXML takes an element without it to mean.',
     kinds: [
       'measure/barline@location=right',
-      'note/accidental@parentheses=no',
+      'note*/accidental@parentheses=no',
       'ornaments/tremolo[single]@type=single',
       'part-group/group-symbol=none',
-      'time-modification/normal-type*',
       'direction-type/words@underline=0',
-      'transpose/diatonic=0',
     ],
+  },
+  {
+    reason:
+      'A ratio with no <normal-type> counts in the value of its note. Inside a tuplet, the first ' +
+      'note has stated it.',
+    kinds: ['time-modification/normal-type*'],
+  },
+  {
+    reason: 'The converter reads a transposition with no <diatonic> as one of no steps.',
+    kinds: ['transpose/diatonic=0'],
   },
   {
     reason: 'A clef with no line is on the usual line of its sign.',
@@ -140,8 +176,8 @@ const ACCEPTED: readonly AcceptedSilence[] = [
     kinds: ['lyric/syllabic=single'],
   },
   {
-    reason: 'A notehead of a quarter note or a shorter one is filled.',
-    kinds: ['note/notehead@filled=yes'],
+    reason: 'The note value says whether the notehead is filled.',
+    kinds: ['note*/notehead@filled=*'],
   },
   {
     reason: 'Tempos, segnos, codas and jumps are drawn above the staff.',
@@ -155,6 +191,12 @@ const ACCEPTED: readonly AcceptedSilence[] = [
 
   // === Follows from the rest of the score ===
   {
+    reason:
+      'A later note of a chord is in the voice of the first, and as long. Another duration is ' +
+      'refused, and another voice or ratio is reported.',
+    kinds: ['note(chord)/duration*', 'note(chord)/voice*', 'note(chord)/time-modification'],
+  },
+  {
     reason: 'A measure is numbered by its place in the score.',
     kinds: ['part/measure@number'],
   },
@@ -163,44 +205,44 @@ const ACCEPTED: readonly AcceptedSilence[] = [
     kinds: ['note/rest@measure=yes'],
   },
   {
-    reason: 'The start of an ending gives its number.',
-    kinds: ['barline/ending[*]@number*'],
-  },
-  {
     reason: 'A number joins the marks of two chords, and tells two marks on one chord apart.',
     kinds: ['notations/arpeggiate@number=*', 'notations/non-arpeggiate[*]@number=*'],
-  },
-  {
-    reason: 'The bracket runs over the whole chord, so which end a note is at says nothing more.',
-    kinds: ['notations/non-arpeggiate[*]@type=*'],
   },
   {
     reason: 'A key for each staff is one key where the staves agree.',
     kinds: ['attributes/key@number=*'],
   },
   {
-    reason: 'A note that names no instrument stays on the one before it.',
-    kinds: ['note/instrument'],
+    reason: 'A note that names no instrument stays on the one before it. A rest sounds none.',
+    kinds: ['note*/instrument'],
   },
   {
     reason: 'No part of the score transposes.',
     kinds: ['defaults/concert-score'],
+    song: 'viardot-1-a-la-fontaine-vwv-1133',
   },
   {
     reason: 'The barline has two fermatas. The first is converted, and the second is reported.',
     kinds: ['barline/fermata[inverted]@type=inverted'],
   },
   {
-    reason: 'The block holds a tuplet with no bracket, or its stop, so there is nothing to hide.',
+    reason: 'A hidden start draws no bracket, and a block that holds only a stop draws nothing.',
     kinds: ['note/notations@print-object=no', 'notations/tuplet[start]@bracket=no'],
   },
   {
     reason: 'Nothing follows in the measure.',
     kinds: ['measure/forward'],
+    song: 'quilter-1-prelude',
   },
   {
     reason: 'The element is empty.',
-    kinds: ['notations/ornaments', 'lyric/elision'],
+    kinds: ['notations/ornaments'],
+    song: '73a-Percussion',
+  },
+  {
+    reason: 'The elision is empty, and the pieces of a syllable are joined without one too.',
+    kinds: ['lyric/elision'],
+    song: '61j-Lyrics-Elisions',
   },
 ]
 
