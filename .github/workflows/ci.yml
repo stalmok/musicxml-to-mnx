@@ -123,7 +123,7 @@ jobs:
       # Called directly, because pnpm does not run on this Node. With the
       # build in place, the command's smoke test runs too. On a push or a pull
       # request, this is the only step that runs the performance tests.
-      - run: ./node_modules/.bin/vitest run --exclude '**/corpus.test.ts'
+      - run: ./node_modules/.bin/vitest run --exclude '**/corpus.test.ts' --exclude '**/silent-content.test.ts'
 
   # Blocks a pull request that introduces a dependency with a known
   # vulnerability or a disallowed licence, before it can reach the lockfile.

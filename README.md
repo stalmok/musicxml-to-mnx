@@ -220,7 +220,9 @@ Important limits include:
 
 The corpus tests check schema validity, pitches by measure and voice, and
 measure lengths against the source. They distinguish conversion refusals
-from crashes and failed output checks.
+from crashes and failed output checks. Another test takes content out of the
+vendored scores piece by piece, and fails where neither the output nor the
+warnings change and the test does not list the reason.
 
 Where a note has `inconsistent:duration`, the tests skip the measure-length
 comparison for its voice in that measure. The note keeps a written value that

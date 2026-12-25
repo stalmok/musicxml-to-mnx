@@ -4,8 +4,8 @@ import { mnxValidatorPlugin } from './scripts/mnx-validator.ts'
 // The test set the mutation run uses. Every mutant re-runs the tests that
 // cover the mutated line, so only tests of a specific behaviour belong here:
 //
-//   - corpus.test.ts and corpus-full.test.ts convert every vendored song.
-//     Running them once per mutant would take hours.
+//   - corpus.test.ts, corpus-full.test.ts and silent-content.test.ts convert the
+//     vendored songs. Running them once per mutant would take hours.
 //   - performance.test.ts measures time. A mutant that only slows the
 //     converter would read as killed.
 //   - cli-artifact.test.ts spawns a subprocess per case and tests the
@@ -21,6 +21,7 @@ export default defineConfig({
     exclude: [
       '**/node_modules/**',
       'tests/corpus.test.ts',
+      'tests/silent-content.test.ts',
       'tests/corpus-full.test.ts',
       'tests/performance.test.ts',
       'tests/cli-artifact.test.ts',
