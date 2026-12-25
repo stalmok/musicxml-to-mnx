@@ -1395,8 +1395,8 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings, built }) => {
     expect(readAheadScoreTimeDisagreements(mnx, parseXmlRoot(source)).slice(0, 5)).toEqual([])
   })
 
-  // The reader places a change of transposition and measures a pickup by the
-  // walk, before the builder reads the notes.
+  // The reader places time signatures and changes of transposition, and
+  // measures pickups, by the walk, before the builder reads the notes.
   test('walks each measure ahead of the reader as the reader then reads it', () => {
     expect(walkDisagreements(parseXmlRoot(source), built).slice(0, 5)).toEqual([])
   })

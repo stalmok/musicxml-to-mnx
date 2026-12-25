@@ -56,7 +56,7 @@ test.each([
   ['a rest that fills the measure', '<note><rest measure="yes"/><voice>1</voice></note>', '1/1'],
   ['a written value', quarter(), '1/4'],
   [
-    'a dotted value',
+    'a double-dotted value',
     '<note><rest/><voice>1</voice><type>quarter</type><dot/><dot/></note>',
     '7/16',
   ],

@@ -15,7 +15,10 @@ import { children, peeking } from '../../src/xml/tree.js'
 
 /** Where a measure's cursor stands. */
 export interface MeasurePositions {
-  /** At each note that joins no chord and each <attributes>, in document order. */
+  /**
+   * At each note that joins no chord and each <attributes>, in document order,
+   * and at the end of the measure's content.
+   */
   readonly at: readonly Fraction[]
   readonly furthest: Fraction
 }
@@ -39,7 +42,7 @@ export function recordingPositions<T>(read: () => T): { result: T; built: Measur
     add.apply(this, args)
   }
   MeasureBuilder.prototype.finish = function (...args) {
-    built.push({ at, furthest: this.furthest() })
+    built.push({ at: [...at, this.position()], furthest: this.furthest() })
     at = []
     return finish.apply(this, args)
   }
@@ -52,6 +55,10 @@ export function recordingPositions<T>(read: () => T): { result: T; built: Measur
   }
 }
 
+/** The builder gives a cursor before the measure start as the start. */
+const inMeasure = (at: Fraction): Fraction =>
+  compareFractions(at, fraction(0)) < 0 ? fraction(0) : at
+
 /** The positions the walk ahead of the reader gives, in the same order. */
 function walkedPositions(root: XmlElement): (MeasurePositions & { name: string })[] {
   const start = fraction(0)
@@ -62,6 +69,7 @@ function walkedPositions(root: XmlElement): (MeasurePositions & { name: string }
     return children(part, 'measure').map((measure, index) => {
       const time = times[index]?.inForce ?? scoreTimes[index]
       const at: Fraction[] = []
+      let end = start
       let furthest = start
       divisions = walkMeasure(
         measure,
@@ -69,11 +77,13 @@ function walkedPositions(root: XmlElement): (MeasurePositions & { name: string }
         () => time && lengthOfTime(time),
         (found, from, to) => {
           if (found.name === 'note' || found.name === 'attributes') {
-            at.push(compareFractions(from, start) < 0 ? start : from)
+            at.push(inMeasure(from))
           }
+          end = to
           if (compareFractions(to, furthest) > 0) furthest = to
         },
       )
+      at.push(inMeasure(end))
       const name = `part ${part.attributes['id'] ?? ''} measure ${String(index + 1)}`
       return { name, at, furthest }
     })
