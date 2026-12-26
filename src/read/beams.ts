@@ -14,7 +14,6 @@ import type { Fraction } from '../fraction.js'
 import type { Beam, NoteValueBase } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, trimmedText } from '../xml/tree.js'
-import { reportAt, writtenAt } from './collector.js'
 import type { ReportContext, WarningCollector, WrittenAt } from './collector.js'
 import type { ElementReader } from './element.js'
 import { parseWholeNumber } from './numbers.js'
@@ -279,13 +278,13 @@ export class OpenBeams {
     for (const { begin, level, count } of unnestedBeams(events, beams)) {
       if (this.#reported.has(begin)) continue
       this.#reported.add(begin)
-      reportAt(
-        begin.written,
+      warnings.add(
         'unrepresentable:element',
         `A beam at level ${String(level)} runs over ${String(count)} notes, and the beams at the ` +
           'lower levels do not all do so. MNX states a beam only inside the one at the level ' +
           'before it, so it cannot be expressed over those notes.',
-        warnings,
+        begin.written.context,
+        begin.written.element,
       )
     }
   }
@@ -461,10 +460,10 @@ export function beamMarkers(
     if (level === undefined) continue
     if (isBeamValue(kind)) {
       reportFan(beam, fan, warnings, context)
-      markers.set(level, { kind, written: writtenAt(beam, context, warnings) })
+      markers.set(level, { kind, written: { context, element: beam } })
     } else {
       warnings.addUndefinedText(beam, 'and the beam at its level stops before this note.', context)
-      markers.set(level, { kind: undefined, written: writtenAt(beam, context, warnings) })
+      markers.set(level, { kind: undefined, written: { context, element: beam } })
     }
   }
   return markers

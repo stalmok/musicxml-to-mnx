@@ -18,7 +18,6 @@ import type { Draft } from './draft.js'
 import { BEFORE_GRACE_NOTES } from './graceMarks.js'
 import type { GracedMark } from './graceMarks.js'
 import type { CoveredEvent, EventTimeline } from './timeline.js'
-import { reportAt } from './collector.js'
 import type { PartPosition } from './measureMarks.js'
 import type { WarningCollector, WrittenAt } from './collector.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
@@ -109,8 +108,7 @@ function reportNienteEnd(
   const where = open.nienteAt ?? (stop.stop.niente === true ? stop.where : undefined)
   if (where === undefined) return
   if (open.wedge === 'decreasing') {
-    warnings.addAt(
-      where.place.place,
+    warnings.add(
       'unrepresentable:attribute',
       'The niente circle at the end of a <wedge> cannot be expressed in MNX, ' +
         'which states only the level a hairpin starts from.',
@@ -119,8 +117,7 @@ function reportNienteEnd(
       'niente',
     )
   } else {
-    warnings.addAt(
-      where.place.place,
+    warnings.add(
       'unresolved:attribute-value',
       nienteOutOfPlace('closing a crescendo'),
       where.context,
@@ -165,15 +162,15 @@ function settleSide(
     span.placement = stated
     return
   }
-  reportAt(
-    side.where,
+  warnings.add(
     'unrepresentable:attribute',
     span.placement === undefined
       ? `${kind} states its side only where it stops, on another staff than it starts on. MNX ` +
           'states the side on the staff it starts on, so it is converted without its side.'
       : `${kind} stops on another side of the staff than it starts on, and MNX states ` +
           'one side for the whole of it. The first stated is the one converted.',
-    warnings,
+    side.where.context,
+    side.where.element,
     'placement',
   )
 }
@@ -358,19 +355,19 @@ export class SpannerResolver implements PartCollector {
           words === ''
             ? messages[reason]
             : `A hairpin starts where nothing ends it, and is not carried over, nor its wording ${words}.`
-        reportAt(end.where, 'unclosed:spanner', message, warnings)
+        warnings.add('unclosed:spanner', message, end.where.context, end.where.element)
       },
       {
         overGraceNotes,
         noLength: (start) => {
           if (start.dropped) return
           const words = wordingOf(start.payload)
-          reportAt(
-            start.where,
+          warnings.add(
             'unclosed:spanner',
             'A hairpin stops at the point where it starts, and is not carried over' +
               (words === '' ? '.' : `, nor its wording ${words}.`),
-            warnings,
+            start.where.context,
+            start.where.element,
           )
         },
         // Wording at a stop that closes nothing is written as text below.
@@ -627,8 +624,7 @@ export class SpannerResolver implements PartCollector {
         measures[open.measure]?.ottavas.push(ottava)
       },
       (reason, end) => {
-        reportAt(
-          end.where,
+        warnings.add(
           'unclosed:spanner',
           reason === 'orphan-stop'
             ? 'An octave shift stops where none had started, and is not carried over.'
@@ -641,7 +637,8 @@ export class SpannerResolver implements PartCollector {
                 'earlier than its start, and is not carried over.'
               : 'An octave shift starts where nothing ends it, and MNX states where one ' +
                 'stops, so it is not carried over.',
-          warnings,
+          end.where.context,
+          end.where.element,
         )
       },
       {

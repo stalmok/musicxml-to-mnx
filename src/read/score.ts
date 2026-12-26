@@ -994,7 +994,6 @@ function readMeasure(
     }
 
     reader.reportUnread(warnings, context)
-    warnings.settleHeld()
   }
 
   state.transposition.settleMeasure(warnings)

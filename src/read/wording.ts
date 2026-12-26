@@ -5,7 +5,6 @@
 import type { MeasureText } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { text } from '../xml/tree.js'
-import { reportAt } from './collector.js'
 import type { WarningCollector, WrittenAt } from './collector.js'
 
 /** Where a direction draws its text, and the voice it names. */
@@ -34,12 +33,12 @@ export function loneWording(
   warnings: WarningCollector,
 ): MeasureText {
   if (DYNAMIC_LETTERS.test(text)) {
-    reportAt(
-      where,
+    warnings.add(
       'unsupported:element',
       `A dynamic of "${text}" is not converted yet. Its letters are written as text, which ` +
         'states no level.',
-      warnings,
+      where.context,
+      where.element,
     )
   }
   return { ...place, chunks: [text], type: 'expression' }

@@ -17,7 +17,6 @@ import type {
   TargetTie,
   TieTarget,
 } from '../model/score.js'
-import { reportAt } from './collector.js'
 import type { WarningCollector, WrittenAt } from './collector.js'
 import type { Draft } from './draft.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
@@ -617,12 +616,12 @@ export class TieResolver implements PartCollector {
       // A tie stated in <tie> at both ends and in <tied> at neither sounds
       // but is not drawn, as MuseScore writes an invisible tie.
       if (!open.drawn && !stop.stop.drawn) {
-        reportAt(
-          start.where,
+        warnings.add(
           'unrepresentable:element',
           'A tie stated by <tie> with no <tied> on either note sounds but is not drawn, ' +
             'and cannot be expressed in MNX, where a tie is always drawn.',
-          warnings,
+          start.where.context,
+          start.where.element,
         )
         return
       }
@@ -630,12 +629,12 @@ export class TieResolver implements PartCollector {
       const stated = stop.stop.side
       const side = open.side ?? stated?.side
       if (stated && stated.side !== side) {
-        reportAt(
-          stated.where,
+        warnings.add(
           'unrepresentable:attribute',
           'A tie ends on another side than it starts on. MNX states one side for a tie, so ' +
             "the start's is the one converted.",
-          warnings,
+          stated.where.context,
+          stated.where.element,
           stated.attribute,
         )
       }
@@ -689,7 +688,8 @@ export class TieResolver implements PartCollector {
       join,
     )
     for (const [end, { where, message }] of unpaired) {
-      if (!overJumps.has(end)) reportAt(where, 'unclosed:spanner', message, warnings)
+      if (!overJumps.has(end))
+        warnings.add('unclosed:spanner', message, where.context, where.element)
     }
     markArpeggios(inOneLine)
     this.#tieEnds.length = 0

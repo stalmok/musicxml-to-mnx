@@ -190,7 +190,7 @@ export function readAttributes(
     element.readWhole(instruments)
     // A part is played by one instrument unless it states otherwise.
     if (parseWholeNumber(trimmedText(instruments)) !== 1) {
-      state.instruments.hold(instruments, warnings, context)
+      state.instruments.hold(instruments, context)
     }
   }
 

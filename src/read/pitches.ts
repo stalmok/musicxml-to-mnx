@@ -220,7 +220,7 @@ export function readNoteAt(
     element.readWhole(instrument)
     const alone =
       state.sounds.size === 1 && instrumentId !== undefined && state.sounds.has(instrumentId)
-    if (!alone) state.instruments.hold(instrument, warnings, context)
+    if (!alone) state.instruments.hold(instrument, context)
   }
   const id = state.ids.nextNote()
   state.instruments.play(

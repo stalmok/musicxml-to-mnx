@@ -7,7 +7,7 @@
 
 import { compareFractions, fraction } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
-import type { HeldPlace, ReportContext, WarningCollector, WarningPlace } from './collector.js'
+import type { ReportContext, WarningCollector, WarningPlace, WrittenAt } from './collector.js'
 import type { Transposition } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, child, trimmedText } from '../xml/tree.js'
@@ -108,11 +108,11 @@ export class InstrumentChanges {
   #last: Pick<PlayedNote, 'name' | 'identity'> | undefined
   #lastNote: StruckNote | undefined
   /** What states an instrument, reported where the part is not split by it. */
-  readonly #held: { at: HeldPlace; context: ReportContext; element: XmlElement }[] = []
+  readonly #held: WrittenAt[] = []
 
   /** Holds the report of an element that states an instrument until the part is read. */
-  hold(element: XmlElement, warnings: WarningCollector, context: ReportContext): void {
-    this.#held.push({ at: warnings.hold(element), context, element })
+  hold(element: XmlElement, context: ReportContext): void {
+    this.#held.push({ context, element })
   }
 
   /**
@@ -206,10 +206,10 @@ export class InstrumentChanges {
 
   /** Reports what the source states of its instruments and the parts of `split` do not. */
   reportHeld(split: PlayedInstruments | undefined, warnings: WarningCollector): void {
-    for (const { at, context, element } of this.#held) {
+    for (const { context, element } of this.#held) {
       for (const lost of split ? this.#unstated(element, split) : [element]) {
         const loss = elementLoss(lost.name)
-        warnings.addAt(at.place, loss.code, `<${lost.name}> ${loss.ending}`, context, lost)
+        warnings.add(loss.code, `<${lost.name}> ${loss.ending}`, context, lost)
       }
     }
   }

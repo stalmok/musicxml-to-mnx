@@ -12,7 +12,6 @@ import { addFractions, compareFractions } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { Coda, Dynamic, Fine, MeasureText, Ottava, Segno, TextChunk } from '../model/score.js'
 import type { ReadJump, UndrawnSign } from './globalMeasures.js'
-import { reportAt, writtenAt } from './collector.js'
 import type { ReportContext, WarningCollector, WrittenAt } from './collector.js'
 import type { WarningCode } from '../warnings.js'
 import type { XmlElement } from '../xml/parse.js'
@@ -123,7 +122,7 @@ export function readDirection(
   let marksSpan = false
   const placeStop = (stop: PlacedStop): void => {
     if (placement === undefined) return
-    stop.side = { placement, where: writtenAt(element.element, context, warnings) }
+    stop.side = { placement, where: { context, element: element.element } }
   }
   const starts: GracedMark[] = []
   const shiftStops: GracedMark[] = []
@@ -243,7 +242,7 @@ export function readDirection(
               wedge.stop.wording = {
                 text: suffix.text,
                 place,
-                where: writtenAt(suffix.element, context, warnings),
+                where: { context, element: suffix.element },
               }
             }
             lastMark = { kind: 'stop', stop: wedge.stop }
@@ -322,7 +321,7 @@ export function readDirection(
       const wording = {
         text: trailing.text,
         place,
-        where: writtenAt(trailing.element, context, warnings),
+        where: { context, element: trailing.element },
       }
       if (closeWithWording(lastMark, wording)) {
         marksSpan = true
@@ -425,7 +424,7 @@ export function readDirection(
   }
   // Only a direction with a mark to state it on names a voice in the measure.
   if (voice && (reading.texts.length > 0 || reading.dynamics.length > 0 || marksSpan)) {
-    reading.voice = { value: voice.value, where: writtenAt(voice.element, context, warnings) }
+    reading.voice = { value: voice.value, where: { context, element: voice.element } }
   }
 
   // The wording at a hairpin's stop can still become a text at the place.
@@ -475,7 +474,7 @@ export function readNoteDynamics(
       continue
     }
     const place: TextPlace = { position: at, staff, ...(placement ? { placement } : {}) }
-    const where = writtenAt(trailing.element, context, warnings)
+    const where = { context, element: trailing.element }
     texts.push(loneWording({ text: trailing.text, place, where }, warnings))
   }
   if (voice === undefined) return { dynamics, texts, voice }
@@ -483,7 +482,7 @@ export function readNoteDynamics(
   return {
     dynamics,
     texts,
-    voice: { value: voice.value, where: writtenAt(voice.element, context, warnings) },
+    voice: { value: voice.value, where: { context, element: voice.element } },
   }
 }
 
@@ -748,7 +747,7 @@ function readSign(
   }
 }
 
-/** A voice a direction names, and the place its warning takes in the report. */
+/** A voice a direction names, and where it names it. */
 export interface NamedVoice {
   readonly value: string
   readonly where: WrittenAt
@@ -816,12 +815,12 @@ export class DirectionVoices implements PartCollector {
       // to, so nothing is lost.
       if (!measure.sequences.some((sequence) => sequence.voice !== undefined)) return
       for (const voice of named.filter((one) => absent.has(one.value))) {
-        reportAt(
-          voice.where,
+        warnings.add(
           'inconsistent:voice',
           `This direction names voice ${voice.value}, which no note of the measure is in. ` +
             'Its marks are converted for every voice.',
-          warnings,
+          voice.where.context,
+          voice.where.element,
         )
       }
     })

@@ -27,14 +27,8 @@ export type ReportContext = Omit<WarningContext, 'line'> & { readonly line?: nev
  */
 export type WarningPlace = number
 
-/** A place kept for a warning about an element, moved by settleHeld. */
-export interface HeldPlace {
-  place: WarningPlace
-}
-
 export class WarningCollector {
   readonly #warnings: { offset: number; warning: ConversionWarning }[] = []
-  readonly #held: { held: HeldPlace; line: number }[] = []
   #next = 0
 
   /**
@@ -155,28 +149,6 @@ export class WarningCollector {
     return this.#next++
   }
 
-  /**
-   * Keeps a place for a warning about found that is decided later. The place
-   * moves when settleHeld is next called, so found's warning comes after the
-   * ones the element holding it reports as it is read.
-   */
-  hold(found: XmlElement): HeldPlace {
-    const held = { place: this.reserve() }
-    this.#held.push({ held, line: found.line })
-    return held
-  }
-
-  /**
-   * Moves the places held since the last call past every place taken so far,
-   * in the order of the lines their elements are written on. Called once an
-   * element of a measure has been read and swept for what it does not convert.
-   */
-  settleHeld(): void {
-    const byLine = [...this.#held].sort((a, b) => a.line - b.line)
-    for (const { held } of byLine) held.place = this.reserve()
-    this.#held.length = 0
-  }
-
   /** The same as add. The place has no effect. */
   addAt(
     _place: WarningPlace,
@@ -212,29 +184,4 @@ export function articleFor(found: XmlElement): 'A' | 'An' {
 export interface WrittenAt {
   context: ReportContext
   element: XmlElement
-  /**
-   * The element's place in the report: after the warnings of the note or
-   * direction it is written in, and before those of the next.
-   */
-  place: HeldPlace
-}
-
-/** Where an element is written, holding its place in the report from now. */
-export function writtenAt(
-  element: XmlElement,
-  context: ReportContext,
-  warnings: WarningCollector,
-): WrittenAt {
-  return { context, element, place: warnings.hold(element) }
-}
-
-/** Reports a loss at the place its element took in the document. */
-export function reportAt(
-  where: WrittenAt,
-  code: WarningCode,
-  message: string,
-  warnings: WarningCollector,
-  attribute?: string,
-): void {
-  warnings.addAt(where.place.place, code, message, where.context, where.element, attribute)
 }

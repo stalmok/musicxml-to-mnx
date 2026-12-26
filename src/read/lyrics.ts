@@ -112,7 +112,7 @@ export function readLyrics(
     const extendType = extend && readExtendType(extend, warnings, context)
     lyricLines.takeLabel(line, lyric.element, warnings, context)
     for (const words of lyric.children('text')) {
-      lyricLines.takeWords(line, words, warnings, context)
+      lyricLines.takeWords(line, words, context)
     }
     const verse = readVerse(lyric, line, warnings, context)
 

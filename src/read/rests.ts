@@ -17,7 +17,6 @@ import {
 } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { NoteValue } from '../model/score.js'
-import { writtenAt } from './collector.js'
 import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import type { ElementReader } from './element.js'
@@ -256,14 +255,10 @@ export function setMeasureRest(
     const at = builder.position()
     reportCarriedByUnwritableRest(note, warnings, context, (type, slur) => {
       const number = attribute(slur, 'number') ?? '1'
-      state.slurs.dropSlurEnd(
-        type,
-        number,
-        voice.name,
-        measureIndex,
-        at,
-        writtenAt(slur, context, warnings),
-      )
+      state.slurs.dropSlurEnd(type, number, voice.name, measureIndex, at, {
+        context,
+        element: slur,
+      })
     })
   }
 
@@ -497,14 +492,10 @@ export function dropRedundantRest(
     notations,
     (type, slur) => {
       const number = attribute(slur, 'number') ?? '1'
-      state.slurs.dropSlurEnd(
-        type,
-        number,
-        voice.name,
-        measureIndex,
-        at,
-        writtenAt(slur, context, warnings),
-      )
+      state.slurs.dropSlurEnd(type, number, voice.name, measureIndex, at, {
+        context,
+        element: slur,
+      })
     },
     (found) => {
       warnings.add(
@@ -552,7 +543,7 @@ function reportCarriedByRest(
       return true
     }),
   )
-  for (const slur of stopsFirst(slurEnds, (end) => end)) {
+  for (const slur of stopsFirst(slurEnds)) {
     dropSlurEnd(attribute(slur, 'type') === 'stop' ? 'stop' : 'start', slur)
   }
   // A note has at most one <stem>. A hidden rest draws none it states.

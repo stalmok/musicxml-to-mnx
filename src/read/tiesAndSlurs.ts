@@ -3,7 +3,6 @@
 
 import { addFractions } from '../fraction.js'
 import type { CurveSide, LineType, TieTarget } from '../model/score.js'
-import { reportAt, writtenAt } from './collector.js'
 import type { ReportContext, WarningCollector, WrittenAt } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, readWholeElement } from '../xml/tree.js'
@@ -42,7 +41,7 @@ export function readTies(
   const statedSide = stopSide && {
     side: stopSide.side,
     attribute: stopSide.attribute,
-    where: writtenAt(stopSide.element, context, warnings),
+    where: { context, element: stopSide.element },
   }
   for (const edge of edges) {
     const where = edge.where
@@ -102,13 +101,12 @@ function tieEdges(
   warnings: WarningCollector,
   context: ReportContext,
 ): { kind: 'start' | 'stop'; where: WrittenAt; drawn: boolean }[] {
-  // Each edge takes its place in the report as it is read, in document order.
   const starts: WrittenAt[] = []
   const stops: WrittenAt[] = []
   for (const tie of ties) {
     const type = attribute(tie, 'type')
-    if (type === 'stop') stops.push(writtenAt(tie, context, warnings))
-    else if (type === 'start') starts.push(writtenAt(tie, context, warnings))
+    if (type === 'stop') stops.push({ context, element: tie })
+    else if (type === 'start') starts.push({ context, element: tie })
     else if (type !== 'let-ring') {
       warnings.addUndefinedAttribute(tie, 'type', 'and is not carried over.', context)
     }
@@ -126,11 +124,11 @@ function tieEdges(
       // A "continue" is the middle of a chain, which <tie> writes as a stop
       // and a start on the one note.
       if (type === 'continue') {
-        const where = writtenAt(tied, context, warnings)
+        const where = { context, element: tied }
         starts.push(where)
         stops.push(where)
-      } else if (type === 'stop') stops.push(writtenAt(tied, context, warnings))
-      else if (type === 'start') starts.push(writtenAt(tied, context, warnings))
+      } else if (type === 'stop') stops.push({ context, element: tied })
+      else if (type === 'start') starts.push({ context, element: tied })
       else if (type !== 'let-ring') {
         warnings.addUndefinedAttribute(tied, 'type', 'and is not carried over.', context)
       }
@@ -191,11 +189,8 @@ export function readSlurs(
 ): void {
   const slurs = notations.flatMap((block) => block.children('slur'))
   if (slurs.length === 0) return
-  // Each <slur> takes its place in the report in document order, before the
-  // stops are put first.
-  const placed = slurs.map((slur) => writtenAt(slur, context, warnings))
-  for (const where of stopsFirst(placed, (edge) => edge.element)) {
-    const slur = where.element
+  for (const slur of stopsFirst(slurs)) {
+    const where = { context, element: slur }
     const type = attribute(slur, 'type')
     const number = attribute(slur, 'number') ?? '1'
     // Every edge is read for its side, so the attributes are accounted for
@@ -207,12 +202,12 @@ export function readSlurs(
       readWholeElement(slur)
       const lineType = type === 'start' ? slurLineType(slur) : undefined
       if (differs(side, drawn.side) || differs(lineType, drawn.lineType)) {
-        reportAt(
-          where,
+        warnings.add(
           'inconsistent:marking',
           'A note of a chord draws a slur another way than the chord does. ' +
             "The chord's own is the one converted.",
-          warnings,
+          where.context,
+          where.element,
         )
       }
       continue
@@ -251,8 +246,8 @@ function differs<T>(stated: T | undefined, chord: T | undefined): boolean {
  * document writes them in. A slur cannot start and end on one note, so a stop
  * closes a slur opened before the note, as a tie's does.
  */
-export function stopsFirst<E>(edges: readonly E[], slurOf: (edge: E) => XmlElement): E[] {
-  const isStop = (edge: E) => attribute(slurOf(edge), 'type') === 'stop'
+export function stopsFirst(edges: readonly XmlElement[]): XmlElement[] {
+  const isStop = (edge: XmlElement) => attribute(edge, 'type') === 'stop'
   return [...edges.filter(isStop), ...edges.filter((edge) => !isStop(edge))]
 }
 

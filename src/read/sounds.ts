@@ -133,7 +133,7 @@ export function readSound(
   // MusicXML allows any number of these in a <sound>.
   for (const change of children(sound.element, 'instrument-change')) {
     sound.readWhole(change)
-    instruments.hold(change, warnings, context)
+    instruments.hold(change, context)
   }
   return { fine, jumps, marks, tempo }
 }

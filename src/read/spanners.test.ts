@@ -18,7 +18,7 @@ import type { LinedTieEnd } from './ties.js'
 import type { Event, Note, TieTarget } from '../model/score.js'
 import { parseXmlRoot } from '../xml/parse.js'
 
-const WRITTEN = { context: {}, element: parseXmlRoot('<slur/>'), place: { place: 0 } }
+const WRITTEN = { context: {}, element: parseXmlRoot('<slur/>') }
 
 const DIVISIONS = '<attributes><divisions>4</divisions></attributes>'
 

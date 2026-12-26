@@ -5,7 +5,6 @@
 
 import type { Fraction } from '../fraction.js'
 import type { CurveSide, Event, LineType } from '../model/score.js'
-import { reportAt } from './collector.js'
 import type { WarningCollector, WrittenAt } from './collector.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
 import { inTimeOrder, pairSpans, voiceKey } from './spanPairing.js'
@@ -390,7 +389,7 @@ export class SlurResolver implements PartCollector {
       this.#slurEnds.filter((end) => spare.has(end)),
       join,
       (reason, end) => {
-        reportAt(end.where, 'unclosed:spanner', messages[reason], warnings)
+        warnings.add('unclosed:spanner', messages[reason], end.where.context, end.where.element)
       },
       {
         atSamePoint: 'as-written',

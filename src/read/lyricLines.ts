@@ -2,7 +2,6 @@
 // lyric, and MNX once for the line, over the whole score.
 
 import type { LyricLineMetadata } from '../model/score.js'
-import { reportAt, writtenAt } from './collector.js'
 import type { ReportContext, WarningCollector, WrittenAt } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, peekAttribute } from '../xml/tree.js'
@@ -64,18 +63,13 @@ export class LyricLines {
   }
 
   /** Takes the language a <text> of the line states, or that it states none. */
-  takeWords(
-    line: string,
-    words: XmlElement,
-    warnings: WarningCollector,
-    context: ReportContext,
-  ): void {
+  takeWords(line: string, words: XmlElement, context: ReportContext): void {
     const found = this.#words.get(line) ?? { languages: new Map(), someStateNone: false }
     this.#words.set(line, found)
     const lang = attribute(words, 'xml:lang')?.trim()
     if (!lang) found.someStateNone = true
     else if (!found.languages.has(lang)) {
-      found.languages.set(lang, writtenAt(words, context, warnings))
+      found.languages.set(lang, { context, element: words })
     }
   }
 
@@ -111,8 +105,7 @@ export class LyricLines {
     for (const [lang, where] of languages) {
       const others = someStateNone && byDefault === undefined && lang === first
       if (lang === converted && !others) continue
-      reportAt(
-        where,
+      warnings.add(
         'unrepresentable:attribute',
         others
           ? `Some lyrics of line ${line} are in the language "${lang}" and others state none, ` +
@@ -120,7 +113,8 @@ export class LyricLines {
           : `Some lyrics of line ${line} are in the language "${lang}" and others in ` +
               `"${String(converted)}", and MNX states one for the line over the whole score. ` +
               `"${String(converted)}" is the one converted.`,
-        warnings,
+        where.context,
+        where.element,
         'xml:lang',
       )
     }

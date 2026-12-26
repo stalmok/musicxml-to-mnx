@@ -1,7 +1,6 @@
 // Reading a <wedge>: one edge of a hairpin.
 
 import type { WedgeType } from '../model/score.js'
-import { writtenAt } from './collector.js'
 import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute } from '../xml/tree.js'
@@ -56,7 +55,7 @@ export function readWedge(
   // A hairpin is reported long after this, when the part is whole and the
   // pairing finds an edge with nothing to join it to, so the <wedge> is
   // recorded with the edge.
-  const where = writtenAt(found, context, warnings)
+  const where = { context, element: found }
 
   if (type === 'stop') {
     // Grace notes written before the stop are drawn under the hairpin. Which

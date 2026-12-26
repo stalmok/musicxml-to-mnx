@@ -2,7 +2,6 @@
 // sounds.
 
 import type { OttavaAmount } from '../model/score.js'
-import { writtenAt } from './collector.js'
 import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute } from '../xml/tree.js'
@@ -99,7 +98,7 @@ export function readOctaveShift(
   const size = attribute(found, 'size')
   // Recorded with the edge for the same reason a hairpin's is: the shift is
   // reported once the part is whole.
-  const where = writtenAt(found, context, warnings)
+  const where = { context, element: found }
 
   if (type === 'stop') {
     // Which event the shift ends on is settled once the measure is whole,

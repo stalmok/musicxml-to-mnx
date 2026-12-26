@@ -32,7 +32,7 @@ function event(id: string, levels: string, beamCount?: number): BeamedEvent {
       line: 1,
       offset: 0,
     }
-    markers.set(Number(level), { kind, written: { context: {}, element, place: { place: 0 } } })
+    markers.set(Number(level), { kind, written: { context: {}, element } })
     deepest = Math.max(deepest, Number(level))
   }
   return { id, markers, beamCount: beamCount ?? deepest, continuesFrom: undefined }
