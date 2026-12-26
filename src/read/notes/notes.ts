@@ -66,7 +66,7 @@ import {
 } from './writtenValues.js'
 import type { NoteScale } from './writtenValues.js'
 import { pitchHeights, readKitNoteAt, readNoteAt, restStaffPosition } from './pitches.js'
-import { readRestEnclosure } from '../notation/noteheads.js'
+import { holdFill, readRestEnclosure } from '../notation/noteheads.js'
 import { entriesOf } from '../shared/tables.js'
 import { readSlurs, readTies, statesSlurEnd } from './tiesAndSlurs.js'
 import type { MeasureBuilder, PlacedGraceNote } from '../measure/voices.js'
@@ -498,7 +498,8 @@ function readEvent(
   context: ReadingContext,
 ): { event: ReadEvent; endingLines: ReadLyricExtender[] } {
   const { element, eventNotations } = note
-  const body = readBody(note, value.base, state, context)
+  const drawnAs = note.voice.insideTremolo() ? undefined : value.base
+  const body = readBody(note, drawnAs, state, context)
   const id = state.ids.nextEvent()
   const { lyrics, endingLines } = readLyrics(element, note.voice.name, id, state, context)
   const stem = rest.fills ? rest.stem : readStemDirection(element, context)
@@ -514,13 +515,30 @@ function readEvent(
     fermata: readFermata(eventNotations, context),
     body,
   }
+  if (!note.rest) checkHeldFill(note, event, note.voice, context)
   return { event, endingLines }
+}
+
+/**
+ * Checks the fill of a note in a two-note tremolo against the value it is
+ * drawn as. The value is halved where the tremolo turns out to have one end,
+ * so the check waits for that.
+ */
+function checkHeldFill(
+  { element }: NoteStatement,
+  event: ReadEvent,
+  voice: VoiceLine,
+  context: ReadingContext,
+): void {
+  if (!voice.insideTremolo()) return
+  const check = holdFill(element, context)
+  if (check) voice.onTremoloSettled(() => check(event.value.base))
 }
 
 /** The rest or the note an event holds. */
 function readBody(
   note: VoicedNote,
-  drawnAs: NoteValueBase,
+  drawnAs: NoteValueBase | undefined,
   state: PartState,
   context: ReadingContext,
 ): EventRest | EventNotes {
@@ -546,7 +564,7 @@ function readBody(
 function readNoteOrKitNote(
   note: NoteStatement,
   staff: number | undefined,
-  drawnAs: NoteValueBase,
+  drawnAs: NoteValueBase | undefined,
   state: PartState,
   context: ReadingContext,
 ): Note | KitNote {
@@ -733,8 +751,9 @@ function readChordMember(
   const reaches = staff !== undefined && staff !== chord.staff ? staff : undefined
 
   // A member is drawn as the value of the chord it joins.
-  const drawnAs = chord.last.event.value.base
+  const drawnAs = chord.voice.insideTremolo() ? undefined : chord.last.event.value.base
   const chordNote = readNoteOrKitNote(note, reaches, drawnAs, state, context)
+  checkHeldFill(note, chord.last.event, chord.voice, context)
 
   // Sibelius writes some chord members with a duration that disagrees with
   // the value every note of the chord is written as (a dotted half whose

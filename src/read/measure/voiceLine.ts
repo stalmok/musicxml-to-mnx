@@ -248,6 +248,14 @@ export class VoiceLine {
   }
 
   /**
+   * Holds a step until the two-note tremolo open in this line closes, or is
+   * converted as plain notes of half the value.
+   */
+  onTremoloSettled(settle: () => void): void {
+    this.#layer.tuplets.onTremoloSettled(settle)
+  }
+
+  /**
    * Whether the tuplet the ratio alone opened in this line holds all its
    * ratio counts. False where no such tuplet is open.
    */

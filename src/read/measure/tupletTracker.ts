@@ -134,6 +134,8 @@ export interface OpenTremolo {
   durations: Fraction[]
   /** The <tremolo> marker that opened it. */
   element: XmlElement
+  /** What waits for the values of its notes to be settled. */
+  settled: (() => void)[]
 }
 
 /**
@@ -682,7 +684,15 @@ export class TupletTracker {
     if (this.#tremolo()) {
       throw new Error('A tremolo starts inside another tremolo.')
     }
-    this.#open.push({ opened: 'tremolo', list: [], marks, events: [], durations: [], element })
+    this.#open.push({
+      opened: 'tremolo',
+      list: [],
+      marks,
+      events: [],
+      durations: [],
+      element,
+      settled: [],
+    })
   }
 
   /**
@@ -696,7 +706,13 @@ export class TupletTracker {
     this.#open.pop()
     for (const event of pending.events) event.value = halfOf(event.value, path, line)
     this.#list().push(...pending.list)
+    for (const settle of pending.settled) settle()
     return pending.element
+  }
+
+  /** Holds a step until the values of the notes in the open tremolo are settled. */
+  onTremoloSettled(settle: () => void): void {
+    this.#tremolo()?.settled.push(settle)
   }
 
   /** Whether the tremolo being gathered was opened by `marker`. */
@@ -712,6 +728,7 @@ export class TupletTracker {
     // With no bracket able to open inside a tremolo, its frame is on top
     // whenever one is open.
     this.#open.pop()
+    for (const settle of pending.settled) settle()
     return pending
   }
 
