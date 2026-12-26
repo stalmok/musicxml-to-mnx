@@ -860,6 +860,12 @@ describe('a sign on both sides of a barline', () => {
     expect(segnos).toEqual([{ location: { fraction: [1, 4] } }, START])
   })
 
+  test('is one segno where the words beside it are blank', () => {
+    const { segnos } = convert([NOTE + worded(' '), SEGNO + NOTE])
+
+    expect(segnos).toEqual([undefined, START])
+  })
+
   test('ends where the longest part does', () => {
     const { segnos } = convert([NOTE + SEGNO, SEGNO + NOTE], [NOTE + NOTE, NOTE])
 

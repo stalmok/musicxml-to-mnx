@@ -432,6 +432,22 @@ describe('two brackets on one chord', () => {
     ])
   })
 
+  test('are two where one note ends the first and starts the second', () => {
+    const { measure, warnings } = read(head(BOTTOM) + member('E', TOP + BOTTOM) + member('G', TOP))
+
+    expect(spans(measure)).toEqual([
+      ['struck', 'note1', 'note2'],
+      ['struck', 'note2', 'note3'],
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  test('are two where one note states the same end under two numbers', () => {
+    const { warnings } = read(head(BOTTOM + mark('bottom', '1')) + member('E', TOP))
+
+    expect(warnings.map((w) => w.code)).toEqual(['inconsistent:arpeggio'])
+  })
+
   test('are one where one note states its end twice', () => {
     const { measure, warnings } = read(head(BOTTOM + BOTTOM) + member('E', TOP))
 

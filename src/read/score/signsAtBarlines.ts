@@ -56,14 +56,11 @@ function drawsJump({ jump, ...signs }: ReadGlobalMeasure, kind: SignKind): boole
   return drawingOf(jump.value, kind, sign.value) === 'jump'
 }
 
-/** Whether a sign that draws no jump stands away from the barline that opens a measure. */
+/** Whether a sign that draws no jump stands anywhere but at the end of the measure before `opened`. */
 function hasOther(measures: readonly ReadGlobalMeasure[], kind: SignKind, opened: number): boolean {
   return measures.some(
     (measure, index) =>
-      index !== opened &&
-      index !== opened - 1 &&
-      measure[kind] !== undefined &&
-      !drawsJump(measure, kind),
+      index !== opened - 1 && measure[kind] !== undefined && !drawsJump(measure, kind),
   )
 }
 

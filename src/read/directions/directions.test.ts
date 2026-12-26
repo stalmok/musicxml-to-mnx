@@ -4716,6 +4716,29 @@ describe('hairpins', () => {
       expect(hairpins(dynamics[2])).toMatchObject([{ wedge: 'decreasing', end: { measure: 3 } }])
     })
 
+    // Neither stop ahead can close the newer hairpin, so it needs this one.
+    test.each([
+      ['number', '2', 1],
+      ['staff', '1', 2],
+    ])('stop the newer one where the next stop of its voice has another %s', (_, number, staff) => {
+      const placed = (
+        type: string,
+        voice: number,
+        more: { number?: string; staff?: number } = {},
+      ) =>
+        `<direction><direction-type><wedge type="${type}" number="${more.number ?? '1'}"/>` +
+        `</direction-type><voice>${String(voice)}</voice>` +
+        `<staff>${String(more.staff ?? 1)}</staff></direction>`
+      const { dynamics } = readMeasures(
+        '<attributes><staves>2</staves></attributes>' + placed('crescendo', 1) + rest(1, 4),
+        placed('diminuendo', 2) + rest(1, 4),
+        rest(1, 4) + placed('stop', 1),
+        rest(1, 4) + placed('stop', 2, { number, staff }),
+      )
+
+      expect(hairpins(dynamics[1])).toMatchObject([{ wedge: 'decreasing', end: { measure: 2 } }])
+    })
+
     test('each take the side a point partway along states in their own voice', () => {
       expect(
         ends(
