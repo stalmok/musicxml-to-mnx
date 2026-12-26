@@ -2175,6 +2175,98 @@ describe('the time signature worked out ahead of a part', () => {
     })
   })
 
+  // Each voice is written from the start of the measure, so the statement
+  // written last can be the earlier one.
+  describe('different changes in two voices of a measure', () => {
+    const key = (fifths: number, staff = '') =>
+      `<attributes><key${staff && ` number="${staff}"`}><fifths>${String(fifths)}</fifths></key>` +
+      '</attributes>'
+    const voiced = (units: number, voice: number) =>
+      '<note><pitch><step>C</step><octave>4</octave></pitch>' +
+      `<duration>${String(units)}</duration><voice>${String(voice)}</voice></note>`
+    const parted = (...measures: string[]) =>
+      score(
+        '<part id="P1">' +
+          measures
+            .map(
+              (body, index) =>
+                `<measure number="${String(index + 1)}">${index === 0 ? DIVISIONS : ''}${body}</measure>`,
+            )
+            .join('') +
+          '</part>',
+      )
+    const inVoices = (late: string, early: string) =>
+      voiced(12, 1) + late + voiced(4, 1) + backup(16) + voiced(8, 2) + '\n' + early + voiced(8, 2)
+    const replaced = expect.stringContaining('A later one in this measure replaces it') as unknown
+    const converted = expect.stringContaining('It is converted at the next measure') as unknown
+
+    test('take the key stated later in time into the next measure', () => {
+      const { score: result, warnings } = read(
+        parted(key(0) + inVoices(key(2), key(1)), voiced(16, 1)),
+      )
+
+      expect(result.globalMeasures.map((measure) => measure.key)).toEqual([
+        { fifths: 0 },
+        { fifths: 2 },
+      ])
+      expect(warnings).toMatchObject([
+        { code: 'unrepresentable:mid-measure-key', message: converted, context: { line: 1 } },
+        { code: 'unrepresentable:mid-measure-key', message: replaced, context: { line: 2 } },
+      ])
+    })
+
+    test('take the time signature stated later in time into the next measure', () => {
+      const source = parted(time(4) + inVoices(time(3), time(2)), voiced(12, 1), voiced(12, 1))
+      const { score: result, warnings } = read(source)
+
+      expect(result.globalMeasures.map((measure) => measure.time?.count)).toEqual([4, 3, undefined])
+      expect(
+        timesInForce(parseXmlRoot(source).children)[0]!.map(({ inForce }) => inForce?.count),
+      ).toEqual([4, 3, 3])
+      expect(warnings).toMatchObject([
+        { code: 'unrepresentable:mid-measure-time', message: converted, context: { line: 1 } },
+        { code: 'unrepresentable:mid-measure-time', message: replaced, context: { line: 2 } },
+      ])
+    })
+
+    test('take the one written last of two at one point', () => {
+      const same = (first: string, second: string) =>
+        voiced(8, 1) + first + voiced(8, 1) + backup(16) + voiced(8, 2) + second + voiced(8, 2)
+      const source = parted(time(4) + same(key(2) + time(3), key(1) + time(2)), voiced(8, 1))
+
+      expect(read(source).score.globalMeasures[1]).toMatchObject({
+        key: { fifths: 1 },
+        time: { count: 2 },
+      })
+      expect(timesInForce(parseXmlRoot(source).children)[0]![1]?.stated?.count).toBe(2)
+    })
+
+    // The changes are the same in both voices, so only the first is replaced.
+    test('report each change once where both voices state all of them', () => {
+      const both = (voice: number) =>
+        voiced(4, voice) + key(1) + voiced(4, voice) + key(2) + voiced(8, voice)
+      const { warnings } = read(parted(key(0) + both(1) + backup(16) + both(2), voiced(16, 1)))
+
+      expect(warnings.map((w) => w.message)).toEqual([replaced, converted])
+    })
+
+    // What a staff has in force is the change latest in time, and one staff
+    // stating it again leaves the staves in one key.
+    test('leave each staff in the one stated later in time', () => {
+      const { warnings } = read(
+        parted(
+          '<attributes><staves>2</staves></attributes>' + key(0) + inVoices(key(2), key(1)),
+          key(2, '1') + voiced(16, 1),
+        ),
+      )
+
+      expect(warnings.map((w) => w.code)).toEqual([
+        'unrepresentable:mid-measure-key',
+        'unrepresentable:mid-measure-key',
+      ])
+    })
+  })
+
   // A <forward> of -4 divisions would take the cursor back to the start, and
   // the time signature after it would stand there.
   test('passes over a value the part reader refuses', () => {
