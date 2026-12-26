@@ -819,18 +819,17 @@ function readAheadTimeDisagreements(
 ): string[] {
   if (warnings.some((warning) => TIME_PARTS_WAYS.has(warning.code))) return []
   const inForce = outputTimesInForce(mnx)
-  return root.children
-    .filter((part) => part.name === 'part')
-    .flatMap((part) =>
-      timesInForce(part).flatMap(({ inForce: opens }, index) => {
-        const output = inForce[index]
-        if (opens === undefined || sameTime(opens, output)) return []
-        return [
-          `${part.attributes['id'] ?? ''} measure ${String(index + 1)}: ` +
-            `${namedTime(opens)}, output ${namedTime(output)}`,
-        ]
-      }),
-    )
+  const parts = root.children.filter((part) => part.name === 'part')
+  return timesInForce(parts).flatMap((times, part) =>
+    times.flatMap(({ inForce: opens }, index) => {
+      const output = inForce[index]
+      if (opens === undefined || sameTime(opens, output)) return []
+      return [
+        `${parts[part]?.attributes['id'] ?? ''} measure ${String(index + 1)}: ` +
+          `${namedTime(opens)}, output ${namedTime(output)}`,
+      ]
+    }),
+  )
 }
 
 /**
@@ -843,7 +842,7 @@ function readAheadScoreTimeDisagreements(mnx: MNXDocument, root: XmlElement): st
   const inForce = outputTimesInForce(mnx)
   const parts = root.children.filter((part) => part.name === 'part')
   return scoreTimesInForce(
-    parts.map((part) => timesInForce(part).map(({ stated }) => stated)),
+    timesInForce(parts).map((times) => times.map(({ stated }) => stated)),
   ).flatMap((time, index) => {
     const output = inForce[index]
     if (time === undefined ? output === undefined : sameTime(time, output)) return []

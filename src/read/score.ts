@@ -263,17 +263,12 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
   const partElements = children(root, 'part')
   requireEqualMeasureCounts(partElements, path)
   const ids = new IdGenerator()
-  const timedParts = partElements.map((element) => ({
-    element,
-    times: timesInForce(element),
-  }))
-  const scoreTimes = scoreTimesInForce(
-    timedParts.map(({ times }) => times.map(({ stated }) => stated)),
-  )
+  const partTimes = timesInForce(partElements)
+  const scoreTimes = scoreTimesInForce(partTimes.map((times) => times.map(({ stated }) => stated)))
   // A measure is read in the part's own time signature, or else the score's.
-  const readParts = timedParts.map(({ element, times }) => ({
+  const readParts = partElements.map((element, part) => ({
     element,
-    times: times.map(({ inForce }, index) => inForce ?? scoreTimes[index]),
+    times: scoreTimes.map((time, index) => partTimes[part]?.[index]?.inForce ?? time),
   }))
   let pickups: ReadonlyMap<number, Fraction> | undefined
   const pickupsOnce = () => (pickups ??= pickupLengths(readParts))
