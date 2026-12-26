@@ -96,7 +96,7 @@ function writeSafely(path: string, text: string): void {
     closeSync(fd)
     renameSync(partial, path)
   } catch (error) {
-    cleanUp(() => rmSync(partial, { force: true }))
+    cleanUp(() => rmSync(partial))
     throw error
   }
 }

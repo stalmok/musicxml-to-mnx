@@ -83,11 +83,32 @@ describe('two paths to one entry', () => {
     expect(same('X.json', 'x.json')).toBe(false)
   })
 
-  test('are not two entries that exist side by side', () => {
-    mkdirSync(join(dir, 'X.json'))
-    mkdirSync(join(dir, 'x.json'))
+  test('are told apart by a name in capitals', () => {
+    writeFileSync(join(dir, 'SONG'), '')
 
     expect(same('X.json', 'x.json')).toBe(false)
+  })
+
+  test('are not two entries that exist side by side', () => {
+    mkdirSync(join(dir, 'X'))
+    mkdirSync(join(dir, 'x'))
+
+    expect(same('X', 'x')).toBe(false)
+  })
+
+  test('can be one entry that exists', () => {
+    ignoreCase.value = true
+    mkdirSync(join(dir, 'x'))
+
+    expect(same('X', 'x')).toBe(true)
+  })
+
+  test('may have letters with more than two case forms', () => {
+    ignoreCase.value = true
+    writeFileSync(join(dir, 'song.xml'), '')
+
+    expect(same('\u03c2.json', '\u03c3.json')).toBe(true)
+    expect(same('\u1e9e.json', '\u00df.json')).toBe(true)
   })
 
   test('are told apart by a name that has no twin in the other case', () => {

@@ -86,7 +86,9 @@ vi.mock('node:fs', async (original) => {
         throw Object.assign(new Error('EIO: i/o error'), { code: 'EIO' })
       }
       const stats = fs.statSync(onDisk(String(args[0])), args[1])
-      return noInode.value ? Object.assign(stats as object, { ino: 0n }) : stats
+      return noInode.value
+        ? Object.assign(stats as object, { ino: typeof stats?.ino === 'bigint' ? 0n : 0 })
+        : stats
     }) as typeof fs.statSync,
   }
 })
@@ -807,6 +809,15 @@ describe('the temporary file a write goes through', () => {
 
     expect(await run(files, io)).toBe(0)
     expect(open()).toBe(before)
+  })
+
+  test.skipIf(!existsSync('/proc/self/fd'))('is closed when the write fails', async () => {
+    failWrite.value = true
+    const file = input('song.xml', LOSSLESS)
+    const before = readdirSync('/proc/self/fd').length
+
+    expect(await run([file], io)).toBe(1)
+    expect(readdirSync('/proc/self/fd')).toHaveLength(before)
   })
 
   test('is removed when the rename fails, whatever the error', async () => {

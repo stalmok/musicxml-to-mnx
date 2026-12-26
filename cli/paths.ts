@@ -85,7 +85,7 @@ export function entriesOn(path: string): string[] {
 
 /** One form for all names that some file system takes as the same name. */
 function fold(path: string): string {
-  return path.normalize('NFD').toUpperCase().toLowerCase()
+  return path.normalize('NFD').toLowerCase().toUpperCase()
 }
 
 function swapCase(name: string): string {
@@ -120,7 +120,6 @@ function takesAsOne(dir: string, a: string, b: string): boolean {
  * directory entry. It compares the names and follows no link.
  */
 export function sameEntry(a: string, b: string): boolean {
-  if (a === b) return true
   if (fold(a) !== fold(b)) return false
   const [nameA, nameB] = [basename(a), basename(b)]
   if (nameA !== nameB && !takesAsOne(dirname(a), nameA, nameB)) return false
