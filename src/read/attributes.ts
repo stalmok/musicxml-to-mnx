@@ -292,7 +292,16 @@ export function readAttributes(
 
   // Read ahead of the measure, which moves each note by its place in time.
   // Read here for the values the source has wrong and for the sweep.
-  readTransposes(element, state.staves, path)
+  for (const { element: transpose, unspelled } of readTransposes(element, state.staves, path)) {
+    if (!unspelled) continue
+    warnings.add(
+      'missing:diatonic',
+      'A <transpose> by a tritone states no <diatonic>, so whether it moves a note by a fourth ' +
+        'or by a fifth is not known. It is converted as a fourth.',
+      context,
+      transpose,
+    )
+  }
   state.transposition.reserve(element.element, warnings, context)
 
   // MusicXML allows one key and one time signature per staff, and MNX states

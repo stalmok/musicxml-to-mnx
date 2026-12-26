@@ -37,6 +37,8 @@ interface StatedTransposition {
   readonly value: Transposition
   readonly staff: number | undefined
   readonly element: XmlElement
+  /** Whether it is a tritone that does not say how many staff steps it moves. */
+  readonly unspelled: boolean
 }
 
 /** An <attributes> that can change the transposition, and where it stands in its measure. */
@@ -69,16 +71,16 @@ export function readTransposes(
   path: DocumentPath,
 ): StatedTransposition[] {
   return attributes.blocks('transpose').map((found) => {
-    // <chromatic> is the only one MusicXML requires; the others default to no
-    // change. <double> sounds a further octave away, which MNX's one interval
+    // <chromatic> is the only one MusicXML requires. An absent <octave-change>
+    // is no change, and an absent <diatonic> is worked out. <double> sounds a further octave away, which MNX's one interval
     // cannot hold beside the transposition itself, so it is reported.
     const diatonicElement = found.child('diatonic')
     const octaveElement = found.child('octave-change')
     const octaves = octaveElement ? readInteger(octaveElement, path) : 0
-    const diatonic = diatonicElement ? readInteger(diatonicElement, path) : 0
     const chromaticElement =
       found.child('chromatic') ?? requireChild(found.element, 'chromatic', path)
     const chromatic = readInteger(chromaticElement, path)
+    const diatonic = diatonicElement ? readInteger(diatonicElement, path) : usualSteps(chromatic)
 
     const value: Transposition = {
       staffDistance: opposite(diatonic + 7 * octaves),
@@ -89,8 +91,17 @@ export function readTransposes(
     }
     // Bounded like a clef's.
     const staff = readAttributeInRange(found.element, 'number', path, 1, staves)
-    return { value, staff, element: found.element }
+    const unspelled = !diatonicElement && Math.abs(chromatic) % 12 === 6
+    return { value, staff, element: found.element, unspelled }
   })
+}
+
+/**
+ * How many staff steps an interval of so many half steps usually moves: one for
+ * a second, two for a third. A tritone is read as a fourth.
+ */
+function usualSteps(halfSteps: number): number {
+  return Math.sign(halfSteps) * Math.ceil((7 * Math.abs(halfSteps)) / 12 - 0.5)
 }
 
 /**

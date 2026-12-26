@@ -403,6 +403,10 @@ export const WARNING_CODES = Object.freeze([
   // type of a <tie>, so what the element states cannot be read. The element
   // is not converted.
   'missing:attribute',
+  // A <transpose> by a tritone with no <diatonic>, so nothing says whether its
+  // notes move by an augmented fourth or a diminished fifth. It is converted
+  // as a fourth. Any other interval takes its usual number of staff steps.
+  'missing:diatonic',
   // A duration or offset appears before any <divisions> said how long one
   // is. One division per quarter note is assumed; if that is wrong,
   // 'inconsistent:duration' warnings follow.
