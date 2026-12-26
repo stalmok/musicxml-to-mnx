@@ -31,6 +31,9 @@ const failRemove = vi.hoisted(() => ({ code: undefined as string | undefined }))
 const failRename = vi.hoisted(() => ({ code: undefined as string | undefined }))
 // Set by a test to make a stat of one path fail.
 const failStat = vi.hoisted(() => ({ path: undefined as string | undefined }))
+// Set by a test to report an inode of 0 for every file, as some network and
+// user-space file systems do.
+const noInode = vi.hoisted(() => ({ value: false }))
 // Set by a test to look names up as a file system that ignores letter case does.
 const ignoreCase = vi.hoisted(() => ({ value: false }))
 vi.mock('node:fs', async (original) => {
@@ -82,7 +85,8 @@ vi.mock('node:fs', async (original) => {
       if (String(args[0]) === failStat.path) {
         throw Object.assign(new Error('EIO: i/o error'), { code: 'EIO' })
       }
-      return fs.statSync(onDisk(String(args[0])), args[1])
+      const stats = fs.statSync(onDisk(String(args[0])), args[1])
+      return noInode.value ? Object.assign(stats as object, { ino: 0n }) : stats
     }) as typeof fs.statSync,
   }
 })
@@ -120,6 +124,7 @@ afterEach(() => {
   failClose.code = undefined
   failRemove.code = undefined
   ignoreCase.value = false
+  noInode.value = false
   rmSync(dir, { recursive: true, force: true })
 })
 
@@ -572,6 +577,90 @@ describe('an output that would overwrite an input', () => {
 
     expect(code).toBe(1)
     expect(readFileSync(file, 'utf8')).toBe(LOSSLESS)
+  })
+})
+
+describe('a file system that reports an inode of 0 for every file', () => {
+  beforeEach(() => {
+    noInode.value = true
+  })
+
+  test('does not make a second run skip its outputs', async () => {
+    const files = [input('a.xml', LOSSLESS), input('b.xml', LOSSY)]
+    for (const name of ['a.mnx', 'b.mnx', 'r.json']) writeFileSync(join(dir, name), 'old')
+
+    expect(await run([...files, '--report', join(dir, 'r.json')], io)).toBe(0)
+    for (const name of ['a.mnx', 'b.mnx', 'r.json']) {
+      expect(readFileSync(join(dir, name), 'utf8')).not.toBe('old')
+    }
+  })
+
+  // Each case returns the command line, and the input that it must not write.
+  test.each<[string, () => [string[], string]]>([
+    [
+      'itself',
+      () => {
+        const file = input('song.mnx', LOSSLESS)
+        return [[file], file]
+      },
+    ],
+    [
+      'the second one',
+      () => {
+        const second = input('b.mnx', LOSSY)
+        return [[input('a.xml', LOSSLESS), input('b.xml', LOSSLESS), second], second]
+      },
+    ],
+    [
+      'through a symbolic link',
+      () => {
+        const file = input('song.xml', LOSSLESS)
+        mkdirSync(join(dir, 'out'))
+        symlinkSync(file, join(dir, 'out', 'song.mnx'))
+        return [[file, '-o', join(dir, 'out')], file]
+      },
+    ],
+    [
+      'through a hard link',
+      () => {
+        const file = input('song.xml', LOSSLESS)
+        mkdirSync(join(dir, 'out'))
+        linkSync(file, join(dir, 'out', 'song.mnx'))
+        return [[file, '-o', join(dir, 'out')], file]
+      },
+    ],
+    [
+      'in another letter case',
+      () => {
+        ignoreCase.value = true
+        const file = input('SONG.mnx', LOSSLESS)
+        return [[file, input('song.xml', LOSSLESS)], file]
+      },
+    ],
+  ])('does not let an output replace an input, %s', async (_, setUp) => {
+    const [argv, kept] = setUp()
+    const before = snapshot(dir)
+
+    expect(await run(argv, io)).toBe(1)
+    expect(lines.some((line) => line.endsWith(`would overwrite the input ${kept}; skipped.`))).toBe(
+      true,
+    )
+    for (const [path, text] of before) expect(readFileSync(path, 'latin1')).toBe(text)
+  })
+
+  test('does not let a report replace an input', async () => {
+    const file = input('song.json', LOSSLESS)
+    symlinkSync(file, join(dir, 'link.json'))
+
+    expect(await run([file, '--report', join(dir, 'link.json')], io)).toBe(2)
+    expect(readFileSync(file, 'utf8')).toBe(LOSSLESS)
+  })
+
+  test('does not let an output replace an earlier one', async () => {
+    const files = [input('one/song.xml', LOSSLESS), input('two/song.xml', LOSSY)]
+
+    expect(await run([...files, '-o', join(dir, 'out')], io)).toBe(1)
+    expect(lines.at(-1)).toBe('Converted 1 of 2, 1 skipped.')
   })
 })
 
