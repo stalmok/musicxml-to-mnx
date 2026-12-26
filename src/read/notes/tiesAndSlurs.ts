@@ -205,7 +205,7 @@ export function readSlurs(
     const drawn = joining === undefined ? undefined : state.slurs.drawnAt(event, type, number)
     if (drawn) {
       readWholeElement(slur)
-      const lineType = type === 'start' ? slurLineType(slur) : undefined
+      const lineType = type === 'start' ? slurLineType(slur, context) : undefined
       if (differs(side, drawn.side) || differs(lineType, drawn.lineType)) {
         context.report(
           'inconsistent:marking',
@@ -234,7 +234,7 @@ export function readSlurs(
         joining,
         number,
         side,
-        slurLineType(slur),
+        slurLineType(slur, context),
         voice,
         context.measureIndex,
         at,
@@ -300,12 +300,15 @@ function statedCurveSide(element: XmlElement, context: ReadingContext): StatedSi
 }
 
 // MusicXML's line-type values are the same words MNX states, so a known one
-// passes straight through; anything else leaves the slur drawn solid.
+// passes straight through. Any other is reported, and the slur is converted
+// without a line type.
 const isLineType = recogniser<LineType>({ dashed: true, dotted: true, solid: true, wavy: true })
 
-function slurLineType(slur: XmlElement): LineType | undefined {
+function slurLineType(slur: XmlElement, context: ReadingContext): LineType | undefined {
   const lineType = attribute(slur, 'line-type')
-  return lineType !== undefined && isLineType(lineType) ? lineType : undefined
+  if (lineType === undefined || isLineType(lineType)) return lineType
+  context.reportUndefinedAttribute(slur, 'line-type', 'and is not carried over.')
+  return undefined
 }
 
 /** Whether a slur starts or stops in a note's <notations>, rather than passing over it. */

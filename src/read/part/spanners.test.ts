@@ -2508,6 +2508,27 @@ describe('slurs', () => {
     expect(events[0]?.slurs[0]?.lineType).toBe('dashed')
   })
 
+  // The slur is still converted, drawn as one that states no line type.
+  test.each([
+    ['the only note', note('C', slur('start', '1', ' line-type="wiggly"'))],
+    [
+      'a later note of a chord',
+      note('C', slur('start')) +
+        note('E', slur('start', '1', ' line-type="wiggly"')).replace('<note>', '<note><chord/>'),
+    ],
+  ])('reports a line type MusicXML does not define on %s', (_which, start) => {
+    const { mnx, warnings } = convertValid(measures(DIVISIONS + start, note('G', slur('stop'))))
+
+    expect(JSON.stringify(mnx)).toContain('"slurs"')
+    expect(JSON.stringify(mnx)).not.toContain('lineType')
+    expect(warnings.map((w) => [w.code, w.element, w.attribute, w.context.measure])).toEqual([
+      ['unresolved:attribute-value', 'slur', 'line-type', 1],
+    ])
+    expect(warnings[0]?.message).toBe(
+      'A <slur> of line-type "wiggly" is not one MusicXML defines, and is not carried over.',
+    )
+  })
+
   test('writes the slur line type onto schema-valid MNX', () => {
     const { mnx } = convertValid(
       measures(
