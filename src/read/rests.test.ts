@@ -1753,7 +1753,7 @@ describe('a rest filling a measure a grace note leads into', () => {
 
 // A grace note takes none of the measure's time, so a grace rest is never the
 // measure's rest, whatever it is marked as.
-describe('a grace rest marked as the measure rest', () => {
+describe('a grace rest marked as the measure rest or lasting as long', () => {
   const note =
     '<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration>' +
     '<voice>1</voice><type>quarter</type></note>'
@@ -1787,6 +1787,31 @@ describe('a grace rest marked as the measure rest', () => {
     )
 
     expect(mnx.parts[0]?.measures[0]?.sequences[0]?.fullMeasure).toBeUndefined()
+  })
+
+  const FOUR_FOUR = '<attributes><time><beats>4</beats><beat-type>4</beat-type></time></attributes>'
+  const unmarked = (duration: number) =>
+    `<note><grace/><rest/><duration>${String(duration)}</duration><voice>1</voice></note>`
+
+  test('converts an unmarked grace rest that states the length of the measure as a grace rest', () => {
+    const { mnx, warnings } = convertValid(inMeasure(FOUR_FOUR + unmarked(16) + note))
+    const sequence = mnx.parts[0]?.measures[0]?.sequences[0]
+
+    expect(sequence?.content).toEqual([
+      expect.objectContaining({
+        type: 'grace',
+        content: [expect.objectContaining({ duration: { base: 'whole' }, rest: {} })],
+      }),
+      expect.objectContaining({ duration: { base: 'quarter' } }),
+    ])
+    expect(sequence?.fullMeasure).toBeUndefined()
+    expect(warnings).toEqual([])
+  })
+
+  test('refuses a grace rest whose length no note value writes, as it does a grace note', () => {
+    expect(readFailure(inMeasure(unmarked(5) + note)).detail).toBe(
+      'A <note> states no <type>, and lasts 5/16 of a whole note, which no note value can write.',
+    )
   })
 })
 

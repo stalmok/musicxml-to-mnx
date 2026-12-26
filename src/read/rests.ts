@@ -80,7 +80,10 @@ export type FillsMeasure = Extract<RestReading, { kind: 'fills' }>
 
 /** Reads how a <note> stands against its voice's measure, as a rest. */
 export function readRest(note: RestNote, state: PartState, builder: MeasureBuilder): RestReading {
-  const { element, notations, rest, grace, written, duration, voice } = note
+  const { element, notations, grace, written, duration, voice } = note
+  // A grace note takes none of the measure's time, so a grace rest is never
+  // the measure's rest, whatever it states.
+  const rest = grace ? undefined : note.rest
 
   const measure = measureLength(state)
   const lastsTheMeasure =
@@ -103,10 +106,8 @@ export function readRest(note: RestNote, state: PartState, builder: MeasureBuild
     // barline, and it is an ordinary rest.
     builder.opensMeasure(voice)
 
-  // A grace note takes none of the measure's time, so a grace rest is never
-  // the measure's rest. The mark is left unread and reported.
-  const markedAsTheMeasure =
-    rest !== undefined && grace === undefined && attribute(rest, 'measure') === 'yes'
+  // The mark on a grace rest is left unread and reported.
+  const markedAsTheMeasure = rest !== undefined && attribute(rest, 'measure') === 'yes'
 
   const soundsFirst = builder.hasSoundedNothing(voice) && builder.atMeasureStart()
 
@@ -172,7 +173,6 @@ export function readRest(note: RestNote, state: PartState, builder: MeasureBuild
     duration !== undefined &&
     (markedCandidate ||
       (rest !== undefined &&
-        grace === undefined &&
         lastsTheMeasure &&
         compareFractions(lengthOf(written), duration) !== 0 &&
         // A slur is paired only once the part is whole, so whether one reaches
