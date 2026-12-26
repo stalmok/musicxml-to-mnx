@@ -5003,7 +5003,7 @@ describe('hairpins', () => {
         code: 'unrepresentable:attribute',
         message:
           'A hairpin stops on another side of the staff than it starts on, and MNX states ' +
-          'one side for the whole of it. The side it starts on is the one converted.',
+          'one side for the whole of it. The first stated is the one converted.',
         element: 'direction',
         attribute: 'placement',
         context: { part: 'P1', measure: 2, line: 1 },
@@ -5022,6 +5022,69 @@ describe('hairpins', () => {
 
     expect(dynamics[0]?.[0]?.placement).toBe('above')
     expect(warnings).toEqual([])
+  })
+
+  describe('the side of a hairpin that stops on another staff', () => {
+    const onStaff = (staff: number, type: string, side: string) =>
+      `<direction${side && ` placement="${side}"`}><direction-type>` +
+      `<wedge type="${type}" number="1"/></direction-type>` +
+      `<staff>${String(staff)}</staff></direction>`
+    const between = (from: [number, string], to: [number, string]) =>
+      readMeasures(
+        '<attributes><staves>3</staves></attributes>' +
+          onStaff(from[0], 'crescendo', from[1]) +
+          NOTE +
+          onStaff(to[0], 'stop', to[1]),
+      )
+
+    // The space between two staves is below the upper one and above the lower one.
+    test.each<[[number, string], [number, string], string]>([
+      [[1, ''], [2, 'above'], 'below'],
+      [[2, ''], [1, 'below'], 'above'],
+      [[1, 'below'], [2, 'above'], 'below'],
+      [[2, 'above'], [1, 'below'], 'above'],
+    ])('from %j to %j is %s', (from, to, side) => {
+      const { dynamics, warnings } = between(from, to)
+
+      expect(dynamics[0]?.[0]?.placement).toBe(side)
+      expect(warnings).toEqual([])
+    })
+
+    test.each<[[number, string], [number, string], string | undefined]>([
+      [[1, ''], [2, 'below'], undefined],
+      [[2, ''], [1, 'above'], undefined],
+      [[1, ''], [3, 'above'], undefined],
+      [[1, 'below'], [2, 'below'], 'below'],
+      [[1, 'above'], [2, 'above'], 'above'],
+    ])('from %j to %j is reported', (from, to, side) => {
+      const { dynamics, warnings } = between(from, to)
+
+      expect(dynamics[0]?.[0]?.placement).toBe(side)
+      expect(warnings.map((w) => [w.code, w.attribute])).toEqual([
+        ['unrepresentable:attribute', 'placement'],
+      ])
+      expect(warnings[0]?.message.includes('converted without its side')).toBe(side === undefined)
+    })
+  })
+
+  test('takes the side of a hairpin from a stop written again', () => {
+    const { dynamics, warnings } = readMeasures(
+      wedge('crescendo') + NOTE + wedge('stop') + placedStop('above'),
+    )
+
+    expect(dynamics[0]?.[0]?.placement).toBe('above')
+    expect(warnings).toEqual([])
+  })
+
+  test('reports a stop written again on another side', () => {
+    const { dynamics, warnings } = readMeasures(
+      placedWedge + NOTE + wedge('stop') + placedStop('above'),
+    )
+
+    expect(dynamics[0]?.[0]?.placement).toBe('below')
+    expect(warnings.map((w) => [w.code, w.attribute])).toEqual([
+      ['unrepresentable:attribute', 'placement'],
+    ])
   })
 
   test('writes the side a hairpin is drawn on onto schema-valid MNX', () => {

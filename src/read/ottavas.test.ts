@@ -110,7 +110,7 @@ describe('which way an octave shift goes', () => {
         code: 'unrepresentable:attribute',
         message:
           'An octave shift stops on another side of the staff than it starts on, and MNX states ' +
-          'one side for the whole of it. The side it starts on is the one converted.',
+          'one side for the whole of it. The first stated is the one converted.',
         element: 'direction',
         attribute: 'placement',
         context: { part: 'P1', measure: 2, line: 1 },
@@ -128,6 +128,23 @@ describe('which way an octave shift goes', () => {
     const { ottavas, warnings } = read(shift('down') + NOTE + placed('above', 'stop'))
 
     expect(ottavas[0]?.[0]?.placement).toBe('above')
+    expect(warnings).toEqual([])
+  })
+
+  // The space between two staves is below the upper one and above the lower one.
+  test('takes the side of a shift from its stop on the staff below', () => {
+    const onStaff = (staff: number, type: string, side = '') =>
+      `<direction${side && ` placement="${side}"`}><direction-type>` +
+      `<octave-shift type="${type}" number="1"/></direction-type>` +
+      `<staff>${String(staff)}</staff></direction>`
+    const { ottavas, warnings } = read(
+      '<attributes><staves>2</staves></attributes>' +
+        onStaff(1, 'down') +
+        NOTE +
+        onStaff(2, 'stop', 'above'),
+    )
+
+    expect(ottavas[0]?.[0]?.placement).toBe('below')
     expect(warnings).toEqual([])
   })
 

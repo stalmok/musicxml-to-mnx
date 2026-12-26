@@ -130,27 +130,52 @@ function reportNienteEnd(
   }
 }
 
+type Side = 'above' | 'below'
+
 /**
- * The side of the staff a hairpin or an octave shift is drawn on. MNX states one
- * for the whole of it: the start's, or the stop's where the start states none.
+ * The side of the staff `staff` that is the same place as `side` of the staff
+ * `other`. The space between two staves is below the upper one and above the
+ * lower one. No other place beside one staff is beside another.
  */
-function sideOf(
+function sideFrom(
+  staff: number | undefined,
+  side: Side,
+  other: number | undefined,
+): Side | undefined {
+  if (staff === undefined || other === undefined || staff === other) return side
+  if (side === 'above' && other === staff + 1) return 'below'
+  if (side === 'below' && other === staff - 1) return 'above'
+  return undefined
+}
+
+/**
+ * Takes the side of the staff a stop states for the hairpin or the octave shift
+ * it closes. MNX states one for the whole of it, on the staff it starts on, so
+ * a stop's counts where nothing before it states one.
+ */
+function settleSide(
   kind: 'A hairpin' | 'An octave shift',
-  open: OpenHairpin | OpenOttava,
-  { side }: PlacedStop,
+  span: { readonly staff?: number | undefined; placement?: Side },
+  { stop: { side }, staff }: StopEnd<PlacedStop>,
   warnings: WarningCollector,
-): 'above' | 'below' | undefined {
-  if (open.placement !== undefined && side && side.placement !== open.placement) {
-    reportAt(
-      side.where,
-      'unrepresentable:attribute',
-      `${kind} stops on another side of the staff than it starts on, and MNX states ` +
-        'one side for the whole of it. The side it starts on is the one converted.',
-      warnings,
-      'placement',
-    )
+): void {
+  if (!side) return
+  const stated = sideFrom(span.staff, side.placement, staff)
+  if (stated !== undefined && (span.placement ?? stated) === stated) {
+    span.placement = stated
+    return
   }
-  return open.placement ?? side?.placement
+  reportAt(
+    side.where,
+    'unrepresentable:attribute',
+    span.placement === undefined
+      ? `${kind} states its side only where it stops, on another staff than it starts on. MNX ` +
+          'states the side on the staff it starts on, so it is converted without its side.'
+      : `${kind} stops on another side of the staff than it starts on, and MNX states ` +
+          'one side for the whole of it. The first stated is the one converted.',
+    warnings,
+    'placement',
+  )
 }
 
 /** The report of a niente where MusicXML gives it no meaning. */
@@ -283,7 +308,7 @@ export class SpannerResolver implements PartCollector {
         'than its start, and is not carried over.',
       'unclosed-start': 'A hairpin starts where nothing ends it, and is not carried over.',
     }
-    const closed = new Map<StopEnd<WedgeStop>, GradualDynamic>()
+    const closed = new Map<StopEnd<WedgeStop>, Draft<GradualDynamic>>()
     const built = new Map<OpenHairpin, GradualDynamic>()
     // Each stop that closes nothing and restates one that closed a hairpin.
     const restating = new Map<StopEnd<WedgeStop>, StopEnd<WedgeStop>>()
@@ -317,8 +342,8 @@ export class SpannerResolver implements PartCollector {
         }
         if (open.value !== undefined) hairpin.value = open.value
         reportNienteEnd(open, stop, warnings)
-        const placement = sideOf('A hairpin', open, stop.stop, warnings)
-        if (placement !== undefined) hairpin.placement = placement
+        if (open.placement !== undefined) hairpin.placement = open.placement
+        settleSide('A hairpin', hairpin, stop, warnings)
         if (open.voice !== undefined) hairpin.voice = open.voice
         if (open.prefix !== undefined) hairpin.prefix = open.prefix
         if (open.suffix !== undefined) hairpin.suffix = open.suffix
@@ -356,6 +381,11 @@ export class SpannerResolver implements PartCollector {
         },
       },
     )
+
+    for (const [stop, earlier] of restating) {
+      const hairpin = closed.get(earlier)
+      if (hairpin) settleSide('A hairpin', hairpin, stop, warnings)
+    }
 
     // Wording written at a closing edge goes on the hairpin the pairing joins
     // to that stop. It qualifies no mark where the stop closed nothing, and
@@ -590,8 +620,8 @@ export class SpannerResolver implements PartCollector {
           value: open.value,
           staff: open.staff,
         }
-        const placement = sideOf('An octave shift', open, stop.stop, warnings)
-        if (placement !== undefined) ottava.placement = placement
+        if (open.placement !== undefined) ottava.placement = open.placement
+        settleSide('An octave shift', ottava, stop, warnings)
         if (open.voice !== undefined) ottava.voice = open.voice
         if (open.graceIndex !== undefined) ottava.graceIndex = open.graceIndex
         measures[open.measure]?.ottavas.push(ottava)
