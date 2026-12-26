@@ -432,6 +432,31 @@ describe('two brackets on one chord', () => {
     ])
   })
 
+  test('leave out a mark between them that states no end', () => {
+    const { measure, warnings } = read(
+      head(BOTTOM) +
+        member('E', TOP) +
+        member('F', '<non-arpeggiate/>') +
+        member('G', BOTTOM) +
+        member('B', TOP),
+    )
+
+    expect(spans(measure)).toEqual([
+      ['struck', 'note1', 'note2'],
+      ['struck', 'note4', 'note5'],
+    ])
+    expect(warnings.map((w) => w.code)).toEqual(['missing:attribute'])
+  })
+
+  test('are not stated by one end and marks that state none', () => {
+    const { measure, warnings } = read(
+      head(BOTTOM) + member('E', '<non-arpeggiate/>') + member('G', '<non-arpeggiate/>'),
+    )
+
+    expect(spans(measure)).toEqual([['struck', 'note1', 'note3']])
+    expect(warnings.map((w) => w.code)).toEqual(['missing:attribute', 'missing:attribute'])
+  })
+
   // One number joins what states it into one bracket.
   test('are one bracket where every end states one number', () => {
     const { measure, warnings } = read(

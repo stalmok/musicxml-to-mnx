@@ -110,6 +110,30 @@ function drawsBeam(beam: XmlElement): boolean {
   )
 }
 
+/** Whether a note before states the value an attribute of `found` has. */
+function restates(found: XmlElement, name: string, before: readonly XmlElement[]): boolean {
+  return before.some((one) => peekAttribute(one, name) === peekAttribute(found, name))
+}
+
+/**
+ * Reports the fan of a later note's <beam>, as it is reported on the first
+ * note. `before` is the <beam> at its level on the notes before it.
+ */
+function reportOwnFan(
+  beam: XmlElement,
+  before: readonly XmlElement[],
+  context: ReadingContext,
+): void {
+  const [own] = before
+  // Another marker than the chord's own is not used, and nor is its fan.
+  const used = before.filter((one) => trimmedText(one) === trimmedText(beam))
+  if (own && used.includes(own) && drawsBeam(beam) && !restates(beam, 'fan', used)) {
+    reportFan(beam, context)
+  }
+  // Read here, so the fan of a marker that draws no beam is not reported apart from it.
+  attribute(beam, 'fan')
+}
+
 /**
  * Reports the attributes of a later note's <stem> or <beam> that no note
  * before it states. `before` is the same element on those notes.
@@ -119,19 +143,8 @@ function reportOwnAttributes(
   before: readonly XmlElement[],
   context: ReadingContext,
 ): void {
-  const restates = (name: string): boolean =>
-    before.some((one) => peekAttribute(one, name) === peekAttribute(found, name))
   for (const name of Object.keys(found.attributes)) {
-    if (restates(name)) attribute(found, name)
-  }
-  if (found.name === 'beam') {
-    // The level is compared where the beams are matched.
-    attribute(found, 'number')
-    if (!restates('fan')) {
-      const sameMarker = before.some((one) => trimmedText(one) === trimmedText(found))
-      if (sameMarker && drawsBeam(found)) reportFan(found, context)
-      else attribute(found, 'fan')
-    }
+    if (restates(found, name, before)) attribute(found, name)
   }
   reportUnreadAttributes(found, context)
 }
@@ -186,11 +199,9 @@ export function reportChordDisagreements(
   }
   for (const beam of children(member, 'beam')) {
     reportText(beam, beamAtLevelOf(beam, chord), 'beams', ' at its level')
-    reportOwnAttributes(
-      beam,
-      before.flatMap((note) => beamAtLevelOf(beam, note) ?? []),
-      context,
-    )
+    const beams = before.flatMap((note) => beamAtLevelOf(beam, note) ?? [])
+    reportOwnFan(beam, beams, context)
+    reportOwnAttributes(beam, beams, context)
   }
 
   const grace = child(member, 'grace')
