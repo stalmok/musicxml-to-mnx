@@ -736,6 +736,12 @@ describe('a sign drawn at the point of a jump', () => {
   })
 })
 
+test('a refused jump in a measure with no number is named by its position', () => {
+  const { path } = readFailure(score(NOTE, NOTE + DAL_SEGNO).replaceAll(/ number="\d"/g, ''))
+
+  expect(path).toEqual(['score-partwise', 'measure 2'])
+})
+
 // The end of a measure and the start of the next are one point where the music runs
 // on from one to the other.
 describe('a sign on both sides of a barline', () => {
@@ -1311,6 +1317,16 @@ describe('a sign on the right barline of a measure', () => {
     expect(types).toEqual(['toCoda', 'dcAlCoda', undefined])
     expect(codas).toStrictEqual([undefined, undefined, at(0, 1)])
     expect(warnings).toEqual([])
+  })
+
+  test('is the coda a to-coda jump goes to where a grace note is between them', () => {
+    const { types, codas } = convert([
+      SHORT_LAST + TO_CODA + GRACE_2 + right('<coda/>'),
+      NOTE_1 + DA_CAPO,
+    ])
+
+    expect(types).toEqual(['toCoda', 'dcAlCoda'])
+    expect(codas).toStrictEqual([at(1, 2), undefined])
   })
 
   test('draws a jump written at the end of a shorter part', () => {
