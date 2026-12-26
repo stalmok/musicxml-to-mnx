@@ -6,7 +6,7 @@
 // writing any break writes the whole structure.
 
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
+import { convertValid } from '../../../tests/support/convert.js'
 
 const NOTE =
   '<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration>' +

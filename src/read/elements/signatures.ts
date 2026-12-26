@@ -9,30 +9,30 @@
 // Before any part is read, every part's time signatures are read ahead, so a
 // part that states none runs to the barline the other parts state.
 
-import { unlessRefused } from '../errors.js'
-import { compareFractions, fraction } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import type { Key, TimeSignature, Transposition } from '../model/score.js'
-import type { XmlElement } from '../xml/parse.js'
-import { child, children, peeking, requireChild } from '../xml/tree.js'
+import { unlessRefused } from '../../errors.js'
+import { compareFractions, fraction } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import type { Key, TimeSignature, Transposition } from '../../model/score.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { child, children, peeking, requireChild } from '../../xml/tree.js'
 import { firstTimeStated } from './attributes.js'
 import type { AttributesReading, StaffSignature } from './attributes.js'
-import type { ReportContext, WarningCollector } from './shared/collector.js'
-import { ASSUMED_DIVISIONS } from './part/divisions.js'
-import type { KeysAcrossParts, ReadGlobalMeasure, TimeDifference } from './part/globalMeasures.js'
+import type { ReportContext, WarningCollector } from '../shared/collector.js'
+import { ASSUMED_DIVISIONS } from '../part/divisions.js'
+import type { KeysAcrossParts, ReadGlobalMeasure, TimeDifference } from '../part/globalMeasures.js'
 import { walkMeasure } from './measureWalk.js'
-import { KEY, lengthOfTime, reportLate, sameMeter, TIME } from './part/partSignatures.js'
-import type { HeldSignature, SignatureKind } from './part/partSignatures.js'
-import type { PartState } from './part/state.js'
+import { KEY, lengthOfTime, reportLate, sameMeter, TIME } from '../part/partSignatures.js'
+import type { HeldSignature, SignatureKind } from '../part/partSignatures.js'
+import type { PartState } from '../part/state.js'
 import {
   concertFifths,
   keyFifthsFlipAt,
   sameTransposition,
   writtenFifths,
   writtenFifthsWithFlip,
-} from './shared/transposition.js'
-import type { ReadingContext } from './shared/readingContext.js'
-import type { GracedMark } from './shared/unfinished.js'
+} from '../shared/transposition.js'
+import type { ReadingContext } from '../shared/readingContext.js'
+import type { GracedMark } from '../shared/unfinished.js'
 
 /**
  * A key or time signature stated after the start of a measure. A statement

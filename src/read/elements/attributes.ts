@@ -5,9 +5,9 @@
 // partway through, so what they declare is folded into the measure in the
 // order they are met.
 
-import { MusicXMLError } from '../errors.js'
-import type { DocumentPath } from '../errors.js'
-import type { Fraction } from '../fraction.js'
+import { MusicXMLError } from '../../errors.js'
+import type { DocumentPath } from '../../errors.js'
+import type { Fraction } from '../../fraction.js'
 import type {
   Clef,
   PitchedClefSign,
@@ -15,10 +15,10 @@ import type {
   OttavaAmount,
   TimeSignature,
   TimeUnit,
-} from '../model/score.js'
-import { WarningCollector } from './shared/collector.js'
-import { readColor } from './shared/color.js'
-import type { XmlElement } from '../xml/parse.js'
+} from '../../model/score.js'
+import { WarningCollector } from '../shared/collector.js'
+import { readColor } from '../shared/color.js'
+import type { XmlElement } from '../../xml/parse.js'
 import {
   attribute,
   child,
@@ -27,24 +27,24 @@ import {
   requireChild,
   text,
   trimmedText,
-} from '../xml/tree.js'
-import { ElementReader } from './shared/element.js'
-import type { Stated } from './shared/element.js'
-import { readDivisions } from './part/divisions.js'
+} from '../../xml/tree.js'
+import { ElementReader } from '../shared/element.js'
+import type { Stated } from '../shared/element.js'
+import { readDivisions } from '../part/divisions.js'
 import {
   parseWholeNumber,
   readAttributeInRange,
   readInteger,
   readIntegerInRange,
-} from './shared/numbers.js'
-import { MOST_STAVES, readTransposes } from './part/partTransposition.js'
-import { staffLinesOf, staffPositionOfLine } from './part/state.js'
-import type { PartState } from './part/state.js'
-import { readStrings } from './part/stringTunings.js'
-import { recogniser } from './shared/tables.js'
-import { elementLoss, reportHidden } from './shared/unrepresentable.js'
-import { ReadingContext } from './shared/readingContext.js'
-import type { ReadClef, ReadStaffConfig } from './shared/unfinished.js'
+} from '../shared/numbers.js'
+import { MOST_STAVES, readTransposes } from '../part/partTransposition.js'
+import { staffLinesOf, staffPositionOfLine } from '../part/state.js'
+import type { PartState } from '../part/state.js'
+import { readStrings } from '../part/stringTunings.js'
+import { recogniser } from '../shared/tables.js'
+import { elementLoss, reportHidden } from '../shared/unrepresentable.js'
+import { ReadingContext } from '../shared/readingContext.js'
+import type { ReadClef, ReadStaffConfig } from '../shared/unfinished.js'
 
 // A recogniser narrows the value it accepts to the model's type, so a
 // validated value reaches the writer without a cast. Each list and the model's

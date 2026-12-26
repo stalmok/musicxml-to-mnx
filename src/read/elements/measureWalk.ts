@@ -4,7 +4,7 @@
 // broken, so nothing here reports anything, and a value it cannot read counts
 // as nothing.
 
-import { unlessRefused } from '../errors.js'
+import { unlessRefused } from '../../errors.js'
 import {
   addFractions,
   compareFractions,
@@ -13,22 +13,22 @@ import {
   isZero,
   multiplyFractions,
   negate,
-} from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import type { NoteValue, TimeSignature } from '../model/score.js'
-import type { XmlElement } from '../xml/parse.js'
-import { attribute, child, children, peeking, trimmedText } from '../xml/tree.js'
-import { ASSUMED_DIVISIONS, lengthOfDuration, readDivisions } from './part/divisions.js'
-import { noteLength } from './shared/duration.js'
-import { endsTwoNoteTremolo } from './notation/eventNotations.js'
-import { voiceNamed } from './shared/voiceName.js'
-import { holdsTremoloShare, impliedTupletRatio } from './notes/noteTuplets.js'
-import { parseExactDecimal } from './shared/numbers.js'
-import { lengthOfTime } from './part/partSignatures.js'
-import type { PlacedAttributes } from './part/partTransposition.js'
-import { RepeatedRests } from './measure/repeatedRests.js'
-import { ratioOf } from './notation/tuplets.js'
-import { writtenValueOf } from './notes/writtenValues.js'
+} from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import type { NoteValue, TimeSignature } from '../../model/score.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { attribute, child, children, peeking, trimmedText } from '../../xml/tree.js'
+import { ASSUMED_DIVISIONS, lengthOfDuration, readDivisions } from '../part/divisions.js'
+import { noteLength } from '../shared/duration.js'
+import { endsTwoNoteTremolo } from '../notation/eventNotations.js'
+import { voiceNamed } from '../shared/voiceName.js'
+import { holdsTremoloShare, impliedTupletRatio } from '../notes/noteTuplets.js'
+import { parseExactDecimal } from '../shared/numbers.js'
+import { lengthOfTime } from '../part/partSignatures.js'
+import type { PlacedAttributes } from '../part/partTransposition.js'
+import { RepeatedRests } from '../measure/repeatedRests.js'
+import { ratioOf } from '../notation/tuplets.js'
+import { writtenValueOf } from '../notes/writtenValues.js'
 
 /**
  * Walks the children of a measure that opens in `divisions`, and gives the

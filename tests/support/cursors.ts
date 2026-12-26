@@ -5,10 +5,14 @@
 import { compareFractions, fraction } from '../../src/fraction.js'
 import type { Fraction } from '../../src/fraction.js'
 import { ASSUMED_DIVISIONS } from '../../src/read/part/divisions.js'
-import { walkMeasure } from '../../src/read/measureWalk.js'
+import { walkMeasure } from '../../src/read/elements/measureWalk.js'
 import { lengthOfTime } from '../../src/read/part/partSignatures.js'
 import { PartTransposition } from '../../src/read/part/partTransposition.js'
-import { MeasureSignatures, scoreTimesInForce, timesInForce } from '../../src/read/signatures.js'
+import {
+  MeasureSignatures,
+  scoreTimesInForce,
+  timesInForce,
+} from '../../src/read/elements/signatures.js'
 import { MeasureBuilder } from '../../src/read/measure/voices.js'
 import type { XmlElement } from '../../src/xml/parse.js'
 import { children, peeking } from '../../src/xml/tree.js'

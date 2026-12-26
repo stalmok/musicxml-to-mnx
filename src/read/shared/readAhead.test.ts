@@ -7,7 +7,7 @@ import type { XmlElement } from '../../xml/parse.js'
 import { descendants, readAttributeNames, unreadText, wasRead } from '../../xml/tree.js'
 import { score } from '../../../tests/support/musicxml.js'
 import * as readAhead from './readAhead.js'
-import { timesInForce } from '../signatures.js'
+import { timesInForce } from '../elements/signatures.js'
 
 // Every read the reader runs ahead of itself. Each one takes the element it
 // looks into, and is run on every element below.

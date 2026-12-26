@@ -1,8 +1,8 @@
 // The color a key signature and a clef are drawn in, which MNX states on each.
 
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
-import { score } from '../../tests/support/musicxml.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { score } from '../../../tests/support/musicxml.js'
 
 const NOTE =
   '<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration>' +

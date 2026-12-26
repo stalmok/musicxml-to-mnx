@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest'
-import { readFailure, readValid } from '../../tests/support/read.js'
-import { NOTE, score } from '../../tests/support/musicxml.js'
-import { convertValid } from '../../tests/support/convert.js'
-import { MusicXMLError } from '../errors.js'
-import { parseXmlRoot } from '../xml/parse.js'
+import { readFailure, readValid } from '../../../tests/support/read.js'
+import { NOTE, score } from '../../../tests/support/musicxml.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { MusicXMLError } from '../../errors.js'
+import { parseXmlRoot } from '../../xml/parse.js'
 import { timesInForce } from './signatures.js'
-import { WarningCollector } from './shared/collector.js'
+import { WarningCollector } from '../shared/collector.js'
 
 function read(source: string) {
   const warnings = new WarningCollector()

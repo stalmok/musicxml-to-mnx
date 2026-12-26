@@ -369,7 +369,7 @@ export const NO_HOME_ATTRIBUTES: ReadonlySet<string> = new Set([
   'measure implicit',
   // The page numbering, blank pages and staff spacing a <print> states. The
   // schema's page holds systems and a layout, and its system a measure, a
-  // layout and staff changes. src/read/print.ts reports these under a code
+  // layout and staff changes. src/read/elements/print.ts reports these under a code
   // of its own.
   'print page-number',
   'print blank-page',

@@ -3,10 +3,10 @@
 // <barline> at the left or right edge of a measure; MNX states them on the
 // score's measure, because a barline is the whole score's.
 
-import { readValid } from '../../tests/support/read.js'
+import { readValid } from '../../../tests/support/read.js'
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
-import { WarningCollector } from './shared/collector.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { WarningCollector } from '../shared/collector.js'
 
 const NOTE =
   '<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration>' +

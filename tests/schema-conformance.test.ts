@@ -24,8 +24,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { describe, expect, test } from 'vitest'
-import { CLEF_OCTAVES, LONGEST_MNX_REPEAT } from '../src/read/attributes.js'
-import { FEWEST_REPEAT_TIMES } from '../src/read/barlines.js'
+import { CLEF_OCTAVES, LONGEST_MNX_REPEAT } from '../src/read/elements/attributes.js'
+import { FEWEST_REPEAT_TIMES } from '../src/read/elements/barlines.js'
 import { BASE_VALUES } from '../src/read/shared/duration.js'
 import { MNX_ID_PATTERN } from '../src/ids.js'
 import { TREMOLO_MARKS } from '../src/read/notation/tremolos.js'
@@ -1510,7 +1510,7 @@ const FORMAT_LIMITS: Readonly<Record<FormatLimit, () => boolean>> = {
 const CALL_SITE_LIMITS: Readonly<
   Record<string, readonly { readonly says: string; readonly holds: () => boolean }[]>
 > = {
-  'src/read/barlines.ts': [
+  'src/read/elements/barlines.ts': [
     {
       says: 'an ending states one color for its whole bracket',
       holds: () => propertiesOf('ending').join() === 'color,duration,numbers,open',
@@ -1658,7 +1658,7 @@ const CALL_SITE_LIMITS: Readonly<
       holds: () => GLOBAL_MARKS.every((mark) => !isList('measure-global', mark)),
     },
   ],
-  'src/read/signatures.ts': [
+  'src/read/elements/signatures.ts': [
     {
       says: 'a key names no staff, so the staves share its color',
       holds: () => propertiesOf('key').join() === 'color,fifths',

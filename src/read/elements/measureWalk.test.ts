@@ -2,11 +2,11 @@
 // measure is read, and the walk that finds it held to the measure builder.
 
 import { expect, test } from 'vitest'
-import { recordingPositions, walkDisagreements } from '../../tests/support/cursors.js'
-import { measure } from '../../tests/support/musicxml.js'
-import { readValid } from '../../tests/support/read.js'
-import { parseXmlRoot } from '../xml/parse.js'
-import { children } from '../xml/tree.js'
+import { recordingPositions, walkDisagreements } from '../../../tests/support/cursors.js'
+import { measure } from '../../../tests/support/musicxml.js'
+import { readValid } from '../../../tests/support/read.js'
+import { parseXmlRoot } from '../../xml/parse.js'
+import { children } from '../../xml/tree.js'
 import { placeAttributes } from './measureWalk.js'
 
 const TRANSPOSE = '<attributes><transpose><chromatic>-2</chromatic></transpose></attributes>'

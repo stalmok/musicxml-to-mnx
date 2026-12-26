@@ -10,21 +10,21 @@
 // apart. MNX states it once, on the measure where it starts, as how many
 // measures it runs for. Endings joins the two, one part at a time.
 
-import type { Fraction } from '../fraction.js'
-import type { BarlineType, Coda, Fermata, RepeatEnd, Segno } from '../model/score.js'
-import { restatesColor, sameNumbers, sameRepeatEnd } from './part/globalMeasures.js'
-import type { ReadGlobalMeasure } from './part/globalMeasures.js'
-import type { PartCollector, PartMeasure } from './part/partCollector.js'
-import type { XmlElement } from '../xml/parse.js'
-import { attribute, peekAttribute, text, trimmedText } from '../xml/tree.js'
-import { readColor } from './shared/color.js'
-import { stated } from './shared/element.js'
-import type { ElementReader, Stated } from './shared/element.js'
-import { entriesOf } from './shared/tables.js'
-import { reportHidden } from './shared/unrepresentable.js'
-import { readFermataAt } from './notation/marks.js'
-import { parseWholeNumber } from './shared/numbers.js'
-import type { PartContext, ReadingContext } from './shared/readingContext.js'
+import type { Fraction } from '../../fraction.js'
+import type { BarlineType, Coda, Fermata, RepeatEnd, Segno } from '../../model/score.js'
+import { restatesColor, sameNumbers, sameRepeatEnd } from '../part/globalMeasures.js'
+import type { ReadGlobalMeasure } from '../part/globalMeasures.js'
+import type { PartCollector, PartMeasure } from '../part/partCollector.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { attribute, peekAttribute, text, trimmedText } from '../../xml/tree.js'
+import { readColor } from '../shared/color.js'
+import { stated } from '../shared/element.js'
+import type { ElementReader, Stated } from '../shared/element.js'
+import { entriesOf } from '../shared/tables.js'
+import { reportHidden } from '../shared/unrepresentable.js'
+import { readFermataAt } from '../notation/marks.js'
+import { parseWholeNumber } from '../shared/numbers.js'
+import type { PartContext, ReadingContext } from '../shared/readingContext.js'
 
 // MusicXML's bar styles, in MNX's spelling. MusicXML names the two strokes
 // and MNX names the result.

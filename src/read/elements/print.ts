@@ -3,10 +3,10 @@
 // systems; most of the rest of the element is spacing and numbering with no
 // home there.
 
-import { attribute } from '../xml/tree.js'
-import type { ElementReader } from './shared/element.js'
-import { NO_HOME_ATTRIBUTES } from './shared/unrepresentable.js'
-import type { ReadingContext } from './shared/readingContext.js'
+import { attribute } from '../../xml/tree.js'
+import type { ElementReader } from '../shared/element.js'
+import { NO_HOME_ATTRIBUTES } from '../shared/unrepresentable.js'
+import type { ReadingContext } from '../shared/readingContext.js'
 
 export interface PrintReading {
   systemBreak: boolean
