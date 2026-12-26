@@ -5415,15 +5415,22 @@ describe('hairpins', () => {
       expect(lost[1]).toEqual(['unclosed:spanner', 'direction', 'placement', 1])
     })
 
-    test('goes with a hairpin that is not carried over past the stop of another staff', () => {
-      const { lost } = sides(
-        STAVES +
-          at('swell', '', staff(1)) +
+    test.each([
+      ['the stop of another staff', at('swell', '', staff(1)) + NOTE + at('stop', '', staff(2))],
+      [
+        'a hairpin that stops on another staff',
+        at('swell', '', staff(1)) +
           NOTE +
-          at('stop', '', staff(2)) +
-          at('continue', 'above', staff(1)) +
-          NOTE,
-      )
+          at('crescendo', '', staff(1)) +
+          NOTE +
+          at('stop', '', staff(2)),
+      ],
+      [
+        'the start, where a stop is before it',
+        at('crescendo', '', staff(1)) + NOTE + at('stop', '', staff(1)) + at('swell', '', staff(1)),
+      ],
+    ])('goes with a hairpin that is not carried over past %s', (_, body) => {
+      const { lost } = sides(STAVES + body + NOTE + at('continue', 'above', staff(1)) + NOTE)
 
       expect(lost).not.toContainEqual(['unclosed:spanner', 'direction', 'placement', 1])
     })
