@@ -114,7 +114,14 @@ export function readOctaveShift(
   // "continue" marks a point partway along one, which MNX has no need of. It can
   // state the side of the shift.
   if (type === 'continue') {
-    const point = state.spanners.continueOttava({ number, measure, position, staff, where })
+    const point = state.spanners.continueOttava({
+      number,
+      measure,
+      position,
+      staff,
+      directionVoice: voice?.value,
+      where,
+    })
     return { edge: 'continue', point }
   }
 
