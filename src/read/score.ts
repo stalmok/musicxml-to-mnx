@@ -127,9 +127,9 @@ interface MeasureExtent {
 
 /**
  * What the measures of a part hand on to be settled once the part is read,
- * besides the spans and signatures they hand to the part's state. Each
- * is finished in the order it is listed here, which is the order of its
- * reports.
+ * besides what they hand to the part's state. readPart settles them in the
+ * order it builds them in, after the state's own. See `settling` there for what
+ * depends on the order.
  */
 type MeasureCollectors = {
   endings: Endings
@@ -637,8 +637,14 @@ function readPart(
   })
   const transposition = state.transposition.finish(warnings)
   // Settled once the whole part is in, because the document's order is not
-  // the music's and an end can be measures from its start. Each reports what
-  // stays unsettled.
+  // the music's and an end can be measures from its start. What stays
+  // unsettled is reported.
+  //
+  // The order matters. state.spanners adds hairpins, octave shifts and texts to
+  // the measures. directionVoices then drops the voices that these and the
+  // other marks do not need. RestatedMarks runs after both, because two marks
+  // can be the same only once their voices are dropped. The order is also that
+  // of the reports with no place reserved in the document.
   const settling: readonly PartCollector[] = [
     state.spanners,
     state.slurs,
