@@ -67,3 +67,10 @@ describe('the reader modules table', () => {
     expect(tableModules('## Reader').sort()).toEqual(files.sort())
   })
 })
+
+describe('the writer modules table', () => {
+  test('lists exactly the shipped files in src/write', () => {
+    const files = shippedFiles('src/write').map((file) => relative('src/write', file))
+    expect(tableModules('## Writer').sort()).toEqual(files.sort())
+  })
+})

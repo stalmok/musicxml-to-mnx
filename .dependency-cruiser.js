@@ -160,6 +160,16 @@ export default {
       to: { path: '^src/read/(dynamics|hairpins|metronome|octaveShifts|sounds)\\.ts$' },
     },
 
+    // === Inside the writer ===
+    {
+      name: 'writer-parts-stay-inside',
+      comment:
+        'mnx.ts writes the document, and the other modules write parts of it. The pipeline goes through mnx.ts.',
+      severity: 'error',
+      from: { path: '^(src|cli)/', pathNot: ['^src/write/', '\\.(test|bench)\\.ts$'] },
+      to: { path: '^src/write/', pathNot: '^src/write/mnx\\.ts$' },
+    },
+
     // === The isomorphic core ===
     //
     // tsconfig.json withholds Node's and the DOM's types from src, which
