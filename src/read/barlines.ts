@@ -607,13 +607,9 @@ export function restatesStart(first: EndingStart, second: EndingStart): boolean 
   return sameNumbers(first.numbers, second.numbers) && restatesColor(first, second)
 }
 
-/** The same, for a stop. */
+/** The same, for a stop, but for its number. */
 export function restatesStop(first: EndingStop, second: EndingStop): boolean {
-  return (
-    first.open === second.open &&
-    restatesColor(first, second) &&
-    (writtenTimes(first.element) === '' || restatesNumbers(first.element, second.element))
-  )
+  return first.open === second.open && restatesColor(first, second)
 }
 
 /**
@@ -677,9 +673,19 @@ export class Endings implements PartCollector {
     measures.forEach((measure, at) => {
       const [start, ...laterStarts] = this.#starts.get(at) ?? []
       const [stop, ...laterStops] = this.#stops.get(at) ?? []
+      // An empty number says the times are not known, so the first stop that
+      // gives them is the one the others are compared with.
+      const numbered = [stop, ...laterStops].find((one) => one && writtenTimes(one.element) !== '')
       for (const [name, differing] of [
         ['start', laterStarts.filter((one) => start && !restatesStart(start, one))],
-        ['stop', laterStops.filter((one) => stop && !restatesStop(stop, one))],
+        [
+          'stop',
+          laterStops.filter(
+            (one) =>
+              (stop && !restatesStop(stop, one)) ||
+              (numbered && !restatesNumbers(numbered.element, one.element)),
+          ),
+        ],
       ] as const) {
         for (const { element, writtenIn, place } of differing) {
           warnings.addAt(
@@ -716,7 +722,6 @@ export class Endings implements PartCollector {
       }
 
       const { numbers, color, element: opening } = open.start
-      const numbered = [stop, ...laterStops].find(({ element }) => writtenTimes(element) !== '')
       if (numbered && !restatesNumbers(opening, numbered.element)) {
         const written = (ending: XmlElement): string => peekAttribute(ending, 'number') ?? ''
         warnings.addAt(

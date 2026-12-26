@@ -737,6 +737,18 @@ describe('first and second time endings', () => {
     expect(warnings.map((w) => w.attribute)).toEqual(lost)
   })
 
+  test('reports a third stop that gives another number than the second', () => {
+    const { warnings } = read(
+      left('<ending number="1" type="start"/>') +
+        NOTE +
+        right('<ending number="" type="stop"/>') +
+        right('<ending number="1" type="stop"/>') +
+        right('<ending number="2" type="stop"/>'),
+    )
+
+    expect(warnings.map((w) => w.code)).toEqual(['inconsistent:barline'])
+  })
+
   test.each([
     ['1', '2', 'stop'],
     ['1', '2', 'discontinue'],
