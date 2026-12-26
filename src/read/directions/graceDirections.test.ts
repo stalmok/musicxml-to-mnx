@@ -544,12 +544,35 @@ describe('the end of a span among the grace notes of two voices', () => {
     const [, start, stop] = SPANS[0]
     const first = start + note() + grace() + stop + grace() + note()
     const second = inSecond(start + note() + grace() + stop + note())
-    const plain = (start + note() + stop + note()).replaceAll('<voice>1<', '<voice>3<')
 
     expect(new Set(spanOf(first + back(2) + second).ends)).toEqual(
       new Set([place(1, 4, 2), place(1, 4, 1)]),
     )
-    expect(spanOf(plain + back(2) + first + back(2) + second).ends).toContainEqual(place(1, 4))
+  })
+
+  // The voice with no grace notes restates the stop on the last grace note.
+  test.each([
+    ['A, D, C', [0, 1, 2]],
+    ['A, C, D', [0, 2, 1]],
+    ['D, A, C', [1, 0, 2]],
+    ['D, C, A', [1, 2, 0]],
+    ['C, A, D', [2, 0, 1]],
+    ['C, D, A', [2, 1, 0]],
+  ])('is the same in each order of three voices, in %s', (_, order) => {
+    const [, start, stop] = SPANS[0]
+    const inVoice = (body: string, voice: number) =>
+      body.replaceAll('<voice>1<', `<voice>${String(voice)}<`)
+    const voices = [
+      inVoice(start + note() + grace() + stop + note(), 1),
+      inVoice(start + note() + grace() + stop + grace() + note(), 2),
+      inVoice(start + note() + stop + note(), 3),
+    ]
+
+    const { ends, lost } = spanOf(order.map((at) => voices[at]).join(back(2)))
+
+    expect(ends).toHaveLength(2)
+    expect(new Set(ends)).toEqual(new Set([place(1, 4, 1), place(1, 4, 2)]))
+    expect(lost).toEqual([])
   })
 
   test.each([
