@@ -550,7 +550,7 @@ const MOST_A_TUPLET_COUNTS = 32
  * long it lasts, or where the ratio needs numbers larger than MusicXML would
  * write in a <time-modification>. The caller then refuses the document.
  */
-function impliedTupletRatio(
+export function impliedTupletRatio(
   written: NoteValue | undefined,
   duration: Fraction | undefined,
 ): { inner: NoteValueQuantity; outer: NoteValueQuantity } | undefined {
@@ -585,10 +585,17 @@ function withoutTremoloShare(quantities: { inner: NoteValueQuantity; outer: Note
 }
 
 /**
+ * Whether the count a <time-modification> plays holds the 2:1 of a two-note
+ * tremolo. MusicXML multiplies it into the tuplet the pair stands in.
+ */
+export function holdsTremoloShare(played: number): boolean {
+  return played % 2 === 0
+}
+
+/**
  * The ratio a <time-modification> leaves for a tuplet once a two-note tremolo
- * opening on the same note takes its share. MusicXML multiplies the pair's
- * 2:1 into the tuplet the pair stands in, so the count played is even. An odd
- * count holds no 2:1 for the pair, and the whole ratio is the tuplet's own.
+ * opening on the same note takes its share. An odd count holds no 2:1 for the
+ * pair, and the whole ratio is the tuplet's own.
  */
 function pairTupletRatio(
   quantities: { inner: NoteValueQuantity; outer: NoteValueQuantity },
@@ -597,7 +604,7 @@ function pairTupletRatio(
   context: ReportContext,
 ): { inner: NoteValueQuantity; outer: NoteValueQuantity } {
   const { inner, outer } = quantities
-  if (inner.multiple % 2 === 0) return withoutTremoloShare(quantities)
+  if (holdsTremoloShare(inner.multiple)) return withoutTremoloShare(quantities)
   warnings?.add(
     'inconsistent:tremolo',
     'A note of a two-note tremolo states a <time-modification> of ' +

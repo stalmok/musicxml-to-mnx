@@ -14,16 +14,18 @@ import {
   negate,
 } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
-import type { TimeSignature } from '../model/score.js'
+import type { NoteValue, TimeSignature } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, child, children, peeking, trimmedText } from '../xml/tree.js'
 import { ASSUMED_DIVISIONS, lengthOfDuration, readDivisions } from './divisions.js'
 import { noteLength } from './duration.js'
 import { endsTwoNoteTremolo } from './eventNotations.js'
 import { voiceNamed } from './noteStatement.js'
+import { holdsTremoloShare, impliedTupletRatio } from './noteTuplets.js'
 import { parseExactDecimal } from './numbers.js'
 import { lengthOfTime } from './partSignatures.js'
 import type { PlacedAttributes } from './partTransposition.js'
+import { ratioOf } from './tuplets.js'
 import { writtenValueOf } from './writtenValues.js'
 
 /**
@@ -51,13 +53,17 @@ export function walkMeasure(
   // it, except a rest marked as the measure's, which lasts the measure where
   // a time signature says how long that is.
   const lasts = (note: XmlElement) => {
-    const ratio = tuplets.take(note)
+    const duration = durationOf(note)
+    const written = unlessRefused(() =>
+      writtenValueOf(child(note, 'type'), children(note, 'dot').length, []),
+    )
+    const ratio = tuplets.take(note, written, duration)
     if (child(note, 'grace')) return fraction(0)
     const rest = child(note, 'rest')
     const length = noteLength(
-      durationOf(note),
+      duration,
       rest && attribute(rest, 'measure') === 'yes' ? measureLasts() : undefined,
-      unlessRefused(() => writtenValueOf(child(note, 'type'), children(note, 'dot').length, [])),
+      written,
       ratio,
     )
     return length ?? fraction(0)
@@ -181,39 +187,61 @@ function divisionsAfter(attributes: XmlElement, before: Fraction): Fraction {
   return (stated && unlessRefused(() => readDivisions(stated, []))) ?? before
 }
 
-/** The ratios of the tuplets open in each voice, which scale a note that states none. */
+/** What scales the notes of a voice that state no ratio. */
+interface OpenAround {
+  /** The ratio in force in each open tuplet, outermost first. */
+  readonly tuplets: Fraction[]
+  /** What a note of the two-note tremolo the note before started is scaled by. */
+  tremolo: Fraction | undefined
+}
+
+/** The tuplets and the two-note tremolo open in each voice, which scale its notes. */
 class OpenRatios {
-  readonly #open = new Map<string | undefined, Fraction[]>()
+  readonly #open = new Map<string | undefined, OpenAround>()
 
   /**
-   * Takes in a note, and gives the ratio it is scaled by. A note's own
-   * <time-modification> states every ratio around it, nested ones and a
-   * two-note tremolo's multiplied. A note stating none takes the ratio of the
-   * note that opened the tuplet around it, and in a two-note tremolo half of
-   * its written value, as the builder reads it. The part reader passes over
-   * the counts of some ratios, so any positive count is read here.
+   * Takes in a note, and gives the ratio it is scaled by, as the builder
+   * reads it. A note's own <time-modification> states every ratio around it,
+   * nested ones multiplied. A note stating none takes the ratio of the note
+   * that opened the tuplet around it, and one that opens a tuplet says it by
+   * how long it lasts. A note of a two-note tremolo lasts half as long, and
+   * the note that stops one lasts as the note that started it. The part
+   * reader passes over the counts of some ratios, so any positive count is
+   * read here.
    */
-  take(note: XmlElement): Fraction {
+  take(note: XmlElement, written: NoteValue | undefined, duration: Fraction | undefined): Fraction {
     const voice = voiceNamed(child(note, 'voice'))
-    const open = this.#open.get(voice) ?? []
-    const ratio =
-      statedRatio(note) ??
-      multiplyFractions(
-        open.at(-1) ?? fraction(1),
-        inTwoNoteTremolo(note) ? fraction(1, 2) : fraction(1),
-      )
-    for (const notations of children(note, 'notations')) {
-      for (const tuplet of children(notations, 'tuplet')) {
-        if (attribute(tuplet, 'type') === 'start') open.push(ratio)
-        else open.pop()
-      }
-    }
+    const open = this.#open.get(voice) ?? { tuplets: [], tremolo: undefined }
     this.#open.set(voice, open)
+    const markers = children(note, 'notations').flatMap((notations) =>
+      children(notations, 'tuplet').map((tuplet) => attribute(tuplet, 'type')),
+    )
+    const tremolo = twoNoteTremolo(note)
+    const tuplet =
+      statedRatio(note, tremolo !== undefined) ??
+      (markers.includes('start')
+        ? firstNoteRatio(written, duration, tremolo !== undefined)
+        : undefined) ??
+      open.tuplets.at(-1) ??
+      fraction(1)
+    const halved = tremolo ? multiplyFractions(tuplet, HALF) : tuplet
+    const ratio = (tremolo === 'stop' ? open.tremolo : undefined) ?? halved
+    open.tremolo = tremolo === 'start' ? ratio : undefined
+    for (const marker of markers) {
+      if (marker === 'start') open.tuplets.push(tuplet)
+      else open.tuplets.pop()
+    }
     return ratio
   }
 }
 
-function statedRatio(note: XmlElement): Fraction | undefined {
+const HALF = fraction(1, 2)
+
+/**
+ * The ratio a note's <time-modification> states for the tuplets around it. In
+ * a two-note tremolo it also holds the 2:1 of the pair, which is taken out.
+ */
+function statedRatio(note: XmlElement, inTremolo: boolean): Fraction | undefined {
   const ratio = child(note, 'time-modification')
   const count = (name: string) => {
     const stated = ratio && child(ratio, name)
@@ -222,17 +250,34 @@ function statedRatio(note: XmlElement): Fraction | undefined {
   }
   const actual = count('actual-notes')
   const normal = count('normal-notes')
-  return actual && normal && divideFractions(normal, actual)
+  if (!actual || !normal) return undefined
+  const stated = divideFractions(normal, actual)
+  return inTremolo && holdsTremoloShare(actual.num) ? divideFractions(stated, HALF) : stated
 }
 
 /**
- * Whether a note starts or stops a two-note tremolo. A note can carry more
- * than one <notations> and <ornaments>, so all are searched.
+ * The ratio of a tuplet that states none, from the note it starts on. A
+ * two-note tremolo on that note takes half of it.
  */
-function inTwoNoteTremolo(note: XmlElement): boolean {
-  return children(note, 'notations').some((notations) =>
-    children(notations, 'ornaments').some((ornaments) =>
-      children(ornaments, 'tremolo').some(endsTwoNoteTremolo),
-    ),
-  )
+function firstNoteRatio(
+  written: NoteValue | undefined,
+  duration: Fraction | undefined,
+  inTremolo: boolean,
+): Fraction | undefined {
+  const implied = impliedTupletRatio(written, duration)
+  const ratio = implied && ratioOf(implied.inner, implied.outer)
+  return ratio && inTremolo ? divideFractions(ratio, HALF) : ratio
+}
+
+/**
+ * Which end of a two-note tremolo a note is, where it is one. A note can
+ * carry more than one <notations> and <ornaments>, so all are searched. The
+ * first marker counts, as the part reader reads it.
+ */
+function twoNoteTremolo(note: XmlElement): 'start' | 'stop' | undefined {
+  const marker = children(note, 'notations')
+    .flatMap((notations) => children(notations, 'ornaments'))
+    .flatMap((ornaments) => children(ornaments, 'tremolo'))
+    .find(endsTwoNoteTremolo)
+  return marker && (attribute(marker, 'type') === 'start' ? 'start' : 'stop')
 }
