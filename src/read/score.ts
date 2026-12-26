@@ -105,7 +105,7 @@ import {
   settleKeysAcrossParts,
   timeDifferences,
 } from './elements/signatures.js'
-import type { LateSignature } from './elements/signatures.js'
+import type { LateSignature, MeasureTimes } from './elements/signatures.js'
 import { measureLength, newPartState } from './part/state.js'
 import { attributeLoss, elementLoss } from './shared/unrepresentable.js'
 import type { PartState } from './part/state.js'
@@ -127,8 +127,8 @@ interface PartReading {
   part: ReadPart
   /** The <part>, for the warnings about it reported once every part is read. */
   element: XmlElement
-  /** The part's own time signature at the start of each of its measures, by position. */
-  ownTimes: readonly (TimeSignature | undefined)[]
+  /** The part's own time signatures in each of its measures, by position. */
+  ownTimes: readonly MeasureTimes[]
   /** What this part declared for each of its measures, by position. */
   globals: readonly ReadGlobalMeasure[]
   /** The keys each measure writes after its start. */
@@ -293,11 +293,14 @@ function readParts(
   const partTimes = timesInForce(partElements)
   const scoreTimes = scoreTimesInForce(partTimes.map((times) => times.map(({ stated }) => stated)))
   // A measure is read in the part's own time signature, or else the score's.
-  const timedParts = partElements.map((element, part) => ({
-    element,
-    times: scoreTimes.map((time, index) => partTimes[part]?.[index]?.inForce ?? time),
-    ownTimes: scoreTimes.map((_, index) => partTimes[part]?.[index]?.inForce),
-  }))
+  const timedParts = partElements.map((element, part) => {
+    const ownTimes = partTimes[part] as MeasureTimes[]
+    return {
+      element,
+      times: scoreTimes.map((time, index) => ownTimes[index]?.inForce ?? time),
+      ownTimes,
+    }
+  })
   let pickups: ReadonlyMap<number, Fraction> | undefined
   const ahead: ScoreAhead = {
     times: scoreTimes,
@@ -638,7 +641,7 @@ function boundBy(
   part: PartReading,
   index: number,
 ): string {
-  const own = part.ownTimes[index]
+  const own = part.ownTimes[index]?.inForce
   if (own && sameMeter(own, time)) return 'its time signature allows'
   // The last measure each part states one at.
   const stating = readings.map(({ globals }) =>
@@ -744,7 +747,9 @@ function readMeasures(
     // A part stating no time signature, or one stating it is unmetered, runs to
     // the barline the score states.
     state.time = times[index]
-    state.ownTime = ownTimes[index]
+    const own = ownTimes[index] as MeasureTimes
+    state.ownTime = own.inForce
+    state.opening = own.opening
     const neighbors = { previous: index > 0, next: index < all.length - 1 }
     return readMeasure(measure, index, neighbors, state, collectors, scoreTimes[index], context)
   })
@@ -962,11 +967,13 @@ function readMeasure(
 
     switch (found.name) {
       case 'attributes': {
-        const reading = readAttributes(reader, state, builder.position(), context)
+        const cursor = builder.position()
+        const stands = state.opening.has(found) ? fraction(0) : cursor
+        const reading = readAttributes(reader, state, stands, context)
         const place: GracedMark = {}
         // MNX states a string tuning for every staff of the part.
         graceMarks.addBeforeNext([place, ...reading.tunings], undefined)
-        signatures.add(reading, builder.position(), place)
+        signatures.add(reading, stands, cursor, place)
         for (const { value: placed } of [...reading.clefs, ...reading.staffConfigs]) {
           graceMarks.addBeforeNext([placed], placed.staff ?? 1)
         }
