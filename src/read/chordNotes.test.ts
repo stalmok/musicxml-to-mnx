@@ -88,6 +88,12 @@ describe('the stem of a chord', () => {
     expect(codes).toEqual([['inconsistent:chord', 'stem', undefined]])
   })
 
+  test('is not reported for a note that states none, before one that differs', () => {
+    const { codes } = read(chord(eighth('<stem>up</stem>'), eighth(), eighth('<stem>down</stem>')))
+
+    expect(codes).toEqual([['inconsistent:chord', 'stem', undefined]])
+  })
+
   test('says nothing where every note states the same', () => {
     const { codes } = read(chord(eighth('<stem>up</stem>'), eighth('<stem> up </stem>')))
 
@@ -112,9 +118,12 @@ describe('the stem of a chord', () => {
 
   test('is found past a direction written between the notes of the chord', () => {
     const words = '<direction><direction-type><words>dolce</words></direction-type></direction>'
-    const { events } = read(chord(eighth()) + words + note('E', eighth('<stem>up</stem>'), true))
+    const { events, codes } = read(
+      chord(eighth()) + words + note('E', eighth('<stem>up</stem>'), true),
+    )
 
     expect(events[0]?.stemDirection).toBe('up')
+    expect(codes).toEqual([])
   })
 })
 
