@@ -56,6 +56,22 @@ const SIXTHS_FIRST = lasting(2, quarter(tremolo('start') + tuplet('start')))
 const SIXTHS =
   '<attributes><divisions>6</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>'
 
+/** The number and the ratio of a <tuplet> marker that starts a tuplet of three in two. */
+const threeInTwo = (number: number, value?: string) =>
+  `<tuplet type="start" number="${String(number)}">` +
+  (value === undefined
+    ? ''
+    : `<tuplet-actual><tuplet-number>3</tuplet-number><tuplet-type>${value}</tuplet-type></tuplet-actual>` +
+      `<tuplet-normal><tuplet-number>2</tuplet-number><tuplet-type>${value}</tuplet-type></tuplet-normal>`) +
+  '</tuplet>'
+const stop = (number: number) => `<tuplet type="stop" number="${String(number)}"/>`
+const eighth = (notations = '', ratio = '') =>
+  quarter(notations, ratio).replace('>quarter<', '>eighth<')
+const NINE_IN_FOUR = RATIO.replace('>3<', '>9<').replace('>2<', '>4<')
+const QUARTERS_AROUND = threeInTwo(1, 'quarter') + threeInTwo(2, 'eighth')
+/** Three eighths, then two quarters, with a tuplet over all and one over the eighths. */
+const nested = (first: string) => first + eighth() + eighth(stop(2)) + quarter() + quarter(stop(1))
+
 // The corpus states a <duration> on every note, so its songs do not reach the
 // rules for a note that states none.
 const MULTI_REST =
@@ -134,6 +150,90 @@ test.each([
     'a two-note tremolo opening a tuplet that states no ratio',
     SIXTHS_FIRST + quarter(tremolo('stop')) + quarter() + quarter(tuplet('stop')),
     '1/2',
+  ],
+  [
+    'two tuplets that start on one note and state their ratios',
+    nested(eighth(QUARTERS_AROUND, NINE_IN_FOUR)),
+    '1/2',
+  ],
+  [
+    'two tuplets that start on one note, where the outer one alone states its ratio',
+    nested(eighth(threeInTwo(1, 'quarter') + threeInTwo(2), NINE_IN_FOUR)),
+    '1/2',
+  ],
+  [
+    'two tuplets that start on one note and state no ratio',
+    nested(eighth(threeInTwo(1) + threeInTwo(2), NINE_IN_FOUR)),
+    '7/18',
+  ],
+  [
+    'two tuplets that start on one note that states no ratio',
+    '<attributes><divisions>18</divisions></attributes>' +
+      nested(lasting(4, eighth(QUARTERS_AROUND))),
+    '1/2',
+  ],
+  [
+    'two tuplets that start on a two-note tremolo',
+    quarter(
+      tremolo('start') +
+        QUARTERS_AROUND.replaceAll('>quarter<', '>half<').replaceAll('>eighth<', '>quarter<'),
+      NINE_IN_FOUR.replace('>9<', '>18<'),
+    ) +
+      quarter(tremolo('stop')) +
+      quarter() +
+      quarter(stop(2)) +
+      quarter() +
+      quarter() +
+      quarter() +
+      quarter(stop(1)),
+    '1/1',
+  ],
+  [
+    'two tuplets that start on one note inside another tuplet',
+    quarter(threeInTwo(3, 'half'), RATIO) +
+      quarter() +
+      nested(
+        eighth(
+          QUARTERS_AROUND.replaceAll('>2<', '>4<'),
+          RATIO.replace('>3<', '>27<').replace('>2<', '>32<'),
+        ),
+      ) +
+      quarter(stop(3)),
+    '25/18',
+  ],
+  [
+    'two tuplets of different ratios that start on one note, the inner one written first',
+    eighth(
+      threeInTwo(2, 'eighth').replace('>2</tuplet-number', '>4</tuplet-number') +
+        threeInTwo(1, 'quarter'),
+      RATIO.replace('>3<', '>9<').replace('>2<', '>8<'),
+    ) +
+      eighth() +
+      eighth(stop(2)) +
+      quarter() +
+      quarter(stop(1)),
+    '2/3',
+  ],
+  [
+    'two tuplets that start on one note, the outer one stopped before it is full',
+    eighth(
+      threeInTwo(1, 'quarter').replace('>2</tuplet-number', '>4</tuplet-number') +
+        threeInTwo(2, 'eighth'),
+      RATIO.replace('>3<', '>9<').replace('>2<', '>8<'),
+    ) +
+      eighth() +
+      eighth(stop(1)) +
+      eighth() +
+      eighth(stop(2)),
+    '2/3',
+  ],
+  [
+    'a tuplet over one note inside another, whose stop is written first',
+    quarter(threeInTwo(1), RATIO) +
+      quarter(stop(2) + threeInTwo(2), RATIO.replace('>3<', '>9<').replace('>2<', '>4<')) +
+      quarter() +
+      quarter(stop(1)),
+    '11/18',
   ],
   ['a rest that repeats the rest before it', MULTI_REST + HALF_REST + untyped(12), '1/2'],
   [

@@ -13,6 +13,7 @@ import {
   isZero,
   multiplyFractions,
   negate,
+  subtractFractions,
 } from '../../fraction.js'
 import type { Fraction } from '../../fraction.js'
 import type { NoteValue, TimeSignature } from '../../model/score.js'
@@ -22,12 +23,20 @@ import { ASSUMED_DIVISIONS, lengthOfDuration, readDivisions } from '../part/divi
 import { noteLength } from '../shared/duration.js'
 import { endsTwoNoteTremolo } from '../notation/eventNotations.js'
 import { voiceNamed } from '../shared/voiceName.js'
-import { holdsTremoloShare, impliedTupletRatio } from '../notes/noteTuplets.js'
+import {
+  holdsTremoloShare,
+  impliedTupletRatio,
+  pairTupletRatio,
+  readCountedRatio,
+  statedTupletRatio,
+  withoutTremoloShare,
+} from '../notes/noteTuplets.js'
+import { ElementReader } from '../shared/element.js'
 import { parseExactDecimal } from '../shared/numbers.js'
 import { lengthOfTime } from '../part/partSignatures.js'
 import type { PlacedAttributes } from '../part/partTransposition.js'
 import { RepeatedRests } from '../measure/repeatedRests.js'
-import { ratioOf } from '../notation/tuplets.js'
+import { quantityLength, ratioOf, tupletLevels } from '../notation/tuplets.js'
 import { writtenValueOf } from '../notes/writtenValues.js'
 
 /**
@@ -66,7 +75,7 @@ export function walkMeasure(
     )
     const rest = child(note, 'rest')
     const repeats = repeatedRests.take(note, at, duration, written)
-    const ratio = tuplets.take(note, written, duration)
+    const ratio = tuplets.take(note, at, written, duration)
     if (child(note, 'grace')) return { lasts: fraction(0), repeats }
     const length = noteLength(
       duration,
@@ -205,10 +214,22 @@ function divisionsAfter(attributes: XmlElement, before: Fraction): Fraction {
   return (stated && unlessRefused(() => readDivisions(stated, []))) ?? before
 }
 
+/** A tuplet that a <tuplet> marker opened. */
+interface OpenTuplet {
+  /** Its own share of the ratio in force inside it. */
+  readonly ratio: Fraction
+  /** The written length its ratio counts. */
+  readonly counts: Fraction
+  readonly number: string
+  /** The note it starts on, and where that note stands. */
+  readonly startsOn: XmlElement
+  readonly from: Fraction
+}
+
 /** What scales the notes of a voice that state no ratio. */
 interface OpenAround {
-  /** The ratio in force in each open tuplet, outermost first. */
-  readonly tuplets: Fraction[]
+  /** The open tuplets, outermost first. */
+  tuplets: OpenTuplet[]
   /** What a note of the two-note tremolo the note before started is scaled by. */
   tremolo: Fraction | undefined
 }
@@ -220,38 +241,56 @@ class OpenRatios {
   /**
    * Takes in a note, and gives the ratio it is scaled by, as the builder
    * reads it. A note's own <time-modification> states every ratio around it,
-   * nested ones multiplied. A note stating none takes the ratio of the note
-   * that opened the tuplet around it, and one that opens a tuplet says it by
-   * how long it lasts. A note of a two-note tremolo lasts half as long, and
+   * nested ones multiplied. A note stating none takes the ratios of the
+   * tuplets open around it, and one that opens a tuplet says it by how long it
+   * lasts. A note of a two-note tremolo lasts half as long, and
    * the note that stops one lasts as the note that started it. The part
    * reader passes over the counts of some ratios, so any positive count is
    * read here.
    */
-  take(note: XmlElement, written: NoteValue | undefined, duration: Fraction | undefined): Fraction {
+  take(
+    note: XmlElement,
+    at: Fraction,
+    written: NoteValue | undefined,
+    duration: Fraction | undefined,
+  ): Fraction {
     const voice = voiceNamed(child(note, 'voice'))
     const open = this.#open.get(voice) ?? { tuplets: [], tremolo: undefined }
     this.#open.set(voice, open)
     const markers = children(note, 'notations').flatMap((notations) =>
-      children(notations, 'tuplet').map((tuplet) => attribute(tuplet, 'type')),
+      children(notations, 'tuplet'),
     )
+    const starts = markers.filter((marker) => attribute(marker, 'type') === 'start')
+    const stops = markers.filter((marker) => attribute(marker, 'type') === 'stop')
     const tremolo = twoNoteTremolo(note)
+    const inTremolo = tremolo !== undefined
     const tuplet =
-      statedRatio(note, tremolo !== undefined) ??
-      (markers.includes('start')
-        ? firstNoteRatio(written, duration, tremolo !== undefined)
-        : undefined) ??
-      open.tuplets.at(-1) ??
-      fraction(1)
+      statedRatio(note, inTremolo) ??
+      (starts.length > 0 ? firstNoteRatio(written, duration, inTremolo) : undefined) ??
+      sharesOf(open.tuplets)
     const halved = tremolo ? multiplyFractions(tuplet, HALF) : tuplet
     const ratio = (tremolo === 'stop' ? open.tremolo : undefined) ?? halved
     open.tremolo = tremolo === 'start' ? ratio : undefined
-    for (const marker of markers) {
-      if (marker === 'start') open.tuplets.push(tuplet)
-      else open.tuplets.pop()
+    open.tuplets.push(
+      ...tupletsStarting(note, at, starts, open.tuplets, written, duration, inTremolo),
+    )
+    if (stops.length > 0) {
+      const lasts = child(note, 'grace')
+        ? undefined
+        : noteLength(duration, undefined, written, ratio)
+      const end = lasts ? addFractions(at, lasts) : at
+      const numbers = new Set(stops.map(numberOf))
+      open.tuplets = nestStopping(open.tuplets, numbers, end).slice(0, -stops.length)
     }
     return ratio
   }
 }
+
+const numberOf = (marker: XmlElement): string => attribute(marker, 'number') ?? '1'
+
+/** What the tuplets scale a written value by, together. */
+const sharesOf = (tuplets: readonly OpenTuplet[]): Fraction =>
+  tuplets.map(({ ratio }) => ratio).reduce(multiplyFractions, fraction(1))
 
 const HALF = fraction(1, 2)
 
@@ -285,6 +324,77 @@ function firstNoteRatio(
   const implied = impliedTupletRatio(written, duration)
   const ratio = implied && ratioOf(implied.inner, implied.outer)
   return ratio && inTremolo ? divideFractions(ratio, HALF) : ratio
+}
+
+/**
+ * The tuplets that start on a note, outermost first, each with its own share
+ * of the ratio the note states. The shares are read as the part reader reads
+ * them. Where it refuses the note, no tuplet starts.
+ */
+function tupletsStarting(
+  note: XmlElement,
+  at: Fraction,
+  starts: readonly XmlElement[],
+  around: readonly OpenTuplet[],
+  written: NoteValue | undefined,
+  duration: Fraction | undefined,
+  inTremolo: boolean,
+): OpenTuplet[] {
+  if (starts.length === 0) return []
+  const levels = unlessRefused(() => {
+    const ratio = child(note, 'time-modification')
+    const stated = ratio
+      ? readCountedRatio(ratio, new ElementReader(note), [])
+      : impliedTupletRatio(written, duration)
+    if (!stated) return undefined
+    const together = !inTremolo
+      ? stated
+      : ratio
+        ? pairTupletRatio(stated, ratio, undefined)
+        : withoutTremoloShare(stated)
+    return tupletLevels(
+      around.map((tuplet) => tuplet.ratio),
+      together.inner,
+      together.outer,
+      starts.map((marker) => ({
+        display: {},
+        stated: statedTupletRatio(marker, together, []),
+        number: numberOf(marker),
+        element: marker,
+      })),
+    ).levels
+  })
+  return (levels ?? []).map(({ inner, outer, number }) => ({
+    ratio: ratioOf(inner, outer),
+    counts: quantityLength(inner),
+    number,
+    startsOn: note,
+    from: at,
+  }))
+}
+
+/**
+ * The open tuplets once a note that ends at `end` states stops of the numbers
+ * in `stopping`. The tuplets those name go inside the others that start on the
+ * same note, where the notes fill the last of them, as the measure builder
+ * nests them. See TupletTracker.nestStopping.
+ */
+function nestStopping(
+  open: readonly OpenTuplet[],
+  stopping: ReadonlySet<string>,
+  end: Fraction,
+): readonly OpenTuplet[] {
+  const last = open.at(-1)
+  const together = open.filter(({ startsOn }) => startsOn === last?.startsOn)
+  const nested = [
+    ...together.filter(({ number }) => !stopping.has(number)),
+    ...together.filter(({ number }) => stopping.has(number)),
+  ]
+  const inner = nested.at(-1)
+  if (!inner) return open
+  const held = divideFractions(subtractFractions(end, inner.from), sharesOf(open))
+  if (compareFractions(held, inner.counts) < 0) return open
+  return [...open.slice(0, -nested.length), ...nested]
 }
 
 /**
