@@ -36,7 +36,14 @@ import { parseExactDecimal } from '../shared/numbers.js'
 import { lengthOfTime } from '../part/partSignatures.js'
 import type { PlacedAttributes } from '../part/partTransposition.js'
 import { RepeatedRests } from '../measure/repeatedRests.js'
-import { DroppedStarts, quantityLength, ratioOf, tupletLevels } from '../notation/tuplets.js'
+import {
+  DroppedStarts,
+  nestedByStops,
+  quantityLength,
+  ratioOf,
+  tupletLevels,
+} from '../notation/tuplets.js'
+import type { StartedTogether } from '../notation/tuplets.js'
 import { writtenValueOf } from '../notes/writtenValues.js'
 
 /**
@@ -218,15 +225,12 @@ function divisionsAfter(attributes: XmlElement, before: Fraction): Fraction {
 }
 
 /** A tuplet that a <tuplet> marker opened. */
-interface OpenTuplet {
+interface OpenTuplet extends StartedTogether {
   /** Its own share of the ratio in force inside it. */
   readonly ratio: Fraction
-  /** The written length its ratio counts. */
-  readonly counts: Fraction
-  readonly number: string
-  /** The note it starts on, and where that note stands. */
   readonly startsOn: XmlElement
-  readonly from: Fraction
+  /** The written length it holds so far. */
+  holds: Fraction
 }
 
 /** What scales the notes of a voice that state no ratio. */
@@ -235,6 +239,8 @@ interface OpenAround {
   tuplets: OpenTuplet[]
   /** What a note of the two-note tremolo the note before started is scaled by. */
   tremolo: Fraction | undefined
+  /** Where what the voice holds so far ends. */
+  end: Fraction
   /** The tuplets that start on a later note of a chord, which the builder opens none for. */
   readonly dropped: DroppedStarts
 }
@@ -244,7 +250,6 @@ interface LastTaken {
   readonly voice: OpenAround
   /** The <tuplet> markers of its first note. */
   readonly markers: readonly XmlElement[]
-  readonly end: Fraction
 }
 
 /** The tuplets and the two-note tremolo open in each voice, which scale its notes. */
@@ -272,9 +277,15 @@ class OpenRatios {
     const open = this.#open.get(voice) ?? {
       tuplets: [],
       tremolo: undefined,
+      end: fraction(0),
       dropped: new DroppedStarts(),
     }
     this.#open.set(voice, open)
+    const skipped = subtractFractions(at, open.end)
+    if (skipped.num > 0) {
+      hold(open.tuplets, divideFractions(skipped, sharesOf(open.tuplets)))
+      open.end = at
+    }
     const markers = tupletMarkers(note)
     const starts = markers.filter(isStart)
     const tremolo = twoNoteTremolo(note)
@@ -286,13 +297,15 @@ class OpenRatios {
     const halved = tremolo ? multiplyFractions(tuplet, HALF) : tuplet
     const ratio = (tremolo === 'stop' ? open.tremolo : undefined) ?? halved
     open.tremolo = tremolo === 'start' ? ratio : undefined
-    open.tuplets.push(
-      ...tupletsStarting(note, at, starts, open.tuplets, written, duration, inTremolo),
-    )
+    open.tuplets.push(...tupletsStarting(note, starts, open.tuplets, written, duration, inTremolo))
     const lasts = child(note, 'grace') ? undefined : noteLength(duration, undefined, written, ratio)
-    const end = lasts ? addFractions(at, lasts) : at
-    this.#last = { voice: open, markers, end }
-    closeStopped(open, markers, end)
+    if (lasts) {
+      const drawn = noteLength(undefined, undefined, written, inTremolo ? HALF : fraction(1))
+      hold(open.tuplets, drawn ?? divideFractions(lasts, sharesOf(open.tuplets)))
+      open.end = addFractions(at, lasts)
+    }
+    this.#last = { voice: open, markers }
+    closeStopped(open, markers)
     return ratio
   }
 
@@ -303,12 +316,12 @@ class OpenRatios {
    */
   takeChordNote(note: XmlElement): void {
     if (!this.#last) return
-    const { voice, markers, end } = this.#last
+    const { voice, markers } = this.#last
     const own = tupletMarkers(note).filter(
       (marker) => !markers.some((stated) => sameBracket(stated, marker)),
     )
     for (const marker of own.filter(isStart)) voice.dropped.drop(numberOf(marker))
-    closeStopped(voice, own, end)
+    closeStopped(voice, own)
   }
 }
 
@@ -318,13 +331,20 @@ const tupletMarkers = (note: XmlElement): XmlElement[] =>
 
 const isStart = (marker: XmlElement): boolean => attribute(marker, 'type') === 'start'
 
-/** Closes the tuplets that the stops in `markers` end, on a note that ends at `end`. */
-function closeStopped(open: OpenAround, markers: readonly XmlElement[], end: Fraction): void {
+/** Adds a written length to what the innermost tuplet holds. */
+function hold(tuplets: readonly OpenTuplet[], length: Fraction): void {
+  const innermost = tuplets.at(-1)
+  if (innermost) innermost.holds = addFractions(innermost.holds, length)
+}
+
+/** Closes the tuplets that the stops in `markers` end. */
+function closeStopped(open: OpenAround, markers: readonly XmlElement[]): void {
   const stopping = markers.filter((marker) => attribute(marker, 'type') === 'stop').map(numberOf)
-  if (stopping.length === 0) return
-  open.tuplets = [...nestStopping(open.tuplets, new Set(stopping), end)]
+  open.tuplets = nestStopping(open.tuplets, new Set(stopping))
   for (const number of stopping) {
-    if (!open.dropped.takes(number, open.tuplets)) open.tuplets.pop()
+    if (open.dropped.takes(number, open.tuplets)) continue
+    const closed = open.tuplets.pop()
+    if (closed) hold(open.tuplets, multiplyFractions(closed.holds, closed.ratio))
   }
 }
 
@@ -375,7 +395,6 @@ function firstNoteRatio(
  */
 function tupletsStarting(
   note: XmlElement,
-  at: Fraction,
   starts: readonly XmlElement[],
   around: readonly OpenTuplet[],
   written: NoteValue | undefined,
@@ -411,32 +430,23 @@ function tupletsStarting(
     counts: quantityLength(inner),
     number,
     startsOn: note,
-    from: at,
+    holds: fraction(0),
   }))
 }
 
 /**
- * The open tuplets once a note that ends at `end` states stops of the numbers
- * in `stopping`. The tuplets those name go inside the others that start on the
- * same note, where the notes fill the last of them, as the measure builder
- * nests them. See TupletTracker.nestStopping.
+ * The open tuplets once a note states stops of the numbers in `stopping`. Of
+ * the tuplets that start on one note, the innermost holds what they all hold.
  */
-function nestStopping(
-  open: readonly OpenTuplet[],
-  stopping: ReadonlySet<string>,
-  end: Fraction,
-): readonly OpenTuplet[] {
+function nestStopping(open: readonly OpenTuplet[], stopping: ReadonlySet<string>): OpenTuplet[] {
   const last = open.at(-1)
-  const together = open.filter(({ startsOn }) => startsOn === last?.startsOn)
-  const nested = [
-    ...together.filter(({ number }) => !stopping.has(number)),
-    ...together.filter(({ number }) => stopping.has(number)),
-  ]
-  const inner = nested.at(-1)
-  if (!inner) return open
-  const held = divideFractions(subtractFractions(end, inner.from), sharesOf(open))
-  if (compareFractions(held, inner.counts) < 0) return open
-  return [...open.slice(0, -nested.length), ...nested]
+  if (!last) return []
+  const together = open.filter(({ startsOn }) => startsOn === last.startsOn)
+  const { holds } = last
+  last.holds = fraction(0)
+  const nested = [...open.slice(0, -together.length), ...nestedByStops(together, stopping, holds)]
+  hold(nested, holds)
+  return nested
 }
 
 /**

@@ -19,11 +19,13 @@ import type { Fraction } from '../../fraction.js'
 import type { XmlElement } from '../../xml/parse.js'
 import {
   DroppedStarts,
+  nestedByStops,
   quantityLength,
   ratioOf,
   sameCounts,
   settleClaims,
   tupletLevels,
+  unsettledLengthOf,
   unwrapTuplet,
   writtenLengthOf,
 } from '../notation/tuplets.js'
@@ -747,13 +749,9 @@ export class TupletTracker {
 
   /**
    * Moves the brackets numbered in `stopping` inside the others opened on the
-   * same note, keeping the written order within each group. MusicXML does not
-   * constrain which start marker on a note is written first, so the order
-   * they open in says nothing about which is inside. Brackets that hold
-   * nothing but each other hold the same notes, so the one that stops first
-   * is the inner one. The stop numbers can be the mistake instead, so the
-   * brackets move only where the notes fill the last stopping one written.
-   * `stopping` holds the numbers the note's stops state.
+   * same note, keeping the written order within each group. Such brackets
+   * hold nothing but each other. `stopping` holds the numbers the note's
+   * stops state. See nestedByStops.
    */
   nestStopping(stopping: ReadonlySet<string>): void {
     const together: OpenTuplet[] = []
@@ -764,15 +762,17 @@ export class TupletTracker {
       if (inside && frame.list[0] !== inside.tuplet) break
       together.unshift(frame)
     }
-    const order = [
-      ...together.filter((open) => !stopping.has(open.number)),
-      ...together.filter((open) => stopping.has(open.number)),
-    ]
     const [outermost] = together
     const innermost = together.at(-1)
+    if (!outermost || !innermost) return
+    const order = nestedByStops(
+      together.map((open) => ({ open, number: open.number, counts: countedLengthOf(open) })),
+      stopping,
+      unsettledLengthOf(innermost.list),
+    ).map(({ open }) => open)
     const inner = order.at(-1)
-    if (!outermost || !innermost || !inner) return
-    if (compareFractions(writtenLengthOf(innermost.list), countedLengthOf(inner)) < 0) return
+    /* v8 ignore next -- the order holds the brackets of `together`. */
+    if (!inner) return
 
     // Only the innermost holds notes, closed brackets and skips.
     const held = innermost.list

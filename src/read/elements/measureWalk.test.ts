@@ -3,8 +3,9 @@
 
 import { expect, test } from 'vitest'
 import { recordingPositions, walkDisagreements } from '../../../tests/support/cursors.js'
-import { measure } from '../../../tests/support/musicxml.js'
+import { measure, score } from '../../../tests/support/musicxml.js'
 import { readValid } from '../../../tests/support/read.js'
+import { DIVISIONS, randomTuplets } from '../../../tests/support/tuplets.js'
 import { parseXmlRoot } from '../../xml/parse.js'
 import { children } from '../../xml/tree.js'
 import { placeAttributes } from './measureWalk.js'
@@ -73,6 +74,13 @@ const threeInTwo = (number: number, value?: string) =>
 const stop = (number: number) => `<tuplet type="stop" number="${String(number)}"/>`
 const eighth = (notations = '', ratio = '') =>
   quarter(notations, ratio).replace('>quarter<', '>eighth<')
+const sixteenth = (notations = '', ratio = '') =>
+  quarter(notations, ratio).replace('>quarter<', '>16th<')
+/** A <tuplet> marker that starts a tuplet of `played` in `space` of a value. */
+const ratioOf = (number: number, played: number, space: number, value: string) =>
+  threeInTwo(number, value)
+    .replace('>3</tuplet-number', `>${String(played)}</tuplet-number`)
+    .replace('>2</tuplet-number', `>${String(space)}</tuplet-number`)
 const NINE_IN_FOUR = RATIO.replace('>3<', '>9<').replace('>2<', '>4<')
 const NINE_IN_EIGHT = RATIO.replace('>3<', '>9<').replace('>2<', '>8<')
 /** The same as threeInTwo, for a tuplet of three in four. */
@@ -313,6 +321,43 @@ test.each([
       quarter(stop(3)).replace('>quarter<', '>half<'),
     '1/1',
   ],
+  [
+    // The third tuplet holds three eighths of the five quarters it counts, so
+    // the first does not hold its five either and stays outside the second.
+    'three tuplets that start on one note, the innermost one stopped before it is full',
+    quarter(
+      ratioOf(1, 5, 4, 'quarter') + ratioOf(2, 3, 4, '16th') + ratioOf(3, 5, 4, 'quarter'),
+      RATIO.replace('>3<', '>75<').replace('>2<', '>64<'),
+    ) +
+      eighth(stop(3)) +
+      quarter(stop(1)) +
+      quarter(),
+    '59/75',
+  ],
+  [
+    // The first tuplet holds more than its three 16ths, so the second is full
+    // where it stops and goes inside the third.
+    'three tuplets that start on one note, the one that stops first holding more than it counts',
+    sixteenth(
+      ratioOf(1, 3, 2, '16th') + ratioOf(2, 5, 4, '16th') + ratioOf(3, 3, 2, '16th'),
+      RATIO.replace('>3<', '>45<').replace('>2<', '>16<'),
+    ) +
+      quarter() +
+      quarter() +
+      quarter(stop(1)) +
+      eighth(stop(2)) +
+      quarter(),
+    '47/90',
+  ],
+  [
+    'two tuplets that start on one note, a skip in the one that stops first',
+    eighth(fourths(1, 'eighth') + threeInTwo(2, 'quarter'), NINE_IN_EIGHT) +
+      '<forward><duration>4</duration></forward>' +
+      eighth(stop(1)) +
+      quarter() +
+      quarter(stop(2)),
+    '13/18',
+  ],
   ['a rest that repeats the rest before it', MULTI_REST + HALF_REST + untyped(12), '1/2'],
   [
     'a rest that repeats two rests before it',
@@ -398,3 +443,15 @@ test.each([
     furthest,
   ])
 })
+
+test('the walk stands where the measure builder does in tuplets that nest and cross at random', () => {
+  const [first, ...others] = randomTuplets(1, 1_000)
+  const measures = [`${DIVISIONS}${first!}`, ...others].map(
+    (notes, index) => `<measure number="${String(index + 1)}">${notes}</measure>`,
+  )
+  const source = score(`<part id="P1">${measures.join('')}</part>`)
+  const { built } = recordingPositions(() => readValid(source))
+
+  expect(built).toHaveLength(1_000)
+  expect(walkDisagreements(parseXmlRoot(source), built)).toEqual([])
+}, 30_000)

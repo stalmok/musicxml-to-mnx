@@ -191,6 +191,21 @@ export function writtenLengthOf(items: readonly SequenceItem[]): Fraction {
   return total
 }
 
+/**
+ * How long a run of items lasts where the tuplets in it are not settled yet.
+ * A closed tuplet lasts what it holds, scaled by its ratio. That is not what
+ * the ratio states where the tuplet holds more or less than the ratio counts.
+ */
+export function unsettledLengthOf(items: readonly SequenceItem[]): Fraction {
+  return items
+    .map((item) =>
+      item.kind === 'tuplet'
+        ? multiplyFractions(unsettledLengthOf(item.content), ratioOf(item.inner, item.outer))
+        : writtenLengthOf([item]),
+    )
+    .reduce(addFractions, fraction(0))
+}
+
 interface TupletLevel {
   inner: NoteValueQuantity
   outer: NoteValueQuantity
@@ -293,6 +308,36 @@ export function sameCounts(
 /** How long a count of one note value lasts, for example three eighths. */
 export function quantityLength(quantity: NoteValueQuantity): Fraction {
   return multiplyFractions(fraction(quantity.multiple), lengthOf(quantity.value))
+}
+
+/** A tuplet that starts on the same note as others, as its nesting is read. */
+export interface StartedTogether {
+  readonly number: string
+  /** The written length its ratio counts, for example three eighths. */
+  readonly counts: Fraction
+}
+
+/**
+ * The tuplets that start on one note, outermost first, once a note states
+ * stops of the numbers in `stopping`. MusicXML does not constrain which start
+ * marker on a note is written first, so the order they open in says nothing
+ * about which is inside. They hold the same notes, `held` in written length,
+ * so the one that stops first is the inner one. The stop numbers can be the
+ * mistake instead, so the order changes only where the notes fill the last
+ * stopping one written. The measure builder and the walk ahead of it both ask
+ * here.
+ */
+export function nestedByStops<T extends StartedTogether>(
+  together: readonly T[],
+  stopping: ReadonlySet<string>,
+  held: Fraction,
+): readonly T[] {
+  const order = [
+    ...together.filter(({ number }) => !stopping.has(number)),
+    ...together.filter(({ number }) => stopping.has(number)),
+  ]
+  const inner = order.at(-1)
+  return inner && compareFractions(held, inner.counts) >= 0 ? order : together
 }
 
 /**

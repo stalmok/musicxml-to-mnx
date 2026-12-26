@@ -707,6 +707,62 @@ describe('tuplets opening on one note', () => {
     expect(inner?.kind === 'tuplet' && inner.placement).toBe('above')
   })
 
+  // A 16th in nine in the time of four lasts 11 1/9 divisions of 100, so the
+  // three take less time than the bracket counts.
+  test('nests by the stops where the durations are rounded down', () => {
+    const { content } = read(
+      '<score-partwise><part id="P1"><measure number="1">' +
+        '<attributes><divisions>100</divisions></attributes>' +
+        note('C', 11, '16th', 9, 4, ratioStart('1', 3, 2, '16th') + ratioStart('2', 3, 2, '16th')) +
+        note('D', 11, '16th', 9, 4) +
+        note('E', 11, '16th', 9, 4, '<tuplet type="stop" number="1"/>') +
+        note('F', 16, '16th', 3, 2) +
+        note('G', 16, '16th', 3, 2, '<tuplet type="stop" number="2"/>') +
+        '</measure></part></score-partwise>',
+    )
+    const outer = content?.[0]
+    const inner = outer?.kind === 'tuplet' ? outer.content[0] : undefined
+
+    expect(outer?.kind === 'tuplet' && outer.content).toHaveLength(3)
+    expect(inner?.kind === 'tuplet' && inner.content).toHaveLength(3)
+  })
+
+  // The first tuplet to stop holds more than the three 16ths it counts. The
+  // notes fill the second one with it, so the stops say which is inside.
+  test('nests by the stops where a tuplet that closed holds more than it counts', () => {
+    const { content, warnings } = read(
+      '<score-partwise><part id="P1"><measure number="1">' +
+        '<attributes><divisions>45</divisions></attributes>' +
+        note(
+          'C',
+          4,
+          '16th',
+          45,
+          16,
+          ratioStart('1', 3, 2, '16th') +
+            ratioStart('2', 5, 4, '16th') +
+            ratioStart('3', 3, 2, '16th'),
+        ) +
+        note('D', 16, 'quarter', 45, 16) +
+        note('E', 16, 'quarter', 45, 16, '<tuplet type="stop" number="1"/>') +
+        note('F', 12, 'eighth', 15, 8, '<tuplet type="stop" number="2"/>') +
+        note('G', 30, 'quarter', 3, 2, '<tuplet type="stop" number="3"/>') +
+        '</measure></part></score-partwise>',
+    )
+    const outer = content?.[0]
+    const middle = outer?.kind === 'tuplet' ? outer.content[0] : undefined
+    const inner = middle?.kind === 'tuplet' ? middle.content[0] : undefined
+
+    expect(warnings.map((w) => w.code)).toEqual([
+      'inconsistent:tuplet',
+      'unrepresentable:tuplet-ratio',
+      'unrepresentable:tuplet-ratio',
+    ])
+    expect(ratiosOf(outer)).toEqual(['16th', 8, 2])
+    expect(ratiosOf(middle)).toEqual(['16th', 8, 4])
+    expect(ratiosOf(inner)).toEqual(['16th', 9, 6])
+  })
+
   // Both stop on one note, so the stops say nothing about which is inside,
   // and the order the starts are written in stands, whichever stop comes
   // first. The second states no ratio, so it takes 1:1 and is rewritten to
