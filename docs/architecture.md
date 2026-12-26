@@ -236,7 +236,9 @@ settles the measure once it is whole. The way in is `measure/voices.ts`.
 | `header/partList.ts`    | Read the part list: each part's names and instrument setup, and the part group edges.                                                                            |
 | `header/part-groups.ts` | Read part groups.                                                                                                                                                |
 
-`score/` settles what the parts share once every part is read.
+`score/` settles what the parts share, and divides a part that changes instrument.
+Most of this runs once every part is read. The multi-measure rests of a part are
+settled at the end of that part, before those of the score.
 
 | Module                       | Responsibility                                                                                                                                                                                                                                                                  |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
