@@ -315,9 +315,9 @@ function readStaff(
 ): number | undefined {
   const staffElement = element.child('staff')
   const named = staffElement
-    ? readIntegerInRange(staffElement, context.path, 1, state.staves)
+    ? readIntegerInRange(staffElement, context.path, 1, state.staves.count)
     : undefined
-  return state.staves > 1 ? (named ?? 1) : undefined
+  return state.staves.count > 1 ? (named ?? 1) : undefined
 }
 
 /** Reads how a rest is drawn, and accounts for what a rest cannot have. */

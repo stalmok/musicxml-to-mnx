@@ -104,7 +104,7 @@ export function measuredValue(
 
   // The duration was measured in assumed divisions, and with no written value
   // there is nothing to check the assumption against.
-  if (state.divisionsAssumed) {
+  if (state.divisions?.assumed) {
     throw new MusicXMLError(
       'A <note> has no <type>, and no <divisions> ever said how long its <duration> is.',
       { path, line: element.line },

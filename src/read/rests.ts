@@ -87,7 +87,7 @@ export function readRest(note: RestNote, state: PartState, builder: MeasureBuild
   const measure = measureLength(state)
   const lastsTheMeasure =
     duration !== undefined &&
-    !state.divisionsAssumed &&
+    !state.divisions?.assumed &&
     measure !== undefined &&
     compareFractions(duration, measure) === 0
 
@@ -126,7 +126,7 @@ export function readRest(note: RestNote, state: PartState, builder: MeasureBuild
     rest !== undefined &&
     written === undefined &&
     duration !== undefined &&
-    !state.divisionsAssumed &&
+    !state.divisions?.assumed &&
     noteValueOf(divideFractions(duration, voice.noteFactor())) === undefined &&
     soundsFirst
       ? duration
@@ -139,7 +139,7 @@ export function readRest(note: RestNote, state: PartState, builder: MeasureBuild
   const carriesSlurEnd = statesSlurEnd(element.element)
   const eventValue =
     written ??
-    (duration !== undefined && !state.divisionsAssumed ? noteValueOf(duration) : undefined)
+    (duration !== undefined && !state.divisions?.assumed ? noteValueOf(duration) : undefined)
 
   // A rest the source marks as the measure's is the measure's rest only where
   // it is the whole of its voice. Early-music editions bar their parts at
@@ -230,7 +230,7 @@ export function silentLength<Otherwise extends Fraction | undefined>(
 ): Fraction | Otherwise {
   const stated = duration && !isZero(duration) ? duration : undefined
   const measure = measureLength(state)
-  return (state.divisionsAssumed ? (measure ?? stated) : (stated ?? measure)) ?? otherwise
+  return (state.divisions?.assumed ? (measure ?? stated) : (stated ?? measure)) ?? otherwise
 }
 
 /** Places a rest as its voice's rest through the measure. */

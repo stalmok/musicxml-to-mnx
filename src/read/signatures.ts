@@ -183,11 +183,11 @@ export class MeasureSignatures {
     // Settled with the measure whole, so a staff stated in a block of its own
     // stands beside the staves the blocks around it state.
     for (const group of this.#keyGroups) {
-      settleStated(KEY, group, this.#key, state.staves, signatures.staffKeys, context)
+      settleStated(KEY, group, this.#key, state.staves.count, signatures.staffKeys, context)
       reportKeyColors(group, context)
     }
     for (const group of this.#timeGroups) {
-      settleStated(TIME, group, this.#time, state.staves, signatures.staffTimes, context)
+      settleStated(TIME, group, this.#time, state.staves.count, signatures.staffTimes, context)
     }
 
     // A measure stating none, or one MNX cannot carry, leaves the one before

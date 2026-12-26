@@ -491,8 +491,10 @@ export function readNoteDynamics(
   if (blocks.length === 0) return { dynamics, texts, voice: undefined }
 
   const staffElement = note.child('staff')
-  const named = staffElement ? readIntegerInRange(staffElement, context.path, 1, state.staves) : 1
-  const staff = state.severalStaves ? named : undefined
+  const named = staffElement
+    ? readIntegerInRange(staffElement, context.path, 1, state.staves.count)
+    : 1
+  const staff = state.staves.several ? named : undefined
   const voiceElement = note.child('voice')
   const voice = voiceElement && stated(voiceNamed(voiceElement), voiceElement)
   for (const block of blocks) {

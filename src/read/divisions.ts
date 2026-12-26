@@ -34,10 +34,9 @@ export function divisionsInForce(
       context.location,
       at,
     )
-    state.divisions = ASSUMED_DIVISIONS
-    state.divisionsAssumed = true
+    state.divisions = { value: ASSUMED_DIVISIONS, assumed: true }
   }
-  return state.divisions
+  return state.divisions.value
 }
 
 /** The divisions a part counts in before any <divisions> states them. */

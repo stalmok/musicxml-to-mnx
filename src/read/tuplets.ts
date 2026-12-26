@@ -43,6 +43,22 @@ export interface CarriedTupletStop {
   readonly number: string
 }
 
+/** What a measure leaves open at its barline for the next measure to meet. */
+export interface CarriedOverBarline {
+  /**
+   * The <tuplet> stops still to be met: a bracket the reader closed at a
+   * barline, because MNX states a tuplet inside one measure, leaves the stop
+   * the source wrote in a later measure with nothing to close.
+   */
+  readonly tupletStops: readonly CarriedTupletStop[]
+  /**
+   * The voices whose two-note tremolo the measure left open at its barline. The
+   * note that stops it, where the voice's next note does, is converted as one
+   * already reported.
+   */
+  readonly tremolos: readonly (string | undefined)[]
+}
+
 /** What the source draws of a tuplet, read from its start bracket. */
 export interface TupletDisplaySettings {
   bracket?: 'yes' | 'no'

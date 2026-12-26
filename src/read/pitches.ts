@@ -50,7 +50,7 @@ function displayStaffPosition(
 
   const step = stepElement ? trimmedText(stepElement).toUpperCase() : ''
   const octave = parseWholeNumber(octaveElement ? trimmedText(octaveElement) : '')
-  const clef = state.clefs.get(staff ?? 1)
+  const clef = state.staves.clefs.get(staff ?? 1)
   if (!isStep(step) || octave === undefined || octave < 0 || octave > 9 || clef === undefined) {
     return undefined
   }
@@ -78,7 +78,7 @@ export function pitchStaffPosition(pitch: Pitch, clef: ClefInForce): number {
  * the staff draws the one it writes.
  */
 export function pitchHeights(state: PartState): PitchHeight {
-  const clefs = new Map(state.clefs)
+  const clefs = new Map(state.staves.clefs)
   const distance = state.transposition.staffDistance
   return (pitch, staff) => {
     const clef = clefs.get(staff)
@@ -155,7 +155,7 @@ function kitComponent(
   // Where a source names no instrument, the height is all it gives.
   const source = `${id ?? ''}@${String(position ?? UNPLACED_KIT_COMPONENT)}`
 
-  const existing = state.kitKeys.get(source)
+  const existing = state.kit.keys.get(source)
   if (existing !== undefined) return existing
 
   if (position === undefined) {
@@ -181,8 +181,8 @@ function kitComponent(
   }
 
   const key = state.ids.nextKitComponent()
-  state.kitKeys.set(source, key)
-  state.kit.set(key, {
+  state.kit.keys.set(source, key)
+  state.kit.components.set(key, {
     name: resolved?.name,
     staffPosition: position ?? UNPLACED_KIT_COMPONENT,
     sound: resolved?.key,

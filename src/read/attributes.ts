@@ -154,20 +154,19 @@ export function readAttributes(
 ): AttributesReading {
   const divisionsElement = element.child('divisions')
   if (divisionsElement) {
-    state.divisions = readDivisions(divisionsElement, context.path)
-    state.divisionsAssumed = false
+    state.divisions = { value: readDivisions(divisionsElement, context.path), assumed: false }
   }
 
   const stavesElement = element.child('staves')
   if (stavesElement) {
-    const had = state.staves
-    state.staves = readIntegerInRange(stavesElement, context.path, 1, MOST_STAVES)
-    state.mostStaves = Math.max(state.mostStaves, state.staves)
+    const had = state.staves.count
+    state.staves.count = readIntegerInRange(stavesElement, context.path, 1, MOST_STAVES)
+    state.staves.most = Math.max(state.staves.most, state.staves.count)
     // MNX states one count for the part, and a system layout leaves out the
     // staves dropped there.
-    const [fewer, more] = [Math.min(had, state.staves), Math.max(had, state.staves)]
+    const [fewer, more] = [Math.min(had, state.staves.count), Math.max(had, state.staves.count)]
     for (let staff = fewer + 1; staff <= more; staff += 1) {
-      const dropped = staff > state.staves
+      const dropped = staff > state.staves.count
       state.hiddenStaves.take(staff, dropped, 'staves', position, stavesElement, context.location)
     }
     // A staff the part gains takes the signatures its first staff has in
@@ -175,7 +174,7 @@ export function readAttributes(
     // count stay as they were: MNX keeps every staff for the whole part, so
     // those stay in force in the output while the staff is dropped.
     const { staffKeys, staffTimes } = state.signatures
-    for (let staff = had + 1; staff <= state.staves; staff += 1) {
+    for (let staff = had + 1; staff <= state.staves.count; staff += 1) {
       staffKeys.set(staff, staffKeys.get(1))
       staffTimes.set(staff, staffTimes.get(1))
     }
@@ -231,14 +230,14 @@ export function readAttributes(
     if (lines) {
       const count = readIntegerInRange(lines, context.path, 0, Number.MAX_SAFE_INTEGER)
       const staff = named ?? 1
-      if (staff > state.staves) {
+      if (staff > state.staves.count) {
         // Reported, not refused. If it were carried over with no staff
         // number, a count for staff 7 of a one-staff part would redraw its
         // only staff.
         context.report(
           'inconsistent:staff',
           `A staff line count is stated for staff ${String(staff)}, and this part is ` +
-            `written on ${String(state.staves)}. It is not carried over.`,
+            `written on ${String(state.staves.count)}. It is not carried over.`,
           lines,
         )
       } else if (staffLinesOf(state, staff) !== count) {
@@ -246,7 +245,7 @@ export function readAttributes(
         // the count. The clef in force keeps the position it was written at,
         // so the notes keep their heights. Restating the clef here would move
         // them, and is not built.
-        if (state.clefs.has(staff)) {
+        if (state.staves.clefs.has(staff)) {
           context.report(
             'unsupported:element',
             'A staff changes how many lines it is drawn with, and no clef is restated ' +
@@ -254,12 +253,12 @@ export function readAttributes(
             lines,
           )
         }
-        state.staffLines.set(staff, count)
+        state.staves.lines.set(staff, count)
         staffConfigs.push({
           value: {
             lines: count,
             // Stated only where the part has more than one staff, as for a clef.
-            staff: state.staves > 1 ? named : undefined,
+            staff: state.staves.count > 1 ? named : undefined,
             position,
           },
           element: lines,
@@ -269,12 +268,12 @@ export function readAttributes(
     // MusicXML allows one <staff-tuning> per line of the staff.
     const staff = named ?? 1
     const stated = lines && parseWholeNumber(trimmedText(lines))
-    const tuning = readStrings(details, stated ?? state.staffLines.get(staff), context)
-    if (tuning && staff > state.staves) {
+    const tuning = readStrings(details, stated ?? state.staves.lines.get(staff), context)
+    if (tuning && staff > state.staves.count) {
       context.report(
         'inconsistent:staff',
         `A string tuning is stated for staff ${String(staff)}, and this part is written on ` +
-          `${String(state.staves)}. It is not carried over.`,
+          `${String(state.staves.count)}. It is not carried over.`,
         tuning.element,
       )
     } else if (tuning) {
@@ -294,7 +293,7 @@ export function readAttributes(
   // Read here for the values the source has wrong and for the sweep.
   for (const { element: transpose, unspelled } of readTransposes(
     element,
-    state.staves,
+    state.staves.count,
     context.path,
   )) {
     if (!unspelled) continue
@@ -365,16 +364,16 @@ function statedPerStaff<T>(
   read: (block: ElementReader) => T | undefined,
 ): StaffSignature<T>[] {
   const numbers = blocks.map((block) =>
-    readAttributeInRange(block.element, 'number', path, 1, state.staves),
+    readAttributeInRange(block.element, 'number', path, 1, state.staves.count),
   )
   return blocks.map((block, index) => ({
     // On a one-staff part, a number states the signature of the whole part.
     // A clef number works the same way. A later block can add a second
     // staff. The earlier signature then applies to that staff too. A second
     // signature stated beside it contradicts the part.
-    staff: state.staves > 1 ? numbers[index] : undefined,
+    staff: state.staves.count > 1 ? numbers[index] : undefined,
     value: read(block),
-    staves: state.staves,
+    staves: state.staves.count,
     element: block.element,
   }))
 }
@@ -398,9 +397,9 @@ function readMeasureStyle(
 
   // The staff this block speaks for, or every staff of the part without a
   // number. Bounded like a clef's.
-  const named = readAttributeInRange(element.element, 'number', context.path, 1, state.staves)
+  const named = readAttributeInRange(element.element, 'number', context.path, 1, state.staves.count)
   const staves =
-    named !== undefined ? [named] : Array.from({ length: state.staves }, (_, i) => i + 1)
+    named !== undefined ? [named] : Array.from({ length: state.staves.count }, (_, i) => i + 1)
 
   // MusicXML allows one child in a <measure-style>, so child() is correct.
   const rest = element.child('multiple-rest')
@@ -651,8 +650,14 @@ function readClef(
     // still placed, at the height the treble clef gives it. MusicXML reads a
     // height on a percussion staff as if in treble clef with G4 on the second
     // line, whatever line the clef below is drawn on.
-    const named = readAttributeInRange(element.element, 'number', context.path, 1, state.staves)
-    state.clefs.set(named ?? 1, {
+    const named = readAttributeInRange(
+      element.element,
+      'number',
+      context.path,
+      1,
+      state.staves.count,
+    )
+    state.staves.clefs.set(named ?? 1, {
       sign: 'G',
       staffPosition: staffPositionOfLine(DEFAULT_CLEF_LINES.G, staffLinesOf(state, named)),
       octave: 0,
@@ -673,7 +678,7 @@ function readClef(
         staffPosition: lineElement
           ? staffPositionOfLine(readInteger(lineElement, context.path), staffLinesOf(state, named))
           : 0,
-        staff: state.staves > 1 ? named : undefined,
+        staff: state.staves.count > 1 ? named : undefined,
         position,
         octave: readClefOctave(element, context),
         hide,
@@ -701,8 +706,8 @@ function readClef(
   // Bounded to the part's staves, because a clef on a staff the part does not
   // have belongs nowhere. The staff is stated only where the part has more
   // than one.
-  const named = readAttributeInRange(element.element, 'number', context.path, 1, state.staves)
-  const staff = state.staves > 1 ? named : undefined
+  const named = readAttributeInRange(element.element, 'number', context.path, 1, state.staves.count)
+  const staff = state.staves.count > 1 ? named : undefined
 
   // MusicXML counts staff lines from 1 at the bottom; MNX counts staff steps
   // from 0 at the middle of the staff, which moves with the line count.
@@ -713,7 +718,7 @@ function readClef(
   // Kept in force on its staff so a later rest placed by <display-step> reads
   // its height against the right clef. A single-staff part names no staff, so
   // its one clef is held under staff 1.
-  state.clefs.set(staff ?? 1, { sign, staffPosition, octave: octave?.amount ?? 0 })
+  state.staves.clefs.set(staff ?? 1, { sign, staffPosition, octave: octave?.amount ?? 0 })
 
   return { sign, staffPosition, staff, position, octave, hide, ...colored }
 }

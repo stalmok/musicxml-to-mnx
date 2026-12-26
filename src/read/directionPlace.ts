@@ -79,10 +79,10 @@ export function readDirectionPlace(
   // and more elsewhere, the direction is on the first.
   const staffElement = element.child('staff')
   const namedStaff = staffElement
-    ? readIntegerInRange(staffElement, context.path, 1, state.staves)
+    ? readIntegerInRange(staffElement, context.path, 1, state.staves.count)
     : undefined
-  const staff = state.severalStaves
-    ? (namedStaff ?? (state.staves === 1 ? 1 : undefined))
+  const staff = state.staves.several
+    ? (namedStaff ?? (state.staves.count === 1 ? 1 : undefined))
     : undefined
 
   const placement = placementOf(element.element)

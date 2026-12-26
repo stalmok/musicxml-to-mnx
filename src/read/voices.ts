@@ -17,7 +17,7 @@ import type { EventNotation } from './eventNotations.js'
 import type { XmlElement } from '../xml/parse.js'
 import type { BeamedEvent, BeamMarker } from './beams.js'
 import type { PartLines } from './lines.js'
-import type { CarriedTupletStop, TupletStart } from './tuplets.js'
+import type { CarriedOverBarline, CarriedTupletStop, TupletStart } from './tuplets.js'
 import { MeasureTimeline } from './timeline.js'
 import { MeasureCursor } from './measureCursor.js'
 import type { EventTimeline } from './timeline.js'
@@ -99,16 +99,16 @@ export class MeasureBuilder {
   readonly #lines: PartLines
 
   constructor(
-    carriedStops: readonly CarriedTupletStop[],
-    carriedTremolos: readonly (string | undefined)[],
+    /** What the measure before left open. */
+    carried: CarriedOverBarline,
     soundingVoices: Iterable<string | undefined>,
     lines: PartLines,
     /** The rests of the measure, to find one that writes it a second time. */
     readonly repeatedRests: RepeatedRests,
   ) {
     this.#lines = lines
-    this.#carriedStops = [...carriedStops]
-    this.#carriedTremolos = new Set(carriedTremolos)
+    this.#carriedStops = [...carried.tupletStops]
+    this.#carriedTremolos = new Set(carried.tremolos)
     this.#soundingVoices = new Set(soundingVoices)
   }
 

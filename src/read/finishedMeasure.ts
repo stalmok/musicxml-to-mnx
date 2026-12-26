@@ -8,7 +8,7 @@ import type { XmlElement } from '../xml/parse.js'
 import type { BeamedRun } from './beams.js'
 import { highestFirst, notesWritten } from './lines.js'
 import type { PartLines, PlacedLine, WrittenLine } from './lines.js'
-import type { CarriedTupletStop, MeasureExtent } from './tuplets.js'
+import type { CarriedOverBarline, CarriedTupletStop, MeasureExtent } from './tuplets.js'
 import type { EventTimeline, MeasureTimeline } from './timeline.js'
 import type { Arpeggios } from './arpeggios.js'
 import { settleCandidateRest, settleFillingRest } from './measureRestForms.js'
@@ -55,10 +55,8 @@ export interface FinishedMeasure {
   beamedRuns: BeamedRun[]
   arpeggios: Arpeggio[]
   sequences: Sequence[]
-  /** Tuplet stops no bracket here met, handed on to the next measure. */
-  carriedTupletStops: CarriedTupletStop[]
-  /** The voices whose two-note tremolo is still open at the closing barline. */
-  carriedTremolos: (string | undefined)[]
+  /** What is handed on to the next measure. */
+  carried: CarriedOverBarline
 }
 
 /**
@@ -89,11 +87,11 @@ export function finishMeasure(
 ): FinishedMeasure {
   // A tremolo still open is the innermost frame of its line, so it is
   // converted before anything around it closes.
-  const carriedTremolos = convertOpenTremolos(measure, context, line)
+  const tremolos = convertOpenTremolos(measure, context, line)
   // A tuplet the source stated as a ratio with no bracket has no stop to
   // close it, so the measure's end is where its run ends.
   closeImpliedTuplets(measure, context, line)
-  const carriedTupletStops = closeAtBarline(measure, context, line)
+  const carried = { tupletStops: closeAtBarline(measure, context, line), tremolos }
 
   // A pickup measure's beats line up with the barline it ends on, and it
   // has no silence past its own end.
@@ -127,8 +125,7 @@ export function finishMeasure(
     beamedRuns: beamedRuns(measure, placed),
     arpeggios: measure.arpeggios.settle(context, kit, (event) => staffOf(measure, event)),
     sequences: sequences(measure, placed, context),
-    carriedTupletStops,
-    carriedTremolos,
+    carried,
   }
 }
 

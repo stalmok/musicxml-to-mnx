@@ -601,7 +601,6 @@ function readPart(
   const state = newPartState(
     {
       ...shared,
-      severalStaves: hasSeveralStaves(element),
       names: new NameChanges(names),
       marks: new MeasureMarks(
         times.map((time) => time && lengthOfTime(time)),
@@ -611,6 +610,7 @@ function readPart(
       sounds: partList.soundsByInstrument.get(id) ?? new Map(),
     },
     voiceNames(element),
+    hasSeveralStaves(element),
     ahead.endings,
   )
   const collectors: MeasureCollectors = {
@@ -631,8 +631,8 @@ function readPart(
     part: {
       id,
       ...names,
-      staves: state.mostStaves,
-      kit: state.kit,
+      staves: state.staves.most,
+      kit: state.kit.components,
       transposition,
       measures,
     },
@@ -816,8 +816,7 @@ function readMeasure(
   let fermata: Stated<Fermata> | undefined
 
   const builder = new MeasureBuilder(
-    state.carriedTupletStops,
-    state.carriedTremolos,
+    state.carried,
     soundingVoices(element),
     state.lines,
     new RepeatedRests(element),
@@ -1036,12 +1035,11 @@ function readMeasure(
       state.ties.settleMeasure(index, length)
       state.marks.endMeasure(length)
     },
-    state.kit,
+    state.kit.components,
     context,
     element.line,
   )
-  state.carriedTupletStops = finished.carriedTupletStops
-  state.carriedTremolos = finished.carriedTremolos
+  state.carried = finished.carried
   collectors.measureRepeats.add(index, measureRepeats)
 
   return {
