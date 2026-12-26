@@ -26,7 +26,7 @@ export class RepeatedRests {
   }
 
   /**
-   * Takes in the next rest of the measure, written at `at`, and says whether
+   * Takes in the next note of the measure, written at `at`, and says whether
    * it writes its voice's measure a second time, in a measure that opens a
    * multi-measure rest. Some exporters write that measure twice over: rests
    * lasting the measure, then one rest with no <type> lasting as long again.

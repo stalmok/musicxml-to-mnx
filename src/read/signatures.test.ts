@@ -2000,6 +2000,14 @@ describe('the time signature worked out ahead of a part', () => {
         ],
         '2/4 4/4 3/4',
       ],
+      [
+        'where a part that states its own changes it in the same measure',
+        [
+          [REST, REST + backup(8) + time(2), REST],
+          [time(2) + REST, time(4) + REST + time(3), REST],
+        ],
+        '2/4 4/4 2/4',
+      ],
     ])('stands where the measure builder places it, %s', (_, written, stated) => {
       const source = score(
         written
