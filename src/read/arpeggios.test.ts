@@ -299,6 +299,9 @@ describe('a bracket over part of a chord', () => {
   test.each([
     ['only its bottom', ['', BOTTOM, ''], ['note2', 'note3']],
     ['only its top', ['', TOP, ''], ['note1', 'note2']],
+    // The one end stated leaves no other note for the bracket to run to.
+    ['only a top, on its lowest note', [TOP, '', ''], ['note1', 'note3']],
+    ['only a bottom, on its highest note', ['', '', BOTTOM], ['note1', 'note3']],
   ])('reports a bracket that states %s', (_name, [c, e, g], [start, end]) => {
     const { measure, warnings } = read(head(c) + member('E', e) + member('G', g))
 
@@ -353,6 +356,16 @@ describe('a bracket over two chords', () => {
       'from the bottom of one to the top of the other',
       chord(3, '', 'bottom', '') + BACK + chord(5, '', 'top', ''),
       ['note2', 'note5'],
+      [],
+    ],
+    [
+      'from the bottom of one to a top inside it',
+      at('C', 3, 'bottom') +
+        at('G', 5, '', '<chord/>').replace('>5</voice>', '>3</voice>') +
+        BACK +
+        at('C', 5, 'top') +
+        at('E', 5, '', '<chord/>'),
+      ['note1', 'note3'],
       [],
     ],
     [

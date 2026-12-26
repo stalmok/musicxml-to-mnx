@@ -116,9 +116,10 @@ function soundOf(event: Event): { notes: readonly Note[]; kitNotes: readonly Kit
 
 /**
  * The two notes a bracket runs between, among the notes it can cover from the
- * lowest to the highest. One number over two chords is one bracket over both,
- * from the lower end of one to the upper end of the other. An end a chord does
- * not state is where the chord ends.
+ * lowest to the highest. One number over two chords is one bracket over both.
+ * One bottom and one top are its ends, whichever chords they are in. Otherwise
+ * it runs from the lower end of one chord to the upper end of the other, and an
+ * end a chord does not state is where the chord ends.
  */
 function bracketEnds(
   chords: readonly {
@@ -131,6 +132,15 @@ function bracketEnds(
   const place = new Map(ordered.map((note, at) => [note.id, at]))
   const placesOf = (notes: readonly TieTarget[]) =>
     notes.map((note) => place.get(note.id)).filter((at) => at !== undefined)
+  const placed = chords
+    .flatMap(({ marked }) => marked.marks)
+    .filter(({ note, end }) => end !== undefined && place.has(note.id))
+  const [one, two, ...more] = placed
+  if (one && two && more.length === 0 && one.end !== two.end) {
+    const ends = placesOf([one.note, two.note])
+    return { lowest: ordered[Math.min(...ends)], highest: ordered[Math.max(...ends)] }
+  }
+
   const lows: number[] = []
   const highs: number[] = []
   for (const { notes, kitNotes, marked } of chords) {
@@ -142,7 +152,11 @@ function bracketEnds(
     lows.push(...(states('bottom') ? ends : chord))
     highs.push(...(states('top') ? ends : chord))
   }
-  return { lowest: ordered[Math.min(...lows)], highest: ordered[Math.max(...highs)] }
+  const [low, high] = [Math.min(...lows), Math.max(...highs)]
+  // A bottom on the highest note, or a top on the lowest, leaves the bracket no
+  // note to run to.
+  if (low === high && !two) return { lowest: ordered[0], highest: ordered.at(-1) }
+  return { lowest: ordered[low], highest: ordered[high] }
 }
 
 /** The marked chords of one measure, held until its notes are all in. */
