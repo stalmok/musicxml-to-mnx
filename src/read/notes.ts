@@ -31,7 +31,6 @@ import {
   restEventValue,
   setMeasureRest,
   silentLength,
-  statesSlurEnd,
 } from './rests.js'
 import { voiceNamed } from './noteStatement.js'
 import type { NoteStatement, VoicedNote } from './noteStatement.js'
@@ -53,7 +52,7 @@ import {
 import { pitchHeights, readKitNoteAt, readNoteAt, restStaffPosition } from './pitches.js'
 import { readRestEnclosure } from './noteheads.js'
 import { entriesOf } from './tables.js'
-import { readSlurs, readTies } from './tiesAndSlurs.js'
+import { readSlurs, readTies, statesSlurEnd } from './tiesAndSlurs.js'
 import { tiePairing } from './ties.js'
 import { MeasureBuilder } from './voices.js'
 import type { JoinedEvent, PlacedEvent, VoiceLine } from './voiceLine.js'
@@ -247,10 +246,7 @@ export function readNote(
   }
   if (
     restElement &&
-    !graceElement &&
-    written === undefined &&
-    duration !== undefined &&
-    builder.restRepeatsMeasure(voice, duration)
+    builder.repeatedRests.take(element.element, builder.position(), duration, written)
   ) {
     dropRedundantRest(
       note,
@@ -265,9 +261,6 @@ export function readNote(
     )
     return
   }
-  // A rest that repeats the rests before it is dropped above only where each
-  // of them states its <type>.
-  if (restElement && written === undefined) builder.writesTypelessRest(voice)
 
   const opened = openTupletsAndTremolo(note, builder, warnings, context, path)
 
@@ -392,7 +385,7 @@ export function readNote(
     lyrics.size === 0 &&
     Object.keys(event.markings).length === 0 &&
     event.fermata === undefined &&
-    !statesSlurEnd(notations) &&
+    !statesSlurEnd(element.element) &&
     child(element.element, 'beam') === undefined
   if (restElement && !undrawn) reportHiddenNote()
   if (fills)

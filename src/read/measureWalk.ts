@@ -10,6 +10,7 @@ import {
   compareFractions,
   divideFractions,
   fraction,
+  isZero,
   multiplyFractions,
   negate,
 } from '../fraction.js'
@@ -25,13 +26,15 @@ import { holdsTremoloShare, impliedTupletRatio } from './noteTuplets.js'
 import { parseExactDecimal } from './numbers.js'
 import { lengthOfTime } from './partSignatures.js'
 import type { PlacedAttributes } from './partTransposition.js'
+import { RepeatedRests } from './repeatedRests.js'
 import { ratioOf } from './tuplets.js'
 import { writtenValueOf } from './writtenValues.js'
 
 /**
  * Walks the children of a measure that opens in `divisions`, and gives the
  * divisions it ends in. `reach` takes each child with where the cursor stands
- * before and after it. A chord member moves no cursor and is passed over.
+ * before and after it, and how far the measure has run. A chord member moves no
+ * cursor and is passed over.
  * `measureLasts` gives how long a rest marked as the measure's lasts, asked
  * where such a rest is reached.
  */
@@ -39,10 +42,12 @@ export function walkMeasure(
   measure: XmlElement,
   divisions: Fraction,
   measureLasts: () => Fraction | undefined,
-  reach: (found: XmlElement, from: Fraction, to: Fraction) => void,
+  reach: (found: XmlElement, from: Fraction, to: Fraction, furthest: Fraction) => void,
 ): Fraction {
   let inForce = divisions
   let cursor = fraction(0)
+  let furthest = fraction(0)
+  const repeatedRests = new RepeatedRests(measure)
   const tuplets = new OpenRatios()
   const durationOf = (found: XmlElement) => {
     const duration = child(found, 'duration')
@@ -52,37 +57,45 @@ export function walkMeasure(
   // note stating no <duration> lasts its written value as its ratio scales
   // it, except a rest marked as the measure's, which lasts the measure where
   // a time signature says how long that is.
-  const lasts = (note: XmlElement) => {
+  // The rest that repeats the rests before it moves the cursor, and the
+  // measure does not grow by it.
+  const read = (note: XmlElement, at: Fraction): { lasts: Fraction; repeats: boolean } => {
     const duration = durationOf(note)
     const written = unlessRefused(() =>
       writtenValueOf(child(note, 'type'), children(note, 'dot').length, []),
     )
-    const ratio = tuplets.take(note, written, duration)
-    if (child(note, 'grace')) return fraction(0)
     const rest = child(note, 'rest')
+    const repeats = rest !== undefined && repeatedRests.take(note, at, duration, written)
+    const ratio = tuplets.take(note, written, duration)
+    if (child(note, 'grace')) return { lasts: fraction(0), repeats }
     const length = noteLength(
       duration,
       rest && attribute(rest, 'measure') === 'yes' ? measureLasts() : undefined,
       written,
       ratio,
     )
-    return length ?? fraction(0)
+    return { lasts: length ?? fraction(0), repeats }
   }
 
   for (const found of measure.children) {
     let from = cursor
+    let grows = false
     if (found.name === 'forward' || found.name === 'backup') {
       const by = durationOf(found) ?? fraction(0)
       cursor = addFractions(cursor, found.name === 'forward' ? by : negate(by))
+      grows = true
     } else if (found.name === 'note') {
       if (child(found, 'chord')) continue
       // Written out, a note before the measure start stands at the start.
       if (compareFractions(cursor, fraction(0)) < 0) from = fraction(0)
-      cursor = addFractions(from, lasts(found))
+      const { lasts, repeats } = read(found, from)
+      cursor = addFractions(from, lasts)
+      grows = !repeats && !isZero(lasts)
     } else if (found.name === 'attributes') {
       inForce = divisionsAfter(found, inForce)
     }
-    reach(found, from, cursor)
+    if (grows && compareFractions(cursor, furthest) > 0) furthest = cursor
+    reach(found, from, cursor, furthest)
   }
   return inForce
 }
@@ -168,9 +181,14 @@ export function pickupLengths(parts: readonly TimedPart[]): Map<number, Fraction
         }
         const time = times[index]
         const measureLasts = () => time && lengthOfTime(time)
-        divisions = walkMeasure(measure, divisions, measureLasts, (_found, _from, to) => {
-          if (longest && compareFractions(to, longest) > 0) longest = to
-        })
+        divisions = walkMeasure(
+          measure,
+          divisions,
+          measureLasts,
+          (_found, _from, _to, furthest) => {
+            if (longest && compareFractions(furthest, longest) > 0) longest = furthest
+          },
+        )
         lengths.set(index, longest)
       })
     }

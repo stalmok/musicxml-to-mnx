@@ -37,6 +37,7 @@ import type {
 } from '../model/score.js'
 import type { Draft } from './draft.js'
 import { finishMeasure } from './finishedMeasure.js'
+import type { RepeatedRests } from './repeatedRests.js'
 import type { FinishedMeasure, MeasureOpening } from './finishedMeasure.js'
 import { graceGroupToJoin, layerOf, newLine, newVoiceBuilder } from './voiceLine.js'
 import type {
@@ -96,20 +97,16 @@ export class MeasureBuilder {
   readonly #soundingVoices: ReadonlySet<string | undefined>
   /** The lines of the part, which each line of the measure is matched to. */
   readonly #lines: PartLines
-  /** Whether a <multiple-rest> opens a multi-measure rest at this measure. */
-  readonly #opensMultimeasureRest: boolean
-  /** The voices that write a rest with no <type> in this measure. */
-  readonly #typelessRests = new Set<string | undefined>()
 
   constructor(
     carriedStops: readonly CarriedTupletStop[],
     carriedTremolos: readonly (string | undefined)[],
     soundingVoices: Iterable<string | undefined>,
     lines: PartLines,
-    opensMultimeasureRest: boolean,
+    /** The rests of the measure, to find one that writes it a second time. */
+    readonly repeatedRests: RepeatedRests,
   ) {
     this.#lines = lines
-    this.#opensMultimeasureRest = opensMultimeasureRest
     this.#carriedStops = [...carriedStops]
     this.#carriedTremolos = new Set(carriedTremolos)
     this.#soundingVoices = new Set(soundingVoices)
@@ -144,7 +141,7 @@ export class MeasureBuilder {
 
   /**
    * Passes over a rest that writes the measure a second time (see
-   * restRepeatsMeasure). The cursor moves on, so a <backup> after it is read
+   * RepeatedRests). The cursor moves on, so a <backup> after it is read
    * from where the source stands, but the measure does not grow by it.
    */
   passOverRepeat(by: Fraction): void {
@@ -183,34 +180,6 @@ export class MeasureBuilder {
   restIsRedundant(voice: VoiceLine): boolean {
     if (!this.restsTheMeasure(voice)) return false
     return restFills(layerOf(voice)) || !this.#soundingVoices.has(voice.name)
-  }
-
-  /**
-   * Whether a rest lasting `length` at the cursor writes this voice's measure
-   * a second time, in a measure that opens a multi-measure rest. Some
-   * exporters write that measure twice over: rests lasting the measure, then
-   * one rest lasting as long again. The voice sounds no note in the measure,
-   * and its line holds those rests alone, from the measure start to the
-   * cursor, and each of them states its <type>.
-   */
-  restRepeatsMeasure(voice: VoiceLine, length: Fraction): boolean {
-    const layer = layerOf(voice)
-    const content = layer.tuplets.content()
-    return (
-      this.#opensMultimeasureRest &&
-      !this.#typelessRests.has(voice.name) &&
-      !this.#soundingVoices.has(voice.name) &&
-      content.length > 0 &&
-      // The voice sounds no note, so each event is a rest.
-      content.every((item) => item.kind === 'event') &&
-      compareFractions(layer.end, length) === 0 &&
-      compareFractions(this.#cursor.at(), length) === 0
-    )
-  }
-
-  /** Records that this voice writes a rest with no <type> in the measure. */
-  writesTypelessRest(voice: VoiceLine): void {
-    this.#typelessRests.add(voice.name)
   }
 
   /**

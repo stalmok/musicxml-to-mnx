@@ -75,12 +75,12 @@ function walkedPositions(root: XmlElement): (MeasurePositions & { name: string }
         measure,
         divisions,
         () => time && lengthOfTime(time),
-        (found, from, to) => {
+        (found, from, to, runTo) => {
           if (found.name === 'note' || found.name === 'attributes') {
             at.push(inMeasure(from))
           }
           end = to
-          if (compareFractions(to, furthest) > 0) furthest = to
+          furthest = runTo
         },
       )
       at.push(inMeasure(end))
