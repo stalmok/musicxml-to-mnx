@@ -23,13 +23,18 @@ import type {
   TieTarget,
   Tuplet,
 } from '../model/score.js'
-import type { WarningCollector } from './collector.js'
-import { compareGraceIndexes, comparePositions, graceIndexOf, settleGraceIndex } from './places.js'
-import type { Place, PlaceInMeasure } from './places.js'
-import { changeEvents, changeNotes, itemLength, lengthOfQuantity } from './sequenceItems.js'
+import type { WarningCollector } from './shared/collector.js'
+import {
+  compareGraceIndexes,
+  comparePositions,
+  graceIndexOf,
+  settleGraceIndex,
+} from './shared/places.js'
+import type { Place, PlaceInMeasure } from './shared/places.js'
+import { changeEvents, changeNotes, itemLength, lengthOfQuantity } from './shared/sequenceItems.js'
 import { startOf } from './stretches.js'
 import type { Stretches } from './stretches.js'
-import type { ReadDynamic, ReadHairpin, ReadOttava, ReadPartMeasure } from './unfinished.js'
+import type { ReadDynamic, ReadHairpin, ReadOttava, ReadPartMeasure } from './shared/unfinished.js'
 
 const MESSAGES = {
   tie:

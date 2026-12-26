@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { parseXmlRoot } from '../xml/parse.js'
+import { parseXmlRoot } from '../../xml/parse.js'
 import { WarningCollector } from './collector.js'
 import { MeasureContext, PartContext, ScoreContext } from './readingContext.js'
 

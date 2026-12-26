@@ -6,7 +6,7 @@
 import { describe, expect, test } from 'vitest'
 import { NO_BARLINE, readFailure, readValid } from '../../tests/support/read.js'
 import { NOTE, QUARTER, score } from '../../tests/support/musicxml.js'
-import { WarningCollector } from './collector.js'
+import { WarningCollector } from './shared/collector.js'
 
 // A note short enough for any time signature these tests state.
 const SHORT = NOTE.replace('whole', 'eighth')

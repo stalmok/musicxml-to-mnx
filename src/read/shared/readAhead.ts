@@ -2,8 +2,8 @@
 // asked before the reader reaches it. Each records nothing it reads, so the
 // sweep still reports what the reader itself leaves unread.
 
-import type { XmlElement } from '../xml/parse.js'
-import { attribute, child, children, peeking, trimmedText } from '../xml/tree.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { attribute, child, children, peeking, trimmedText } from '../../xml/tree.js'
 import { voiceNamed } from './voiceName.js'
 
 /**

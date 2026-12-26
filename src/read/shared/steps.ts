@@ -1,4 +1,4 @@
-import type { Pitch, Step } from '../model/score.js'
+import type { Pitch, Step } from '../../model/score.js'
 import { parseDecimal } from './numbers.js'
 import { recogniser } from './tables.js'
 

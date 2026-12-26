@@ -5,12 +5,12 @@ import type { Fine } from '../model/score.js'
 import type { ReadJump, UndrawnSign } from './globalMeasures.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, children } from '../xml/tree.js'
-import type { ElementReader, Stated } from './element.js'
+import type { ElementReader, Stated } from './shared/element.js'
 import type { InstrumentChanges } from './instrumentChanges.js'
 import type { SoundTempo } from './measureMarks.js'
-import { parseDecimal } from './numbers.js'
-import { attributeLoss } from './unrepresentable.js'
-import type { ReadingContext } from './readingContext.js'
+import { parseDecimal } from './shared/numbers.js'
+import { attributeLoss } from './shared/unrepresentable.js'
+import type { ReadingContext } from './shared/readingContext.js'
 
 /** The navigation a single <sound> element carries a home for. */
 export interface SoundReading {

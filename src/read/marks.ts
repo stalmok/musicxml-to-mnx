@@ -17,16 +17,16 @@ import type {
   Tablature,
   TremoloMarking,
 } from '../model/score.js'
-import type { Draft } from './draft.js'
+import type { Draft } from './shared/draft.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, readWholeElement, trimmedText } from '../xml/tree.js'
-import type { ElementReader } from './element.js'
+import type { ElementReader } from './shared/element.js'
 import { reportSecondMark, writtenFor } from './eventNotations.js'
-import { parseWholeNumber } from './numbers.js'
+import { parseWholeNumber } from './shared/numbers.js'
 import type { EventNotation } from './eventNotations.js'
-import { entriesOf, recogniser } from './tables.js'
+import { entriesOf, recogniser } from './shared/tables.js'
 import { TREMOLO_MARKS, tremoloBeamCount } from './tremolos.js'
-import type { ReadingContext } from './readingContext.js'
+import type { ReadingContext } from './shared/readingContext.js'
 
 /**
  * The side an element is drawn on, from its placement. MusicXML's above and

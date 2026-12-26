@@ -24,7 +24,7 @@ import type {
   StaffConfig,
   Tempo,
   Tuplet,
-} from '../model/score.js'
+} from '../../model/score.js'
 import type { GraceIndex } from './places.js'
 
 /** An event until its measure is whole. */

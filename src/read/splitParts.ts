@@ -13,13 +13,13 @@ import type {
 import { addFractions, compareFractions, fraction, isZero } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import { renamedId } from '../ids.js'
-import type { WarningCollector } from './collector.js'
+import type { WarningCollector } from './shared/collector.js'
 import { cutMarks } from './cutMarks.js'
 import type { InstrumentStretch, PlayedInstruments } from './instrumentChanges.js'
-import { itemLength, notesIn } from './sequenceItems.js'
+import { itemLength, notesIn } from './shared/sequenceItems.js'
 import { startOf, Stretches } from './stretches.js'
-import { respellPastFlip } from './transposition.js'
-import type { ReadPart, ReadPartMeasure, ReadScore } from './unfinished.js'
+import { respellPastFlip } from './shared/transposition.js'
+import type { ReadPart, ReadPartMeasure, ReadScore } from './shared/unfinished.js'
 
 /**
  * The stretches a part is split at, or nothing where it cannot be split. Each

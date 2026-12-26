@@ -8,9 +8,9 @@
 
 import type { XmlElement } from '../xml/parse.js'
 import type { Enclosure, Notehead, NoteheadShape, NoteValueBase } from '../model/score.js'
-import type { ElementReader } from './element.js'
+import type { ElementReader } from './shared/element.js'
 import { attribute, peekAttribute, trimmedText } from '../xml/tree.js'
-import type { ReadingContext } from './readingContext.js'
+import type { ReadingContext } from './shared/readingContext.js'
 
 type NoteheadValue =
   | 'slash'

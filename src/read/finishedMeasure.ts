@@ -9,13 +9,13 @@ import type { BeamedRun } from './beams.js'
 import { highestFirst, notesWritten } from './lines.js'
 import type { PartLines, PlacedLine, WrittenLine } from './lines.js'
 import type { CarriedOverBarline, CarriedTupletStop, MeasureExtent } from './tuplets.js'
-import type { EventTimeline, MeasureTimeline } from './timeline.js'
+import type { EventTimeline, MeasureTimeline } from './shared/timeline.js'
 import type { Arpeggios } from './arpeggios.js'
 import { settleCandidateRest, settleFillingRest } from './measureRestForms.js'
 import type { Arpeggio, Event, KitComponent, Sequence, SequenceItem } from '../model/score.js'
-import { lengthOf } from './duration.js'
+import { lengthOf } from './shared/duration.js'
 import type { HiddenRest, VoiceBuilder, VoiceLayers } from './voiceLine.js'
-import type { ReadingContext } from './readingContext.js'
+import type { ReadingContext } from './shared/readingContext.js'
 
 /** What the measure builder read, for the passes that wait for the measure to be whole. */
 export interface ReadMeasure {

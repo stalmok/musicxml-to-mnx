@@ -2,12 +2,12 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
-import { parseXmlRoot } from '../xml/parse.js'
-import type { XmlElement } from '../xml/parse.js'
-import { descendants, readAttributeNames, unreadText, wasRead } from '../xml/tree.js'
-import { score } from '../../tests/support/musicxml.js'
+import { parseXmlRoot } from '../../xml/parse.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { descendants, readAttributeNames, unreadText, wasRead } from '../../xml/tree.js'
+import { score } from '../../../tests/support/musicxml.js'
 import * as readAhead from './readAhead.js'
-import { timesInForce } from './signatures.js'
+import { timesInForce } from '../signatures.js'
 
 // Every read the reader runs ahead of itself. Each one takes the element it
 // looks into, and is run on every element below.
@@ -16,7 +16,7 @@ const READ_AHEADS: readonly ((element: XmlElement) => unknown)[] = [
   (element) => timesInForce([element]),
 ]
 
-const featureDir = fileURLToPath(new URL('../../tests/corpus/features', import.meta.url))
+const featureDir = fileURLToPath(new URL('../../../tests/corpus/features', import.meta.url))
 
 const OWN = score(`
   <part id="P1">

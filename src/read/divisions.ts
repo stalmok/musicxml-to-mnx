@@ -9,10 +9,10 @@ import type { DocumentPath } from '../errors.js'
 import { divideFractions, fraction, multiplyFractions } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { XmlElement } from '../xml/parse.js'
-import type { ElementReader } from './element.js'
-import { readDecimalInRange } from './numbers.js'
+import type { ElementReader } from './shared/element.js'
+import { readDecimalInRange } from './shared/numbers.js'
 import type { PartState } from './state.js'
-import type { ReadingContext } from './readingContext.js'
+import type { ReadingContext } from './shared/readingContext.js'
 
 /**
  * The divisions in force. A file may state durations with no <divisions>. The

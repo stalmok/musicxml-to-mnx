@@ -19,17 +19,17 @@ import type {
   NoteValue,
   NoteValueBase,
 } from '../model/score.js'
-import type { ReadEvent } from './unfinished.js'
+import type { ReadEvent } from './shared/unfinished.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, child, requireChild, trimmedText } from '../xml/tree.js'
 import { beamCountForValue, beamMarkers } from './beams.js'
 import { readArpeggio } from './arpeggios.js'
 import type { BeamedEvent } from './beams.js'
 import { readDuration } from './divisions.js'
-import { describeLength, describeValue, lengthOf, noteLength } from './duration.js'
-import type { ElementReader } from './element.js'
+import { describeLength, describeValue, lengthOf, noteLength } from './shared/duration.js'
+import type { ElementReader } from './shared/element.js'
 import { readEventNotations, reconcile, writtenFor } from './eventNotations.js'
-import { reportHidden } from './unrepresentable.js'
+import { reportHidden } from './shared/unrepresentable.js'
 import { readFermata, readMarkings, readStemDirection, reportPitchedOnly } from './marks.js'
 import { readLyrics } from './lyrics.js'
 import {
@@ -42,7 +42,7 @@ import {
   silentLength,
 } from './rests.js'
 import type { FillsMeasure, MeasureRestCandidate } from './rests.js'
-import { voiceNamed } from './voiceName.js'
+import { voiceNamed } from './shared/voiceName.js'
 import type { NoteStatement, VoicedNote } from './noteStatement.js'
 import {
   closeTremoloAndTuplets,
@@ -50,7 +50,7 @@ import {
   openTupletsAndTremolo,
   reportChordMemberRatio,
 } from './noteTuplets.js'
-import { readIntegerInRange } from './numbers.js'
+import { readIntegerInRange } from './shared/numbers.js'
 import { measureLength } from './state.js'
 import type { PartState } from './state.js'
 import {
@@ -62,11 +62,11 @@ import {
 import type { NoteScale } from './writtenValues.js'
 import { pitchHeights, readKitNoteAt, readNoteAt, restStaffPosition } from './pitches.js'
 import { readRestEnclosure } from './noteheads.js'
-import { entriesOf } from './tables.js'
+import { entriesOf } from './shared/tables.js'
 import { readSlurs, readTies, statesSlurEnd } from './tiesAndSlurs.js'
 import type { MeasureBuilder, PlacedGraceNote } from './voices.js'
 import type { JoinedEvent, PlacedEvent, VoiceLine } from './voiceLine.js'
-import type { MeasureContext, ReadingContext } from './readingContext.js'
+import type { MeasureContext, ReadingContext } from './shared/readingContext.js'
 
 export function readNote(
   element: ElementReader,

@@ -7,7 +7,7 @@ import { notesOf, readFailure, readValid } from '../../tests/support/read.js'
 import { describe, expect, test } from 'vitest'
 import { convertValid } from '../../tests/support/convert.js'
 import { fraction } from '../fraction.js'
-import { WarningCollector } from './collector.js'
+import { WarningCollector } from './shared/collector.js'
 
 const DIVISIONS = '<attributes><divisions>4</divisions></attributes>'
 

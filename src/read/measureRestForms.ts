@@ -14,7 +14,7 @@ import type {
   Space,
 } from '../model/score.js'
 import type { LineBeams } from './beams.js'
-import type { ReadEvent } from './unfinished.js'
+import type { ReadEvent } from './shared/unfinished.js'
 
 /**
  * How a voice's measure rest is written, settled once the measure is whole:

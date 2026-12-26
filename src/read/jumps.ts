@@ -6,10 +6,10 @@ import type { DocumentPath } from '../errors.js'
 import { compareFractions, fraction } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { GlobalMeasure, JumpType, Segno } from '../model/score.js'
-import type { WarningCollector } from './collector.js'
-import type { Stated } from './element.js'
+import type { WarningCollector } from './shared/collector.js'
+import type { Stated } from './shared/element.js'
 import type { ReadGlobalMeasure, ReadJump, UndrawnSign } from './globalMeasures.js'
-import { settleGraceIndex } from './places.js'
+import { settleGraceIndex } from './shared/places.js'
 
 /** A point in the score: a measure index and a location in that measure. */
 interface Point {

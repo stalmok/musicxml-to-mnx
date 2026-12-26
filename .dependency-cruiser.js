@@ -109,7 +109,7 @@ export default {
       severity: 'error',
       from: { path: '^(src|cli)/', pathNot: ['^src/read/score\\.ts$', '\\.(test|bench)\\.ts$'] },
       to: {
-        path: '^src/read/(barlines|directions|jumps|measureRepeats|notes|partList|print|signatures)\\.ts$',
+        path: '^src/read/(\\w+/|)(barlines|directions|jumps|measureRepeats|notes|partList|print|signatures)\\.ts$',
       },
     },
     {
@@ -118,12 +118,12 @@ export default {
         'These modules serve many readers, so they import no reader. They may import each other, the model, and the shared modules outside the reader.',
       severity: 'error',
       from: {
-        path: '^src/read/(collector|color|draft|duration|element|idGenerator|noteValues|numbers|places|readingContext|sequenceItems|spanPairing|steps|tables|timeline|transposition|unfinished|unrepresentable|voiceName|wording)\\.ts$',
+        path: '^src/read/(\\w+/|)(collector|color|draft|duration|element|idGenerator|noteValues|numbers|places|readingContext|sequenceItems|spanPairing|steps|tables|timeline|transposition|unfinished|unrepresentable|voiceName|wording)\\.ts$',
       },
       to: {
         path: '^src/read/',
         pathNot:
-          '^src/read/(collector|color|draft|duration|element|idGenerator|noteValues|numbers|places|readingContext|sequenceItems|spanPairing|steps|tables|timeline|transposition|unfinished|unrepresentable|voiceName|wording)\\.ts$',
+          '^src/read/(\\w+/|)(collector|color|draft|duration|element|idGenerator|noteValues|numbers|places|readingContext|sequenceItems|spanPairing|steps|tables|timeline|transposition|unfinished|unrepresentable|voiceName|wording)\\.ts$',
       },
     },
     {
@@ -133,10 +133,13 @@ export default {
       severity: 'error',
       from: {
         path: '^(src|cli)/',
-        pathNot: ['^src/read/(finishedMeasure|voices|voiceLine)\\.ts$', '\\.(test|bench)\\.ts$'],
+        pathNot: [
+          '^src/read/(\\w+/|)(finishedMeasure|voices|voiceLine)\\.ts$',
+          '\\.(test|bench)\\.ts$',
+        ],
       },
       to: {
-        path: '^src/read/(finishedMeasure|measureCursor|measureRestForms|tupletTracker)\\.ts$',
+        path: '^src/read/(\\w+/|)(finishedMeasure|measureCursor|measureRestForms|tupletTracker)\\.ts$',
       },
     },
     {
@@ -144,8 +147,11 @@ export default {
       comment:
         'Other readers may name a VoiceLine and the events the measure builder hands back. Only the measure builder reaches the sequence behind a line, or makes a line.',
       severity: 'error',
-      from: { path: '^(src|cli)/', pathNot: ['^src/read/voices\\.ts$', '\\.(test|bench)\\.ts$'] },
-      to: { path: '^src/read/voiceLine\\.ts$', dependencyTypesNot: ['type-only'] },
+      from: {
+        path: '^(src|cli)/',
+        pathNot: ['^src/read/(\\w+/|)voices\\.ts$', '\\.(test|bench)\\.ts$'],
+      },
+      to: { path: '^src/read/(\\w+/|)voiceLine\\.ts$', dependencyTypesNot: ['type-only'] },
     },
 
     {
@@ -155,9 +161,9 @@ export default {
       severity: 'error',
       from: {
         path: '^(src|cli)/',
-        pathNot: ['^src/read/(directions|score)\\.ts$', '\\.(test|bench)\\.ts$'],
+        pathNot: ['^src/read/(\\w+/|)(directions|score)\\.ts$', '\\.(test|bench)\\.ts$'],
       },
-      to: { path: '^src/read/(dynamics|hairpins|metronome|octaveShifts|sounds)\\.ts$' },
+      to: { path: '^src/read/(\\w+/|)(dynamics|hairpins|metronome|octaveShifts|sounds)\\.ts$' },
     },
 
     // === Inside the writer ===

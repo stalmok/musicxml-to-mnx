@@ -5,11 +5,11 @@
 // elements: a note's <type>, a tuplet's <normal-type>, and a metronome's
 // <beat-unit>.
 
-import { MusicXMLError } from '../errors.js'
-import type { DocumentPath } from '../errors.js'
-import type { NoteValueBase } from '../model/score.js'
-import type { XmlElement } from '../xml/parse.js'
-import { trimmedText } from '../xml/tree.js'
+import { MusicXMLError } from '../../errors.js'
+import type { DocumentPath } from '../../errors.js'
+import type { NoteValueBase } from '../../model/score.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { trimmedText } from '../../xml/tree.js'
 import { entriesOf } from './tables.js'
 
 // MusicXML's word for every note value the model states.

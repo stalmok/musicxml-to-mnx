@@ -1,4 +1,4 @@
-import { countedId } from '../ids.js'
+import { countedId } from '../../ids.js'
 
 /**
  * Deterministic ids, so that converting the same file twice gives

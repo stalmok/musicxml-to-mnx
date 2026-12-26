@@ -28,10 +28,10 @@ import {
 } from './tuplets.js'
 import type { OpenSkip, TupletClaim, TupletStart, VoiceTail } from './tuplets.js'
 import type { NoteValue, NoteValueQuantity, SequenceItem } from '../model/score.js'
-import { describeValue, lengthOf, noteValueOf } from './duration.js'
-import type { Draft } from './draft.js'
-import type { ReadEvent, ReadSpace, ReadTuplet } from './unfinished.js'
-import type { ReadingContext } from './readingContext.js'
+import { describeValue, lengthOf, noteValueOf } from './shared/duration.js'
+import type { Draft } from './shared/draft.js'
+import type { ReadEvent, ReadSpace, ReadTuplet } from './shared/unfinished.js'
+import type { ReadingContext } from './shared/readingContext.js'
 
 /**
  * The most tuplets open at once. Brackets nest by number, not by element, so

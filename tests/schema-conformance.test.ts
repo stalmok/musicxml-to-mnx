@@ -2,11 +2,11 @@
 // schema. tests/support/schema.ts checks only the emitted documents. These
 // places state MNX facts by hand:
 //
-//   src/types/mnx.ts             these are MNX's fields and enums
-//   src/read/unrepresentable.ts  these elements have no home in MNX
-//   src/ids.ts                   an MNX id looks like this
-//   the reader's numeric limits  MNX counts this far
-//   src/warnings.ts              these losses have no home in MNX
+//   src/types/mnx.ts                    these are MNX's fields and enums
+//   src/read/shared/unrepresentable.ts  these elements have no home in MNX
+//   src/ids.ts                          an MNX id looks like this
+//   the reader's numeric limits         MNX counts this far
+//   src/warnings.ts                     these losses have no home in MNX
 //
 // Another, the model's enums in src/model/score.ts, copies the types, because
 // the model uses MNX's spelling. It is compared with the types at the end of
@@ -26,11 +26,11 @@ import ts from 'typescript'
 import { describe, expect, test } from 'vitest'
 import { CLEF_OCTAVES, LONGEST_MNX_REPEAT } from '../src/read/attributes.js'
 import { FEWEST_REPEAT_TIMES } from '../src/read/barlines.js'
-import { BASE_VALUES } from '../src/read/duration.js'
+import { BASE_VALUES } from '../src/read/shared/duration.js'
 import { MNX_ID_PATTERN } from '../src/ids.js'
 import { TREMOLO_MARKS } from '../src/read/tremolos.js'
 import { MIDI_NUMBERS } from '../src/read/partList.js'
-import { NO_HOME_ATTRIBUTES, NO_HOME_IN_MNX } from '../src/read/unrepresentable.js'
+import { NO_HOME_ATTRIBUTES, NO_HOME_IN_MNX } from '../src/read/shared/unrepresentable.js'
 import type { FormatLimit } from '../src/warnings.js'
 import { FOLLOWED_KEYS, FOLLOWED_REFERENCES, READ_AT, STAFF_NUMBERS } from './support/references.js'
 import { resolveRef, schemaDefs } from './support/schema.js'
@@ -1715,7 +1715,7 @@ const CALL_SITE_LIMITS: Readonly<
  */
 function callSites(): Map<string, number> {
   const root = fileURLToPath(new URL('../', import.meta.url))
-  const skipped = ['src/read/unrepresentable.ts', 'src/warnings.ts']
+  const skipped = ['src/read/shared/unrepresentable.ts', 'src/warnings.ts']
   const found = new Map<string, number>()
   for (const entry of readdirSync(`${root}src`, { recursive: true, encoding: 'utf8' })) {
     const file = `src/${entry}`

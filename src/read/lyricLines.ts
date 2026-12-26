@@ -2,10 +2,10 @@
 // lyric, and MNX once for the line, over the whole score.
 
 import type { LyricLineMetadata } from '../model/score.js'
-import type { ReportContext, WarningCollector, WrittenAt } from './collector.js'
+import type { ReportContext, WarningCollector, WrittenAt } from './shared/collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, peekAttribute } from '../xml/tree.js'
-import type { ReadingContext } from './readingContext.js'
+import type { ReadingContext } from './shared/readingContext.js'
 
 /** The languages the words of a line state, each where it is first stated. */
 interface LineWords {

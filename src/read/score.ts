@@ -30,7 +30,7 @@ import type {
   TimeSignature,
 } from '../model/score.js'
 import { joinsChord, reportChordDisagreements, withChordStatements } from './chordNotes.js'
-import type { WarningCollector } from './collector.js'
+import type { WarningCollector } from './shared/collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, children, peekAttribute, requireAttribute } from '../xml/tree.js'
 import { readAttributes } from './attributes.js'
@@ -39,19 +39,19 @@ import { Endings, RepeatsAcrossEdges, readBarline } from './barlines.js'
 import type { Neighbors } from './barlines.js'
 import { DirectionVoices, readDirection, readNoteDynamics } from './directions.js'
 import type { DirectionReading } from './directions.js'
-import { GraceMarks, takeGraceIndex } from './graceMarks.js'
+import { GraceMarks, takeGraceIndex } from './shared/graceMarks.js'
 import { RestatedMarks } from './restatedMarks.js'
 import { readSound, soundSigns } from './sounds.js'
 import { requireDuration } from './divisions.js'
 import { lyricLineOrder } from './lyrics.js'
 import type { PlayedInstruments } from './instrumentChanges.js'
-import { changeEvents, changeNotes } from './sequenceItems.js'
+import { changeEvents, changeNotes } from './shared/sequenceItems.js'
 import { splitAt, splitParts } from './splitParts.js'
 import { Stretches } from './stretches.js'
-import { respellPastFlip } from './transposition.js'
-import { describeLength, lengthOf } from './duration.js'
-import { ElementReader, reportUnreadAttributes, reportUnreadText } from './element.js'
-import type { Stated } from './element.js'
+import { respellPastFlip } from './shared/transposition.js'
+import { describeLength, lengthOf } from './shared/duration.js'
+import { ElementReader, reportUnreadAttributes, reportUnreadText } from './shared/element.js'
+import type { Stated } from './shared/element.js'
 import { writtenGrouping } from './part-groups.js'
 import { compareFractions, fraction, negate } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
@@ -64,7 +64,7 @@ import {
   laterEndings,
   soundingVoices,
   voiceNames,
-} from './readAhead.js'
+} from './shared/readAhead.js'
 import type { PartList } from './partList.js'
 import { hiddenBySystem } from './hiddenStaves.js'
 import type { HiddenStaves } from './hiddenStaves.js'
@@ -76,7 +76,7 @@ import { pickupLengths, placeAttributes } from './measureWalk.js'
 import type { TimedPart } from './measureWalk.js'
 import { markNextNotes } from './nextNotes.js'
 import { readPrint } from './print.js'
-import { IdGenerator } from './idGenerator.js'
+import { IdGenerator } from './shared/idGenerator.js'
 import { sameFermata, restatesColor, sameRepeatEnd } from './globalMeasures.js'
 import type { KeysAcrossParts, ReadGlobalMeasure, ReadJump, UndrawnSign } from './globalMeasures.js'
 import { drawingOf, settleJumps } from './jumps.js'
@@ -85,7 +85,7 @@ import { writtenLengthOf } from './tuplets.js'
 import { MeasureRepeats } from './measureRepeats.js'
 import { MultimeasureRests, settleMultimeasureRests } from './multimeasureRests.js'
 import type { PartCollector } from './partCollector.js'
-import { canShareNote, settleGraceIndex } from './places.js'
+import { canShareNote, settleGraceIndex } from './shared/places.js'
 import { lengthOfTime } from './partSignatures.js'
 import { RepeatedRests } from './repeatedRests.js'
 import {
@@ -97,7 +97,7 @@ import {
 } from './signatures.js'
 import type { LateSignature } from './signatures.js'
 import { measureLength, newPartState } from './state.js'
-import { attributeLoss, elementLoss } from './unrepresentable.js'
+import { attributeLoss, elementLoss } from './shared/unrepresentable.js'
 import type { PartState } from './state.js'
 import type {
   GracedMark,
@@ -106,10 +106,10 @@ import type {
   ReadPartMeasure,
   ReadScore,
   ReadStaffConfig,
-} from './unfinished.js'
+} from './shared/unfinished.js'
 import { MeasureBuilder } from './voices.js'
-import { MeasureContext, PartContext, ScoreContext } from './readingContext.js'
-import type { ReadingContext } from './readingContext.js'
+import { MeasureContext, PartContext, ScoreContext } from './shared/readingContext.js'
+import type { ReadingContext } from './shared/readingContext.js'
 
 interface PartReading {
   part: ReadPart

@@ -3,7 +3,7 @@
 import type { Fraction } from '../fraction.js'
 import type { Enclosure, NoteValue } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
-import type { ElementReader } from './element.js'
+import type { ElementReader } from './shared/element.js'
 import type { EventNotation } from './eventNotations.js'
 import type { VoiceLine } from './voiceLine.js'
 

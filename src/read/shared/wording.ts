@@ -2,8 +2,8 @@
 // mark. MNX states it as the prefix or suffix of the mark, or as expression
 // text where it qualifies none.
 
-import type { XmlElement } from '../xml/parse.js'
-import { text } from '../xml/tree.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { text } from '../../xml/tree.js'
 import type { WarningCollector, WrittenAt } from './collector.js'
 import type { ReadText } from './unfinished.js'
 

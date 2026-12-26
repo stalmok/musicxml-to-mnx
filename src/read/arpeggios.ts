@@ -15,10 +15,10 @@ import type {
 } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute } from '../xml/tree.js'
-import type { ElementReader } from './element.js'
+import type { ElementReader } from './shared/element.js'
 import { upOrDown } from './marks.js'
-import { diatonicIndex } from './steps.js'
-import type { ReadingContext } from './readingContext.js'
+import { diatonicIndex } from './shared/steps.js'
+import type { ReadingContext } from './shared/readingContext.js'
 
 /**
  * Where a pitch is drawn on a staff of the part, in steps from the middle

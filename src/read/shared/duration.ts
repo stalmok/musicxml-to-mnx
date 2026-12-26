@@ -5,9 +5,9 @@
 // Usually only the first is needed, but a whole-measure rest is written with
 // no <type>, so its value has to be recovered from the second.
 
-import { compareFractions, fraction, multiplyFractions } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import type { NoteValue, NoteValueBase } from '../model/score.js'
+import { compareFractions, fraction, multiplyFractions } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import type { NoteValue, NoteValueBase } from '../../model/score.js'
 import { entriesOf } from './tables.js'
 
 // Every note value, as a fraction of a whole note. Exported for the

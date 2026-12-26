@@ -7,7 +7,7 @@ import { notesOf, readFailure, readValid } from '../../tests/support/read.js'
 import type { Event, GraceGroup } from '../model/score.js'
 import { parseXmlRoot } from '../xml/parse.js'
 import { withChordStatements } from './chordNotes.js'
-import { WarningCollector } from './collector.js'
+import { WarningCollector } from './shared/collector.js'
 
 /** What a test note states besides its pitch. */
 interface Written {

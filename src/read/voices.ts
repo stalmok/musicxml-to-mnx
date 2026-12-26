@@ -18,9 +18,9 @@ import type { XmlElement } from '../xml/parse.js'
 import type { BeamedEvent, BeamMarker } from './beams.js'
 import type { PartLines } from './lines.js'
 import type { CarriedOverBarline, CarriedTupletStop, TupletStart } from './tuplets.js'
-import { MeasureTimeline } from './timeline.js'
+import { MeasureTimeline } from './shared/timeline.js'
 import { MeasureCursor } from './measureCursor.js'
-import type { EventTimeline } from './timeline.js'
+import type { EventTimeline } from './shared/timeline.js'
 import { Arpeggios } from './arpeggios.js'
 import type { MeasureRestReports } from './measureRestForms.js'
 import type {
@@ -32,7 +32,7 @@ import type {
   NoteValueQuantity,
   Space,
 } from '../model/score.js'
-import type { ReadEvent, ReadGraceGroup } from './unfinished.js'
+import type { ReadEvent, ReadGraceGroup } from './shared/unfinished.js'
 import { finishMeasure } from './finishedMeasure.js'
 import type { RepeatedRests } from './repeatedRests.js'
 import type { FinishedMeasure, MeasureOpening } from './finishedMeasure.js'
@@ -45,7 +45,7 @@ import type {
   VoiceLayers,
   VoiceLine,
 } from './voiceLine.js'
-import type { ReadingContext } from './readingContext.js'
+import type { ReadingContext } from './shared/readingContext.js'
 
 /** A grace note just put in its group, with the run its group beams within. */
 export interface PlacedGraceNote extends PlacedEvent {

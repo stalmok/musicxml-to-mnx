@@ -3,7 +3,7 @@
 
 import type { Fraction } from '../fraction.js'
 import type { Coda, Fermata, GlobalMeasure, RepeatEnd, Segno } from '../model/score.js'
-import type { Stated } from './element.js'
+import type { Stated } from './shared/element.js'
 import type { StatedTempo } from './measureMarks.js'
 
 /**

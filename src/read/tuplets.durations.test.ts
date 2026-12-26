@@ -7,7 +7,7 @@ import { measure, measures, tremoloNote, TRIPLET, tupletNote } from '../../tests
 import { notesOf, readFailure, readValid } from '../../tests/support/read.js'
 import { convertValid } from '../../tests/support/convert.js'
 import { MusicXMLError } from '../errors.js'
-import { WarningCollector } from './collector.js'
+import { WarningCollector } from './shared/collector.js'
 
 function read(source: string) {
   const warnings = new WarningCollector()

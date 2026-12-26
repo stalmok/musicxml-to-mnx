@@ -6,7 +6,7 @@
 // written one. So both numbers are negated as <transpose> is read, and every
 // pitch of such a part is carried to what it sounds.
 
-import type { Measure, Note, Pitch, Step, TranspositionInterval } from '../model/score.js'
+import type { Measure, Note, Pitch, Step, TranspositionInterval } from '../../model/score.js'
 import { changeEvents, changeNotes } from './sequenceItems.js'
 import { movedPitch } from './steps.js'
 

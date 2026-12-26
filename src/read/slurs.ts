@@ -5,11 +5,11 @@
 
 import type { Fraction } from '../fraction.js'
 import type { CurveSide, Event, LineType, Slur } from '../model/score.js'
-import type { WarningCollector, WrittenAt } from './collector.js'
+import type { WarningCollector, WrittenAt } from './shared/collector.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
-import { inTimeOrder, pairSpans, voiceKey } from './spanPairing.js'
-import type { DroppedStopEnd, SpanEnd, StopEnd } from './spanPairing.js'
-import type { PartContext } from './readingContext.js'
+import { inTimeOrder, pairSpans, voiceKey } from './shared/spanPairing.js'
+import type { DroppedStopEnd, SpanEnd, StopEnd } from './shared/spanPairing.js'
+import type { PartContext } from './shared/readingContext.js'
 
 /** A slur that has begun, waiting to learn which event ends it. */
 interface OpenSlur {

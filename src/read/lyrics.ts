@@ -19,11 +19,11 @@
 import type { Lyric, SequenceItem } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, text, trimmedText } from '../xml/tree.js'
-import type { ElementReader } from './element.js'
+import type { ElementReader } from './shared/element.js'
 import type { LyricLines } from './lyricLines.js'
-import { reportHidden } from './unrepresentable.js'
-import type { ReadingContext } from './readingContext.js'
-import type { ReadLyricExtender, ReadPart } from './unfinished.js'
+import { reportHidden } from './shared/unrepresentable.js'
+import type { ReadingContext } from './shared/readingContext.js'
+import type { ReadLyricExtender, ReadPart } from './shared/unfinished.js'
 
 // MusicXML's syllabic values, in MNX's spelling. A syllable standing on its
 // own carries no type in MNX, so "single", and no syllabic, map to

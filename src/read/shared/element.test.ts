@@ -5,8 +5,8 @@
 import { describe, expect, test } from 'vitest'
 import { WarningCollector } from './collector.js'
 import { ReadingContext } from './readingContext.js'
-import { parseXmlRoot } from '../xml/parse.js'
-import { attribute, child, peeking, readWholeElement, trimmedText } from '../xml/tree.js'
+import { parseXmlRoot } from '../../xml/parse.js'
+import { attribute, child, peeking, readWholeElement, trimmedText } from '../../xml/tree.js'
 import { ElementReader } from './element.js'
 
 function reader(body: string): ElementReader {

@@ -17,7 +17,7 @@ import type { XmlElement } from '../xml/parse.js'
 import { child, children, peeking, requireChild } from '../xml/tree.js'
 import { firstTimeStated } from './attributes.js'
 import type { AttributesReading, StaffSignature } from './attributes.js'
-import type { ReportContext, WarningCollector } from './collector.js'
+import type { ReportContext, WarningCollector } from './shared/collector.js'
 import { ASSUMED_DIVISIONS } from './divisions.js'
 import type { KeysAcrossParts, ReadGlobalMeasure, TimeDifference } from './globalMeasures.js'
 import { walkMeasure } from './measureWalk.js'
@@ -30,9 +30,9 @@ import {
   sameTransposition,
   writtenFifths,
   writtenFifthsWithFlip,
-} from './transposition.js'
-import type { ReadingContext } from './readingContext.js'
-import type { GracedMark } from './unfinished.js'
+} from './shared/transposition.js'
+import type { ReadingContext } from './shared/readingContext.js'
+import type { GracedMark } from './shared/unfinished.js'
 
 /**
  * A key or time signature stated after the start of a measure. A statement

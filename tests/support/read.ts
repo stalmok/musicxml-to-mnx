@@ -6,7 +6,7 @@ import { expect } from 'vitest'
 import { MusicXMLError } from '../../src/errors.js'
 import type { Event, KitNote, Note, Score } from '../../src/model/score.js'
 import { readScore } from '../../src/read/score.js'
-import { WarningCollector } from '../../src/read/collector.js'
+import { WarningCollector } from '../../src/read/shared/collector.js'
 import { parseXmlRoot } from '../../src/xml/parse.js'
 import { unsourcedLosses } from './structural.js'
 

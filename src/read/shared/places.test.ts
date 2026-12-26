@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { fraction } from '../fraction.js'
+import { fraction } from '../../fraction.js'
 import {
   canShareNote,
   compareGraceIndexes,

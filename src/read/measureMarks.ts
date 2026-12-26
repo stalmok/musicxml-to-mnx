@@ -5,10 +5,10 @@
 import { addFractions, compareFractions, fraction, subtractFractions } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { XmlElement } from '../xml/parse.js'
-import type { ReportContext } from './collector.js'
-import type { Stated } from './element.js'
-import type { PartPosition } from './places.js'
-import type { ReadDynamic, ReadTempo, ReadText } from './unfinished.js'
+import type { ReportContext } from './shared/collector.js'
+import type { Stated } from './shared/element.js'
+import type { PartPosition } from './shared/places.js'
+import type { ReadDynamic, ReadTempo, ReadText } from './shared/unfinished.js'
 
 /** A <sound tempo> waiting on the score to say whether it echoes a mark. */
 export interface SoundTempo {

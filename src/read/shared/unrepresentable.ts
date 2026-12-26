@@ -9,8 +9,8 @@
 // because it has event-markings, wedge-type, ottava, barline, ending,
 // arpeggio and fermata for them.
 
-import type { XmlElement } from '../xml/parse.js'
-import { attribute } from '../xml/tree.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { attribute } from '../../xml/tree.js'
 import type { ReadingContext } from './readingContext.js'
 
 /**

@@ -1,7 +1,7 @@
 // Finding which note a mark is on, where grace notes stand at its position.
 
-import type { XmlElement } from '../xml/parse.js'
-import { child, children, peeking, trimmedText } from '../xml/tree.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { child, children, peeking, trimmedText } from '../../xml/tree.js'
 import type { GracedMark } from './unfinished.js'
 
 /** Gives a mark the grace index of the same mark in another voice, on a note the two can share. */

@@ -9,12 +9,12 @@ import type { NoteValue } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, trimmedText } from '../xml/tree.js'
 import { MOST_BEAM_LEVELS, valueForBeamCount } from './beams.js'
-import { describeLength, describeValue, lengthOf, noteValueOf } from './duration.js'
-import type { ElementReader } from './element.js'
-import { noteValueBaseOf } from './noteValues.js'
-import { parseWholeNumber } from './numbers.js'
+import { describeLength, describeValue, lengthOf, noteValueOf } from './shared/duration.js'
+import type { ElementReader } from './shared/element.js'
+import { noteValueBaseOf } from './shared/noteValues.js'
+import { parseWholeNumber } from './shared/numbers.js'
 import type { PartState } from './state.js'
-import type { ReadingContext } from './readingContext.js'
+import type { ReadingContext } from './shared/readingContext.js'
 
 /** The value as written: `<type>` plus however many `<dot>`s follow it. */
 export function readWrittenValue(

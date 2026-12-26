@@ -3,16 +3,16 @@
 
 import { addFractions } from '../fraction.js'
 import type { CurveSide, KitNote, LineType, Note } from '../model/score.js'
-import type { WrittenAt } from './collector.js'
+import type { WrittenAt } from './shared/collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, readWholeElement } from '../xml/tree.js'
-import type { ElementReader } from './element.js'
+import type { ElementReader } from './shared/element.js'
 import type { NoteStatement } from './noteStatement.js'
 import type { PartState } from './state.js'
-import { recogniser } from './tables.js'
+import { recogniser } from './shared/tables.js'
 import { tiePairing } from './ties.js'
 import type { PlacedEvent } from './voiceLine.js'
-import type { MeasureContext, ReadingContext } from './readingContext.js'
+import type { MeasureContext, ReadingContext } from './shared/readingContext.js'
 
 /**
  * A <tie> says a tie begins or ends on this note. A note in the middle of a

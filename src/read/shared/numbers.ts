@@ -3,12 +3,12 @@
 // Stricter than Number(), which reads "0x10" as 16, "1e3" as 1000 and " 12 "
 // as 12. Text that is not a plain number is not read as one.
 
-import { MusicXMLError } from '../errors.js'
-import type { DocumentPath } from '../errors.js'
-import { compareFractions, fraction } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import type { XmlElement } from '../xml/parse.js'
-import { attribute, trimmedText } from '../xml/tree.js'
+import { MusicXMLError } from '../../errors.js'
+import type { DocumentPath } from '../../errors.js'
+import { compareFractions, fraction } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { attribute, trimmedText } from '../../xml/tree.js'
 
 const WHOLE_NUMBER = /^[+-]?\d+$/
 

@@ -6,9 +6,9 @@
 // part's. The part list makes its own, whose path stops at the list. What
 // changes as the reader goes on is in PartState and the measure builder.
 
-import type { DocumentPath } from '../errors.js'
-import type { WarningCode } from '../warnings.js'
-import type { XmlElement } from '../xml/parse.js'
+import type { DocumentPath } from '../../errors.js'
+import type { WarningCode } from '../../warnings.js'
+import type { XmlElement } from '../../xml/parse.js'
 import type { ReportContext, WarningCollector, WrittenAt } from './collector.js'
 
 export class ReadingContext {

@@ -37,7 +37,7 @@ Moving to a newer spec snapshot is a release:
 2. Run `pnpm exec vitest run tests/schema-conformance.test.ts`. It holds the
    places that state something about MNX by hand to this file: the types in
    `src/types/mnx.ts`, the registry of what MNX cannot hold in
-   `src/read/unrepresentable.ts`, the id pattern in `src/ids.ts`, the
+   `src/read/shared/unrepresentable.ts`, the id pattern in `src/ids.ts`, the
    numeric limits the reader keeps to, and the schema fact each
    `unrepresentable:*` warning code rests on.
    Each failure names the decision to make.
@@ -49,7 +49,7 @@ Moving to a newer spec snapshot is a release:
    enum, carry each new value into the model, or record the difference as
    deliberate. A whole enum MNX has gained is reported the same way: pair it
    with a model enum, or state why the model does not restate it.
-5. Move any entry the test reported out of `src/read/unrepresentable.ts` and
+5. Move any entry the test reported out of `src/read/shared/unrepresentable.ts` and
    into whatever now carries it. An element MNX can now hold is a gap in this
    converter, not a limit of the format. Treat an `unrepresentable:*` code
    whose schema fact no longer holds the same way: convert what it reports,

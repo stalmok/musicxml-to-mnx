@@ -4,8 +4,8 @@
 
 import { MusicXMLError } from '../../src/errors.js'
 import { InexactFractionError } from '../../src/fraction.js'
-import { WarningCollector } from '../../src/read/collector.js'
-import { isPresentationAttribute } from '../../src/read/element.js'
+import { WarningCollector } from '../../src/read/shared/collector.js'
+import { isPresentationAttribute } from '../../src/read/shared/element.js'
 import { readScore } from '../../src/read/score.js'
 import type { ConversionWarning } from '../../src/warnings.js'
 import { writeMnx } from '../../src/write/mnx.js'

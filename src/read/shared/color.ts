@@ -6,8 +6,8 @@
 // carried as written. A fully opaque alpha says nothing and is dropped. Any
 // other alpha is reported, and the color is converted opaque.
 
-import type { XmlElement } from '../xml/parse.js'
-import { attribute } from '../xml/tree.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { attribute } from '../../xml/tree.js'
 import type { ReadingContext } from './readingContext.js'
 
 const RGB = /^#[0-9A-Fa-f]{6}$/

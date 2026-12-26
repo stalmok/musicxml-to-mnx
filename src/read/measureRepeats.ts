@@ -2,7 +2,7 @@
 
 import type { MeasureRepeatReading } from './attributes.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
-import type { PartContext } from './readingContext.js'
+import type { PartContext } from './shared/readingContext.js'
 
 /**
  * The measure repeat edges of a part. Once the part is read, each sign is

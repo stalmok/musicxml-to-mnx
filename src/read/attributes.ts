@@ -16,8 +16,8 @@ import type {
   TimeSignature,
   TimeUnit,
 } from '../model/score.js'
-import { WarningCollector } from './collector.js'
-import { readColor } from './color.js'
+import { WarningCollector } from './shared/collector.js'
+import { readColor } from './shared/color.js'
 import type { XmlElement } from '../xml/parse.js'
 import {
   attribute,
@@ -28,23 +28,23 @@ import {
   text,
   trimmedText,
 } from '../xml/tree.js'
-import { ElementReader } from './element.js'
-import type { Stated } from './element.js'
+import { ElementReader } from './shared/element.js'
+import type { Stated } from './shared/element.js'
 import { readDivisions } from './divisions.js'
 import {
   parseWholeNumber,
   readAttributeInRange,
   readInteger,
   readIntegerInRange,
-} from './numbers.js'
+} from './shared/numbers.js'
 import { MOST_STAVES, readTransposes } from './partTransposition.js'
 import { staffLinesOf, staffPositionOfLine } from './state.js'
 import type { PartState } from './state.js'
 import { readStrings } from './stringTunings.js'
-import { recogniser } from './tables.js'
-import { elementLoss, reportHidden } from './unrepresentable.js'
-import { ReadingContext } from './readingContext.js'
-import type { ReadClef, ReadStaffConfig } from './unfinished.js'
+import { recogniser } from './shared/tables.js'
+import { elementLoss, reportHidden } from './shared/unrepresentable.js'
+import { ReadingContext } from './shared/readingContext.js'
+import type { ReadClef, ReadStaffConfig } from './shared/unfinished.js'
 
 // A recogniser narrows the value it accepts to the model's type, so a
 // validated value reaches the writer without a cast. Each list and the model's

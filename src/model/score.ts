@@ -6,7 +6,7 @@
 // a general notation model.
 //
 // Every field is readonly, because the model is finished when the reader makes it.
-// The reader fills in the types of src/read/unfinished.ts first.
+// The reader fills in the types of src/read/shared/unfinished.ts first.
 
 import type { Fraction } from '../fraction.js'
 

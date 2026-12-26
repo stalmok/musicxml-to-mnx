@@ -7,10 +7,10 @@ import type { Fraction } from '../fraction.js'
 import type { NoteValue } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { child, descendants, peeking } from '../xml/tree.js'
-import { noteLength } from './duration.js'
+import { noteLength } from './shared/duration.js'
 import { endsTwoNoteTremolo } from './eventNotations.js'
-import { voiceNamed } from './voiceName.js'
-import { opensMultimeasureRest, soundingVoices } from './readAhead.js'
+import { voiceNamed } from './shared/voiceName.js'
+import { opensMultimeasureRest, soundingVoices } from './shared/readAhead.js'
 
 export class RepeatedRests {
   /** The voices that cannot rest the measure twice, once that is known. */

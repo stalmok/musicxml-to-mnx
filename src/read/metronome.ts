@@ -2,11 +2,11 @@
 
 import type { Fraction } from '../fraction.js'
 import { trimmedText } from '../xml/tree.js'
-import type { ElementReader } from './element.js'
-import { noteValueBaseOf } from './noteValues.js'
-import { parseDecimal } from './numbers.js'
-import type { ReadingContext } from './readingContext.js'
-import type { ReadTempo } from './unfinished.js'
+import type { ElementReader } from './shared/element.js'
+import { noteValueBaseOf } from './shared/noteValues.js'
+import { parseDecimal } from './shared/numbers.js'
+import type { ReadingContext } from './shared/readingContext.js'
+import type { ReadTempo } from './shared/unfinished.js'
 
 export function readMetronome(
   reader: ElementReader,

@@ -1,9 +1,9 @@
 // Where the events of a measure begin, for the end of a span to find the event
 // it covers.
 
-import { compareFractions } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import type { SpanStop } from '../model/score.js'
+import { compareFractions } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import type { SpanStop } from '../../model/score.js'
 
 /**
  * The event a span ends on: where it begins in the measure, and, where grace

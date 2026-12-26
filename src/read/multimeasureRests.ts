@@ -3,12 +3,12 @@
 
 import type { SequenceItem } from '../model/score.js'
 import type { WarningCode } from '../warnings.js'
-import type { WarningCollector } from './collector.js'
-import type { Stated } from './element.js'
+import type { WarningCollector } from './shared/collector.js'
+import type { Stated } from './shared/element.js'
 import type { ReadGlobalMeasure } from './globalMeasures.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
-import type { PartContext } from './readingContext.js'
-import type { ReadPartMeasure } from './unfinished.js'
+import type { PartContext } from './shared/readingContext.js'
+import type { ReadPartMeasure } from './shared/unfinished.js'
 
 /**
  * The multi-measure rests of a part. A rest that starts inside an earlier

@@ -5,9 +5,9 @@ import { isZero } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { SequenceItem, SpanStop } from '../model/score.js'
 import type { InstrumentStretch, PlayedInstruments } from './instrumentChanges.js'
-import { comparePositions, graceIndexOf } from './places.js'
-import type { Place, PlaceInMeasure } from './places.js'
-import { notesIn } from './sequenceItems.js'
+import { comparePositions, graceIndexOf } from './shared/places.js'
+import type { Place, PlaceInMeasure } from './shared/places.js'
+import { notesIn } from './shared/sequenceItems.js'
 
 /** Whether a stretch starts at the start of a measure or before it. */
 const opensBy = ({ measure, position, graceIndex }: InstrumentStretch, at: number): boolean =>

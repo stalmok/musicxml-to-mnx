@@ -7,9 +7,9 @@
 // outside each.
 
 import { describe, expect, test } from 'vitest'
-import { MusicXMLError } from '../errors.js'
-import { parseXmlRoot } from '../xml/parse.js'
-import { fraction } from '../fraction.js'
+import { MusicXMLError } from '../../errors.js'
+import { parseXmlRoot } from '../../xml/parse.js'
+import { fraction } from '../../fraction.js'
 import {
   parseDecimal,
   parseExactDecimal,

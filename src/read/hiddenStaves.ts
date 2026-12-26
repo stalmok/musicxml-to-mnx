@@ -7,10 +7,10 @@
 import { compareFractions, fraction } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { HiddenStaff } from '../model/score.js'
-import type { ReportContext, WarningCollector } from './collector.js'
+import type { ReportContext, WarningCollector } from './shared/collector.js'
 import { systemStarts } from './systems.js'
 import type { XmlElement } from '../xml/parse.js'
-import type { ReadScore } from './unfinished.js'
+import type { ReadScore } from './shared/unfinished.js'
 
 /** What the source hides a staff with. */
 type Cause = 'staff-details' | 'staves'

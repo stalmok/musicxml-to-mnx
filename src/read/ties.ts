@@ -17,15 +17,15 @@ import type {
   Tie,
   TieTarget,
 } from '../model/score.js'
-import type { WarningCollector, WrittenAt } from './collector.js'
-import type { Draft } from './draft.js'
+import type { WarningCollector, WrittenAt } from './shared/collector.js'
+import type { Draft } from './shared/draft.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
 import type { TiesOn } from './lines.js'
-import { inTimeOrder, openedIn, pairSpans, voiceKey } from './spanPairing.js'
-import { chromaticIndex } from './steps.js'
-import type { EndPlace, StartEnd, StopEnd } from './spanPairing.js'
-import type { PartContext } from './readingContext.js'
-import type { ReadPartMeasure } from './unfinished.js'
+import { inTimeOrder, openedIn, pairSpans, voiceKey } from './shared/spanPairing.js'
+import { chromaticIndex } from './shared/steps.js'
+import type { EndPlace, StartEnd, StopEnd } from './shared/spanPairing.js'
+import type { PartContext } from './shared/readingContext.js'
+import type { ReadPartMeasure } from './shared/unfinished.js'
 
 /** A tie that has begun, waiting for the note that ends it. */
 interface OpenTie {

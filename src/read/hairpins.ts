@@ -7,8 +7,8 @@ import type { DirectionPlace } from './directionPlace.js'
 import { nienteOutOfPlace } from './spanners.js'
 import type { OpenHairpin, WedgeStop } from './spanners.js'
 import type { PartState } from './state.js'
-import { entriesOf } from './tables.js'
-import type { ReadingContext } from './readingContext.js'
+import { entriesOf } from './shared/tables.js'
+import type { ReadingContext } from './shared/readingContext.js'
 
 // MusicXML's wedge types, in MNX's. A hairpin opening to the right gets
 // louder; one closing gets softer.

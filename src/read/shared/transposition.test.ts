@@ -3,16 +3,16 @@
 // the written one; MusicXML states the written pitch and the interval the
 // other way round. These cover the arithmetic between the two.
 
-import { notesOf, readValid } from '../../tests/support/read.js'
+import { notesOf, readValid } from '../../../tests/support/read.js'
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
+import { convertValid } from '../../../tests/support/convert.js'
 import {
   concertFifths,
   keyFifthsFlipAt,
   soundingPitch,
   writtenFifthsWithFlip,
 } from './transposition.js'
-import type { TranspositionInterval } from '../model/score.js'
+import type { TranspositionInterval } from '../../model/score.js'
 import { WarningCollector } from './collector.js'
 
 // The MNX spec's two examples.

@@ -10,11 +10,11 @@ import type {
 } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, peekAttribute, text, trimmedText } from '../xml/tree.js'
-import type { ElementReader } from './element.js'
-import { recogniser } from './tables.js'
-import type { ReadDynamic } from './unfinished.js'
-import type { PendingWording } from './wording.js'
-import type { ReadingContext } from './readingContext.js'
+import type { ElementReader } from './shared/element.js'
+import { recogniser } from './shared/tables.js'
+import type { ReadDynamic } from './shared/unfinished.js'
+import type { PendingWording } from './shared/wording.js'
+import type { ReadingContext } from './shared/readingContext.js'
 
 // The plain dynamic marks MNX states as a value.
 const isDynamicValue = recogniser<DynamicValue>({

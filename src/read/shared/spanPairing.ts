@@ -1,8 +1,8 @@
 // Joining the two ends of something that spans a stretch of music, in the
 // order the music has them rather than the order the document writes them.
 
-import { compareFractions, isZero } from '../fraction.js'
-import type { SpanStop } from '../model/score.js'
+import { compareFractions, isZero } from '../../fraction.js'
+import type { SpanStop } from '../../model/score.js'
 import type { WrittenAt } from './collector.js'
 import { compareGraceIndexes, comparePositions } from './places.js'
 import type { PartPosition } from './places.js'

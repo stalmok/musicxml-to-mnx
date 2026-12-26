@@ -16,13 +16,13 @@ import type {
 } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, child, requireChild, trimmedText } from '../xml/tree.js'
-import type { ElementReader } from './element.js'
-import { parseWholeNumber, readIntegerInRange } from './numbers.js'
+import type { ElementReader } from './shared/element.js'
+import { parseWholeNumber, readIntegerInRange } from './shared/numbers.js'
 import type { NoteStatement } from './noteStatement.js'
 import type { ClefInForce, PartState } from './state.js'
 import type { PitchHeight } from './arpeggios.js'
-import { diatonicIndex, isStep, parseSemitones } from './steps.js'
-import type { ReadingContext } from './readingContext.js'
+import { diatonicIndex, isStep, parseSemitones } from './shared/steps.js'
+import type { ReadingContext } from './shared/readingContext.js'
 
 // The diatonic index of the pitch each clef sign places on its line: G4 for a
 // G clef, F3 for an F clef, C4 for a C clef.

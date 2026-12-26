@@ -5,7 +5,7 @@
 // calls, for a child accounted for elsewhere, and each one says why.
 
 import { articleFor } from './collector.js'
-import type { XmlElement } from '../xml/parse.js'
+import type { XmlElement } from '../../xml/parse.js'
 import {
   attribute,
   child,
@@ -16,7 +16,7 @@ import {
   trimmedText,
   unreadText,
   wasRead,
-} from '../xml/tree.js'
+} from '../../xml/tree.js'
 import { attributeLoss, elementLoss } from './unrepresentable.js'
 import type { ReadingContext } from './readingContext.js'
 

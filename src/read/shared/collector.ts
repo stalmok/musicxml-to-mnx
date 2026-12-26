@@ -14,9 +14,9 @@
 // Warnings at one offset keep the order they were added in. So the reader can
 // report a loss at any time, such as once every part is read.
 
-import type { ConversionWarning, WarningCode, WarningContext } from '../warnings.js'
-import type { XmlElement } from '../xml/parse.js'
-import { attribute as readAttribute, readWholeElement, trimmedText } from '../xml/tree.js'
+import type { ConversionWarning, WarningCode, WarningContext } from '../../warnings.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { attribute as readAttribute, readWholeElement, trimmedText } from '../../xml/tree.js'
 
 /** Where a warning is, apart from its line, which comes from an element. */
 export type ReportContext = Omit<WarningContext, 'line'> & { readonly line?: never }

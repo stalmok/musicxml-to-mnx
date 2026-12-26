@@ -5,7 +5,7 @@ import { convertValid } from '../../tests/support/convert.js'
 import { MusicXMLError } from '../errors.js'
 import { parseXmlRoot } from '../xml/parse.js'
 import { timesInForce } from './signatures.js'
-import { WarningCollector } from './collector.js'
+import { WarningCollector } from './shared/collector.js'
 
 function read(source: string) {
   const warnings = new WarningCollector()

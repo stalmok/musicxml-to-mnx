@@ -3,8 +3,8 @@
 // ending's start and stop, a measure repeat sign's edges.
 
 import type { ReadGlobalMeasure } from './globalMeasures.js'
-import type { PartContext } from './readingContext.js'
-import type { ReadPartMeasure } from './unfinished.js'
+import type { PartContext } from './shared/readingContext.js'
+import type { ReadPartMeasure } from './shared/unfinished.js'
 
 /** One measure of the part as read, and the score's measure it stands in. */
 export interface PartMeasure {

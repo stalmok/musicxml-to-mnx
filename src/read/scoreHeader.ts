@@ -3,11 +3,11 @@
 
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, children, descendants } from '../xml/tree.js'
-import { reportUnreadAttributes, reportUnreadText } from './element.js'
-import type { ElementReader } from './element.js'
+import { reportUnreadAttributes, reportUnreadText } from './shared/element.js'
+import type { ElementReader } from './shared/element.js'
 import { LyricLines } from './lyricLines.js'
-import type { ScoreContext } from './readingContext.js'
-import { elementLoss } from './unrepresentable.js'
+import type { ScoreContext } from './shared/readingContext.js'
+import { elementLoss } from './shared/unrepresentable.js'
 
 export interface ScoreDefaults {
   /** The font family the score is engraved in, where it names one. */

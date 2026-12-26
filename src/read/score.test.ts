@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { NO_BARLINE, notesOf, readFailure, readValid } from '../../tests/support/read.js'
 import { measure, NOTE, QUARTER, score } from '../../tests/support/musicxml.js'
 import { convertValid } from '../../tests/support/convert.js'
-import { WarningCollector } from './collector.js'
+import { WarningCollector } from './shared/collector.js'
 import { GENERATED_ID_PATTERN } from '../ids.js'
 
 function read(source: string) {

@@ -7,9 +7,9 @@ import { MusicXMLError } from '../errors.js'
 import type { GroupingItem, PartGroup } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, requireAttribute, trimmedText } from '../xml/tree.js'
-import type { ElementReader } from './element.js'
-import { drawnName } from './element.js'
-import type { ReadingContext } from './readingContext.js'
+import type { ElementReader } from './shared/element.js'
+import { drawnName } from './shared/element.js'
+import type { ReadingContext } from './shared/readingContext.js'
 
 /**
  * The most part groups open at once. Groups nest by number, not by element,

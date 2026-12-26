@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { WarningCollector } from './collector.js'
-import { ReadingContext } from './readingContext.js'
+import { WarningCollector } from './shared/collector.js'
+import { ReadingContext } from './shared/readingContext.js'
 import { TupletTracker } from './tupletTracker.js'
 import { fraction } from '../fraction.js'
 import type { SequenceItem } from '../model/score.js'

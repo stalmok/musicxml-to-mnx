@@ -3,7 +3,7 @@
 // next to each other that the source part does not.
 
 import type { Measure, SequenceItem, Tie } from '../model/score.js'
-import { changeEvents, changeNotes } from './sequenceItems.js'
+import { changeEvents, changeNotes } from './shared/sequenceItems.js'
 
 /** The voice of a note's sequence, and how many events the voice wrote before the note's. */
 interface EventPlace {

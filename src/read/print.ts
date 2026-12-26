@@ -4,9 +4,9 @@
 // home there.
 
 import { attribute } from '../xml/tree.js'
-import type { ElementReader } from './element.js'
-import { NO_HOME_ATTRIBUTES } from './unrepresentable.js'
-import type { ReadingContext } from './readingContext.js'
+import type { ElementReader } from './shared/element.js'
+import { NO_HOME_ATTRIBUTES } from './shared/unrepresentable.js'
+import type { ReadingContext } from './shared/readingContext.js'
 
 export interface PrintReading {
   systemBreak: boolean

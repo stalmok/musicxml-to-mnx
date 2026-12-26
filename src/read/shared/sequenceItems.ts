@@ -1,8 +1,8 @@
 // What an item of a sequence holds, how long it lasts, and the same item with its
 // events or notes changed.
 
-import { fraction, multiplyFractions } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
+import { fraction, multiplyFractions } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
 import type {
   Event,
   GraceGroup,
@@ -12,7 +12,7 @@ import type {
   Sequence,
   SequenceItem,
   TieTarget,
-} from '../model/score.js'
+} from '../../model/score.js'
 import { lengthOf } from './duration.js'
 
 export const lengthOfQuantity = ({ value, multiple }: NoteValueQuantity): Fraction =>

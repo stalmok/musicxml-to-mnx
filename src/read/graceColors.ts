@@ -3,11 +3,11 @@
 
 import type { GraceGroup, SequenceItem } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
-import type { ReportContext, WarningCollector } from './collector.js'
-import { readColor } from './color.js'
+import type { ReportContext, WarningCollector } from './shared/collector.js'
+import { readColor } from './shared/color.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
-import { attributeLoss } from './unrepresentable.js'
-import type { PartContext, ReadingContext } from './readingContext.js'
+import { attributeLoss } from './shared/unrepresentable.js'
+import type { PartContext, ReadingContext } from './shared/readingContext.js'
 
 interface NoteColor {
   readonly color: string | undefined

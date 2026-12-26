@@ -12,12 +12,12 @@ import {
   requireAttribute,
   trimmedText,
 } from '../xml/tree.js'
-import { drawnName, ElementReader } from './element.js'
+import { drawnName, ElementReader } from './shared/element.js'
 import { GroupingBuilder } from './part-groups.js'
-import { parseWholeNumber } from './numbers.js'
+import { parseWholeNumber } from './shared/numbers.js'
 import type { ResolvedSound } from './state.js'
-import { ReadingContext } from './readingContext.js'
-import type { ScoreContext } from './readingContext.js'
+import { ReadingContext } from './shared/readingContext.js'
+import type { ScoreContext } from './shared/readingContext.js'
 
 /**
  * The part list, read once. `names` holds only the names drawn, while

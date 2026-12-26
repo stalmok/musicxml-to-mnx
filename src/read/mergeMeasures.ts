@@ -4,8 +4,8 @@
 import { compareFractions } from '../fraction.js'
 import type { Ending, Fine, Key, Segno } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
-import type { ReportContext, WarningCollector } from './collector.js'
-import type { Stated } from './element.js'
+import type { ReportContext, WarningCollector } from './shared/collector.js'
+import type { Stated } from './shared/element.js'
 import { restatesColor, sameFermata, sameNumbers, sameRepeatEnd } from './globalMeasures.js'
 import type {
   KeysAcrossParts,
@@ -13,10 +13,10 @@ import type {
   ReadJump,
   TimeDifference,
 } from './globalMeasures.js'
-import { takeGraceIndex } from './graceMarks.js'
+import { takeGraceIndex } from './shared/graceMarks.js'
 import type { StatedTempo } from './measureMarks.js'
-import { canShareNote } from './places.js'
-import type { ReadTempo } from './unfinished.js'
+import { canShareNote } from './shared/places.js'
+import type { ReadTempo } from './shared/unfinished.js'
 
 /** A part's signatures settled against the score's. */
 export interface AcrossParts extends KeysAcrossParts {

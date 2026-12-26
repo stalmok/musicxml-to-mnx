@@ -7,13 +7,13 @@
 
 import { compareFractions, fraction } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
-import type { ReportContext, WarningCollector, WrittenAt } from './collector.js'
+import type { ReportContext, WarningCollector, WrittenAt } from './shared/collector.js'
 import type { SpanStop, Transposition } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, child, trimmedText } from '../xml/tree.js'
-import { parseWholeNumber } from './numbers.js'
-import { sameTransposition } from './transposition.js'
-import { elementLoss } from './unrepresentable.js'
+import { parseWholeNumber } from './shared/numbers.js'
+import { sameTransposition } from './shared/transposition.js'
+import { elementLoss } from './shared/unrepresentable.js'
 
 /**
  * The most instruments a part is split into. The part of each instrument

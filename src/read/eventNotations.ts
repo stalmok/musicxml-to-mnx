@@ -7,11 +7,11 @@ import type { BowDirectionMarking, MarkingKind } from '../model/score.js'
 import type { WarningCode } from '../warnings.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, children, peeking, trimmedText } from '../xml/tree.js'
-import { isPresentationAttribute } from './element.js'
-import type { ElementReader } from './element.js'
-import { parseWholeNumber } from './numbers.js'
-import { entriesOf } from './tables.js'
-import type { ReadingContext } from './readingContext.js'
+import { isPresentationAttribute } from './shared/element.js'
+import type { ElementReader } from './shared/element.js'
+import { parseWholeNumber } from './shared/numbers.js'
+import { entriesOf } from './shared/tables.js'
+import type { ReadingContext } from './shared/readingContext.js'
 
 /**
  * One notation a note writes on its event. `block` is the reader that

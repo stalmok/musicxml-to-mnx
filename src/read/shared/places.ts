@@ -2,8 +2,8 @@
 // notes take none of the measure's time, so the position alone does not tell them
 // from the note they ornament.
 
-import { compareFractions } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
+import { compareFractions } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
 
 /**
  * Which note at a position a mark is on, where grace notes stand there. A number

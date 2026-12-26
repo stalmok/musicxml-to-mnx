@@ -6,7 +6,7 @@
 import { convertValid } from '../../tests/support/convert.js'
 import { notesOf, readValid } from '../../tests/support/read.js'
 import { describe, expect, test } from 'vitest'
-import { WarningCollector } from './collector.js'
+import { WarningCollector } from './shared/collector.js'
 import type { Note } from '../model/score.js'
 
 function note(step: string, alter: string, body: string): string {

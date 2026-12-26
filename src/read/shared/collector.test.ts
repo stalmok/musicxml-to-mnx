@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { WarningCollector } from './collector.js'
-import { parseXmlRoot } from '../xml/parse.js'
-import { readAttributeNames } from '../xml/tree.js'
+import { parseXmlRoot } from '../../xml/parse.js'
+import { readAttributeNames } from '../../xml/tree.js'
 
 const NOTE = parseXmlRoot('<note/>')
 
