@@ -138,6 +138,39 @@ describe('several parts', () => {
     expect(warnings[0]?.context).toEqual({ part: 'P2', measure: 2 })
   })
 
+  describe('a part written senza misura', () => {
+    const unmetered = (metered: string) =>
+      score(
+        `<part id="P1"><measure number="1"><attributes><divisions>1</divisions>${metered}` +
+          '</attributes><note><pitch><step>C</step><octave>4</octave></pitch>' +
+          '<duration>3</duration><type>half</type><dot/></note></measure></part>' +
+          '<part id="P2"><measure number="1"><attributes><divisions>1</divisions>' +
+          '<time><senza-misura/></time></attributes>' +
+          '<note><rest/><duration>5</duration></note></measure></part>',
+      )
+
+    // The measure is the score's, so it has the time signature another part states.
+    test('is converted with the time signature another part states', () => {
+      const { score: result, warnings } = read(
+        unmetered('<time><beats>3</beats><beat-type>4</beat-type></time>'),
+      )
+
+      expect(result.globalMeasures[0]?.time).toEqual({ count: 3, unit: 4 })
+      expect(warnings.map((w) => w.code)).toEqual([
+        'unrepresentable:senza-misura',
+        'unrepresentable:rest-length',
+      ])
+      expect(warnings[0]?.message).toContain('converted with the time signature in force')
+    })
+
+    test('is converted with no time signature where no part states one', () => {
+      const { score: result, warnings } = read(unmetered(''))
+
+      expect(result.globalMeasures[0]?.time).toBeUndefined()
+      expect(warnings[0]?.message).toContain('converted with no time signature')
+    })
+  })
+
   describe('the symbol of a time signature', () => {
     const time = (symbol = '', beats = 4) =>
       `<attributes><time${symbol && ` symbol="${symbol}"`}><beats>${String(beats)}</beats>` +

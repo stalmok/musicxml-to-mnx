@@ -174,9 +174,10 @@ export class MeasureSignatures {
 
   /**
    * Settles what the measure converts and reports what it loses. `end` is
-   * the furthest the measure's cursor ran.
+   * the furthest the measure's cursor ran, and `scoreTime` the time signature
+   * MNX has in force in the measure, whichever part states it.
    */
-  settle(end: Fraction): SettledSignatures {
+  settle(end: Fraction, scoreTime: TimeSignature | undefined): SettledSignatures {
     const state = this.#state
     const signatures = state.signatures
     const context = this.#context
@@ -213,14 +214,15 @@ export class MeasureSignatures {
     // depends on that: a measure stating a time signature beside the unmetered
     // one, and one carrying an unmetered statement past its start, are both
     // converted with a meter the music they cover does not have. Measured
-    // against the meter in force, not the measure's own statement, because a
-    // measure stating none keeps the one before it.
+    // against the meter in force in the score, not the measure's own statement,
+    // because a measure stating none keeps the one before it, and another part
+    // can state one.
     for (const senzaMisura of this.#unmetered) {
       context.report(
         'unrepresentable:senza-misura',
         'This music is written senza misura, and MNX states meter as a time signature ' +
           `or nothing. The measure is converted with ${
-            signatures.convertedTime ? 'the time signature in force' : 'no time signature'
+            scoreTime ? 'the time signature in force' : 'no time signature'
           }.`,
         senzaMisura,
       )

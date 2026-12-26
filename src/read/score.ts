@@ -1053,7 +1053,7 @@ function readMeasure(
   state.transposition.settleMeasure(context)
   state.hiddenStaves.endMeasure(index, builder.furthest())
   state.instruments.endMeasure(state.transposition.inForce, element, context.location)
-  const { key, lateKeys, time } = signatures.settle(builder.furthest())
+  const { key, lateKeys, time } = signatures.settle(builder.furthest(), scoreTime)
   const jump = onePerMeasure(
     jumps,
     'jump',
