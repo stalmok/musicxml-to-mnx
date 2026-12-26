@@ -185,11 +185,11 @@ export class MeasureSignatures {
     const context = this.#context
     // Settled with the measure whole, so a staff stated in a block of its own
     // stands beside the staves the blocks around it state.
-    for (const group of this.#keyGroups) {
+    for (const group of inTime(this.#keyGroups)) {
       settleStated(KEY, group, this.#key, state.staves.count, signatures.staffKeys, context)
       reportKeyColors(group, context)
     }
-    for (const group of this.#timeGroups) {
+    for (const group of inTime(this.#timeGroups)) {
       settleStated(TIME, group, this.#time, state.staves.count, signatures.staffTimes, context)
     }
 
@@ -202,7 +202,8 @@ export class MeasureSignatures {
       context.warnings,
     )
     signatures.convertedKey = key ?? signatures.convertedKey
-    signatures.heldKey = holdLate(KEY, this.#lateKeys, signatures.convertedKey, end, context)
+    const lateKeys = inTime(this.#lateKeys)
+    signatures.heldKey = holdLate(KEY, lateKeys, signatures.convertedKey, end, context)
     const time = opening(
       TIME,
       signatures.heldTime,
@@ -210,7 +211,13 @@ export class MeasureSignatures {
       context.warnings,
     )
     signatures.convertedTime = time ?? signatures.convertedTime
-    signatures.heldTime = holdLate(TIME, this.#lateTimes, signatures.convertedTime, end, context)
+    signatures.heldTime = holdLate(
+      TIME,
+      inTime(this.#lateTimes),
+      signatures.convertedTime,
+      end,
+      context,
+    )
 
     // Unmetered music is a loss whatever the measure converts. What it says
     // depends on that: a measure stating a time signature beside the unmetered
@@ -233,7 +240,7 @@ export class MeasureSignatures {
     const afterGraceNotes = this.#startKeys
       .filter(({ place }) => place.graceIndex === 0)
       .map(({ stated }) => stated)
-    return { key, lateKeys: [...afterGraceNotes, ...this.#lateKeys], time }
+    return { key, lateKeys: [...afterGraceNotes, ...lateKeys], time }
   }
 
   #statedAt<T>(groups: StatedAt<T>[], at: Fraction, first: XmlElement): StatedAt<T> {
@@ -243,6 +250,15 @@ export class MeasureSignatures {
     groups.push(group)
     return group
   }
+}
+
+/**
+ * What a measure states, in time. Each voice is written from the start of the
+ * measure, so what the source writes last can come first. At one point the
+ * order of the source stands.
+ */
+function inTime<T extends { at: Fraction }>(stated: readonly T[]): T[] {
+  return [...stated].sort((a, b) => compareFractions(a.at, b.at))
 }
 
 /**
@@ -268,9 +284,9 @@ function opening<T>(
 }
 
 /**
- * The last signature a measure stated after its start, held for the next
- * measure where it differs from the one MNX has in force. Each change before
- * it is replaced, and reported.
+ * The last in time of the signatures a measure stated after its start, held for
+ * the next measure where it differs from the one MNX has in force. Each change
+ * before it is replaced, and reported. `lates` is in time.
  */
 function holdLate<T>(
   kind: SignatureKind<T>,
@@ -282,13 +298,10 @@ function holdLate<T>(
   const changes: LateSignature<T>[] = []
   let current = inForce
   for (const [index, late] of lates.entries()) {
-    const restated = changes.at(-1)
     if (late.value === undefined || !kind.same(late.value, current)) changes.push(late)
     // The same change written again, as each voice may write it after a
-    // <backup>. It stands where the earliest of them does.
-    else if (restated && compareFractions(late.at, restated.at) < 0) {
-      changes[changes.length - 1] = late
-    } else if (
+    // <backup>, stands where the earliest of them does.
+    else if (
       recolors(kind, late.value, current) &&
       // Two at one point are compared there.
       !lates.slice(0, index).some(({ at }) => compareFractions(at, late.at) === 0)
@@ -606,8 +619,8 @@ interface CarriedTimes {
  * parts: a statement at the start can follow notes written before a
  * <backup>, and those are measured against it, and a part that states none
  * of its own runs to the barline the other parts state, and those may be read
- * after it. The first statement at the start stands, and the last one after it
- * opens the next measure.
+ * after it. The first statement at the start stands, and the last one in time
+ * after it opens the next measure.
  */
 export function timesInForce(parts: readonly XmlElement[]): MeasureTimes[][] {
   return peeking(() => {
@@ -670,8 +683,7 @@ function readMeasureTimes(
   let opens = opened?.time ?? inForce
   let settled = false
   let atStart: TimeSignature | undefined
-  let late = false
-  let lastLate: TimeSignature | undefined
+  let lastLate: { time: TimeSignature | undefined; at: Fraction } | undefined
   let measuredByScore = false
   let turnsOnScore = false
   const opening = new Set<XmlElement>()
@@ -693,14 +705,15 @@ function readMeasureTimes(
     const time = unlessRefused(() => firstTimeStated(found))
     if (restsUnmeasured && !moved) opening.add(found)
     if (compareFractions(at, fraction(0)) > 0 && !opened?.blocks.has(found)) {
-      late = true
-      lastLate = time
+      // The last in time, which another voice can write before this one.
+      if (lastLate && compareFractions(at, lastLate.at) < 0) return
+      lastLate = { time, at }
       inForce = time
     } else if (!settled) {
       settled = true
       atStart = time
       opens = time
-      if (!late) inForce = time
+      if (!lastLate) inForce = time
     }
   })
   // The rest lasts the measure once a time signature opens it, which moves the
@@ -711,7 +724,8 @@ function readMeasureTimes(
   }
   const stated = settled ? atStart : carried.held
   const converted = stated ?? carried.converted
-  const held = lastLate && !TIME.same(lastLate, converted) ? lastLate : undefined
+  const changed = lastLate?.time
+  const held = changed && !TIME.same(changed, converted) ? changed : undefined
   return {
     times: { inForce: opens, stated, opening: opened?.blocks ?? opening },
     next: { inForce, converted, held, divisions },
