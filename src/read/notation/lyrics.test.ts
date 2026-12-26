@@ -539,8 +539,12 @@ describe('lyric extender lines', () => {
 
   // A rest drawn as a whole rest and lasting the measure would otherwise
   // move onto the sequence, which has no id for the line to end at.
-  test('keeps a rest that a line ends at as an event', () => {
-    const { mnx } = convertValid(
+  // It then loses the value it is drawn as, which is reported.
+  test.each([
+    ['', '<rest/><duration>12</duration>'],
+    [' that states no duration', '<rest measure="yes"/>'],
+  ])('keeps a rest%s that a line ends at as an event', (_, rested) => {
+    const { mnx, warnings } = convertValid(
       '<score-partwise><part id="P1"><measure number="1">' +
         '<attributes><divisions>4</divisions>' +
         '<time><beats>3</beats><beat-type>4</beat-type></time></attributes>' +
@@ -548,14 +552,14 @@ describe('lyric extender lines', () => {
         note('D') +
         note('E') +
         '</measure><measure number="2">' +
-        '<note><rest/><duration>12</duration><type>whole</type>' +
-        `${held(extend('stop'))}</note>` +
+        `<note>${rested}<type>whole</type>${held(extend('stop'))}</note>` +
         '</measure></part></score-partwise>',
     )
     const [rest] = events(mnx, 1)
 
     expect(rest?.id).toBeDefined()
     expect(lineOf(events(mnx)[0])?.extender).toStrictEqual({ target: rest?.id })
+    expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:rest-value'])
   })
 
   test('keeps the lines of two verses apart', () => {
@@ -1186,6 +1190,28 @@ describe('a lyric on a note of a chord', () => {
 
     expect(lines).toStrictEqual({ '1': { text: 'la', extender: { target: ids[1] } } })
     expect(warnings).toEqual([])
+  })
+
+  test('reports a stop after a syllable that starts no line', () => {
+    const { mnx, warnings } = convertValid(
+      measure(note('C', sung('la', '<extend/>')) + note('D', sung('lo') + held('stop'))),
+    )
+
+    expect(linesOf(mnx).lines).toStrictEqual({ '1': { text: 'la', extender: {} } })
+    expect(warnings.map((w) => [w.code, w.element])).toEqual([['unclosed:spanner', 'extend']])
+  })
+
+  test('restates the start of a line where the note of the <extend> sings another syllable', () => {
+    const { mnx, warnings } = convertValid(
+      measure(
+        note('C', sung('la', '<extend/>')) +
+          note('D', sung('lo', '<extend/>')) +
+          member('F', held('continue') + sung('tu', '<extend/>')),
+      ),
+    )
+
+    expect(linesOf(mnx).lines).toStrictEqual({ '1': { text: 'la', extender: {} } })
+    expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:lyric-line'])
   })
 
   test('reads an <extend> between a syllable and its copy on one note as restating the start', () => {

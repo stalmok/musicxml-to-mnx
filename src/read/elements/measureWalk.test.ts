@@ -68,6 +68,10 @@ const stop = (number: number) => `<tuplet type="stop" number="${String(number)}"
 const eighth = (notations = '', ratio = '') =>
   quarter(notations, ratio).replace('>quarter<', '>eighth<')
 const NINE_IN_FOUR = RATIO.replace('>3<', '>9<').replace('>2<', '>4<')
+const NINE_IN_EIGHT = RATIO.replace('>3<', '>9<').replace('>2<', '>8<')
+/** The same as threeInTwo, for a tuplet of three in four. */
+const fourths = (number: number, value: string) =>
+  threeInTwo(number, value).replace('>2</tuplet-number', '>4</tuplet-number')
 const QUARTERS_AROUND = threeInTwo(1, 'quarter') + threeInTwo(2, 'eighth')
 /** Three eighths, then two quarters, with a tuplet over all and one over the eighths. */
 const nested = (first: string) => first + eighth() + eighth(stop(2)) + quarter() + quarter(stop(1))
@@ -203,11 +207,7 @@ test.each([
   ],
   [
     'two tuplets of different ratios that start on one note, the inner one written first',
-    eighth(
-      threeInTwo(2, 'eighth').replace('>2</tuplet-number', '>4</tuplet-number') +
-        threeInTwo(1, 'quarter'),
-      RATIO.replace('>3<', '>9<').replace('>2<', '>8<'),
-    ) +
+    eighth(fourths(2, 'eighth') + threeInTwo(1, 'quarter'), NINE_IN_EIGHT) +
       eighth() +
       eighth(stop(2)) +
       quarter() +
@@ -216,11 +216,7 @@ test.each([
   ],
   [
     'two tuplets that start on one note, the outer one stopped before it is full',
-    eighth(
-      threeInTwo(1, 'quarter').replace('>2</tuplet-number', '>4</tuplet-number') +
-        threeInTwo(2, 'eighth'),
-      RATIO.replace('>3<', '>9<').replace('>2<', '>8<'),
-    ) +
+    eighth(fourths(1, 'quarter') + threeInTwo(2, 'eighth'), NINE_IN_EIGHT) +
       eighth() +
       eighth(stop(1)) +
       eighth() +
@@ -234,6 +230,40 @@ test.each([
       quarter() +
       quarter(stop(1)),
     '11/18',
+  ],
+  [
+    'a tuplet inside another, where the first stop names the outer one',
+    quarter(threeInTwo(1), RATIO) +
+      quarter() +
+      eighth(threeInTwo(2), NINE_IN_EIGHT) +
+      eighth() +
+      eighth(stop(1)) +
+      quarter() +
+      quarter(stop(2)),
+    '1/1',
+  ],
+  [
+    'a tuplet inside two that start on one note',
+    eighth(fourths(1, 'quarter') + threeInTwo(2, 'eighth'), NINE_IN_EIGHT) +
+      eighth(threeInTwo(3), RATIO.replace('>3<', '>27<').replace('>2<', '>16<')) +
+      eighth(stop(3)) +
+      eighth(stop(2)) +
+      quarter() +
+      quarter(stop(1)),
+    '28/27',
+  ],
+  [
+    'three tuplets that start on one note, the inner ones written first',
+    eighth(
+      fourths(1, 'eighth') + threeInTwo(2, 'quarter') + threeInTwo(3, 'half'),
+      RATIO.replace('>3<', '>27<').replace('>2<', '>16<'),
+    ) +
+      eighth() +
+      eighth(stop(1)) +
+      quarter(stop(2)) +
+      quarter().replace('>quarter<', '>half<') +
+      quarter(stop(3)).replace('>quarter<', '>half<'),
+    '1/1',
   ],
   ['a rest that repeats the rest before it', MULTI_REST + HALF_REST + untyped(12), '1/2'],
   [

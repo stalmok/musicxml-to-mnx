@@ -401,18 +401,65 @@ describe('a hidden rest', () => {
     })
 
     // Beside a grace note, the rest is written as its value.
-    test('reports a value that does not last its duration beside a grace note', () => {
+    test.each([
+      ['before', ['grace', '1/1']],
+      ['after', ['1/1', 'grace']],
+    ])('reports a value that does not last its duration, with a grace note %s it', (_, written) => {
+      const rest = hidden(60, 'whole', held('continue'))
       const { items, warnings } = convertLine(
         [
           note(48, 'whole', start) + note(12, 'quarter'),
-          GRACE + hidden(60, 'whole', held('continue')),
+          written[0] === 'grace' ? GRACE + rest : rest + GRACE,
           note(48, 'whole', held('stop')) + note(12, 'quarter'),
         ],
         FIVE_FOUR,
       )
 
-      expect(items.slice(2, 4)).toEqual(['grace', '1/1'])
+      expect(items.slice(2, 4)).toEqual(written)
       expect(warnings).toEqual([['inconsistent:duration', 'note', undefined]])
+    })
+
+    test('loses no drawn value beside a grace note', () => {
+      const { items, warnings } = convertLine(
+        [
+          note(36, 'half', `<dot/>${start}`),
+          GRACE + hidden(36, 'whole', held('continue')),
+          note(36, 'half', `<dot/>${held('stop')}`),
+        ],
+        THREE_FOUR,
+      )
+
+      expect(items).toEqual(['note', 'grace', '3/4', 'note'])
+      expect(warnings).toEqual([])
+    })
+
+    // The written value is the one converted, as it is with no line over it.
+    test('is a space of its value where it alone is in its measure and lasts another length', () => {
+      const { items, warnings } = convertLine([
+        note(48, 'whole', start),
+        hidden(24, 'whole', held('continue')),
+        note(48, 'whole', held('stop')),
+      ])
+
+      expect(items).toEqual(['note', '1/1', 'note'])
+      expect(warnings).toEqual([['inconsistent:duration', 'note', undefined]])
+    })
+
+    test('takes its written value in a tuplet that is the whole of its voice', () => {
+      const bracket = (type: string) => `<notations><tuplet type="${type}"/></notations>`
+      const { items, warnings } = convertLine([
+        note(48, 'whole', start),
+        note(8, 'quarter', triplet(bracket('start'))) +
+          hidden(8, 'quarter', triplet('') + held('continue')).replace(
+            '<rest/>',
+            '<rest measure="yes"/>',
+          ) +
+          note(8, 'quarter', triplet(bracket('stop'))),
+        note(48, 'whole', held('stop')),
+      ])
+
+      expect(items).toEqual(['note', 'note', '1/4', 'note', 'note'])
+      expect(warnings).toEqual([])
     })
 
     test('stays drawn where a drawn rest is written over it', () => {
@@ -700,6 +747,28 @@ describe('a hidden rest that fills the measure', () => {
     expect(content).toMatchObject([{ type: 'grace' }, space(5, 4)])
     expect(warnings).toEqual([
       ['unrepresentable:grace-beside-rest', 'rest', undefined],
+      ['redundant:rest', 'rest', undefined],
+    ])
+  })
+
+  test('keeps the value it is drawn as where a drawn rest repeats it', () => {
+    const { mnx, warnings } = convertValid(
+      measures(
+        [
+          '<attributes><measure-style><multiple-rest>2</multiple-rest></measure-style></attributes>' +
+            hidden(36, 'whole') +
+            '<note><rest/><duration>36</duration><voice>1</voice></note>',
+          hiddenMeasure(36),
+        ],
+        THREE_FOUR,
+      ),
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.sequences[0]?.fullMeasure).toEqual({
+      visualDuration: { base: 'whole' },
+    })
+    expect(warnings.map((w) => [w.code, w.element, w.attribute])).toEqual([
+      drawnAnyway,
       ['redundant:rest', 'rest', undefined],
     ])
   })

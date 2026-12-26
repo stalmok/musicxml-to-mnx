@@ -138,18 +138,18 @@ The reader modules are:
 `notation/` holds one kind of notation in each module: how a note states it, and how a
 measure gathers it. Nothing in it depends on the state of a part.
 
-| Module                       | Responsibility                                                                                                                                                                                                                                                                         |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `notation/noteheads.ts`      | Read a note's notehead shape, SMuFL glyph and parentheses, and a rest's parentheses. Report a shape MNX has none for.                                                                                                                                                                  |
-| `notation/marks.ts`          | Read the marks, single-note tremolo, fermata and stem on an event, a note's slides, string and fret, and a barline's fermata.                                                                                                                                                          |
-| `notation/tremolos.ts`       | Read a tremolo's beam count, and a two-note tremolo's start and stop.                                                                                                                                                                                                                  |
-| `notation/eventNotations.ts` | Read the notations a note states on its event, and reconcile a chord's notes.                                                                                                                                                                                                          |
-| `notation/arpeggios.ts`      | Read and gather a measure's rolled and struck chords, and settle the notes each spans.                                                                                                                                                                                                 |
-| `notation/tuplets.ts`        | Compute tuplet ratios and settle tuplet brackets when the measure is complete.                                                                                                                                                                                                         |
-| `notation/lyricLines.ts`     | Collect the label and the language of each verse line over the score.                                                                                                                                                                                                                  |
-| `notation/lyrics.ts`         | Read lyrics for each verse, and put the verse lines in order.                                                                                                                                                                                                                          |
-| `notation/melismaLines.ts`   | Find the event each melisma line of a part runs to. Settle what the notes of a chord state of a line together, in any order. Report an `<extend>` that reaches no line. Hold each hidden rest a line runs to until the part is read, and write it as a space where no line ends at it. |
-| `notation/beams.ts`          | Read a note's beam markers. Record each line's markers in a measure, and the primary beam it carries on or leaves open. Assemble beam groups. Report an inner beam that runs past the beams around it.                                                                                 |
+| Module                       | Responsibility                                                                                                                                                                                         |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `notation/noteheads.ts`      | Read a note's notehead shape, SMuFL glyph and parentheses, and a rest's parentheses. Report a shape MNX has none for.                                                                                  |
+| `notation/marks.ts`          | Read the marks, single-note tremolo, fermata and stem on an event, a note's slides, string and fret, and a barline's fermata.                                                                          |
+| `notation/tremolos.ts`       | Read a tremolo's beam count, and a two-note tremolo's start and stop.                                                                                                                                  |
+| `notation/eventNotations.ts` | Read the notations a note states on its event, and reconcile a chord's notes.                                                                                                                          |
+| `notation/arpeggios.ts`      | Read and gather a measure's rolled and struck chords, and settle the notes each spans.                                                                                                                 |
+| `notation/tuplets.ts`        | Compute tuplet ratios and settle tuplet brackets when the measure is complete.                                                                                                                         |
+| `notation/lyricLines.ts`     | Collect the label and the language of each verse line over the score.                                                                                                                                  |
+| `notation/lyrics.ts`         | Read lyrics for each verse, and put the verse lines in order.                                                                                                                                          |
+| `notation/melismaLines.ts`   | Find the event each melisma line of a part runs to, in any order of a chord's notes. Hold each hidden rest a line runs to, and write it as a space where no line ends at it.                           |
+| `notation/beams.ts`          | Read a note's beam markers. Record each line's markers in a measure, and the primary beam it carries on or leaves open. Assemble beam groups. Report an inner beam that runs past the beams around it. |
 
 `part/` holds what a part carries from one measure to the next, and what it settles once
 its last measure is read. It also holds the reads that look ahead over a part.
@@ -180,15 +180,15 @@ its last measure is read. It also holds the reads that look ahead over a part.
 `measure/` holds the measure builder, which puts each note in a line of its voice and
 settles the measure once it is whole. The way in is `measure/voices.ts`.
 
-| Module                       | Responsibility                                                                                                                                                                                                                  |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `measure/voices.ts`          | Put each note in a line of its voice. Open a line laid over the voice where it still sounds.                                                                                                                                    |
-| `measure/cursor.ts`          | Track the cursor through a measure. Report a `<backup>` that reaches before the measure start once something is written there.                                                                                                  |
-| `measure/voiceLine.ts`       | Hold what each line of a voice writes in a measure. Define the `VoiceLine` a note writes through, which closes the tuplets and two-note tremolos open in its line.                                                              |
-| `measure/finishedMeasure.ts` | Settle a measure once it is whole. Close what is still open at the barline, settle the brackets and the measure rests, write hidden rests as spaces or hold those a melisma line may end at, and state each line as a sequence. |
-| `measure/restForms.ts`       | Settle how each voice's measure rest is written once the measure is whole.                                                                                                                                                      |
-| `measure/repeatedRests.ts`   | Find the rest that writes the first measure of a multi-measure rest a second time, for the measure builder and the walk ahead of it.                                                                                            |
-| `measure/tupletTracker.ts`   | Track the tuplets and two-note tremolos open in a voice.                                                                                                                                                                        |
+| Module                       | Responsibility                                                                                                                                                                          |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `measure/voices.ts`          | Put each note in a line of its voice. Open a line laid over the voice where it still sounds.                                                                                            |
+| `measure/cursor.ts`          | Track the cursor through a measure. Report a `<backup>` that reaches before the measure start once something is written there.                                                          |
+| `measure/voiceLine.ts`       | Hold what each line of a voice writes in a measure. Define the `VoiceLine` a note writes through, which closes the tuplets and two-note tremolos open in its line.                      |
+| `measure/finishedMeasure.ts` | Settle a measure once it is whole. Close what is still open at the barline, settle brackets and measure rests, write or hold hidden rests as spaces, and state each line as a sequence. |
+| `measure/restForms.ts`       | Settle how each voice's measure rest is written once the measure is whole.                                                                                                              |
+| `measure/repeatedRests.ts`   | Find the rest that writes the first measure of a multi-measure rest a second time, for the measure builder and the walk ahead of it.                                                    |
+| `measure/tupletTracker.ts`   | Track the tuplets and two-note tremolos open in a voice.                                                                                                                                |
 
 `notes/` reads a `<note>` into the measure builder. The way in is `notes/notes.ts`.
 
@@ -315,9 +315,6 @@ order is a data dependency:
    including the marks added in step 1.
 3. `RestatedMarks` removes a mark that states what another one states. Two marks
    that differ only in a dropped voice are the same mark, so it runs after step 2.
-
-`MelismaLines` writes a hidden rest that no melisma line ends at as a space, before
-`MultimeasureRests` asks which measures hold only rests.
 
 `readPart` then writes the ties, the slurs and the colors of the grace groups that
 the collectors settled. It makes new events for them, because the model does not
