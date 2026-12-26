@@ -421,10 +421,10 @@ function reportStaffSymbols<T>(
   context: ReadingContext,
   opening: XmlElement,
 ): void {
+  const { drawsAnother } = kind
   const converted = statements.find(({ value }) => value !== undefined)?.value
-  if (converted === undefined) return
-  const differs = (value: T | undefined) =>
-    value !== undefined && kind.drawsAnother(converted, value)
+  if (!drawsAnother || converted === undefined) return
+  const differs = (value: T | undefined) => value !== undefined && drawsAnother(converted, value)
   const alike = values.every((value) => value !== undefined && kind.same(value, values[0]))
   if (alike || !values.some(differs)) return
   context.report(

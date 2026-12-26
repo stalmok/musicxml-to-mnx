@@ -540,7 +540,7 @@ describe('lyric extender lines', () => {
   // A rest drawn as a whole rest and lasting the measure would otherwise
   // move onto the sequence, which has no id for the line to end at.
   test('keeps a rest that a line ends at as an event', () => {
-    const { mnx } = convertValid(
+    const { mnx, warnings } = convertValid(
       '<score-partwise><part id="P1"><measure number="1">' +
         '<attributes><divisions>4</divisions>' +
         '<time><beats>3</beats><beat-type>4</beat-type></time></attributes>' +
@@ -556,6 +556,8 @@ describe('lyric extender lines', () => {
 
     expect(rest?.id).toBeDefined()
     expect(lineOf(events(mnx)[0])?.extender).toStrictEqual({ target: rest?.id })
+    // It lasts a dotted half, and an event is drawn as what it lasts.
+    expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:rest-value'])
   })
 
   test('keeps the lines of two verses apart', () => {

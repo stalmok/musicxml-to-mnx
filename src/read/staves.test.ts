@@ -1332,6 +1332,16 @@ describe('key and time signatures stated per staff', () => {
       ])
     })
 
+    // The first statement states no time signature MNX can carry.
+    test('is held against the first one stated that MNX can carry', () => {
+      const { score: result, warnings } = written(
+        block('<time><senza-misura/></time>', time('1', COMMON), time('2')),
+      )
+
+      expect(result.globalMeasures[0]?.time?.display).toBe('common')
+      expect(symbols(warnings).map((w) => w.code)).toEqual(['unrepresentable:attribute'])
+    })
+
     // A symbol stays in force on a staff until the next one.
     test('is reported where one staff changes it in a later measure', () => {
       const { warnings } = written(
