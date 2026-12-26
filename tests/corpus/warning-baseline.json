@@ -10862,6 +10862,7 @@
     "sound@dynamics": 1
   },
   "23f-Tuplets-DurationButNoBracket": {
+    "beam": 2,
     "identification": 1
   },
   "24d-AfterGrace": {
