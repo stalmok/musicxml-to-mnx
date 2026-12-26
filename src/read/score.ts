@@ -56,7 +56,7 @@ import {
 } from './shared/element.js'
 import type { Stated } from './shared/element.js'
 import { writtenGrouping } from './header/part-groups.js'
-import { compareFractions, fraction, negate } from '../fraction.js'
+import { compareFractions, fraction, isZero, negate, subtractFractions } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import { readNote } from './notes/notes.js'
 import { readPartList } from './header/partList.js'
@@ -746,7 +746,7 @@ function readMeasures(
   collectors: MeasureCollectors,
   context: PartContext,
 ): MeasureReading[] {
-  const placed = placeAttributes(element, times)
+  const placed = placeAttributes(element, times, ownTimes)
   return children(element, 'measure').map((measure, index, all) => {
     const own = ownTimes[index] as MeasureTimes
     state.transposition.startMeasure(
@@ -761,6 +761,7 @@ function readMeasures(
     state.time = times[index]
     state.ownTime = own.inForce
     state.opening = own.opening
+    state.earlyRests = own.earlyRests
     const neighbors = { previous: index > 0, next: index < all.length - 1 }
     return readMeasure(measure, index, neighbors, state, collectors, scoreTimes[index], context)
   })
@@ -1010,6 +1011,9 @@ function readMeasure(
         }
         state.instruments.reach(state.transposition.inForce)
         readNote(reader, state, builder, context)
+        const lasts = subtractFractions(builder.position(), noteStart)
+        // An early rest that no time signature measures leaves the cursor where it is.
+        if (state.earlyRests.has(written) && !isZero(lasts)) builder.followEarlyRest(lasts)
         state.instruments.sound(noteStart, builder.position())
         const reading = readNoteDynamics(reader, noteStart, state, context)
         graceMarks.add(found, [...reading.dynamics, ...reading.texts])

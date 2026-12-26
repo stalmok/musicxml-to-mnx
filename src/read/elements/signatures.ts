@@ -12,13 +12,15 @@
 import { unlessRefused } from '../../errors.js'
 import { compareFractions, fraction } from '../../fraction.js'
 import type { Fraction } from '../../fraction.js'
-import type { Key, TimeSignature, Transposition } from '../../model/score.js'
+import type { Key, NoteValue, TimeSignature, Transposition } from '../../model/score.js'
 import type { XmlElement } from '../../xml/parse.js'
 import { child, children, peeking, requireChild } from '../../xml/tree.js'
 import { firstTimeStated } from './attributes.js'
 import type { AttributesReading, StaffSignature } from './attributes.js'
 import type { ReportContext, WarningCollector } from '../shared/collector.js'
 import { ASSUMED_DIVISIONS } from '../part/divisions.js'
+import { lengthOf } from '../shared/duration.js'
+import type { EarlyRests } from '../shared/earlyRests.js'
 import type { KeysAcrossParts, ReadGlobalMeasure, TimeDifference } from '../part/globalMeasures.js'
 import { walkMeasure } from './measureWalk.js'
 import { KEY, lengthOfTime, reportLate, sameMeter, TIME } from '../part/partSignatures.js'
@@ -586,7 +588,7 @@ function scoreTime(
 }
 
 /** The time signatures a part has at the start of a measure. */
-export interface MeasureTimes {
+export interface MeasureTimes extends EarlyRests {
   /** The part's own: stated at the start, or carried from the measure before. */
   inForce: TimeSignature | undefined
   /**
@@ -597,8 +599,8 @@ export interface MeasureTimes {
   stated: TimeSignature | undefined
   /**
    * The <attributes> that open the measure although a rest marked as the
-   * measure's is written before them. The rest states no length and no time
-   * signature was in force, so it lasts nothing until they state one.
+   * measure's is written before them. The rest states no <duration> and no time
+   * signature was in force, so they say how long it lasts.
    */
   opening: ReadonlySet<XmlElement>
 }
@@ -611,10 +613,12 @@ interface MeasureReading {
   readonly turnsOnScore: boolean
   /** How far the measure's notes run, without its rests. */
   readonly sounding: Fraction
+  /** The <attributes> whose time signature opens the measure. */
+  readonly settledBy: XmlElement | undefined
   /**
-   * Set where a time signature opens the measure after a rest that lasted
-   * nothing: how long it lets the measure be, and the reading where it does not
-   * open the measure.
+   * Set where a time signature opens the measure although a rest is written
+   * before it: how long it lets the measure be, and the reading where it does
+   * not open the measure.
    */
   readonly otherwise?: { within: Fraction; reading: MeasureReading }
 }
@@ -697,42 +701,67 @@ function stateSame(some: Iterable<XmlElement>, others: Iterable<XmlElement>): bo
   return STATED_ONCE.some((name) => states(some, name) && states(others, name))
 }
 
+/** A time signature written after a rest that no time signature measures. */
+interface TimeAfterRest {
+  /** The <attributes> stating it. */
+  readonly block: XmlElement
+  readonly time: TimeSignature
+  /** The <attributes> between the rest and the time signature, and its own. */
+  readonly beside: ReadonlySet<XmlElement>
+  readonly earlyRests: ReadonlySet<XmlElement>
+}
+
 /**
  * Reads one measure of a part. `inScore` is the time signature the other parts
  * state. `opened` is given where the measure is walked a second time, with the time
- * signature its first walk found after a rest that lasted nothing.
+ * signature its first walk found after a rest that nothing measured.
  */
 function readMeasureTimes(
   measure: XmlElement,
   carried: CarriedTimes,
   inScore: TimeSignature | undefined,
-  opened?: { blocks: ReadonlySet<XmlElement>; time: TimeSignature },
+  opened?: TimeAfterRest,
 ): MeasureReading {
   let { inForce } = carried
   let opens = opened?.time ?? inForce
-  let settled = false
+  // The <attributes> whose time signature opens the measure.
+  let settledBy: XmlElement | undefined
   let atStart: TimeSignature | undefined
   let lastLate: { time: TimeSignature | undefined; at: Fraction } | undefined
   let measuredByScore = false
   let turnsOnScore = false
-  const opening = new Set<XmlElement>()
-  // The <attributes> after the rest, which open the measure with a time signature after them.
+  // The <attributes> after the rest, up to the last with a time signature, which
+  // opens the measure and takes them with it.
+  const beside = new Set<XmlElement>()
   const beforeTime: XmlElement[] = []
   const beforeRest: XmlElement[] = []
+  const earlyRests = new Set(opened?.earlyRests)
+  let afterRest: TimeAfterRest | undefined
   let sounding = fraction(0)
   let restsUnmeasured = false
   let moved = false
   // A rest marked as the measure's lasts the time signature in force where
   // it is reached, since its length is what places a later statement. A part
   // that states none, or states it is unmetered, takes the score's.
-  const measureLasts = () => {
+  const measureLasts = (rest: XmlElement, written: NoteValue | undefined) => {
     measuredByScore ||= opens === undefined
+    const saysLength = written && compareFractions(lengthOf(written), fraction(1)) !== 0
+    if (opens === undefined && !lastLate && !saysLength) earlyRests.add(rest)
     const measured = opens ?? inScore
-    restsUnmeasured ||= measured === undefined
+    restsUnmeasured ||= measured === undefined && earlyRests.has(rest)
     return measured && lengthOfTime(measured)
   }
-  const divisions = walkMeasure(measure, carried.divisions, measureLasts, (found, at, to) => {
-    moved ||= compareFractions(at, to) !== 0
+  const reach = (found: XmlElement, at: Fraction, to: Fraction) => {
+    const isAtStart = compareFractions(at, fraction(0)) <= 0
+    if (restsUnmeasured && isAtStart && earlyRests.has(found)) {
+      // What follows the rest stands after it alone, whatever another voice
+      // wrote before it.
+      beforeTime.length = 0
+      moved = false
+    } else if (compareFractions(at, to) !== 0) {
+      beforeTime.length = 0
+      moved = true
+    }
     if (found.name === 'note' && !child(found, 'rest') && compareFractions(to, sounding) > 0) {
       sounding = to
     }
@@ -741,35 +770,51 @@ function readMeasureTimes(
     else if (!moved) beforeTime.push(found)
     if (!child(found, 'time')) return
     turnsOnScore ||= measuredByScore
+    for (const block of beforeTime.splice(0)) beside.add(block)
     const time = unlessRefused(() => firstTimeStated(found))
-    for (const block of beforeTime.splice(0)) opening.add(block)
-    if (compareFractions(at, fraction(0)) > 0 && !opened?.blocks.has(found)) {
+    if (time && restsUnmeasured && !settledBy && !lastLate) {
+      afterRest = { block: found, time, beside, earlyRests }
+    }
+    if (!isAtStart && !opened?.beside.has(found)) {
       // The last in time, which another voice can write before this one.
       if (lastLate && compareFractions(at, lastLate.at) < 0) return
       lastLate = { time, at }
       inForce = time
-    } else if (!settled) {
-      settled = true
+      return
+    }
+    if (!settledBy) {
+      settledBy = found
       atStart = time
       opens = time
       if (!lastLate) inForce = time
     }
-  })
-  const stated = settled ? atStart : carried.held
+  }
+  const divisions = walkMeasure(measure, carried.divisions, measureLasts, earlyRests, reach)
+  const stated = settledBy ? atStart : carried.held
   const converted = stated ?? carried.converted
   const changed = lastLate?.time
   const held = changed && !TIME.same(changed, converted) ? changed : undefined
   const reading: MeasureReading = {
-    times: { inForce: opens, stated, opening: opened?.blocks ?? (opens ? new Set() : opening) },
+    times: {
+      inForce: opens,
+      stated,
+      opening: opened?.beside ?? new Set(),
+      earlyRests,
+    },
     next: { inForce, converted, held, divisions },
     turnsOnScore,
     sounding,
+    settledBy,
   }
-  if (opening.size === 0 || !opens || stateSame(beforeRest, opening)) return reading
+  if (!afterRest || stateSame(beforeRest, afterRest.beside)) return reading
   // The rest lasts the measure once a time signature opens it, which moves the
   // cursor for whatever follows.
-  const again = readMeasureTimes(measure, carried, inScore, { blocks: opening, time: opens })
-  return { ...again, turnsOnScore, otherwise: { within: lengthOfTime(opens), reading } }
+  const { block, time } = afterRest
+  const again = { ...readMeasureTimes(measure, carried, inScore, afterRest), turnsOnScore }
+  const wasLate = settledBy !== block
+  if (again.settledBy !== block) return wasLate ? reading : again
+  if (!wasLate && beside.size === 0) return again
+  return { ...again, otherwise: { within: lengthOfTime(time), reading } }
 }
 
 /** A measure as far as its key goes. */

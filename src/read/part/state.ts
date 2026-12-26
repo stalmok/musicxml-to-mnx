@@ -147,6 +147,8 @@ export interface PartState {
    * is written before them, as timesInForce finds them.
    */
   opening: ReadonlySet<XmlElement>
+  /** The early rests of the measure being read, as timesInForce finds them. */
+  earlyRests: ReadonlySet<XmlElement>
   staves: PartStaves
   /** Shared across the score, so every id in the document is distinct. */
   ids: IdGenerator
@@ -219,6 +221,7 @@ export function newPartState(
     time: undefined,
     ownTime: undefined,
     opening: new Set(),
+    earlyRests: new Set(),
     staves: { count: 1, most: 1, several: severalStaves, clefs: new Map(), lines: new Map() },
     spanners: new SpannerResolver(),
     slurs: new SlurResolver(),

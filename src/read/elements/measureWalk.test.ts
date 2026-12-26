@@ -27,7 +27,7 @@ function positions(content: string) {
     ),
     'part',
   )
-  return placeAttributes(part!, [])
+  return placeAttributes(part!, [], [])
     .flat()
     .map(({ position: { num, den } }) => `${String(num)}/${String(den)}`)
 }
@@ -470,3 +470,51 @@ test.each(Array.from({ length: 20 }, (_, index) => index + 1))(
     expect(walkDisagreements(parseXmlRoot(source), built)).toEqual([])
   },
 )
+
+// The rest is written before the first time signature, so the source can count
+// back over it by the length of the measure or by the whole rest it is drawn as.
+test.each([
+  ['3/4', 'the measure', '3', 18],
+  ['3/4', 'a whole', '3', 24],
+  ['3/4', 'more than both', '3', 30],
+  ['3/4', 'less than the measure', '3', 12],
+  ['6/4', 'the measure', '6', 36],
+  ['6/4', 'a whole', '6', 24],
+])(
+  'the walk stands where the measure builder does in %s, after a rest and a <backup> of %s',
+  (_time, _by, beats, by) => {
+    const time =
+      `<attributes><time><beats>${beats}</beats><beat-type>4</beat-type></time>` + '</attributes>'
+    const source = measure(
+      '<attributes><divisions>6</divisions></attributes>' +
+        marked('') +
+        back(by) +
+        '<forward><duration>3</duration></forward>' +
+        back(3) +
+        time +
+        quarter('', '', 2) +
+        TRANSPOSE,
+    )
+    const { built } = recordingPositions(() => readValid(source))
+
+    expect(walkDisagreements(parseXmlRoot(source), built)).toEqual([])
+  },
+)
+
+test('places a transposition after a rest written before the time signature', () => {
+  const lines = (transpose: string) =>
+    readValid(
+      measure(
+        '<attributes><divisions>6</divisions></attributes>' +
+          marked('') +
+          back(24) +
+          '<attributes><time><beats>3</beats><beat-type>4</beat-type></time></attributes>' +
+          transpose +
+          '<note><pitch><step>D</step><octave>4</octave></pitch><duration>18</duration>' +
+          '<voice>2</voice></note>',
+      ),
+    )
+  const [sounding] = lines(TRANSPOSE).parts[0]!.measures[0]!.sequences[1]!.content
+
+  expect(sounding).toMatchObject({ body: { notes: [{ pitch: { step: 'C' } }] } })
+})

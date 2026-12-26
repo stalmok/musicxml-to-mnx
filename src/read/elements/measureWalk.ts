@@ -31,6 +31,8 @@ import {
   statedTupletRatio,
   withoutTremoloShare,
 } from '../notes/noteTuplets.js'
+import { backedUpOverRest } from '../shared/earlyRests.js'
+import type { EarlyRests } from '../shared/earlyRests.js'
 import { ElementReader } from '../shared/element.js'
 import { parseExactDecimal } from '../shared/numbers.js'
 import { lengthOfTime } from '../part/partSignatures.js'
@@ -52,17 +54,21 @@ import { writtenValueOf } from '../notes/writtenValues.js'
  * before and after it, and how far the measure has run. A chord member moves no
  * cursor and is passed over.
  * `measureLasts` gives how long a rest marked as the measure's lasts, asked
- * where such a rest is reached that states no <duration>.
+ * where such a rest is reached that states no <duration>, with the value the rest
+ * is written as. See EarlyRests for `earlyRests`.
  */
 export function walkMeasure(
   measure: XmlElement,
   divisions: Fraction,
-  measureLasts: () => Fraction | undefined,
+  measureLasts: (rest: XmlElement, written: NoteValue | undefined) => Fraction | undefined,
+  earlyRests: ReadonlySet<XmlElement>,
   reach: (found: XmlElement, from: Fraction, to: Fraction, furthest: Fraction) => void,
 ): Fraction {
   let inForce = divisions
   let cursor = fraction(0)
   let furthest = fraction(0)
+  // How long the early rest the cursor just passed lasts.
+  let earlyRest: Fraction | undefined
   const repeatedRests = new RepeatedRests(measure)
   const tuplets = new OpenRatios()
   const durationOf = (found: XmlElement) => {
@@ -84,12 +90,12 @@ export function walkMeasure(
     const repeats = repeatedRests.take(note, at, duration, written)
     const ratio = tuplets.take(note, at, written, duration)
     if (child(note, 'grace')) return { lasts: fraction(0), repeats }
-    const length = noteLength(
-      duration,
-      !duration && rest && attribute(rest, 'measure') === 'yes' ? measureLasts() : undefined,
-      written,
-      ratio,
-    )
+    const measured =
+      !duration && rest && attribute(rest, 'measure') === 'yes'
+        ? measureLasts(note, written)
+        : undefined
+    if (earlyRests.has(note)) earlyRest = measured
+    const length = noteLength(duration, measured, written, ratio)
     return { lasts: length ?? fraction(0), repeats }
   }
 
@@ -99,6 +105,11 @@ export function walkMeasure(
     if (found.name === 'forward' || found.name === 'backup') {
       const by = durationOf(found) ?? fraction(0)
       cursor = addFractions(cursor, found.name === 'forward' ? by : negate(by))
+      if (earlyRest) {
+        const at = backedUpOverRest(cursor, earlyRest)
+        if (at !== cursor) earlyRest = undefined
+        cursor = at
+      }
       grows = true
     } else if (found.name === 'note') {
       if (child(found, 'chord')) {
@@ -107,6 +118,7 @@ export function walkMeasure(
       }
       // Written out, a note before the measure start stands at the start.
       if (compareFractions(cursor, fraction(0)) < 0) from = fraction(0)
+      earlyRest = undefined
       const { lasts, repeats } = read(found, from)
       cursor = addFractions(from, lasts)
       grows = !repeats && !isZero(lasts)
@@ -119,6 +131,8 @@ export function walkMeasure(
   return inForce
 }
 
+const NONE: ReadonlySet<XmlElement> = new Set()
+
 /** Whether an <attributes> can change the transposition the notes follow. */
 function canTranspose(attributes: XmlElement): boolean {
   return attributes.children.some(({ name }) => name === 'transpose' || name === 'staves')
@@ -126,12 +140,13 @@ function canTranspose(attributes: XmlElement): boolean {
 
 /**
  * Every <attributes> of a part that can change its transposition, by measure,
- * in document order. `times` is
- * the time signature each measure is read in.
+ * in document order. `times` is the time signature each measure is read in, and
+ * `early` the early rests of each.
  */
 export function placeAttributes(
   part: XmlElement,
   times: readonly (TimeSignature | undefined)[],
+  early: readonly EarlyRests[],
 ): PlacedAttributes[][] {
   return peeking(() => {
     let divisions = ASSUMED_DIVISIONS
@@ -146,7 +161,8 @@ export function placeAttributes(
       let keys: XmlElement[] = []
       const time = times[index]
       const measureLasts = () => time && lengthOfTime(time)
-      divisions = walkMeasure(measure, divisions, measureLasts, (found, from, to) => {
+      const earlyRests = early[index]?.earlyRests ?? NONE
+      divisions = walkMeasure(measure, divisions, measureLasts, earlyRests, (found, from, to) => {
         if (found.name === 'attributes') {
           if (canTranspose(found)) {
             const position = compareFractions(from, fraction(0)) < 0 ? fraction(0) : from
@@ -204,6 +220,9 @@ export function pickupLengths(parts: readonly TimedPart[]): Map<number, Fraction
           measure,
           divisions,
           measureLasts,
+          // An early rest makes the measure as long as its time signature, however
+          // the source counts back over it.
+          NONE,
           (_found, _from, _to, furthest) => {
             if (longest && compareFractions(furthest, longest) > 0) longest = furthest
           },

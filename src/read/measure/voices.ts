@@ -125,6 +125,11 @@ export class MeasureBuilder {
     this.#cursor.shift(by, context, moved)
   }
 
+  /** See MeasureCursor.followEarlyRest. */
+  followEarlyRest(lasts: Fraction): void {
+    this.#cursor.followEarlyRest(lasts)
+  }
+
   /**
    * Passes over the time a note takes without writing it, as a note dropped
    * for being written over a rest that already fills the measure is. The note

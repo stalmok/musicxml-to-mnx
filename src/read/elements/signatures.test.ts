@@ -2241,9 +2241,151 @@ describe('the time signature worked out ahead of a part', () => {
       ])
     })
 
-    // A rest that states its value lasts it, so the time signature follows it.
-    test('opens the next measure after a rest that states its value', () => {
-      const typed = '<note><rest measure="yes"/><type>whole</type></note>'
+    // A bar of silence is drawn as a whole rest in any meter, so the value of
+    // the rest says no more about its length than a rest with no value does. The
+    // source can count a <backup> by that value or by the length of the measure.
+    describe.each([
+      ['a rest with no value', REST, {}],
+      [
+        'a whole rest',
+        '<note><rest measure="yes"/><type>whole</type></note>',
+        { visualDuration: { base: 'whole' } },
+      ],
+    ])('after %s', (_name, rest, fullMeasure) => {
+      const key =
+        '<attributes><key><fifths>2</fifths></key><time><beats>3</beats>' +
+        '<beat-type>4</beat-type></time></attributes>'
+      const opening = (source: string) => {
+        const { mnx, warnings } = convertValid(source)
+        return {
+          times: mnx.global.measures.map((measure) => named(measure.time)).join(' '),
+          key: mnx.global.measures[0]?.key,
+          first: mnx.parts[0]?.measures[0]?.sequences,
+          codes: warnings.map((w) => w.code).filter((code) => code !== 'missing:voice'),
+        }
+      }
+      const sounding = (units: number) =>
+        expect.objectContaining({
+          content: [expect.objectContaining({ notes: expect.any(Array) as unknown })],
+          voice: String(units),
+        }) as unknown
+
+      test.each([
+        ['directly', time(3), '3/4'],
+        ['after a <backup> of the measure', backup(12) + time(3), '3/4'],
+        ['after a <backup> of a whole', backup(16) + time(3), '3/4'],
+        ['after two <backup>s of a whole', backup(12) + backup(4) + time(3), '3/4'],
+        ['in a longer measure, after a <backup> of a whole', backup(16) + time(6), '6/4'],
+        ['in a longer measure, after a <backup> of the measure', backup(24) + time(6), '6/4'],
+      ])('opens its measure %s', (_, after, stated) => {
+        expect(opening(parts([rest + after, rest]))).toEqual({
+          times: `${stated} none`,
+          key: undefined,
+          first: [{ content: [], fullMeasure }],
+          codes: [],
+        })
+      })
+
+      test.each([
+        ['after a <backup> of the measure', backup(12) + time(3) + voice(12)],
+        ['after a <backup> of a whole', backup(16) + time(3) + voice(12)],
+        ['before a <backup> of the measure', time(3) + backup(12) + voice(12)],
+        ['before a <backup> of a whole', time(3) + backup(16) + voice(12)],
+      ])('leaves another voice at the start of the measure, stated %s', (_, after) => {
+        expect(opening(parts([rest + after, rest]))).toEqual({
+          times: '3/4 none',
+          key: undefined,
+          first: [{ content: [], fullMeasure }, sounding(2)],
+          codes: [],
+        })
+      })
+
+      test('takes the key beside it to the start of the measure', () => {
+        expect(opening(parts([rest + key, rest]))).toMatchObject({
+          times: '3/4 none',
+          key: { fifths: 2 },
+          codes: [],
+        })
+      })
+
+      test('opens its measure where another voice is written before the rest', () => {
+        expect(opening(parts([voice(12) + backup(12) + rest + time(3), rest]))).toMatchObject({
+          times: '3/4 none',
+          codes: [],
+        })
+      })
+
+      test('opens its measure where a rest of another voice is written between them', () => {
+        const second = rest
+          .replace('/><', '/><voice>2</voice><')
+          .replace('/></note>', '/><voice>2</voice></note>')
+        const source = parts([rest + backup(16) + second + time(3), rest])
+
+        expect(opening(source)).toMatchObject({ times: '3/4 none', codes: [] })
+      })
+
+      // The clef stands at the end of the measure, where the next one is drawn from.
+      test('leaves a clef before the <backup> where it stands', () => {
+        const clef = '<attributes><clef><sign>F</sign><line>4</line></clef></attributes>'
+        const { mnx } = convertValid(parts([rest + clef + backup(12) + time(3), rest]))
+
+        expect(mnx.parts[0]?.measures[0]?.clefs).toEqual([
+          { clef: { sign: 'F', staffPosition: 2 }, position: { fraction: [3, 4] } },
+        ])
+      })
+
+      // The part states no time signature, so the source counts by the value.
+      test('counts a <backup> of a whole in a part that takes the time signature of another', () => {
+        const { mnx, warnings } = convertValid(
+          parts([time(3) + voice(12)], [rest + backup(16) + voice(4) + voice(8)]),
+        )
+
+        expect(mnx.parts[1]?.measures[0]?.sequences[1]?.content).toHaveLength(2)
+        expect(warnings.map((w) => w.code)).toEqual(['missing:voice'])
+      })
+
+      test('opens the next measure where it stands past the start', () => {
+        expect(opening(parts([rest + backup(4) + time(3), rest]))).toMatchObject({
+          times: 'none 3/4',
+          codes: ['unrepresentable:mid-measure-time'],
+        })
+        expect(
+          opening(parts([rest + backup(16) + forward(4) + time(3) + voice(8), rest])),
+        ).toMatchObject({ times: 'none 3/4', codes: ['unrepresentable:mid-measure-time'] })
+      })
+
+      test('opens the next measure where another key stands at the start', () => {
+        const other = '<attributes><key><fifths>0</fifths></key></attributes>'
+
+        expect(opening(parts([other + rest + key, rest]))).toMatchObject({
+          times: 'none 3/4',
+          key: { fifths: 0 },
+          codes: [],
+        })
+      })
+
+      test('opens the next measure where the notes of another part run past it', () => {
+        expect(opening(parts([voice(16), voice(12)], [rest + time(3), rest]))).toMatchObject({
+          times: 'none 3/4',
+        })
+      })
+
+      test('reports a <backup> that reaches past the start by either count', () => {
+        expect(opening(parts([rest + backup(20) + time(3) + voice(12), rest])).codes).toEqual([
+          'inconsistent:backup',
+        ])
+      })
+
+      test('counts a <backup> by the time signature where that is in force', () => {
+        expect(opening(parts([time(3) + rest + backup(16) + voice(12), rest])).codes).toEqual([
+          'inconsistent:backup',
+        ])
+      })
+    })
+
+    // A rest drawn as another value lasts that value.
+    test('opens the next measure after a rest drawn as a dotted half', () => {
+      const typed = '<note><rest measure="yes"/><type>half</type><dot/></note>'
 
       expect(
         readValid(parts([typed + time(3), REST])).globalMeasures.map((measure) =>

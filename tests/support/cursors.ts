@@ -80,6 +80,7 @@ function walkedPositions(root: XmlElement): (MeasurePositions & { name: string }
         measure,
         divisions,
         () => time && lengthOfTime(time),
+        partTimes[position]?.[index]?.earlyRests ?? new Set(),
         (found, from, to, runTo) => {
           if (found.name === 'note' || found.name === 'attributes') {
             at.push(inMeasure(from))

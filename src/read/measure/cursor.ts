@@ -5,6 +5,7 @@
 import { addFractions, compareFractions, fraction } from '../../fraction.js'
 import type { Fraction } from '../../fraction.js'
 import type { XmlElement } from '../../xml/parse.js'
+import { backedUpOverRest } from '../shared/earlyRests.js'
 import type { ReadingContext } from '../shared/readingContext.js'
 
 export class MeasureCursor {
@@ -20,6 +21,11 @@ export class MeasureCursor {
    * something is written out there or a <forward> brings the cursor back.
    */
   #reached: { context: ReadingContext; backup: XmlElement } | undefined
+  /**
+   * How long the early rest written last lasts, until something else is written
+   * or a <backup> counts back by the value it is drawn as.
+   */
+  #earlyRest: Fraction | undefined
 
   /** Where the cursor stands, before the measure start where a <backup> took it there. */
   at(): Fraction {
@@ -59,6 +65,11 @@ export class MeasureCursor {
    */
   shift(by: Fraction, context: ReadingContext, moved: XmlElement): void {
     this.advance(by)
+    if (this.#earlyRest) {
+      const at = backedUpOverRest(this.#at, this.#earlyRest)
+      if (at !== this.#at) this.#earlyRest = undefined
+      this.#at = at
+    }
     if (compareFractions(this.#at, fraction(0)) >= 0) {
       this.#reached = undefined
       return
@@ -73,6 +84,7 @@ export class MeasureCursor {
    * reported here.
    */
   writeAt(): void {
+    this.#earlyRest = undefined
     if (compareFractions(this.#at, fraction(0)) >= 0) return
 
     const reached = this.#reached
@@ -87,6 +99,11 @@ export class MeasureCursor {
     }
     this.#reached = undefined
     this.#at = fraction(0)
+  }
+
+  /** Takes in that the rest just written is an early rest, and how long it lasts. */
+  followEarlyRest(lasts: Fraction): void {
+    this.#earlyRest = lasts
   }
 
   advance(by: Fraction): void {
