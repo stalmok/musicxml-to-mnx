@@ -39,9 +39,9 @@ interface MarkedArpeggio {
   notes: Note[]
   /**
    * The notes that carried this mark, kit notes too, each with the end of a
-   * bracket it states.
+   * bracket and the number it states.
    */
-  marks: { note: TieTarget; end: BracketEnd | undefined }[]
+  marks: { note: TieTarget; end: BracketEnd | undefined; number: string | undefined }[]
   position: Fraction
   /**
    * The number the source gives it, if any. Two chords
@@ -159,6 +159,50 @@ function bracketEnds(
   return { lowest: ordered[low], highest: ordered[high] }
 }
 
+/**
+ * The brackets of a chord that states the ends of several and does not number
+ * them all. Each runs from a bottom to the top after it, from the lowest note
+ * up. Nothing where the ends do not alternate that way, where one number is in
+ * two of the pairs, which it would join, or where a note has no place in the
+ * order.
+ */
+function bracketsOf(
+  { marks }: MarkedArpeggio,
+  ordered: readonly TieTarget[],
+): { lowest: TieTarget; highest: TieTarget }[] | undefined {
+  const placeOf = (note: TieTarget) => ordered.findIndex(({ id }) => id === note.id)
+  // Where one note ends a bracket and starts the next, its top comes first.
+  const ends = marks
+    .filter(({ end }) => end !== undefined)
+    .sort((a, b) => placeOf(a.note) - placeOf(b.note) || (a.end === 'top' ? -1 : 1))
+  if (ends.some(({ note }) => placeOf(note) < 0)) return undefined
+  const brackets: { lowest: TieTarget; highest: TieTarget }[] = []
+  const numbers = new Set<string>()
+  for (let at = 0; at < ends.length; at += 2) {
+    const [low, high] = ends.slice(at, at + 2)
+    if (low?.end !== 'bottom' || high?.end !== 'top') return undefined
+    const number = low.number ?? high.number
+    if (number !== undefined && numbers.has(number)) return undefined
+    if (number !== undefined) numbers.add(number)
+    brackets.push({ lowest: low.note, highest: high.note })
+  }
+  return brackets
+}
+
+/**
+ * Whether a chord states more ends than the bottom and the top of one bracket,
+ * and does not number them all. A number they all state makes them one bracket.
+ */
+function statesSeveral({ marks }: MarkedArpeggio): boolean {
+  const ends = marks.filter(({ end }) => end !== undefined)
+  const [one, two, ...more] = ends
+  return (
+    two !== undefined &&
+    (more.length > 0 || one?.end === two.end) &&
+    ends.some(({ number }) => number === undefined)
+  )
+}
+
 /** The marked chords of one measure, held until its notes are all in. */
 export class Arpeggios {
   readonly #marked: MarkedArpeggio[] = []
@@ -194,7 +238,7 @@ export class Arpeggios {
         (found.number === undefined || number === undefined || found.number === number),
     )
     const notes = note && 'pitch' in note ? [note] : []
-    const marks = note ? [{ note, end }] : []
+    const marks = note ? [{ note, end, number }] : []
     if (existing) {
       existing.notes.push(...notes)
       existing.marks.push(...marks)
@@ -339,12 +383,19 @@ export class Arpeggios {
         continue
       }
 
+      const several = first.struck && group.some(statesSeveral)
+      // A number can join one of them to another chord, and then they stay one.
+      const [bracket, ...moreBrackets] =
+        (several && group.length === 1 ? bracketsOf(first, ordered) : undefined) ?? []
+
       // A struck bracket runs between its bottom and top ends, each written
       // on its own note. A lone marker with one note under it is half a
       // bracket: written out, it would span the note to itself.
-      const { lowest, highest } = first.struck
-        ? bracketEnds(chords, ordered)
-        : { lowest: ordered[0], highest: ordered.at(-1) }
+      const { lowest, highest } =
+        bracket ??
+        (first.struck
+          ? bracketEnds(chords, ordered)
+          : { lowest: ordered[0], highest: ordered.at(-1) })
       /* v8 ignore next -- the list is not empty, so it has both ends. */
       if (!lowest || !highest) continue
       if (first.struck && lowest === highest) {
@@ -383,6 +434,14 @@ export class Arpeggios {
           'unclosed:spanner',
           'A bracket marking notes as struck together states only one of its two ends. ' +
             'It is converted as running to the end of the chord.',
+          first.element,
+        )
+      } else if (several && !unplaced && !bracket) {
+        context.report(
+          'inconsistent:arpeggio',
+          'A chord states the ends of more than one bracket marking notes as struck together, ' +
+            'and which bottom goes with which top is not known. One bracket is converted, over ' +
+            'all of them.',
           first.element,
         )
       }
@@ -433,6 +492,11 @@ export class Arpeggios {
         first.struck
           ? { kind: 'struck', position: first.position, span }
           : { kind: 'rolled', position: first.position, span, direction, arrow: first.arrow },
+        ...moreBrackets.map(({ lowest: low, highest: high }) => ({
+          kind: 'struck' as const,
+          position: first.position,
+          span: { start: low.id, end: high.id },
+        })),
       )
     }
     return arpeggios

@@ -368,6 +368,9 @@ export const WARNING_CODES = Object.freeze([
   'inconsistent:voice',
   // A chord is rolled upwards by one mark and downwards by another, or marked
   // both as rolled and as struck together. The first is the one converted.
+  // Also a chord that states the ends of more than one bracket over notes
+  // struck together, where which bottom goes with which top is not known. One
+  // bracket is converted, over all of them.
   'inconsistent:arpeggio',
   // A statement about a staff the part does not have: the part says how many
   // staves it is written on, and the statement names one beyond them. There
