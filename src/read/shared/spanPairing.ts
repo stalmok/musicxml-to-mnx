@@ -324,8 +324,6 @@ function pairOnOwnStaff<T, S, P extends EndPlace>(
   joinsNoLength: boolean,
 ): Map<EndPlace, EndPlace> {
   const partners = new Map<EndPlace, EndPlace>()
-  // Only a stop that names its staff can reach to another.
-  if (ordered.every(({ staff }) => staff === undefined)) return partners
   const open = new Map<string, ((StartEnd<T> | DroppedStartEnd) & P)[]>()
   for (const [index, end] of ordered.entries()) {
     const waiting = open.get(end.number) ?? []
@@ -347,7 +345,8 @@ function pairOnOwnStaff<T, S, P extends EndPlace>(
  * by the stop at `index` of another. It is not left to its later stop in two cases:
  *
  * - Another start needs that stop: one written at its instant, as for a span of
- *   no length, or one on another staff that no stop before it can close.
+ *   no length, or one between the two stops that has no stop of its own and that
+ *   no other stop between them can close.
  * - The later stop is past the next measure, and the stop at `index` restates no
  *   other. One of the two closes nothing, and the span is not stretched to the
  *   far one. A stop that restates another loses nothing where it closes nothing.
@@ -370,7 +369,7 @@ function keepsOwnStop<T, S, P extends EndPlace>(
 
   let unclosed = 0
   for (const end of ordered.slice(index + 1, at)) {
-    if (end.number !== start.number || end.staff === start.staff || partners.has(end)) continue
+    if (end.number !== start.number || partners.has(end)) continue
     unclosed = end.kind === 'start' ? unclosed + 1 : Math.max(0, unclosed - 1)
   }
   return unclosed === 0

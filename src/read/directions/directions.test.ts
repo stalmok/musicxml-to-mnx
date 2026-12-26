@@ -5350,7 +5350,6 @@ describe('hairpins', () => {
             at('continue', 'below') +
             NOTE +
             at('stop') +
-            NOTE +
             at('stop'),
         ),
       ).toMatchObject({ sides: [undefined, 'below'], lost: [] })

@@ -575,6 +575,28 @@ describe('the end of a span among the grace notes of two voices', () => {
     expect(lost).toEqual([])
   })
 
+  test('is the last one other voices state where the voice of the stop has none', () => {
+    const voiced = (type: string) => direction(`<wedge type="${type}"/>`, '<voice>1</voice>')
+    const inVoice = (body: string, voice: number) =>
+      body.replaceAll('<voice>1<', `<voice>${String(voice)}<`)
+    const [start, stop] = [voiced('crescendo'), voiced('stop')]
+    const last = start + note() + grace() + stop + note()
+    const first = start + note() + grace() + stop + grace() + note()
+    const plain = inVoice(voiced('diminuendo') + note() + stop + note(), 3)
+
+    for (const [one, other] of [
+      [last, first],
+      [first, last],
+    ] as const) {
+      const { mnx } = convert(plain + back(2) + one + back(2) + inVoice(other, 2))
+      const ends = mnx.parts[0]?.measures[0]?.dynamics?.map(
+        (mark) => mark.type === 'gradual' && [mark.wedgeType, mark.end.position],
+      )
+
+      expect(ends).toContainEqual(['decreasing', place(1, 4, 1)])
+    }
+  })
+
   test.each([
     ['number', ' number="2"', ''],
     ['staff', '', '<staff>2</staff>'],

@@ -3,8 +3,12 @@
 import { describe, expect, test } from 'vitest'
 import { convertValid } from '../../../tests/support/convert.js'
 
-/** An end of a span: its staff, its type, and where it is, in quarters from the start of the score. */
-type End = readonly [staff: number, type: 'start' | 'stop', at: number]
+/**
+ * An end of a span: its staff, its type, where it is, in quarters from the start of
+ * the score, and its number, which is 1 where it is left out. Staff 0 stands for an
+ * end that names no staff.
+ */
+type End = readonly [staff: number, type: 'start' | 'stop', at: number, number?: number]
 
 const HAIRPIN = { start: '<wedge type="crescendo"/>', stop: '<wedge type="stop"/>' }
 const SHIFT = {
@@ -32,10 +36,13 @@ function scoreOf(kind: typeof HAIRPIN, ends: readonly End[], staves: number): st
     const marks = ends
       .filter(([, , at]) => Math.floor(at / 4) === measure)
       .map(
-        ([staff, type, at]) =>
+        ([staff, type, at, number = 1]) =>
           move('forward', at % 4) +
-          `<direction><direction-type>${kind[type]}</direction-type>` +
-          `<staff>${String(staff)}</staff></direction>` +
+          '<direction><direction-type>' +
+          kind[type].replace('/>', ` number="${String(number)}"/>`) +
+          '</direction-type>' +
+          (staff === 0 ? '' : `<staff>${String(staff)}</staff>`) +
+          '</direction>' +
           move('backup', at % 4),
       )
       .join('')
@@ -161,6 +168,50 @@ describe.each(KINDS)('a stop with nothing open on its staff, for %s', (_, kind) 
     })
   })
 
+  test('leaves a span to its own stop in the next measure, late in the score', () => {
+    expect(
+      spansOf(kind, [
+        [2, 'start', 8],
+        [1, 'stop', 11],
+        [2, 'stop', 13],
+      ]),
+    ).toEqual({ spans: [[2, 8, 13]], lost: [LOST] })
+  })
+
+  test('leaves a span to its own stop before later starts that nothing ends', () => {
+    expect(
+      spansOf(kind, [
+        [2, 'start', 0],
+        [1, 'stop', 3],
+        [2, 'stop', 5],
+        [1, 'start', 6],
+        [1, 'start', 7],
+      ]),
+    ).toEqual({ spans: [[2, 0, 5]], lost: [LOST, LOST, LOST] })
+  })
+
+  test('leaves a span to its own stop past a start of another number that nothing ends', () => {
+    expect(
+      spansOf(kind, [
+        [2, 'start', 0],
+        [1, 'stop', 1],
+        [1, 'start', 2, 2],
+        [2, 'stop', 3],
+      ]),
+    ).toEqual({ spans: [[2, 0, 3]], lost: [LOST, LOST] })
+  })
+
+  // A span that names no staff is on every staff, so the stop can be its own.
+  test('ends a span that names no staff', () => {
+    expect(
+      spansOf(kind, [
+        [0, 'start', 0],
+        [1, 'stop', 3],
+        [0, 'stop', 5],
+      ]),
+    ).toEqual({ spans: [[undefined, 0, 3]], lost: [LOST] })
+  })
+
   test('ends one whose staff has only a stray stop far later', () => {
     expect(
       spansOf(kind, [
@@ -275,6 +326,30 @@ describe.each(KINDS)('a stop with nothing open on its staff, for %s', (_, kind) 
     })
   })
 
+  test('ends one whose own stop is needed by one of two later starts', () => {
+    expect(
+      spansOf(
+        kind,
+        [
+          [2, 'start', 0],
+          [1, 'stop', 1],
+          [1, 'start', 2],
+          [1, 'start', 3],
+          [3, 'stop', 4],
+          [2, 'stop', 5],
+        ],
+        3,
+      ),
+    ).toEqual({
+      spans: [
+        [2, 0, 1],
+        [1, 2, 5],
+        [1, 3, 4],
+      ],
+      lost: [],
+    })
+  })
+
   test('leaves a span to its own stop where another staff ends the later start', () => {
     expect(
       spansOf(
@@ -298,6 +373,25 @@ describe.each(KINDS)('a stop with nothing open on its staff, for %s', (_, kind) 
   })
 })
 
+// A shift that starts where a stop is written takes a later stop.
+test('ends a shift whose own stop a shift needs that starts at a stop with nothing open', () => {
+  expect(
+    spansOf(SHIFT, [
+      [2, 'start', 0],
+      [1, 'stop', 1],
+      [1, 'stop', 3],
+      [1, 'start', 3],
+      [2, 'stop', 5],
+    ]),
+  ).toEqual({
+    spans: [
+      [2, 0, 1],
+      [1, 3, 5],
+    ],
+    lost: [LOST],
+  })
+})
+
 test('leaves a hairpin to its own stop past a hairpin of no length on another staff', () => {
   expect(
     spansOf(HAIRPIN, [
@@ -308,4 +402,59 @@ test('leaves a hairpin to its own stop past a hairpin of no length on another st
       [2, 'stop', 5],
     ]),
   ).toEqual({ spans: [[2, 0, 5]], lost: [LOST, LOST] })
+})
+
+// The hairpin of no length has the stop at its start, so the stop left over on
+// staff 1 ends the hairpin of staff 3.
+test('leaves a hairpin to its own stop where a stop past one of no length ends the later start', () => {
+  expect(
+    spansOf(
+      HAIRPIN,
+      [
+        [2, 'start', 0],
+        [1, 'stop', 1],
+        [1, 'stop', 2],
+        [1, 'start', 2],
+        [1, 'start', 3],
+        [1, 'stop', 4],
+        [3, 'start', 5],
+        [1, 'stop', 6],
+        [2, 'stop', 7],
+      ],
+      3,
+    ).spans,
+  ).toEqual([
+    [2, 0, 7],
+    [1, 3, 4],
+    [3, 5, 6],
+  ])
+})
+
+// The hairpin of staff 1 that starts beside the restated stop has a stop of its
+// own, so only the stop on staff 2 is left for the hairpin of staff 3.
+test('ends a hairpin whose own stop a later start needs, beside one with a stop of its own', () => {
+  expect(
+    spansOf(
+      HAIRPIN,
+      [
+        [1, 'start', 0],
+        [2, 'start', 0],
+        [1, 'stop', 2],
+        [1, 'stop', 2],
+        [1, 'start', 2],
+        [3, 'start', 3],
+        [1, 'stop', 4],
+        [2, 'stop', 5],
+      ],
+      3,
+    ),
+  ).toEqual({
+    spans: [
+      [1, 0, 2],
+      [2, 0, 2],
+      [1, 2, 4],
+      [3, 3, 5],
+    ],
+    lost: [],
+  })
 })
