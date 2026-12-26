@@ -518,9 +518,10 @@ function readChordMember(
     )
   }
   // A chord member is drawn with the event it joins, so its stem and its
-  // beams are that event's and are read from the note carrying them. The
-  // ratio it repeats, one per note, is likewise the event's, and one that
-  // disagrees is reported.
+  // beams are that event's. withChordStatements gives the chord's first note
+  // what only a member states, and reportChordDisagreements reports a member
+  // that differs. The ratio it repeats, one per note, is likewise the
+  // event's, and one that disagrees is reported.
   element.skip('stem', 'beam', 'time-modification')
   reportChordMemberRatio(
     child(element.element, 'time-modification'),
@@ -530,7 +531,8 @@ function readChordMember(
     path,
   )
   // A grace member's slash and the side it takes its time from are the
-  // group's, carried from the note that opened it. Both are read here so
+  // group's, carried from the note that opened it. The slash is compared with
+  // the chord's where the stem and the beams are. Both are read here so
   // the sweep does not report a member for restating them; everything else
   // on the <grace> is left to the sweep. A member naming a side the chord
   // does not take is the source disagreeing with itself about one group.

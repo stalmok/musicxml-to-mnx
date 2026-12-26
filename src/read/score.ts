@@ -28,6 +28,7 @@ import type {
   Tempo,
   TimeSignature,
 } from '../model/score.js'
+import { joinsChord, reportChordDisagreements, withChordStatements } from './chordNotes.js'
 import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, children, descendants, peekAttribute, requireAttribute } from '../xml/tree.js'
@@ -812,6 +813,8 @@ function readMeasure(
   )
 
   let noteStart = builder.position()
+  // The first note of the chord a note marked <chord> joins.
+  let chordStart: XmlElement | undefined
   const graceMarks = new GraceMarks()
   const takeMarks = (
     reading: Pick<DirectionReading, 'dynamics' | 'texts' | 'voice'>,
@@ -827,7 +830,12 @@ function readMeasure(
   // with a cursor running through it: what a <note> means depends on the
   // <backup> before it, and on the <divisions> in force by the time it is
   // reached. A measure may carry more than one <attributes> for that reason.
-  for (const found of element.children) {
+  for (const [at, written] of element.children.entries()) {
+    const joins = joinsChord(written)
+    const found =
+      written.name === 'note' && !joins
+        ? withChordStatements(written, element.children, at)
+        : written
     // Each reader records what it reads out of the element, and reports the
     // rest once it is done. Built here rather than inside, so a reader that
     // returns early down one of its paths still has everything it passed over
@@ -859,9 +867,12 @@ function readMeasure(
 
       case 'note': {
         // A note of a chord starts where the chord does.
-        if (!found.children.some(({ name }) => name === 'chord')) {
+        if (!joins) {
           noteStart = builder.position()
-          state.transposition.moveTo(noteStart, found)
+          state.transposition.moveTo(noteStart, written)
+          chordStart = found
+        } else if (chordStart) {
+          reportChordDisagreements(found, chordStart, warnings, context, measurePath)
         }
         state.instruments.reach(state.transposition.inForce)
         readNote(reader, state, index, builder, warnings, context, measurePath)
