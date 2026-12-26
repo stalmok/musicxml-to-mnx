@@ -2370,6 +2370,21 @@ describe('the time signature worked out ahead of a part', () => {
         })
       })
 
+      test('counts two <backup>s together', () => {
+        expect(
+          opening(parts([rest + time(3) + backup(12) + backup(4) + voice(12), rest])).codes,
+        ).toEqual([])
+      })
+
+      // The first <backup> counts by the whole, so the second has no other count.
+      test('counts a <backup> by the whole rest once', () => {
+        const again = backup(16) + forward(4) + backup(8)
+
+        expect(opening(parts([rest + time(3) + again + voice(12), rest])).codes).toEqual([
+          'inconsistent:backup',
+        ])
+      })
+
       test('reports a <backup> that reaches past the start by either count', () => {
         expect(opening(parts([rest + backup(20) + time(3) + voice(12), rest])).codes).toEqual([
           'inconsistent:backup',
@@ -2381,6 +2396,27 @@ describe('the time signature worked out ahead of a part', () => {
           'inconsistent:backup',
         ])
       })
+    })
+
+    // The time signature stands inside the measure whatever length it gives the
+    // rest, so another part can hold more.
+    test('leaves the measure without one where it stands inside the measure', () => {
+      const { mnx } = convertValid(
+        parts([REST + backup(4) + time(3), REST], [voice(16), voice(12)]),
+      )
+
+      expect(mnx.global.measures.map((measure) => named(measure.time))).toEqual(['none', '3/4'])
+    })
+
+    test('leaves a whole rest its value where the time signature opens the next measure', () => {
+      const whole = '<note><rest measure="yes"/><type>whole</type></note>'
+      const forte =
+        '<direction><direction-type><dynamics><f/></dynamics></direction-type></direction>'
+      const { mnx } = convertValid(parts([whole + backup(4) + forte + time(3), REST]))
+
+      expect(mnx.parts[0]?.measures[0]?.dynamics).toMatchObject([
+        { position: { fraction: [3, 4] } },
+      ])
     })
 
     // A rest drawn as another value lasts that value.

@@ -753,7 +753,7 @@ function readMeasureTimes(
   }
   const reach = (found: XmlElement, at: Fraction, to: Fraction) => {
     const isAtStart = compareFractions(at, fraction(0)) <= 0
-    if (restsUnmeasured && isAtStart && earlyRests.has(found)) {
+    if (isAtStart && earlyRests.has(found)) {
       // What follows the rest stands after it alone, whatever another voice
       // wrote before it.
       beforeTime.length = 0
@@ -811,9 +811,9 @@ function readMeasureTimes(
   // cursor for whatever follows.
   const { block, time } = afterRest
   const again = { ...readMeasureTimes(measure, carried, inScore, afterRest), turnsOnScore }
-  const wasLate = settledBy !== block
-  if (again.settledBy !== block) return wasLate ? reading : again
-  if (!wasLate && beside.size === 0) return again
+  // Where it does not open the measure, a drawn rest lasts its value, and one
+  // that states none lasts the measure.
+  if (again.settledBy !== block) return settledBy === block ? again : reading
   return { ...again, otherwise: { within: lengthOfTime(time), reading } }
 }
 

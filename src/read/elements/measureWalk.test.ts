@@ -54,6 +54,7 @@ test('a note marked as a chord with no note before it moves nothing', () => {
 
 const tremolo = (type: string) => `<ornaments><tremolo type="${type}">3</tremolo></ornaments>`
 const back = (duration: number) => `<backup><duration>${String(duration)}</duration></backup>`
+const forward = (duration: number) => `<forward><duration>${String(duration)}</duration></forward>`
 const SIX_IN_TWO = RATIO.replace('>3<', '>6<')
 const SIX_IN_FOUR = SIX_IN_TWO.replace('>2<', '>4<')
 const lasting = (duration: number, note: string) =>
@@ -500,6 +501,31 @@ test.each([
     expect(walkDisagreements(parseXmlRoot(source), built)).toEqual([])
   },
 )
+
+test.each([
+  [
+    'a rest before the time signature, counted by a whole once',
+    false,
+    back(24) + forward(6) + back(12),
+  ],
+  ['a rest before the time signature, counted by two <backup>s', false, back(18) + back(6)],
+  ['a rest after the time signature', true, back(24)],
+])('the walk stands where the measure builder does after %s', (_, first, backups) => {
+  const time = '<attributes><time><beats>3</beats><beat-type>4</beat-type></time></attributes>'
+  const source = measure(
+    '<attributes><divisions>6</divisions></attributes>' +
+      (first ? time : '') +
+      marked('') +
+      backups +
+      (first ? '' : time) +
+      forward(6) +
+      quarter('', '', 2) +
+      TRANSPOSE,
+  )
+  const { built } = recordingPositions(() => readValid(source))
+
+  expect(walkDisagreements(parseXmlRoot(source), built)).toEqual([])
+})
 
 test('places a transposition after a rest written before the time signature', () => {
   const lines = (transpose: string) =>
