@@ -6,7 +6,7 @@ import type { XmlElement } from '../../xml/parse.js'
 import { attribute } from '../../xml/tree.js'
 import { parseWholeNumber } from '../shared/numbers.js'
 import type { DirectionPlace } from './directionPlace.js'
-import type { OpenOttava, PlacedStop } from '../part/spanners.js'
+import type { OpenOttava, PlacedPoint, PlacedStop } from '../part/spanners.js'
 import type { PartState } from '../part/state.js'
 import type { ReadingContext } from '../shared/readingContext.js'
 
@@ -57,9 +57,11 @@ function startingShift(
   return shift[type]
 }
 
-/** Which end of an octave shift an <octave-shift> marked. */
+/** Which end of an octave shift an <octave-shift> marked, or a point partway along it. */
 export type OctaveShiftReading =
-  { edge: 'start'; shift: OpenOttava } | { edge: 'stop'; stop: PlacedStop }
+  | { edge: 'start'; shift: OpenOttava }
+  | { edge: 'stop'; stop: PlacedStop }
+  | { edge: 'continue'; point: PlacedPoint }
 
 /**
  * An octave shift: a stretch drawn an octave or more from where it sounds, to
@@ -72,7 +74,8 @@ export type OctaveShiftReading =
  * positive 1. Both formats put the sounding pitch on the notes, so nothing is
  * transposed; this says only how the passage is drawn.
  *
- * Returns the end of a shift that stands here, if one does.
+ * Returns the end of a shift that stands here, or the point partway along one, if
+ * there is one.
  */
 export function readOctaveShift(
   found: XmlElement,
@@ -108,8 +111,12 @@ export function readOctaveShift(
     )
     return { edge: 'stop', stop }
   }
-  // "continue" marks a point partway along one, which MNX has no need of.
-  if (type === 'continue') return undefined
+  // "continue" marks a point partway along one, which MNX has no need of. It can
+  // state the side of the shift.
+  if (type === 'continue') {
+    const point = state.spanners.continueOttava({ number, measure, position, staff, where })
+    return { edge: 'continue', point }
+  }
 
   const value = startingShift(found, type, size, context)
   if (value === undefined) {

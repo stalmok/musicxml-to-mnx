@@ -79,8 +79,8 @@ const ACCEPTED: readonly AcceptedSilence[] = [
   // === Stated again at the other end of a span ===
   {
     reason:
-      'The start and the stop of a hairpin or an octave shift each give its side. A stop that ' +
-      'states another side is reported.',
+      'The start and the stop of a hairpin or an octave shift, and a point partway along it, each ' +
+      'give its side. One that states another side than the first is reported.',
     kinds: [
       'measure/direction(wedge[*])@placement=*',
       'measure/direction(octave-shift[*])@placement=*',

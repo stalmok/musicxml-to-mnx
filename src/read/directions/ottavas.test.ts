@@ -148,6 +148,48 @@ describe('which way an octave shift goes', () => {
     expect(warnings).toEqual([])
   })
 
+  test('takes the side of a shift from a point partway along it where its ends state none', () => {
+    const { ottavas, warnings } = read(
+      shift('down') + NOTE,
+      placed('above', 'continue') + NOTE + shift('stop'),
+    )
+
+    expect(ottavas[0]?.[0]?.placement).toBe('above')
+    expect(warnings).toEqual([])
+  })
+
+  test('reports a point partway along a shift on another side than its shift starts on', () => {
+    const { ottavas, warnings } = read(
+      placed('above', 'down') + NOTE,
+      placed('below', 'continue') + NOTE + shift('stop'),
+    )
+
+    expect(ottavas[0]?.[0]?.placement).toBe('above')
+    expect(warnings.map((w) => [w.code, w.element, w.attribute, w.message])).toEqual([
+      [
+        'unrepresentable:attribute',
+        'direction',
+        'placement',
+        'An octave shift continues on another side of the staff than it starts on, and ' +
+          'MNX states one side for the whole of it. The first stated is the one converted.',
+      ],
+    ])
+  })
+
+  test('reports the side of a point partway along a shift that never started', () => {
+    const { warnings } = read(placed('above', 'continue') + NOTE)
+
+    expect(warnings.map((w) => [w.code, w.element, w.attribute, w.message])).toEqual([
+      [
+        'unclosed:spanner',
+        'direction',
+        'placement',
+        'An octave shift continues where none had started, and the side it states there is not ' +
+          'carried over.',
+      ],
+    ])
+  })
+
   test('writes the side the shift is drawn on onto schema-valid MNX', () => {
     const { mnx } = convertValid(
       '<score-partwise><part id="P1"><measure number="1">' +

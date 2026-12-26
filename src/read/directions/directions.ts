@@ -23,7 +23,7 @@ import { voiceNamed } from '../shared/voiceName.js'
 import type { PartCollector, PartMeasure } from '../part/partCollector.js'
 import { parseDecimal, readIntegerInRange } from '../shared/numbers.js'
 import type { HasGraceNotesAt } from '../shared/timeline.js'
-import type { OpenHairpin, PlacedStop, WedgeStop } from '../part/spanners.js'
+import type { OpenHairpin, PlacedPoint, WedgeStop } from '../part/spanners.js'
 import { placementOf } from '../notation/marks.js'
 import type { SoundTempo, StatedTempo } from '../part/measureMarks.js'
 import type { PartState } from '../part/state.js'
@@ -243,8 +243,10 @@ class DirectionMarks {
     if (shift?.edge === 'start') {
       this.#marksSpan = true
       this.#starts.push(shift.shift)
+    } else if (shift?.edge === 'continue') {
+      this.#placePoint(shift.point)
     } else if (shift) {
-      this.#placeStop(shift.stop)
+      this.#placePoint(shift.stop)
       this.#shiftStops.push(shift.stop)
     }
   }
@@ -263,10 +265,11 @@ class DirectionMarks {
       if (prefix !== undefined) hairpin.prefix = prefix.text
       return { kind: 'mark', mark: hairpin }
     }
-    if (!wedge) return undefined
+    if (wedge?.edge === 'continue') this.#placePoint(wedge.point)
+    if (wedge?.edge !== 'stop') return undefined
 
     const { stop } = wedge
-    this.#placeStop(stop)
+    this.#placePoint(stop)
     this.#reading.wedgeStops.push(stop)
     // Wording at a closing edge trails the mark. Words pending at the
     // stop wait on it until the pairing names the hairpin. Wording
@@ -279,10 +282,10 @@ class DirectionMarks {
     return { kind: 'stop', stop }
   }
 
-  #placeStop(stop: PlacedStop): void {
+  #placePoint(point: PlacedPoint): void {
     const { placement } = this.#place
     if (placement === undefined) return
-    stop.side = { placement, where: this.#context.writtenAt(this.#element) }
+    point.side = { placement, where: this.#context.writtenAt(this.#element) }
   }
 
   #readTuning(scordatura: XmlElement): void {
