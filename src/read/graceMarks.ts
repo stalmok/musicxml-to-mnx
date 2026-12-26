@@ -2,12 +2,7 @@
 
 import type { XmlElement } from '../xml/parse.js'
 import { child, children, peeking, trimmedText } from '../xml/tree.js'
-import type { GraceIndex } from './places.js'
-
-/** What a mark's grace index is written on once it is known. */
-export interface GracedMark {
-  graceIndex?: GraceIndex
-}
+import type { GracedMark } from './unfinished.js'
 
 /** Gives a mark the grace index of the same mark in another voice, on a note the two can share. */
 export function takeGraceIndex(mark: GracedMark, same: GracedMark): void {

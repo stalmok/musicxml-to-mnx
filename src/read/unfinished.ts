@@ -79,12 +79,12 @@ export interface ReadLyricExtender {
   target: string | undefined
 }
 
-/** What the reader settles on a mark after it makes it. */
-interface OpenPlace {
-  /** Set as the grace notes at its position are read. */
+/** A mark whose grace index is set as the grace notes at its position are read. */
+export interface GracedMark {
   graceIndex?: GraceIndex
 }
-interface OpenVoice extends OpenPlace {
+/** What the reader settles on a mark after it makes it. */
+interface OpenVoice extends GracedMark {
   /** Dropped once the part is read, where the mark is for every voice. */
   voice?: string
 }
@@ -96,9 +96,9 @@ interface OpenWording extends OpenVoice {
 /** Each kind of `Mark` with its fields that are still open. */
 type ReadMark<Mark, Open> = Mark extends unknown ? Omit<Mark, keyof Open> & Open : never
 
-export type ReadClef = ReadMark<Clef, OpenPlace>
-export type ReadStaffConfig = ReadMark<StaffConfig, OpenPlace>
-export type ReadTempo = ReadMark<Tempo, OpenPlace>
+export type ReadClef = ReadMark<Clef, GracedMark>
+export type ReadStaffConfig = ReadMark<StaffConfig, GracedMark>
+export type ReadTempo = ReadMark<Tempo, GracedMark>
 export type ReadOttava = ReadMark<Ottava, OpenVoice>
 export type ReadText = ReadMark<MeasureText, OpenVoice>
 export type ReadDynamic = ReadMark<Dynamic, OpenWording>

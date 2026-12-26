@@ -40,7 +40,6 @@ import type { Neighbors } from './barlines.js'
 import { DirectionVoices, readDirection, readNoteDynamics } from './directions.js'
 import type { DirectionReading } from './directions.js'
 import { GraceMarks, takeGraceIndex } from './graceMarks.js'
-import type { GracedMark } from './graceMarks.js'
 import { RestatedMarks } from './restatedMarks.js'
 import { readSound, soundSigns } from './sounds.js'
 import { requireDuration } from './divisions.js'
@@ -100,6 +99,7 @@ import { measureLength, newPartState } from './state.js'
 import { attributeLoss, elementLoss } from './unrepresentable.js'
 import type { PartState } from './state.js'
 import type {
+  GracedMark,
   ReadClef,
   ReadPart,
   ReadPartMeasure,

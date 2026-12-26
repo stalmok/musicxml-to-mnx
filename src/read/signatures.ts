@@ -19,7 +19,6 @@ import { firstTimeStated } from './attributes.js'
 import type { AttributesReading, StaffSignature } from './attributes.js'
 import type { ReportContext, WarningCollector } from './collector.js'
 import { ASSUMED_DIVISIONS } from './divisions.js'
-import type { GracedMark } from './graceMarks.js'
 import type { KeysAcrossParts, ReadGlobalMeasure, TimeDifference } from './globalMeasures.js'
 import { walkMeasure } from './measureWalk.js'
 import { KEY, lengthOfTime, reportLate, sameMeter, TIME } from './partSignatures.js'
@@ -33,6 +32,7 @@ import {
   writtenFifthsWithFlip,
 } from './transposition.js'
 import type { ReadingContext } from './readingContext.js'
+import type { GracedMark } from './unfinished.js'
 
 /**
  * A key or time signature stated after the start of a measure. A statement
