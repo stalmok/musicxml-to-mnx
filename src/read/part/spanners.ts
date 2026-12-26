@@ -226,12 +226,11 @@ function settleSides(
 ): void {
   const carriedOver = new Set(joined.map(({ start }) => start))
   for (const at of [...points].sort(compareWritten)) {
-    const startsBefore = (start: EndPlace) =>
-      start.number === at.number && compareWritten(start, at) < 0
+    const isBefore = (end: EndPlace) => end.number === at.number && compareWritten(end, at) < 0
     const around = joined
       .filter(
         ({ start, stop }) =>
-          startsBefore(start) && comparePositions(at.cursor ?? at, stop.cursor ?? stop) <= 0,
+          isBefore(start) && comparePositions(at.cursor ?? at, stop.cursor ?? stop) <= 0,
       )
       .sort((a, b) => compareWritten(b.start, a.start))
     const ofStaff = around.filter(({ start }) => start.staff === at.staff)
@@ -247,7 +246,17 @@ function settleSides(
     }
     const { side } = at.point
     const lost = ends.some(
-      (end) => end.kind === 'start' && startsBefore(end) && !carriedOver.has(end),
+      (end) =>
+        end.kind === 'start' &&
+        isBefore(end) &&
+        !carriedOver.has(end) &&
+        !ends.some(
+          (stop) =>
+            stop.kind === 'stop' &&
+            stop.staff === end.staff &&
+            isBefore(stop) &&
+            compareWritten(end, stop) < 0,
+        ),
     )
     if (!side || lost) continue
     warnings.add(

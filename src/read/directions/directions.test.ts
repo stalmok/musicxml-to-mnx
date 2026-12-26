@@ -5404,6 +5404,29 @@ describe('hairpins', () => {
         ],
       })
     })
+
+    test.each([
+      ['of no length', at('crescendo') + at('stop')],
+      ['of a type MusicXML does not define', at('swell') + NOTE + at('stop')],
+    ])('is reported after the stop of a hairpin %s', (_, dropped) => {
+      const { lost } = sides(dropped + NOTE + at('continue', 'above') + NOTE)
+
+      expect(lost).toHaveLength(2)
+      expect(lost[1]).toEqual(['unclosed:spanner', 'direction', 'placement', 1])
+    })
+
+    test('goes with a hairpin that is not carried over past the stop of another staff', () => {
+      const { lost } = sides(
+        STAVES +
+          at('swell', '', staff(1)) +
+          NOTE +
+          at('stop', '', staff(2)) +
+          at('continue', 'above', staff(1)) +
+          NOTE,
+      )
+
+      expect(lost).not.toContainEqual(['unclosed:spanner', 'direction', 'placement', 1])
+    })
   })
 
   // MusicXML's wedge is a crescendo, a diminuendo, a stop or a continue.
