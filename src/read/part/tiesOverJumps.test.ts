@@ -2,8 +2,8 @@
 // ending and a stop in each ending, and MNX states one tie for each stop.
 
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
-import { score } from '../../tests/support/musicxml.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { score } from '../../../tests/support/musicxml.js'
 
 interface Written {
   step?: string

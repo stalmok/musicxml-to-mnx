@@ -25,7 +25,7 @@ import { attribute, child, requireChild, trimmedText } from '../xml/tree.js'
 import { beamCountForValue, beamMarkers } from './notation/beams.js'
 import { readArpeggio } from './notation/arpeggios.js'
 import type { BeamedEvent } from './notation/beams.js'
-import { readDuration } from './divisions.js'
+import { readDuration } from './part/divisions.js'
 import { describeLength, describeValue, lengthOf, noteLength } from './shared/duration.js'
 import type { ElementReader } from './shared/element.js'
 import { readEventNotations, reconcile, writtenFor } from './notation/eventNotations.js'
@@ -56,8 +56,8 @@ import {
   reportChordMemberRatio,
 } from './noteTuplets.js'
 import { readIntegerInRange } from './shared/numbers.js'
-import { measureLength } from './state.js'
-import type { PartState } from './state.js'
+import { measureLength } from './part/state.js'
+import type { PartState } from './part/state.js'
 import {
   drawnGraceValue,
   measuredValue,

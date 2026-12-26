@@ -4,13 +4,13 @@
 // states the staves of a system in its layout, so a staff hidden through a
 // whole system is left out of the layout of that system.
 
-import { compareFractions, fraction } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import type { HiddenStaff } from '../model/score.js'
-import type { ReportContext, WarningCollector } from './shared/collector.js'
+import { compareFractions, fraction } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import type { HiddenStaff } from '../../model/score.js'
+import type { ReportContext, WarningCollector } from '../shared/collector.js'
 import { systemStarts } from './systems.js'
-import type { XmlElement } from '../xml/parse.js'
-import type { ReadScore } from './shared/unfinished.js'
+import type { XmlElement } from '../../xml/parse.js'
+import type { ReadScore } from '../shared/unfinished.js'
 
 /** What the source hides a staff with. */
 type Cause = 'staff-details' | 'staves'

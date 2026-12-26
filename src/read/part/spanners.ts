@@ -3,21 +3,21 @@
 // MusicXML writes each as a start and a stop direction, often measures apart.
 // MNX states it once, where it begins, with the place where it ends.
 
-import { compareFractions } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import type { DynamicValue, OttavaAmount, SpanStop, WedgeType } from '../model/score.js'
-import type { Draft } from './shared/draft.js'
-import type { EventTimeline } from './shared/timeline.js'
-import { compareGraceIndexes, comparePositions, graceIndexOf } from './shared/places.js'
-import type { GraceIndex, PartPosition, Place } from './shared/places.js'
-import type { GracedMark, ReadHairpin, ReadOttava, ReadPartMeasure } from './shared/unfinished.js'
-import type { WarningCollector, WrittenAt } from './shared/collector.js'
+import { compareFractions } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import type { DynamicValue, OttavaAmount, SpanStop, WedgeType } from '../../model/score.js'
+import type { Draft } from '../shared/draft.js'
+import type { EventTimeline } from '../shared/timeline.js'
+import { compareGraceIndexes, comparePositions, graceIndexOf } from '../shared/places.js'
+import type { GraceIndex, PartPosition, Place } from '../shared/places.js'
+import type { GracedMark, ReadHairpin, ReadOttava, ReadPartMeasure } from '../shared/unfinished.js'
+import type { WarningCollector, WrittenAt } from '../shared/collector.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
-import { loneWording } from './shared/wording.js'
-import type { Wording } from './shared/wording.js'
-import { openedIn, pairSpans } from './shared/spanPairing.js'
-import type { EndPlace, SpanEnd, StopEnd } from './shared/spanPairing.js'
-import type { PartContext } from './shared/readingContext.js'
+import { loneWording } from '../shared/wording.js'
+import type { Wording } from '../shared/wording.js'
+import { openedIn, pairSpans } from '../shared/spanPairing.js'
+import type { EndPlace, SpanEnd, StopEnd } from '../shared/spanPairing.js'
+import type { PartContext } from '../shared/readingContext.js'
 
 /** An octave shift that has begun, waiting to learn where it stops. */
 export interface OpenOttava extends Place {

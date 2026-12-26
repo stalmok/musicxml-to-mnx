@@ -15,25 +15,25 @@
 // or else the last one in force. Together, the <transpose> statements before
 // that point state where the part starts, however many <attributes> they take.
 
-import { unlessRefused } from '../errors.js'
-import type { DocumentPath } from '../errors.js'
-import { compareFractions, fraction } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import type { ReportContext, WarningCollector, WrittenAt } from './shared/collector.js'
-import type { Pitch, Transposition } from '../model/score.js'
-import type { XmlElement } from '../xml/parse.js'
-import { child, peeking, requireChild } from '../xml/tree.js'
-import { ElementReader } from './shared/element.js'
-import type { Stated } from './shared/element.js'
+import { unlessRefused } from '../../errors.js'
+import type { DocumentPath } from '../../errors.js'
+import { compareFractions, fraction } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import type { ReportContext, WarningCollector, WrittenAt } from '../shared/collector.js'
+import type { Pitch, Transposition } from '../../model/score.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { child, peeking, requireChild } from '../../xml/tree.js'
+import { ElementReader } from '../shared/element.js'
+import type { Stated } from '../shared/element.js'
 import { MOST_INSTRUMENTS } from './instrumentChanges.js'
-import { readAttributeInRange, readInteger, readIntegerInRange } from './shared/numbers.js'
+import { readAttributeInRange, readInteger, readIntegerInRange } from '../shared/numbers.js'
 import {
   concertFifths,
   sameTransposition,
   soundingPitch,
   writtenFifths,
-} from './shared/transposition.js'
-import type { ReadingContext } from './shared/readingContext.js'
+} from '../shared/transposition.js'
+import type { ReadingContext } from '../shared/readingContext.js'
 
 /** The most staves a part is written on. */
 export const MOST_STAVES = 16

@@ -6,15 +6,15 @@ import type { Ending, Fine, Key, Segno } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import type { ReportContext, WarningCollector } from './shared/collector.js'
 import type { Stated } from './shared/element.js'
-import { restatesColor, sameFermata, sameNumbers, sameRepeatEnd } from './globalMeasures.js'
+import { restatesColor, sameFermata, sameNumbers, sameRepeatEnd } from './part/globalMeasures.js'
 import type {
   KeysAcrossParts,
   ReadGlobalMeasure,
   ReadJump,
   TimeDifference,
-} from './globalMeasures.js'
+} from './part/globalMeasures.js'
 import { takeGraceIndex } from './shared/graceMarks.js'
-import type { StatedTempo } from './measureMarks.js'
+import type { StatedTempo } from './part/measureMarks.js'
 import { canShareNote } from './shared/places.js'
 import type { ReadTempo } from './shared/unfinished.js'
 

@@ -5,8 +5,8 @@
 // states the connection once, on the note where it begins, pointing at the
 // id of the note where it finishes.
 
-import { compareFractions, isZero } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
+import { compareFractions, isZero } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
 import type {
   CurveSide,
   KitNote,
@@ -16,16 +16,16 @@ import type {
   TargetTie,
   Tie,
   TieTarget,
-} from '../model/score.js'
-import type { WarningCollector, WrittenAt } from './shared/collector.js'
-import type { Draft } from './shared/draft.js'
+} from '../../model/score.js'
+import type { WarningCollector, WrittenAt } from '../shared/collector.js'
+import type { Draft } from '../shared/draft.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
 import type { TiesOn } from './lines.js'
-import { inTimeOrder, openedIn, pairSpans, voiceKey } from './shared/spanPairing.js'
-import { chromaticIndex } from './shared/steps.js'
-import type { EndPlace, StartEnd, StopEnd } from './shared/spanPairing.js'
-import type { PartContext } from './shared/readingContext.js'
-import type { ReadPartMeasure } from './shared/unfinished.js'
+import { inTimeOrder, openedIn, pairSpans, voiceKey } from '../shared/spanPairing.js'
+import { chromaticIndex } from '../shared/steps.js'
+import type { EndPlace, StartEnd, StopEnd } from '../shared/spanPairing.js'
+import type { PartContext } from '../shared/readingContext.js'
+import type { ReadPartMeasure } from '../shared/unfinished.js'
 
 /** A tie that has begun, waiting for the note that ends it. */
 interface OpenTie {

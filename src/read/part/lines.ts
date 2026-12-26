@@ -7,8 +7,8 @@
 // here, once per measure, to a line the part has already written, and keeps
 // that line's name. Beams, sequence names and ties all follow this match.
 
-import type { Pitch, SequenceItem } from '../model/score.js'
-import { diatonicIndex } from './shared/steps.js'
+import type { Pitch, SequenceItem } from '../../model/score.js'
+import { diatonicIndex } from '../shared/steps.js'
 
 /** One line of a voice as a measure writes it. */
 export interface WrittenLine {

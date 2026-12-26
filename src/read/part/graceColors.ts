@@ -1,13 +1,13 @@
 // The color of a grace group. MusicXML states a color on each note, and MNX
 // states one on the group, for everything in it.
 
-import type { GraceGroup, SequenceItem } from '../model/score.js'
-import type { XmlElement } from '../xml/parse.js'
-import type { ReportContext, WarningCollector } from './shared/collector.js'
-import { readColor } from './shared/color.js'
+import type { GraceGroup, SequenceItem } from '../../model/score.js'
+import type { XmlElement } from '../../xml/parse.js'
+import type { ReportContext, WarningCollector } from '../shared/collector.js'
+import { readColor } from '../shared/color.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
-import { attributeLoss } from './shared/unrepresentable.js'
-import type { PartContext, ReadingContext } from './shared/readingContext.js'
+import { attributeLoss } from '../shared/unrepresentable.js'
+import type { PartContext, ReadingContext } from '../shared/readingContext.js'
 
 interface NoteColor {
   readonly color: string | undefined

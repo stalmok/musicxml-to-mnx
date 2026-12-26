@@ -4,8 +4,8 @@
 // staff with staff changes.
 
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
-import type { MNXDocument } from '../index.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import type { MNXDocument } from '../../index.js'
 
 function transpose(diatonic: number, chromatic: number): string {
   return (

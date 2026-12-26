@@ -4,10 +4,10 @@
 
 import { compareFractions, fraction } from '../../src/fraction.js'
 import type { Fraction } from '../../src/fraction.js'
-import { ASSUMED_DIVISIONS } from '../../src/read/divisions.js'
+import { ASSUMED_DIVISIONS } from '../../src/read/part/divisions.js'
 import { walkMeasure } from '../../src/read/measureWalk.js'
-import { lengthOfTime } from '../../src/read/partSignatures.js'
-import { PartTransposition } from '../../src/read/partTransposition.js'
+import { lengthOfTime } from '../../src/read/part/partSignatures.js'
+import { PartTransposition } from '../../src/read/part/partTransposition.js'
 import { MeasureSignatures, scoreTimesInForce, timesInForce } from '../../src/read/signatures.js'
 import { MeasureBuilder } from '../../src/read/voices.js'
 import type { XmlElement } from '../../src/xml/parse.js'

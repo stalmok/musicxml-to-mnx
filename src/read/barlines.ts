@@ -12,9 +12,9 @@
 
 import type { Fraction } from '../fraction.js'
 import type { BarlineType, Coda, Fermata, RepeatEnd, Segno } from '../model/score.js'
-import { restatesColor, sameNumbers, sameRepeatEnd } from './globalMeasures.js'
-import type { ReadGlobalMeasure } from './globalMeasures.js'
-import type { PartCollector, PartMeasure } from './partCollector.js'
+import { restatesColor, sameNumbers, sameRepeatEnd } from './part/globalMeasures.js'
+import type { ReadGlobalMeasure } from './part/globalMeasures.js'
+import type { PartCollector, PartMeasure } from './part/partCollector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, peekAttribute, text, trimmedText } from '../xml/tree.js'
 import { readColor } from './shared/color.js'

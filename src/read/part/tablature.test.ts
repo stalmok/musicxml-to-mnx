@@ -3,7 +3,7 @@
 // <staff-details> of a staff. MNX states both.
 
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
+import { convertValid } from '../../../tests/support/convert.js'
 
 function note(technical: string, step = 'C'): string {
   return (

@@ -4,7 +4,7 @@
 import { isZero } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { SequenceItem, SpanStop } from '../model/score.js'
-import type { InstrumentStretch, PlayedInstruments } from './instrumentChanges.js'
+import type { InstrumentStretch, PlayedInstruments } from './part/instrumentChanges.js'
 import { comparePositions, graceIndexOf } from './shared/places.js'
 import type { Place, PlaceInMeasure } from './shared/places.js'
 import { notesIn } from './shared/sequenceItems.js'

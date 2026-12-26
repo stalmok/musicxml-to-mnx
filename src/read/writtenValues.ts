@@ -13,7 +13,7 @@ import { describeLength, describeValue, lengthOf, noteValueOf } from './shared/d
 import type { ElementReader } from './shared/element.js'
 import { noteValueBaseOf } from './shared/noteValues.js'
 import { parseWholeNumber } from './shared/numbers.js'
-import type { PartState } from './state.js'
+import type { PartState } from './part/state.js'
 import type { ReadingContext } from './shared/readingContext.js'
 
 /** The value as written: `<type>` plus however many `<dot>`s follow it. */

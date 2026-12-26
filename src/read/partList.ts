@@ -15,7 +15,7 @@ import {
 import { drawnName, ElementReader } from './shared/element.js'
 import { GroupingBuilder } from './part-groups.js'
 import { parseWholeNumber } from './shared/numbers.js'
-import type { ResolvedSound } from './state.js'
+import type { ResolvedSound } from './part/state.js'
 import { ReadingContext } from './shared/readingContext.js'
 import type { ScoreContext } from './shared/readingContext.js'
 

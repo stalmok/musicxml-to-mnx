@@ -2,8 +2,8 @@
 // states one on the group, for everything in it.
 
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
-import { measure } from '../../tests/support/musicxml.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { measure } from '../../../tests/support/musicxml.js'
 
 const QUARTER =
   '<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration>' +

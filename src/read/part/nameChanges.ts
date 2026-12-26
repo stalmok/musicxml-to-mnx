@@ -3,13 +3,13 @@
 // the next system on. MNX states the names of a part once, and labels a staff
 // in the layout of a system, so a changed name goes into those layouts.
 
-import type { Part } from '../model/score.js'
-import type { ReportContext, WarningCollector } from './shared/collector.js'
-import { displayedName } from './shared/element.js'
-import type { ElementReader } from './shared/element.js'
+import type { Part } from '../../model/score.js'
+import type { ReportContext, WarningCollector } from '../shared/collector.js'
+import { displayedName } from '../shared/element.js'
+import type { ElementReader } from '../shared/element.js'
 import { systemStarts } from './systems.js'
-import type { XmlElement } from '../xml/parse.js'
-import type { ReadScore } from './shared/unfinished.js'
+import type { XmlElement } from '../../xml/parse.js'
+import type { ReadScore } from '../shared/unfinished.js'
 
 type Names = Pick<Part, 'name' | 'shortName'>
 

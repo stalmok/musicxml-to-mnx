@@ -3,13 +3,13 @@
 // MusicXML marks both ends and numbers them. MNX states the slur once, on the
 // event where it begins, pointing at the id of the event where it ends.
 
-import type { Fraction } from '../fraction.js'
-import type { CurveSide, Event, LineType, Slur } from '../model/score.js'
-import type { WarningCollector, WrittenAt } from './shared/collector.js'
+import type { Fraction } from '../../fraction.js'
+import type { CurveSide, Event, LineType, Slur } from '../../model/score.js'
+import type { WarningCollector, WrittenAt } from '../shared/collector.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
-import { inTimeOrder, pairSpans, voiceKey } from './shared/spanPairing.js'
-import type { DroppedStopEnd, SpanEnd, StopEnd } from './shared/spanPairing.js'
-import type { PartContext } from './shared/readingContext.js'
+import { inTimeOrder, pairSpans, voiceKey } from '../shared/spanPairing.js'
+import type { DroppedStopEnd, SpanEnd, StopEnd } from '../shared/spanPairing.js'
+import type { PartContext } from '../shared/readingContext.js'
 
 /** A slur that has begun, waiting to learn which event ends it. */
 interface OpenSlur {

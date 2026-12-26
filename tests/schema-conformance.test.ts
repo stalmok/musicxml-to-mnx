@@ -1626,7 +1626,7 @@ const CALL_SITE_LIMITS: Readonly<
         !isList('time', 'display'),
     },
   ],
-  'src/read/nameChanges.ts': [
+  'src/read/part/nameChanges.ts': [
     {
       says: 'a part has one name, and only a system layout labels a staff otherwise',
       holds: () =>
@@ -1669,7 +1669,7 @@ const CALL_SITE_LIMITS: Readonly<
         propertiesOf('key').join() === 'color,fifths' && heldOnlyAt('key', 'measure-global.key'),
     },
   ],
-  'src/read/spanners.ts': [
+  'src/read/part/spanners.ts': [
     {
       says: 'a hairpin and an octave shift each state one side',
       holds: () =>
@@ -1687,7 +1687,7 @@ const CALL_SITE_LIMITS: Readonly<
         'end,glyphs,placement,position,prefix,staff,staffEnd,suffix,type,value,visuallyContinues,voice,wedgeType',
     },
   ],
-  'src/read/ties.ts': [
+  'src/read/part/ties.ts': [
     {
       says: 'a tie is always drawn',
       holds: () => propertiesOf('tie').join() === 'lv,side,target,targetType',

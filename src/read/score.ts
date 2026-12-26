@@ -40,11 +40,11 @@ import type { Neighbors } from './barlines.js'
 import { DirectionVoices, readDirection, readNoteDynamics } from './directions.js'
 import type { DirectionReading } from './directions.js'
 import { GraceMarks, takeGraceIndex } from './shared/graceMarks.js'
-import { RestatedMarks } from './restatedMarks.js'
+import { RestatedMarks } from './part/restatedMarks.js'
 import { readSound, soundSigns } from './sounds.js'
-import { requireDuration } from './divisions.js'
+import { requireDuration } from './part/divisions.js'
 import { lyricLineOrder } from './notation/lyrics.js'
-import type { PlayedInstruments } from './instrumentChanges.js'
+import type { PlayedInstruments } from './part/instrumentChanges.js'
 import { changeEvents, changeNotes } from './shared/sequenceItems.js'
 import { splitAt, splitParts } from './splitParts.js'
 import { Stretches } from './stretches.js'
@@ -66,27 +66,32 @@ import {
   voiceNames,
 } from './shared/readAhead.js'
 import type { PartList } from './partList.js'
-import { hiddenBySystem } from './hiddenStaves.js'
-import type { HiddenStaves } from './hiddenStaves.js'
+import { hiddenBySystem } from './part/hiddenStaves.js'
+import type { HiddenStaves } from './part/hiddenStaves.js'
 import type { LyricLines } from './notation/lyricLines.js'
-import { MeasureMarks } from './measureMarks.js'
-import type { SoundTempo } from './measureMarks.js'
-import { labelsBySystem, NameChanges } from './nameChanges.js'
+import { MeasureMarks } from './part/measureMarks.js'
+import type { SoundTempo } from './part/measureMarks.js'
+import { labelsBySystem, NameChanges } from './part/nameChanges.js'
 import { pickupLengths, placeAttributes } from './measureWalk.js'
 import type { TimedPart } from './measureWalk.js'
 import { markNextNotes } from './nextNotes.js'
 import { readPrint } from './print.js'
 import { IdGenerator } from './shared/idGenerator.js'
-import { sameFermata, restatesColor, sameRepeatEnd } from './globalMeasures.js'
-import type { KeysAcrossParts, ReadGlobalMeasure, ReadJump, UndrawnSign } from './globalMeasures.js'
+import { sameFermata, restatesColor, sameRepeatEnd } from './part/globalMeasures.js'
+import type {
+  KeysAcrossParts,
+  ReadGlobalMeasure,
+  ReadJump,
+  UndrawnSign,
+} from './part/globalMeasures.js'
 import { drawingOf, settleJumps } from './jumps.js'
 import { mergeGlobalMeasures } from './mergeMeasures.js'
 import { writtenLengthOf } from './notation/tuplets.js'
 import { MeasureRepeats } from './measureRepeats.js'
 import { MultimeasureRests, settleMultimeasureRests } from './multimeasureRests.js'
-import type { PartCollector } from './partCollector.js'
+import type { PartCollector } from './part/partCollector.js'
 import { canShareNote, settleGraceIndex } from './shared/places.js'
-import { lengthOfTime } from './partSignatures.js'
+import { lengthOfTime } from './part/partSignatures.js'
 import { RepeatedRests } from './repeatedRests.js'
 import {
   MeasureSignatures,
@@ -96,9 +101,9 @@ import {
   timeDifferences,
 } from './signatures.js'
 import type { LateSignature } from './signatures.js'
-import { measureLength, newPartState } from './state.js'
+import { measureLength, newPartState } from './part/state.js'
 import { attributeLoss, elementLoss } from './shared/unrepresentable.js'
-import type { PartState } from './state.js'
+import type { PartState } from './part/state.js'
 import type {
   GracedMark,
   ReadClef,

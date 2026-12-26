@@ -3,20 +3,20 @@
 // reference to the one where it ends. Resolving that means holding the open
 // ends until their partner turns up, which can be several measures later.
 
-import { notesOf, readValid } from '../../tests/support/read.js'
+import { notesOf, readValid } from '../../../tests/support/read.js'
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
-import { fraction } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import { WarningCollector } from './shared/collector.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { fraction } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import { WarningCollector } from '../shared/collector.js'
 import { accountsForItself, measureResidue } from './slurs.js'
 import type { SlurEnd } from './slurs.js'
-import { pairSpans } from './shared/spanPairing.js'
-import type { SpanEnd } from './shared/spanPairing.js'
+import { pairSpans } from '../shared/spanPairing.js'
+import type { SpanEnd } from '../shared/spanPairing.js'
 import { pairTouching } from './ties.js'
 import type { LinedTieEnd } from './ties.js'
-import type { Event, Note, TieTarget } from '../model/score.js'
-import { parseXmlRoot } from '../xml/parse.js'
+import type { Event, Note, TieTarget } from '../../model/score.js'
+import { parseXmlRoot } from '../../xml/parse.js'
 
 const WRITTEN = { context: {}, element: parseXmlRoot('<slur/>') }
 

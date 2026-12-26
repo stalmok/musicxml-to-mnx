@@ -30,17 +30,17 @@ import {
 } from '../xml/tree.js'
 import { ElementReader } from './shared/element.js'
 import type { Stated } from './shared/element.js'
-import { readDivisions } from './divisions.js'
+import { readDivisions } from './part/divisions.js'
 import {
   parseWholeNumber,
   readAttributeInRange,
   readInteger,
   readIntegerInRange,
 } from './shared/numbers.js'
-import { MOST_STAVES, readTransposes } from './partTransposition.js'
-import { staffLinesOf, staffPositionOfLine } from './state.js'
-import type { PartState } from './state.js'
-import { readStrings } from './stringTunings.js'
+import { MOST_STAVES, readTransposes } from './part/partTransposition.js'
+import { staffLinesOf, staffPositionOfLine } from './part/state.js'
+import type { PartState } from './part/state.js'
+import { readStrings } from './part/stringTunings.js'
 import { recogniser } from './shared/tables.js'
 import { elementLoss, reportHidden } from './shared/unrepresentable.js'
 import { ReadingContext } from './shared/readingContext.js'

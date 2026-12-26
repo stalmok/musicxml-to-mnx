@@ -4,15 +4,15 @@
 // <attributes> block, and stays in force until restated, so this reads the
 // part's running state.
 
-import { MusicXMLError } from '../errors.js'
-import type { DocumentPath } from '../errors.js'
-import { divideFractions, fraction, multiplyFractions } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import type { XmlElement } from '../xml/parse.js'
-import type { ElementReader } from './shared/element.js'
-import { readDecimalInRange } from './shared/numbers.js'
+import { MusicXMLError } from '../../errors.js'
+import type { DocumentPath } from '../../errors.js'
+import { divideFractions, fraction, multiplyFractions } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import type { XmlElement } from '../../xml/parse.js'
+import type { ElementReader } from '../shared/element.js'
+import { readDecimalInRange } from '../shared/numbers.js'
 import type { PartState } from './state.js'
-import type { ReadingContext } from './shared/readingContext.js'
+import type { ReadingContext } from '../shared/readingContext.js'
 
 /**
  * The divisions in force. A file may state durations with no <divisions>. The

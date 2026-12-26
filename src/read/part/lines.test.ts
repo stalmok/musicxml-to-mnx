@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { readValid } from '../../tests/support/read.js'
-import type { SequenceItem } from '../model/score.js'
+import { readValid } from '../../../tests/support/read.js'
+import type { SequenceItem } from '../../model/score.js'
 
 const BACKUP = '<backup><duration>4</duration></backup>'
 const REST = '<note><rest/><duration>4</duration><type>quarter</type><voice>1</voice></note>'

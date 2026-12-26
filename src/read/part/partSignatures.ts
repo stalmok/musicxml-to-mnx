@@ -4,13 +4,13 @@
 // start, which signatures.ts uses as well.
 // signatures.ts settles each measure against this state.
 
-import { fraction } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import type { Key, TimeSignature } from '../model/score.js'
-import type { XmlElement } from '../xml/parse.js'
-import type { ReportContext, WarningCollector } from './shared/collector.js'
+import { fraction } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import type { Key, TimeSignature } from '../../model/score.js'
+import type { XmlElement } from '../../xml/parse.js'
+import type { ReportContext, WarningCollector } from '../shared/collector.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
-import type { PartContext } from './shared/readingContext.js'
+import type { PartContext } from '../shared/readingContext.js'
 
 /** What reports and compares a key or a time signature stated late. */
 export interface SignatureKind<T> {

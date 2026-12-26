@@ -2,13 +2,13 @@
 // An <offset> can carry a mark out of the measure it is written in, into one
 // that is read already or is still to come.
 
-import { addFractions, compareFractions, fraction, subtractFractions } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import type { XmlElement } from '../xml/parse.js'
-import type { ReportContext } from './shared/collector.js'
-import type { Stated } from './shared/element.js'
-import type { PartPosition } from './shared/places.js'
-import type { ReadDynamic, ReadTempo, ReadText } from './shared/unfinished.js'
+import { addFractions, compareFractions, fraction, subtractFractions } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import type { XmlElement } from '../../xml/parse.js'
+import type { ReportContext } from '../shared/collector.js'
+import type { Stated } from '../shared/element.js'
+import type { PartPosition } from '../shared/places.js'
+import type { ReadDynamic, ReadTempo, ReadText } from '../shared/unfinished.js'
 
 /** A <sound tempo> waiting on the score to say whether it echoes a mark. */
 export interface SoundTempo {

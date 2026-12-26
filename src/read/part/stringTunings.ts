@@ -5,17 +5,17 @@
 // states one tuning for the part, and holds it in force until another replaces
 // it. The part takes the tuning of the staff that is tuned first.
 
-import type { Pitch, StringConfig, Transposition } from '../model/score.js'
-import type { XmlElement } from '../xml/parse.js'
-import { attribute, child, children, trimmedText } from '../xml/tree.js'
-import { compareFractions } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import type { ElementReader } from './shared/element.js'
-import { parseWholeNumber } from './shared/numbers.js'
+import type { Pitch, StringConfig, Transposition } from '../../model/score.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { attribute, child, children, trimmedText } from '../../xml/tree.js'
+import { compareFractions } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import type { ElementReader } from '../shared/element.js'
+import { parseWholeNumber } from '../shared/numbers.js'
 import type { PartTransposition } from './partTransposition.js'
-import { isStep, parseSemitones } from './shared/steps.js'
-import { sameTransposition, soundingPitch } from './shared/transposition.js'
-import type { ReadingContext } from './shared/readingContext.js'
+import { isStep, parseSemitones } from '../shared/steps.js'
+import { sameTransposition, soundingPitch } from '../shared/transposition.js'
+import type { ReadingContext } from '../shared/readingContext.js'
 
 /** The pitch of each string, from the top one down. */
 type Strings = StringConfig['strings']

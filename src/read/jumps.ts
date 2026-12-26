@@ -8,7 +8,7 @@ import type { Fraction } from '../fraction.js'
 import type { GlobalMeasure, JumpType, Segno } from '../model/score.js'
 import type { WarningCollector } from './shared/collector.js'
 import type { Stated } from './shared/element.js'
-import type { ReadGlobalMeasure, ReadJump, UndrawnSign } from './globalMeasures.js'
+import type { ReadGlobalMeasure, ReadJump, UndrawnSign } from './part/globalMeasures.js'
 import { settleGraceIndex } from './shared/places.js'
 
 /** A point in the score: a measure index and a location in that measure. */

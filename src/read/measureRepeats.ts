@@ -1,7 +1,7 @@
 // Settling a part's measure repeat signs once the whole part is read.
 
 import type { MeasureRepeatReading } from './attributes.js'
-import type { PartCollector, PartMeasure } from './partCollector.js'
+import type { PartCollector, PartMeasure } from './part/partCollector.js'
 import type { PartContext } from './shared/readingContext.js'
 
 /**

@@ -6,8 +6,8 @@ import type { XmlElement } from '../xml/parse.js'
 import { attribute } from '../xml/tree.js'
 import { parseWholeNumber } from './shared/numbers.js'
 import type { DirectionPlace } from './directionPlace.js'
-import type { OpenOttava, PlacedStop } from './spanners.js'
-import type { PartState } from './state.js'
+import type { OpenOttava, PlacedStop } from './part/spanners.js'
+import type { PartState } from './part/state.js'
 import type { ReadingContext } from './shared/readingContext.js'
 
 // How far MusicXML's octave-shift sizes move the music, in octaves, each way

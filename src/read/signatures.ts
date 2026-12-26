@@ -18,12 +18,12 @@ import { child, children, peeking, requireChild } from '../xml/tree.js'
 import { firstTimeStated } from './attributes.js'
 import type { AttributesReading, StaffSignature } from './attributes.js'
 import type { ReportContext, WarningCollector } from './shared/collector.js'
-import { ASSUMED_DIVISIONS } from './divisions.js'
-import type { KeysAcrossParts, ReadGlobalMeasure, TimeDifference } from './globalMeasures.js'
+import { ASSUMED_DIVISIONS } from './part/divisions.js'
+import type { KeysAcrossParts, ReadGlobalMeasure, TimeDifference } from './part/globalMeasures.js'
 import { walkMeasure } from './measureWalk.js'
-import { KEY, lengthOfTime, reportLate, sameMeter, TIME } from './partSignatures.js'
-import type { HeldSignature, SignatureKind } from './partSignatures.js'
-import type { PartState } from './state.js'
+import { KEY, lengthOfTime, reportLate, sameMeter, TIME } from './part/partSignatures.js'
+import type { HeldSignature, SignatureKind } from './part/partSignatures.js'
+import type { PartState } from './part/state.js'
 import {
   concertFifths,
   keyFifthsFlipAt,
