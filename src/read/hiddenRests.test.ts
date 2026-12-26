@@ -158,6 +158,14 @@ describe('a hidden rest', () => {
     ])
   })
 
+  test('is the only note written as a space, so a hidden pitched note stays', () => {
+    const sounded = note(24, 'half').replace('<note>', '<note print-object="no">')
+    const { content, warnings } = convert(sounded + hidden(24, 'half'))
+
+    expect(content).toMatchObject([{ notes: [{ pitch: { step: 'C', octave: 5 } }] }, space(1, 2)])
+    expect(warnings).toEqual([drawnAnyway])
+  })
+
   test.each([
     ['starts', 'start', 'stop'],
     ['ends', 'stop', 'start'],

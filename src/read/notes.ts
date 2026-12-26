@@ -239,8 +239,8 @@ function readHiddenBlocks(notations: readonly ElementReader[]): {
   const hiddenBlocks: XmlElement[] = []
   for (const { element: block } of notations) {
     const hidden = attribute(block, 'print-object') === 'no'
-    // An empty block hides nothing, so there is nothing to lose.
-    if (!hidden || block.children.length === 0) continue
+    if (!hidden) continue
+    // An empty block has no child to lose, so it takes the first branch.
     if (block.children.every((child) => child.name === 'tuplet')) {
       for (const marker of block.children) hiddenTuplets.add(marker)
     } else {

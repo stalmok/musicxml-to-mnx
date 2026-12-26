@@ -194,6 +194,9 @@ describe('dynamics', () => {
     ['segno', 'an octave shift', '<segno/>', '<octave-shift type="down" size="8"/>'],
     ['coda', 'a dynamic', '<coda/>', '<dynamics><p/></dynamics>'],
     ['tempo', 'a dynamic', tempo, '<dynamics><p/></dynamics>'],
+    ['segno', 'a coda', '<segno/>', '<coda/>'],
+    ['segno', 'a tempo', '<segno/>', tempo],
+    ['coda', 'a tempo', '<coda/>', tempo],
   ])('reports a %s placed below beside %s', (_, __, first, mark) => {
     const { warnings } = read(
       inMeasure(
