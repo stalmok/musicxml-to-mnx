@@ -9,7 +9,7 @@ import type { XmlElement } from '../xml/parse.js'
 import { child, descendants, peeking } from '../xml/tree.js'
 import { noteLength } from './duration.js'
 import { endsTwoNoteTremolo } from './eventNotations.js'
-import { voiceNamed } from './noteStatement.js'
+import { voiceNamed } from './voiceName.js'
 import { opensMultimeasureRest, soundingVoices } from './readAhead.js'
 
 export class RepeatedRests {

@@ -21,7 +21,7 @@ import { attribute, child, children, peeking, trimmedText } from '../xml/tree.js
 import { ASSUMED_DIVISIONS, lengthOfDuration, readDivisions } from './divisions.js'
 import { noteLength } from './duration.js'
 import { endsTwoNoteTremolo } from './eventNotations.js'
-import { voiceNamed } from './noteStatement.js'
+import { voiceNamed } from './voiceName.js'
 import { holdsTremoloShare, impliedTupletRatio } from './noteTuplets.js'
 import { parseExactDecimal } from './numbers.js'
 import { lengthOfTime } from './partSignatures.js'

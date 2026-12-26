@@ -4,7 +4,7 @@
 
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, child, children, peeking, trimmedText } from '../xml/tree.js'
-import { voiceNamed } from './noteStatement.js'
+import { voiceNamed } from './voiceName.js'
 
 /**
  * The voices of a measure that sound a note, rather than only rest. A grace

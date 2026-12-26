@@ -3,7 +3,6 @@
 import type { Fraction } from '../fraction.js'
 import type { Enclosure, NoteValue } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
-import { trimmedText } from '../xml/tree.js'
 import type { ElementReader } from './element.js'
 import type { EventNotation } from './eventNotations.js'
 import type { VoiceLine } from './voiceLine.js'
@@ -50,8 +49,3 @@ export type VoicedNote = NoteStatement &
     /** The pair a rest is drawn in. */
     restEnclosure: Enclosure | undefined
   }
-
-/** The voice a <note>'s <voice> names, where it has one. An empty <voice> names none. */
-export function voiceNamed(voice: XmlElement | undefined): string | undefined {
-  return (voice && trimmedText(voice)) || undefined
-}

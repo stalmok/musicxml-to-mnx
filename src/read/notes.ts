@@ -42,7 +42,7 @@ import {
   silentLength,
 } from './rests.js'
 import type { FillsMeasure, MeasureRestCandidate } from './rests.js'
-import { voiceNamed } from './noteStatement.js'
+import { voiceNamed } from './voiceName.js'
 import type { NoteStatement, VoicedNote } from './noteStatement.js'
 import {
   closeTremoloAndTuplets,
