@@ -24,7 +24,14 @@ function event(id: string, levels: string, beamCount?: number): BeamedEvent {
   for (const part of levels.split(';').filter(Boolean)) {
     const [level, kind = ''] = part.split(':')
     if (!isBeamValue(kind)) throw new Error(`"${kind}" is not a beam marker`)
-    const element = { name: 'beam', attributes: {}, children: [], rawText: kind, line: 1 }
+    const element = {
+      name: 'beam',
+      attributes: {},
+      children: [],
+      rawText: kind,
+      line: 1,
+      offset: 0,
+    }
     markers.set(Number(level), { kind, written: { context: {}, element, place: { place: 0 } } })
     deepest = Math.max(deepest, Number(level))
   }

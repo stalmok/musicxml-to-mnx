@@ -57,6 +57,17 @@ describe('parseXmlRoot', () => {
     expect(root.children[1]?.line).toBe(4)
   })
 
+  test('records where the start tag of each element begins', () => {
+    const source = '<part><!-- a measure --><measure><note/></measure><measure/></part>'
+    const root = parseXmlRoot(source)
+    const [first, second] = root.children
+
+    expect(root.offset).toBe(0)
+    expect(first?.offset).toBe(source.indexOf('<measure>'))
+    expect(first?.children[0]?.offset).toBe(source.indexOf('<note/>'))
+    expect(second?.offset).toBe(source.indexOf('<measure/>'))
+  })
+
   // Text that would need escaping can be a CDATA section, which the parser
   // reports as its own kind of node.
   test('reads a CDATA section as text', () => {
