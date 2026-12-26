@@ -154,29 +154,44 @@ export default {
       to: { path: '^src/read/', pathNot: '^src/read/(score|shared/collector)\\.ts$' },
     },
     {
+      name: 'score-reader-enters-by-the-way-in',
+      comment:
+        'score.ts gives a note to notes.ts, a direction to directions.ts and the building of a measure to voices.ts. It also puts what the notes of a chord state together, reads a <sound> written outside a direction, and makes the RepeatedRests of a measure. The other modules of these directories are their inner parts.',
+      severity: 'error',
+      from: { path: '^src/read/score\\.ts$' },
+      to: {
+        path: '^src/read/(measure|notes|directions)/',
+        pathNot:
+          '^src/read/(measure/(voices|repeatedRests)|notes/(notes|chordNotes)|directions/(directions|sounds))\\.ts$',
+      },
+    },
+    {
       name: 'score-reader-enters-element-readers',
       comment:
-        'score.ts walks the document and gives each element to the module that reads it. Those modules do not import each other. A reader that needs one part of another element, such as a fermata or a pitch, imports the module that reads that part.',
+        'score.ts walks the document and gives each element to the module that reads it. Those modules do not import each other. A reader that needs one part of another element, such as a fermata or a pitch, imports the module that reads that part. The modules left out here are such parts of the others in their directory.',
       severity: 'error',
       from: { path: '^(src|cli)/', pathNot: ['^src/read/score\\.ts$', '\\.(test|bench)\\.ts$'] },
       to: {
-        path: '^src/read/(\\w+/|)(barlines|directions|jumps|measureRepeats|notes|partList|print|signatures)\\.ts$',
+        path: '^src/read/((elements|header|score)/|notes/notes\\.ts$|directions/directions\\.ts$)',
+        pathNot:
+          '^src/read/(elements/(attributes|measureWalk)|header/part-groups|score/(cutMarks|stretches))\\.ts$',
       },
     },
     {
       name: 'measure-builder-parts-stay-inside',
       comment:
-        'The cursor, the passes that finish a measure, the tuplet tracker and the measure rest forms are parts of the measure builder in voices.ts. Other readers go through the measure builder.',
+        'The measure builder is voices.ts, and the other modules of its directory are its parts. Other readers go through the measure builder. voiceLine.ts has a rule of its own below, and the walk ahead of the reader also uses repeatedRests.ts.',
       severity: 'error',
       from: {
         path: '^(src|cli)/',
         pathNot: [
-          '^src/read/(\\w+/|)(finishedMeasure|voices|voiceLine)\\.ts$',
+          '^src/read/measure/(finishedMeasure|voices|voiceLine)\\.ts$',
           '\\.(test|bench)\\.ts$',
         ],
       },
       to: {
-        path: '^src/read/(\\w+/|)(finishedMeasure|cursor|restForms|tupletTracker)\\.ts$',
+        path: '^src/read/measure/',
+        pathNot: '^src/read/measure/(voices|voiceLine|repeatedRests)\\.ts$',
       },
     },
     {
@@ -186,21 +201,23 @@ export default {
       severity: 'error',
       from: {
         path: '^(src|cli)/',
-        pathNot: ['^src/read/(\\w+/|)voices\\.ts$', '\\.(test|bench)\\.ts$'],
+        pathNot: ['^src/read/measure/voices\\.ts$', '\\.(test|bench)\\.ts$'],
       },
-      to: { path: '^src/read/(\\w+/|)voiceLine\\.ts$', dependencyTypesNot: ['type-only'] },
+      to: { path: '^src/read/measure/voiceLine\\.ts$', dependencyTypesNot: ['type-only'] },
     },
-
     {
       name: 'direction-reader-parts-stay-inside',
       comment:
-        'These modules read the parts of a <direction> for directions.ts. score.ts also reads a <sound> written outside a direction. Other readers go through directions.ts.',
+        'These modules read the parts of a <direction> for directions.ts. score.ts also reads a <sound> written outside a direction. Other readers go through directions.ts. The parts share directionPlace.ts, which reads where a direction is.',
       severity: 'error',
       from: {
         path: '^(src|cli)/',
-        pathNot: ['^src/read/(\\w+/|)(directions|score)\\.ts$', '\\.(test|bench)\\.ts$'],
+        pathNot: ['^src/read/(directions/directions|score)\\.ts$', '\\.(test|bench)\\.ts$'],
       },
-      to: { path: '^src/read/(\\w+/|)(dynamics|hairpins|metronome|octaveShifts|sounds)\\.ts$' },
+      to: {
+        path: '^src/read/directions/',
+        pathNot: '^src/read/directions/directionPlace\\.ts$',
+      },
     },
 
     // === Inside the writer ===
