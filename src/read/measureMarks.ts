@@ -6,7 +6,7 @@ import { addFractions, compareFractions, fraction, subtractFractions } from '../
 import type { Fraction } from '../fraction.js'
 import type { Dynamic, MeasureText, Tempo } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
-import type { ReportContext, WarningPlace } from './collector.js'
+import type { ReportContext } from './collector.js'
 import type { Stated } from './element.js'
 
 /** A <sound tempo> waiting on the score to say whether it echoes a mark. */
@@ -22,12 +22,6 @@ export interface SoundTempo {
   element: XmlElement
   /** Where the <sound> is written, which can be another measure than it plays in. */
   context: ReportContext
-  /**
-   * The place kept in the report for the decision. The decision is made
-   * once every part is read, and reporting it there would put it after every
-   * loss read since; this holds its spot where the <sound> is written.
-   */
-  place: WarningPlace
 }
 
 /** A tempo mark, and where it is written, which can be another measure than it is drawn in. */

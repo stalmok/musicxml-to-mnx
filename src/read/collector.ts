@@ -21,15 +21,8 @@ import { attribute as readAttribute, readWholeElement, trimmedText } from '../xm
 /** Where a warning is, apart from its line, which comes from an element. */
 export type ReportContext = Omit<WarningContext, 'line'> & { readonly line?: never }
 
-/**
- * A place kept in the report, taken where an element is read and reported
- * through once the decision about it can be made. See reserve.
- */
-export type WarningPlace = number
-
 export class WarningCollector {
   readonly #warnings: { offset: number; warning: ConversionWarning }[] = []
-  #next = 0
 
   /**
    * Reports a loss about found, which gives the warning its element and its
@@ -43,7 +36,9 @@ export class WarningCollector {
     found: XmlElement,
     attribute?: string,
   ): void {
-    this.addAt(this.reserve(), code, message, context, found, attribute)
+    if (attribute !== undefined) readAttribute(found, attribute)
+    const at = { ...context, line: found.line }
+    this.#push(found.offset, { code, message, element: found.name, attribute, context: at })
   }
 
   /**
@@ -139,28 +134,6 @@ export class WarningCollector {
     attribute?: string,
   ): void {
     this.#push(measure.offset, { code, message, element, attribute, context })
-  }
-
-  /**
-   * Gives a place for addAt. The report is sorted by offset, so a place no
-   * longer has an effect on it.
-   */
-  reserve(): WarningPlace {
-    return this.#next++
-  }
-
-  /** The same as add. The place has no effect. */
-  addAt(
-    _place: WarningPlace,
-    code: WarningCode,
-    message: string,
-    context: ReportContext,
-    found: XmlElement,
-    attribute?: string,
-  ): void {
-    if (attribute !== undefined) readAttribute(found, attribute)
-    const at = { ...context, line: found.line }
-    this.#push(found.offset, { code, message, element: found.name, attribute, context: at })
   }
 
   #push(offset: number, warning: ConversionWarning): void {

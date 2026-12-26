@@ -3,14 +3,13 @@
 
 import type { GraceGroup, SequenceItem } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
-import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
+import type { ReportContext, WarningCollector } from './collector.js'
 import { readColor } from './color.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
 import { attributeLoss } from './unrepresentable.js'
 
 interface NoteColor {
   readonly color: string | undefined
-  readonly place: WarningPlace
   readonly context: ReportContext
   readonly element: XmlElement
 }
@@ -29,7 +28,7 @@ export class GraceColors implements PartCollector {
   ): void {
     const color = readColor(element, warnings, context)?.toLowerCase()
     const notes = this.#byEvent.get(event) ?? []
-    notes.push({ color, place: warnings.reserve(), context, element })
+    notes.push({ color, context, element })
     this.#byEvent.set(event, notes)
   }
 
@@ -55,10 +54,9 @@ export class GraceColors implements PartCollector {
       return
     }
     const loss = attributeLoss('note', 'color')
-    for (const { color, place, context, element } of notes) {
+    for (const { color, context, element } of notes) {
       if (color === undefined) continue
-      warnings.addAt(
-        place,
+      warnings.add(
         loss.code,
         'The "color" of a grace note is not carried over, because MNX states one color for a ' +
           'group of grace notes and the notes of this group do not share one.',

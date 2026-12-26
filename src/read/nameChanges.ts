@@ -4,7 +4,7 @@
 // in the layout of a system, so a changed name goes into those layouts.
 
 import type { Part, Score } from '../model/score.js'
-import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
+import type { ReportContext, WarningCollector } from './collector.js'
 import { displayedName } from './element.js'
 import type { ElementReader } from './element.js'
 import { systemStarts } from './systems.js'
@@ -20,7 +20,6 @@ interface NameChange {
   readonly value: string
   readonly element: XmlElement
   readonly context: ReportContext
-  readonly place: WarningPlace
 }
 
 /** The names one part changes to. */
@@ -36,12 +35,7 @@ export class NameChanges {
   }
 
   /** Takes the names a <print> states. One already in force is no change. */
-  read(
-    print: ElementReader,
-    measure: number,
-    warnings: WarningCollector,
-    context: ReportContext,
-  ): void {
+  read(print: ElementReader, measure: number, context: ReportContext): void {
     for (const [kind, tag] of [
       ['name', 'part-name-display'],
       ['shortName', 'part-abbreviation-display'],
@@ -53,7 +47,7 @@ export class NameChanges {
       const value = displayedName(print, element, before) ?? ''
       if (value === before) continue
       this.#inForce.set(kind, value)
-      this.#changes.push({ kind, measure, value, element, context, place: warnings.reserve() })
+      this.#changes.push({ kind, measure, value, element, context })
     }
   }
 
@@ -84,9 +78,8 @@ export class NameChanges {
       undrawn.delete(change)
       if (change.value !== names[kind]) labels.set(start, change.value)
     })
-    for (const { element, context, place } of undrawn) {
-      warnings.addAt(
-        place,
+    for (const { element, context } of undrawn) {
+      warnings.add(
         'unrepresentable:element',
         `A <${element.name}> in a <print> names the part from the next system on. No system of ` +
           'the source draws this name, and MNX labels a staff by system, so the name is not ' +

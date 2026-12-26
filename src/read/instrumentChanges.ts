@@ -7,7 +7,7 @@
 
 import { compareFractions, fraction } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
-import type { ReportContext, WarningCollector, WarningPlace, WrittenAt } from './collector.js'
+import type { ReportContext, WarningCollector, WrittenAt } from './collector.js'
 import type { Transposition } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, child, trimmedText } from '../xml/tree.js'
@@ -37,14 +37,7 @@ export interface InstrumentStretch {
   readonly position: Fraction
   readonly graceIndex?: 0
   /** Its first note, or its measure where it has none. A mark cut here is reported there. */
-  readonly start: Origin
-}
-
-/** An element of the source, and the place in the report kept for it. */
-interface Origin {
-  readonly place: WarningPlace
-  readonly context: ReportContext
-  readonly element: XmlElement
+  readonly start: WrittenAt
 }
 
 /** The instruments a part changes between. */
@@ -71,7 +64,7 @@ interface StruckNote {
   readonly id: string
   /** Unset for a note struck on a kit, which any instrument's part can hold. */
   readonly played: PlayedNote | undefined
-  readonly origin: Origin
+  readonly origin: WrittenAt
 }
 
 interface TimedNote extends StruckNote {
@@ -83,7 +76,7 @@ interface PlayedMeasure {
   readonly notes: readonly TimedNote[]
   /** The transposition in force at its first note or rest, or at its end where it has none. */
   readonly inForce: Transposition | undefined
-  readonly origin: Origin
+  readonly origin: WrittenAt
 }
 
 /** The notes of a measure that follow one another on one instrument. */
@@ -106,7 +99,6 @@ export class InstrumentChanges {
   /** The ids of the instruments the notes name. */
   readonly #named = new Set<string>()
   #last: Pick<PlayedNote, 'name' | 'identity'> | undefined
-  #lastNote: StruckNote | undefined
   /** What states an instrument, reported where the part is not split by it. */
   readonly #held: WrittenAt[] = []
 
@@ -125,7 +117,6 @@ export class InstrumentChanges {
     id: string | undefined,
     name: string | undefined,
     element: XmlElement,
-    warnings: WarningCollector,
     context: ReportContext,
   ): void {
     if (id !== undefined) {
@@ -133,25 +124,12 @@ export class InstrumentChanges {
       this.#named.add(id)
     }
     const played = { transposition, name: this.#last?.name, identity: this.#last?.identity }
-    // A place is kept only where the instrument may change.
-    const before = this.#lastNote
-    const place =
-      before?.played && sameInstrument(before.played, played)
-        ? before.origin.place
-        : warnings.reserve()
-    this.#lastNote = { id: note, played, origin: { place, context, element } }
-    this.#struck.push(this.#lastNote)
+    this.#struck.push({ id: note, played, origin: { context, element } })
   }
 
   /** Records a note struck on a kit. */
-  strike(
-    note: string,
-    element: XmlElement,
-    warnings: WarningCollector,
-    context: ReportContext,
-  ): void {
-    const place = this.#lastNote?.origin.place ?? warnings.reserve()
-    this.#struck.push({ id: note, played: undefined, origin: { place, context, element } })
+  strike(note: string, element: XmlElement, context: ReportContext): void {
+    this.#struck.push({ id: note, played: undefined, origin: { context, element } })
   }
 
   /** Gives the notes recorded last the time they sound. A grace note takes none. */
@@ -168,13 +146,12 @@ export class InstrumentChanges {
   endMeasure(
     inForce: Transposition | undefined,
     element: XmlElement,
-    warnings: WarningCollector,
     context: ReportContext,
   ): void {
     this.#measures.push({
       notes: this.#notes,
       inForce: (this.#opening ?? { inForce }).inForce,
-      origin: { place: warnings.reserve(), context, element },
+      origin: { context, element },
     })
     this.#notes = []
     this.#opening = undefined

@@ -255,8 +255,7 @@ export function readDirection(
           const staff = named ?? state.tunings.tunedStaff
           const accords = readAccords(found, warnings, context)
           if (accords) {
-            const place = warnings.reserve()
-            const tuning = { kind: 'retuned', accords, element: found, place } as const
+            const tuning = { kind: 'retuned', accords, element: found } as const
             state.tunings.add({ staff, position: takesEffect, tuning })
             staysPut = true
           }

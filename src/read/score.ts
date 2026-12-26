@@ -29,7 +29,7 @@ import type {
   TimeSignature,
 } from '../model/score.js'
 import { joinsChord, reportChordDisagreements, withChordStatements } from './chordNotes.js'
-import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
+import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, children, descendants, peekAttribute, requireAttribute } from '../xml/tree.js'
 import { readAttributes } from './attributes.js'
@@ -100,8 +100,6 @@ interface PartReading {
   part: Part
   /** The <part>, for the warnings about it reported once every part is read. */
   element: XmlElement
-  /** Where a warning about the part's id goes, ahead of what the part holds. */
-  place: WarningPlace
   /** What this part declared for each of its measures, by position. */
   globals: readonly ReadGlobalMeasure[]
   /** The keys each measure writes after its start. */
@@ -448,11 +446,11 @@ function renamePartIds(
   warnings: WarningCollector,
 ): Score {
   const seen = new Set<string>()
-  const failing = readings.flatMap(({ part, element, place }, index) => {
+  const failing = readings.flatMap(({ part, element }, index) => {
     const shared = seen.has(part.id)
     seen.add(part.id)
     const invalid = !MNX_ID_PATTERN.test(part.id) || GENERATED_ID_PATTERN.test(part.id)
-    return shared || invalid ? [{ part, element, place, index, shared }] : []
+    return shared || invalid ? [{ part, element, index, shared }] : []
   })
 
   const taken: ReadonlySet<string> = seen
@@ -460,7 +458,7 @@ function renamePartIds(
   const firstRenames = new Map<string, string>()
   const sharing: string[] = []
   let counter = 0
-  for (const { part, element, place, index, shared } of failing) {
+  for (const { part, element, index, shared } of failing) {
     let generated: string
     do {
       counter += 1
@@ -469,8 +467,7 @@ function renamePartIds(
     byPosition.set(index, generated)
     if (shared) {
       sharing.push(generated)
-      warnings.addAt(
-        place,
+      warnings.add(
         'inconsistent:part-id',
         `A part before this one has the id "${part.id}" too, and MNX names each part ` +
           `once. This part is renamed ${generated}, and takes the part list's details ` +
@@ -481,8 +478,7 @@ function renamePartIds(
       continue
     }
     firstRenames.set(part.id, generated)
-    warnings.addAt(
-      place,
+    warnings.add(
       'unrepresentable:part-id',
       MNX_ID_PATTERN.test(part.id)
         ? `The part id "${part.id}" is shaped like the ids the converter gives ` +
@@ -581,7 +577,6 @@ function readPart(
   // warning reported against it.
   const id = requireAttribute(element, 'id', path)
   const partPath: DocumentPath = [...path, `part ${id}`]
-  const place = warnings.reserve()
 
   if (partList.listed.size > 0 && !partList.listed.has(id)) {
     warnings.add(
@@ -641,7 +636,7 @@ function readPart(
   // the measures. directionVoices then drops the voices that these and the
   // other marks do not need. RestatedMarks runs after both, because two marks
   // can be the same only once their voices are dropped. The order is also that
-  // of the reports with no place reserved in the document.
+  // of the warnings about one element.
   const settling: readonly PartCollector[] = [
     state.spanners,
     state.slurs,
@@ -674,7 +669,6 @@ function readPart(
       measures,
     },
     element,
-    place,
     globals: readings.map((reading) => reading.global),
     lateKeys: readings.map((reading) => reading.lateKeys),
     soundTempos: readings.map((reading) => reading.soundTempos),
@@ -711,9 +705,6 @@ const ECHO_TOLERANCE = 0.01
  * Some editors write the echo rounded, as 70.0002 for a mark of 70, or to two
  * decimals where the mark's tempo has more. Tempos closer than
  * ECHO_TOLERANCE are one statement.
- *
- * Each is reported at the place the <sound> reserved, so the report stays in
- * document order.
  */
 function reportSoundTempos(
   soundTempos: readonly (readonly SoundTempo[])[],
@@ -732,8 +723,7 @@ function reportSoundTempos(
         )
       if (echoed) continue
       const loss = attributeLoss('sound', 'tempo')
-      warnings.addAt(
-        sound.place,
+      warnings.add(
         loss.code,
         `The "tempo" of a <sound> ${loss.ending}`,
         sound.context,
@@ -943,7 +933,7 @@ function readMeasure(
         barline ??= reading.barline
         repeatStart ||= reading.repeatStart
         repeatEnd ??= reading.repeatEnd
-        collectors.endings.add(index, reading.endingStart, reading.endingStop, warnings)
+        collectors.endings.add(index, reading.endingStart, reading.endingStop)
         fermata ??= reading.fermata
         // Collected with the signs the directions read, so a sign stated
         // twice over is settled in one place for both forms.
@@ -954,7 +944,7 @@ function readMeasure(
 
       case 'print': {
         const reading = readPrint(reader, warnings, context)
-        state.names.read(reader, index, warnings, context)
+        state.names.read(reader, index, context)
         systemBreak ||= reading.systemBreak
         pageBreak ||= reading.pageBreak
         break
@@ -996,9 +986,9 @@ function readMeasure(
     reader.reportUnread(warnings, context)
   }
 
-  state.transposition.settleMeasure(warnings)
+  state.transposition.settleMeasure(warnings, context)
   state.hiddenStaves.endMeasure(index, builder.furthest())
-  state.instruments.endMeasure(state.transposition.inForce, element, warnings, context)
+  state.instruments.endMeasure(state.transposition.inForce, element, context)
   const { key, lateKeys, time } = signatures.settle(builder.furthest())
   const jump = onePerMeasure(
     jumps,

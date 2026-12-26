@@ -19,7 +19,7 @@ import { unlessRefused } from '../errors.js'
 import type { DocumentPath } from '../errors.js'
 import { compareFractions, fraction } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
-import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
+import type { ReportContext, WarningCollector, WrittenAt } from './collector.js'
 import type { Pitch, Transposition } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { child, peeking, requireChild } from '../xml/tree.js'
@@ -116,7 +116,6 @@ function opposite(distance: number): number {
 interface UnfixedKey {
   readonly transposition: Transposition | undefined
   readonly passage: number
-  readonly place: WarningPlace
   readonly context: ReportContext
   readonly element: XmlElement
 }
@@ -151,14 +150,10 @@ export class PartTransposition {
   #reached = new Map<number, Fraction>()
   /** The first passage of the measure with a pitched note. */
   #firstPitched: number | undefined
-  /** The <attributes> of the measure that a report can be about. */
-  #reportable = new Set<XmlElement>()
   /** Every <transpose> the measure states, in time. */
   #stated: XmlElement[] = []
-  /** Where the reports about the measure's statements go, once it is read. */
-  #report: { place: WarningPlace; context: ReportContext } | undefined
   /** The measures whose change puts the part in another transposition than it is written out in. */
-  readonly #changes: { place: WarningPlace; context: ReportContext; element: XmlElement }[] = []
+  readonly #changes: WrittenAt[] = []
 
   /**
    * The transposition at the note or rest reached last, or at the end of the
@@ -193,16 +188,11 @@ export class PartTransposition {
     this.#reached = new Map()
     this.#firstPitched = undefined
     this.#stated = []
-    this.#reportable = new Set()
     const inTime = [...placed].sort((a, b) => compareFractions(a.position, b.position))
     for (const { element, position, before } of inTime) {
       const last = this.#passages.length - 1
-      const statedBefore = this.#stated.length
       for (const kept of before) this.#passageOf.set(kept, last)
-      const passage = { from: position, ...this.#take(element) }
-      this.#passages.push(passage)
-      const changes = !sameTransposition(passage.inForce, this.#passage(last).inForce)
-      if (changes || this.#stated.length > statedBefore) this.#reportable.add(element)
+      this.#passages.push({ from: position, ...this.#take(element) })
     }
   }
 
@@ -244,21 +234,13 @@ export class PartTransposition {
   keyConverted(
     position: Fraction,
     key: XmlElement,
-    place: WarningPlace,
     context: ReportContext,
     element: XmlElement,
   ): void {
     if (this.#fixed) return
     const passage = this.#passageFor(key, position)
     const transposition = this.#passage(passage).inForce
-    this.#keysInMeasure.push({ transposition, passage, place, context, element })
-  }
-
-  /** Keeps the place in the report of the measure's first <attributes> that a report can be about. */
-  reserve(attributes: XmlElement, warnings: WarningCollector, context: ReportContext): void {
-    if (this.#reportable.has(attributes)) {
-      this.#report ??= { place: warnings.reserve(), context }
-    }
+    this.#keysInMeasure.push({ transposition, passage, context, element })
   }
 
   /**
@@ -273,7 +255,7 @@ export class PartTransposition {
    * <transpose> of the measure is kept for reportChanges, even where a later
    * one changes back.
    */
-  settleMeasure(warnings: WarningCollector): void {
+  settleMeasure(warnings: WarningCollector, context: ReportContext): void {
     const first = this.#firstPitched
     const fixedHere = !this.#fixed && first !== undefined
     this.#unfixedKeys.push(
@@ -285,12 +267,8 @@ export class PartTransposition {
     if (fixedHere) this.#fix(warnings, this.#passage(first).inForce)
     this.#current = this.#passages.length - 1
 
-    const report = this.#report
-    if (report === undefined) return
-    this.#report = undefined
-
     const change = this.#changeAfter(fixedHere ? first : 0)
-    if (change !== undefined) this.#changes.push({ ...report, element: change })
+    if (change !== undefined) this.#changes.push({ context, element: change })
 
     const at = this.#stated[0] ?? change
     if (at === undefined) return
@@ -300,21 +278,19 @@ export class PartTransposition {
     )
     if (differing === -1) return
     const named = given[differing]?.element
-    warnings.addAt(
-      report.place,
+    warnings.add(
       'unrepresentable:per-staff-transposition',
       'The staves of this part are transposed by different intervals, and MNX states one ' +
         'for the part. The notes follow the first staff that is given one.',
-      report.context,
+      context,
       named !== undefined && this.#stated.includes(named) ? named : at,
     )
   }
 
   /** Reports the changes of instrument of a part that is not split at them. */
   reportChanges(warnings: WarningCollector): void {
-    for (const { place, context, element } of this.#changes) {
-      warnings.addAt(
-        place,
+    for (const { context, element } of this.#changes) {
+      warnings.add(
         'unsupported:transposition-change',
         'A part changes instrument where it cannot be split: two instruments play at once, a ' +
           'tuplet, a tremolo or a group of grace notes holds notes of both, a measure repeat ' +
@@ -356,8 +332,7 @@ export class PartTransposition {
     )
     this.#unfixedKeys.length = 0
     if (differing !== undefined) {
-      warnings.addAt(
-        differing.place,
+      warnings.add(
         'unsupported:transposition-change',
         'This key is written for another instrument than the first pitched note is. MNX ' +
           'gives each instrument a part of its own, and splitting the part is not converted ' +

@@ -9,7 +9,7 @@
 // because it has event-markings, wedge-type, ottava, barline, ending,
 // arpeggio and fermata for them.
 
-import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
+import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute } from '../xml/tree.js'
 
@@ -23,11 +23,9 @@ export function reportHidden(
   warnings: WarningCollector,
   context: ReportContext,
   holds?: string,
-  place: WarningPlace = warnings.reserve(),
 ): void {
   if (attribute(element, 'print-object') !== 'no') return
-  warnings.addAt(
-    place,
+  warnings.add(
     attributeLoss(element.name, 'print-object').code,
     `A <${element.name}> hidden with print-object="no" is drawn anyway, because MNX cannot ` +
       'mark it invisible.' +

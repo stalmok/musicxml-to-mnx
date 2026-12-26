@@ -310,7 +310,6 @@ export function openTupletsAndTremolo(
         quantities.inner,
         quantities.outer,
         opened,
-        warnings,
         path,
         element.line,
         derived !== undefined,

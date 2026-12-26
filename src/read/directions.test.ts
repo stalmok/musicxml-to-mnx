@@ -3943,9 +3943,8 @@ describe('the tempo a <sound> states', () => {
     expect(warnings.map((w) => w.message)).toContain(soundTempoDropped)
   })
 
-  // The decision on the tempo waits until every part is read, and the report
-  // reads in document order, so it is reported at the place the <sound> kept:
-  // beside the playback the same element carries, in the order written.
+  // The decision on the tempo waits until every part is read. Both warnings are
+  // about one element, so the tempo comes after the other playback.
   test('reports the other playback it carries besides a dropped tempo', () => {
     const { tempos: found, warnings } = tempos(
       '<direction><sound tempo="100" dynamics="71"/></direction>' + quarter,

@@ -17,7 +17,7 @@ import {
 } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { XmlElement } from '../xml/parse.js'
-import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
+import type { ReportContext, WarningCollector } from './collector.js'
 import {
   quantityLength,
   ratioOf,
@@ -61,14 +61,13 @@ interface Opening {
   around: readonly OpenTuplet[]
   /**
    * The start marker whose ratio disagrees with the note's
-   * <time-modification>. It is reported in the note's place in the warning
-   * list when the last bracket the note opened closes, so a bracket that
-   * moves to another line before then is checked against that line. Where
-   * every bracket closed over grace notes alone, the report waits for the
-   * measure to be whole, as the group can still move. See HeldOpening.
+   * <time-modification>. It is reported when the last bracket the note opened
+   * closes, so a bracket that moves to another line before then is checked
+   * against that line. Where every bracket closed over grace notes alone, the
+   * report waits for the measure to be whole, as the group can still move. See
+   * HeldOpening.
    */
   disagreeing: XmlElement | undefined
-  place: WarningPlace
 }
 
 /**
@@ -231,8 +230,7 @@ function reportDisagreeing(
   context: ReportContext,
 ): void {
   if (!opening.disagreeing) return
-  warnings.addAt(
-    opening.place,
+  warnings.add(
     'inconsistent:tuplet',
     "A tuplet's start marker states a ratio that disagrees with the notes' " +
       '<time-modification>. The ratio the notes state is the one converted.',
@@ -518,7 +516,6 @@ export class TupletTracker {
      */
     derived: boolean,
     openEnd: Fraction,
-    warnings: WarningCollector,
     path: DocumentPath,
     line: number,
   ): void {
@@ -543,7 +540,6 @@ export class TupletTracker {
       frames: [],
       around,
       disagreeing,
-      place: warnings.reserve(),
     }
 
     for (const [index, level] of levels.entries()) {
@@ -969,7 +965,6 @@ export class TupletTracker {
       frame: this.tupletFactor(),
       children: closed.children,
       skips: closed.skips,
-      place: warnings.reserve(),
       element: at,
     }
     // A bracket still open around this one holds the claim, so that the two

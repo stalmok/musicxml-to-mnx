@@ -2676,8 +2676,8 @@ describe('spanner markings that are not simply a start or a stop', () => {
 // An unclosed end is reported once the part is whole, at the element it is
 // written with.
 describe('where an end with nothing to join is reported', () => {
-  // An end is reported once the part is whole, but in the place its element
-  // takes in the document, before a loss written in a later measure.
+  // An end is reported once the part is whole, but stands where its element is
+  // written, before a loss written in a later measure.
   const wedge = (type: string, words = '') =>
     `<direction><direction-type>${words}<wedge type="${type}"/></direction-type></direction>`
   const shift = (type: string) =>

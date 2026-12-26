@@ -543,7 +543,6 @@ export class MeasureBuilder {
     inner: NoteValueQuantity,
     outer: NoteValueQuantity,
     starts: readonly TupletStart[],
-    warnings: WarningCollector,
     path: DocumentPath,
     line: number,
     /**
@@ -557,7 +556,7 @@ export class MeasureBuilder {
     // Time this voice has passed over in silence belongs before the brackets,
     // not inside them, where the tuplets' ratios would scale it.
     this.#fillGap(builder)
-    builder.tuplets.openTuplets(inner, outer, starts, derived, builder.end, warnings, path, line)
+    builder.tuplets.openTuplets(inner, outer, starts, derived, builder.end, path, line)
   }
 
   /**

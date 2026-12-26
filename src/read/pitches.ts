@@ -229,7 +229,6 @@ export function readNoteAt(
     instrumentId,
     instrumentId === undefined ? undefined : state.sounds.get(instrumentId)?.name,
     element.element,
-    warnings,
     context,
   )
   const slides = readNoteMarkings(notations, warnings, context)
@@ -266,7 +265,7 @@ export function readKitNoteAt(
   const component = kitComponent(element, unpitchedElement, onStaff, state, warnings, context)
   const head = readNotehead(element, drawnAs, warnings, context)
   const id = state.ids.nextNote()
-  state.instruments.strike(id, element.element, warnings, context)
+  state.instruments.strike(id, element.element, context)
   return {
     id,
     component,

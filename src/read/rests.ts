@@ -17,7 +17,7 @@ import {
 } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { NoteValue } from '../model/score.js'
-import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
+import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import type { ElementReader } from './element.js'
 import { attribute, children, descendants, readWholeElement } from '../xml/tree.js'
@@ -263,7 +263,6 @@ export function setMeasureRest(
   }
 
   const { eventValue: restValue, unwritableLength: unwritableRest } = fills
-  const place = warnings.reserve()
 
   // A rest written as a space is not drawn, so its hiding is reported in the
   // other forms alone. Where the rest cannot stay an event, only its fermata is
@@ -310,7 +309,7 @@ export function setMeasureRest(
       // scales its written value.
       event: () => {
         reportHidden()
-        reportRestEventValue(element, written, lasts, false, warnings, context, place)
+        reportRestEventValue(element, written, lasts, false, warnings, context)
       },
       sequence: () => {
         reportHidden()
@@ -321,8 +320,7 @@ export function setMeasureRest(
         // not. A space written for the rest beside grace notes states the
         // length.
         if (unwritableRest) {
-          warnings.addAt(
-            place,
+          warnings.add(
             'unrepresentable:rest-length',
             `A rest lasting ${describeLength(unwritableRest)} is the whole of its voice in ` +
               (state.time === undefined
@@ -336,8 +334,7 @@ export function setMeasureRest(
         }
       },
       space: () => {
-        warnings.addAt(
-          place,
+        warnings.add(
           'unrepresentable:grace-beside-rest',
           'A grace note stands beside a rest that fills the measure, and no note value ' +
             'can write that rest as an event. MNX states such a rest on a sequence that ' +
@@ -379,18 +376,16 @@ export function reportRestEventValue(
   undrawn: boolean,
   warnings: WarningCollector,
   context: ReportContext,
-  place: WarningPlace,
 ): void {
   if (written === undefined || lasts === undefined) return
   const value = noteValueOf(lasts) ?? written
   if (value === written) {
     const scale = { factor: fraction(1), by: undefined }
-    reportDurationMismatch(element, written, lasts, scale, warnings, context, place)
+    reportDurationMismatch(element, written, lasts, scale, warnings, context)
     return
   }
   if (undrawn || compareFractions(lengthOf(value), lengthOf(written)) === 0) return
-  warnings.addAt(
-    place,
+  warnings.add(
     'unrepresentable:rest-value',
     `A rest is drawn as ${describeValue(written)} but lasts ${describeValue(value)}, and ` +
       'stays an event. An MNX event is drawn as the value it lasts, so the rest is ' +
@@ -458,7 +453,7 @@ export function dropRedundantRest(
     ? { factor: fraction(rated.outer.multiple, rated.inner.multiple), by: 'tuplet' }
     : { factor: fraction(1), by: undefined }
   if (written && duration) {
-    reportDurationMismatch(element, written, duration, scale, warnings, context, warnings.reserve())
+    reportDurationMismatch(element, written, duration, scale, warnings, context)
   }
   const lasts =
     noteLength(duration, undefined, written, scale.factor) ??

@@ -111,7 +111,7 @@ describe('moving the item written last to another sequence', () => {
         number: String(index + 1),
         element: parseXmlRoot('<tuplet/>'),
       }))
-      tracker.openTuplets(one, one, starts, false, fraction(0), new WarningCollector(), [], 1)
+      tracker.openTuplets(one, one, starts, false, fraction(0), [], 1)
     }
     // A tremolo moving with them is not a tuplet, so it does not count.
     const fits = new TupletTracker()

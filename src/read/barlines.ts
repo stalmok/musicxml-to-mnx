@@ -12,7 +12,7 @@
 
 import type { Fraction } from '../fraction.js'
 import type { BarlineType, Coda, Fermata, RepeatEnd, Segno } from '../model/score.js'
-import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
+import type { ReportContext, WarningCollector } from './collector.js'
 import { restatesColor, sameNumbers, sameRepeatEnd } from './globalMeasures.js'
 import type { ReadGlobalMeasure } from './globalMeasures.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
@@ -631,8 +631,8 @@ function writtenTimes(ending: XmlElement): string {
     .join()
 }
 
-/** An ending's start or stop, the measure that writes it, and the place its warning takes. */
-type Placed<T> = T & { readonly writtenIn: number; readonly place: WarningPlace }
+/** An ending's start or stop, and the measure that writes it. */
+type Placed<T> = T & { readonly writtenIn: number }
 
 function addTo<T>(map: Map<number, T[]>, at: number, found: T): void {
   map.set(at, [...(map.get(at) ?? []), found])
@@ -656,13 +656,8 @@ export class Endings implements PartCollector {
     this.#partId = partId
   }
 
-  add(
-    at: number,
-    start: EndingStart | undefined,
-    stop: EndingStop | undefined,
-    warnings: WarningCollector,
-  ): void {
-    const written = { writtenIn: at, place: warnings.reserve() }
+  add(at: number, start: EndingStart | undefined, stop: EndingStop | undefined): void {
+    const written = { writtenIn: at }
     if (start) addTo(this.#starts, start.acrossEdge ? at + 1 : at, { ...start, ...written })
     if (stop) addTo(this.#stops, stop.acrossEdge ? at - 1 : at, { ...stop, ...written })
   }
@@ -687,9 +682,8 @@ export class Endings implements PartCollector {
           ),
         ],
       ] as const) {
-        for (const { element, writtenIn, place } of differing) {
-          warnings.addAt(
-            place,
+        for (const { element, writtenIn } of differing) {
+          warnings.add(
             'inconsistent:barline',
             `Two barlines of this measure state different ending ${name}s. The first is the one ` +
               'converted.',
@@ -724,8 +718,7 @@ export class Endings implements PartCollector {
       const { numbers, color, element: opening } = open.start
       if (numbered && !restatesNumbers(opening, numbered.element)) {
         const written = (ending: XmlElement): string => peekAttribute(ending, 'number') ?? ''
-        warnings.addAt(
-          numbered.place,
+        warnings.add(
           'inconsistent:barline',
           `An ending is numbered "${written(opening)}" where it starts and ` +
             `"${written(numbered.element)}" where it stops. The first is the one converted.`,

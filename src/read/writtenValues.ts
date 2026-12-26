@@ -6,7 +6,7 @@ import type { DocumentPath } from '../errors.js'
 import { compareFractions, divideFractions, multiplyFractions } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { NoteValue } from '../model/score.js'
-import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
+import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, trimmedText } from '../xml/tree.js'
 import { MOST_BEAM_LEVELS, valueForBeamCount } from './beams.js'
@@ -143,7 +143,6 @@ export function reportDurationMismatch(
   scale: NoteScale,
   warnings: WarningCollector,
   context: ReportContext,
-  place: WarningPlace,
 ): void {
   const scaledBy = scale.by
   const wanted = multiplyFractions(lengthOf(written), scale.factor)
@@ -153,8 +152,7 @@ export function reportDurationMismatch(
   // tuplet or a tremolo the message names the length that ratio wants, and
   // which of the two states it. Naming the written value alone would give
   // "written as an eighth but lasts an eighth", the same length twice.
-  warnings.addAt(
-    place,
+  warnings.add(
     'inconsistent:duration',
     scaledBy
       ? `A <note> is written as ${describeValue(written)}, which the ${scaledBy} around ` +

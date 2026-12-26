@@ -22,7 +22,7 @@ import {
 import type { Fraction } from '../fraction.js'
 import { lengthOf, noteValueOf } from './duration.js'
 import type { XmlElement } from '../xml/parse.js'
-import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
+import type { ReportContext, WarningCollector } from './collector.js'
 import type {
   NoteValue,
   NoteValueQuantity,
@@ -312,12 +312,6 @@ export interface TupletClaim {
   children: TupletClaim[]
   /** The skips filled directly inside it. */
   skips: OpenSkip[]
-  /**
-   * The place the report keeps for it. A bracket settles once the measure is
-   * whole, when the element it came from is gone, and the report reads in
-   * document order, so the place is taken at the stop the source wrote.
-   */
-  place: WarningPlace
   /** The <tuplet> stop that closed it, or else the element it opened on. */
   element: XmlElement
 }
@@ -487,7 +481,7 @@ function rewrite(
   warnings: WarningCollector,
   context: ReportContext,
 ): void {
-  const { tuplet, place, element } = claim
+  const { tuplet, element } = claim
   const drawn = tuplet.inner.value
   // The length the ratio the source drew gives it, which is what it takes
   // where no pair of note values states the time its notes do.
@@ -514,8 +508,7 @@ function rewrite(
     // A bracket no pair of note values counts cannot be drawn: what it
     // holds takes its place, written as it stands.
     if (!counts) unwrapTuplet(claim.within, tuplet)
-    warnings.addAt(
-      place,
+    warnings.add(
       'unrepresentable:tuplet-ratio',
       `A tuplet parts from the ratio the source states for it: ${parts}. No pair of ` +
         'note values states the ratio between the notes written and the time they take. ' +
@@ -534,8 +527,7 @@ function rewrite(
     // is reported where it is read, one the converter divided out of a
     // cumulative ratio says nothing about what the source drew, and one the
     // barline cut holds less because the converter cut it.
-    warnings.addAt(
-      place,
+    warnings.add(
       'inconsistent:tuplet',
       `A tuplet parts from the ratio the source states for it: ${parts}. The ratio is ` +
         'rewritten over the notes the bracket holds and the time they take.',
@@ -621,8 +613,7 @@ function complete(
   adopt(claim, voice, adopted, taken.moved)
   // Whatever the bracket takes in was drawn outside it in the source.
   if (adopted && taken.moved > 0) {
-    warnings.addAt(
-      claim.place,
+    warnings.add(
       'inconsistent:tuplet',
       'A tuplet holds less than its ratio counts, and what stands after it sounds at that ' +
         `ratio. ${adopted.run ? 'Those notes are' : 'That rest is'} drawn inside the ` +
@@ -636,8 +627,7 @@ function complete(
   // the one it counts them in. The first counting is the one the source
   // states, so anything past it is narrower.
   if (taken.narrower > 0) {
-    warnings.addAt(
-      claim.place,
+    warnings.add(
       'inconsistent:tuplet',
       'A tuplet holds less than its ratio counts, and the silence around it is less than ' +
         'that ratio needs in the note value it counts. The same counts are stated in a ' +

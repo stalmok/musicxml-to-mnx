@@ -71,7 +71,7 @@ export function cutMarks(
     reported.add(key)
     const message = MESSAGES[kind]
     const code = 'unrepresentable:instrument-change'
-    warnings.addAt(start.place, code, message, start.context, start.element)
+    warnings.add(code, message, start.context, start.element)
   }
 
   const { events, measureOf, ends } = placeEvents(measures, stretches)

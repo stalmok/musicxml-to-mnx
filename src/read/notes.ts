@@ -10,7 +10,7 @@ import type { DocumentPath } from '../errors.js'
 import { compareFractions, fraction } from '../fraction.js'
 import type { Event, EventNotes, EventRest, GraceType } from '../model/score.js'
 import type { Draft } from './draft.js'
-import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
+import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, child, requireChild, trimmedText } from '../xml/tree.js'
 import { beamCountForValue, beamMarkers } from './beams.js'
@@ -89,8 +89,7 @@ export function readNote(
   }
 
   // A hidden rest written as a space loses nothing drawn. That is settled only
-  // once the rest is placed, so its report keeps this place until then.
-  const hiddenPlace = warnings.reserve()
+  // once the rest is placed, so its report waits until then.
   const hidden = attribute(element.element, 'print-object') === 'no'
 
   const notations = element.blocks('notations')
@@ -103,7 +102,7 @@ export function readNote(
   // number only the first tuplet of a run. A block on a rest is reported once
   // the rest is placed, as the rest's own hiding is.
   const hiddenTuplets = new Set<XmlElement>()
-  const hiddenBlocks: { block: XmlElement; place: WarningPlace }[] = []
+  const hiddenBlocks: XmlElement[] = []
   for (const block of notations) {
     // An empty block hides nothing, so there is nothing to lose.
     if (block.element.children.length === 0) {
@@ -118,7 +117,7 @@ export function readNote(
       continue
     }
     if (attribute(block.element, 'print-object') === 'no') {
-      hiddenBlocks.push({ block: block.element, place: warnings.reserve() })
+      hiddenBlocks.push(block.element)
     }
   }
   // MNX states one fermata, the first written, so a hidden block holding only
@@ -130,12 +129,12 @@ export function readNote(
     ? undefined
     : writtenFor(eventNotations, 'fermata')[0]?.found
   const reportHiddenNote = (only?: 'fermata') => {
-    reportHidden(element.element, warnings, context, undefined, hiddenPlace)
-    for (const { block, place } of hiddenBlocks) {
+    reportHidden(element.element, warnings, context)
+    for (const block of hiddenBlocks) {
       const holdsFermata = fermata !== undefined && block.children.includes(fermata)
       if (only !== undefined && !holdsFermata) continue
       if (!holdsFermata && block.children.every((one) => one.name === 'fermata')) continue
-      reportHidden(block, warnings, context, only ?? block.children[0]?.name, place)
+      reportHidden(block, warnings, context, only ?? block.children[0]?.name)
     }
   }
   if (!restElement) reportHiddenNote()
@@ -294,9 +293,6 @@ export function readNote(
     : { factor: voice.noteFactor(), by: voice.scaledBy() }
 
   const candidate = restReading.kind === 'candidate' ? restReading : undefined
-  // A rest that may be the measure's reports a mismatch only once the voice
-  // is whole, through the place the report would hold here.
-  const mismatchPlace = warnings.reserve()
   // Where the source states no <duration>, a rest filling the measure lasts
   // the measure.
   const measure = fills ? measureLength(state) : undefined
@@ -306,7 +302,7 @@ export function readNote(
   // value to, so the written value stands, as for any other note.
   const lasting = fills !== undefined || (candidate !== undefined && scale.by === undefined)
   if (written && lasts && !fills && !candidate) {
-    reportDurationMismatch(element, written, lasts, scale, warnings, context, mismatchPlace)
+    reportDurationMismatch(element, written, lasts, scale, warnings, context)
   }
 
   const value =
@@ -391,8 +387,7 @@ export function readNote(
     !statesSlurEnd(element.element) &&
     child(element.element, 'beam') === undefined
   if (restElement && !undrawn) reportHiddenNote()
-  if (fills)
-    reportRestEventValue(element, written, lasts, undrawn, warnings, context, mismatchPlace)
+  if (fills) reportRestEventValue(element, written, lasts, undrawn, warnings, context)
 
   // A grace note is drawn small beside the note it ornaments and takes none
   // of the measure's time, which is why it carries no <duration>. It joins a
@@ -451,8 +446,8 @@ export function readNote(
   if (candidate && rest) {
     const { written: drawn, duration: lasts } = candidate
     const reportValue = lasting
-      ? () => reportRestEventValue(element, drawn, lasts, undrawn, warnings, context, mismatchPlace)
-      : () => reportDurationMismatch(element, drawn, lasts, scale, warnings, context, mismatchPlace)
+      ? () => reportRestEventValue(element, drawn, lasts, undrawn, warnings, context)
+      : () => reportDurationMismatch(element, drawn, lasts, scale, warnings, context)
     if (endsLine) reportValue()
     else voice.markMeasureRest(event, rest, drawn, { event: reportValue })
   }

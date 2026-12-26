@@ -7,7 +7,7 @@
 import { compareFractions, fraction } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { HiddenStaff, Score } from '../model/score.js'
-import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
+import type { ReportContext, WarningCollector } from './collector.js'
 import { systemStarts } from './systems.js'
 import type { XmlElement } from '../xml/parse.js'
 
@@ -19,7 +19,6 @@ interface Statement {
   readonly cause: Cause
   readonly element: XmlElement
   readonly context: ReportContext
-  readonly place: WarningPlace
 }
 
 /** The measures a staff is hidden through. */
@@ -47,14 +46,13 @@ export class HiddenStaves {
     cause: Cause,
     at: Fraction,
     element: XmlElement,
-    warnings: WarningCollector,
     context: ReportContext,
   ): void {
     this.#stated.push({
       staff,
       hidden,
       at,
-      where: { cause, element, context, place: warnings.reserve() },
+      where: { cause, element, context },
     })
   }
 
@@ -132,12 +130,12 @@ export function hiddenBySystem(
   // One <staves> can drop several staves, and is reported once.
   const reported = { kept: new Set<XmlElement>(), partial: new Set<XmlElement>() }
   const report = (
-    { where: { cause, place, context, element } }: HiddenRange,
+    { where: { cause, context, element } }: HiddenRange,
     kind: keyof typeof MESSAGES,
   ): void => {
     if (reported[kind].has(element)) return
     reported[kind].add(element)
-    warnings.addAt(place, CODES[kind], MESSAGES[kind][cause], context, element)
+    warnings.add(CODES[kind], MESSAGES[kind][cause], context, element)
   }
 
   let drawn = 0

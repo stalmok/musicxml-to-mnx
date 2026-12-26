@@ -170,7 +170,7 @@ export function readAttributes(
     const [fewer, more] = [Math.min(had, state.staves), Math.max(had, state.staves)]
     for (let staff = fewer + 1; staff <= more; staff += 1) {
       const dropped = staff > state.staves
-      state.hiddenStaves.take(staff, dropped, 'staves', position, stavesElement, warnings, context)
+      state.hiddenStaves.take(staff, dropped, 'staves', position, stavesElement, context)
     }
     // A staff the part gains takes the signatures its first staff has in
     // force, also where it is one the part dropped before. Its clef and line
@@ -214,7 +214,6 @@ export function readAttributes(
         'staff-details',
         position,
         details.element,
-        warnings,
         context,
       )
     }
@@ -302,7 +301,6 @@ export function readAttributes(
       transpose,
     )
   }
-  state.transposition.reserve(element.element, warnings, context)
 
   // MusicXML allows one key and one time signature per staff, and MNX states
   // them for the whole score. The measure settles what the staves state,

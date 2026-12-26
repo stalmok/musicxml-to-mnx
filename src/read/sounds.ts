@@ -70,7 +70,6 @@ export function readSound(
         bpm: parseDecimal((attribute(sound.element, 'tempo') ?? '').trim()),
         element: sound.element,
         context,
-        place: warnings.reserve(),
       }
       continue
     }

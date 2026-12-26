@@ -5,7 +5,7 @@
 // states one tuning for the part, and holds it in force until another replaces
 // it. The part takes the tuning of the staff that is tuned first.
 
-import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
+import type { ReportContext, WarningCollector } from './collector.js'
 import type { Pitch, StringConfig, Transposition } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, child, children, trimmedText } from '../xml/tree.js'
@@ -34,7 +34,6 @@ interface TuningStatement {
         readonly kind: 'retuned'
         readonly accords: Accords
         readonly element: XmlElement
-        readonly place: WarningPlace
       }
     /** A change of transposition, where the source does not write the tuning again. */
     | { readonly kind: 'moved' }
@@ -183,15 +182,14 @@ export class StringTunings {
     if (tuning.kind === 'moved') return before
     if (tuning.kind === 'whole') return tuning.strings
 
-    const { accords, element, place } = tuning
+    const { accords, element } = tuning
     if (before && Math.max(...accords.keys()) > before.length) {
-      warnings.addAt(place, 'inconsistent:staff-tuning', UNREADABLE_ACCORDS, context, element)
+      warnings.add('inconsistent:staff-tuning', UNREADABLE_ACCORDS, context, element)
       return undefined
     }
     const strings = filled(accords, before)
     if (strings === undefined) {
-      warnings.addAt(
-        place,
+      warnings.add(
         'unrepresentable:string-config',
         'A <scordatura> does not name every string, and the staff has no earlier tuning to give the ' +
           'others. MNX states the pitch of every string, so the tuning is not converted.',

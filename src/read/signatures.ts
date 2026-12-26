@@ -18,7 +18,7 @@ import type { XmlElement } from '../xml/parse.js'
 import { child, children, peeking, requireChild } from '../xml/tree.js'
 import { firstTimeStated } from './attributes.js'
 import type { AttributesReading, StaffSignature } from './attributes.js'
-import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
+import type { ReportContext, WarningCollector } from './collector.js'
 import { ASSUMED_DIVISIONS } from './divisions.js'
 import type { GracedMark } from './graceMarks.js'
 import type { KeysAcrossParts, ReadGlobalMeasure, TimeDifference } from './globalMeasures.js'
@@ -46,12 +46,11 @@ export interface LateSignature<T> {
 }
 
 /**
- * What the blocks at one point of a measure state about one signature: the
- * place the report reads at, and every statement they make there.
+ * What the blocks at one point of a measure state about one signature: every
+ * statement they make there.
  */
 interface StatedAt<T> {
   at: Fraction
-  place: WarningPlace
   /** The first statement, where staves that disagree are reported. */
   first: XmlElement
   statements: StaffSignature<T>[]
@@ -91,14 +90,12 @@ export class MeasureSignatures {
   readonly #startKeys: { place: GracedMark; stated: LateSignature<Key> }[] = []
   readonly #lateTimes: LateSignature<TimeSignature>[] = []
   // Every key and time signature stated where the measure begins, whichever
-  // block states it, settled once the measure is whole. Each is reported
-  // through the place the first of them was read at, so the report still
-  // reads where the source states it.
+  // block states it, settled once the measure is whole.
   readonly #keyGroups: StatedAt<Key>[] = []
   readonly #timeGroups: StatedAt<TimeSignature>[] = []
   // Every unmetered statement the measure makes, reported once the measure
   // has settled what it converts.
-  readonly #unmetered: { place: WarningPlace; element: XmlElement }[] = []
+  readonly #unmetered: XmlElement[] = []
 
   constructor(
     state: PartState,
@@ -122,15 +119,9 @@ export class MeasureSignatures {
     if (firstKey) {
       this.#addKeys(reading.keys, at, place, firstKey.element)
     }
-    // Taken after the key, and before the settlement of the time blocks
-    // around it, so the reports of one block read in the order it states
-    // them.
     for (const stated of reading.times) {
       if (stated.value === undefined) {
-        this.#unmetered.push({
-          place: this.#warnings.reserve(),
-          element: requireChild(stated.element, 'senza-misura', this.#path),
-        })
+        this.#unmetered.push(requireChild(stated.element, 'senza-misura', this.#path))
       }
     }
     const [firstTime] = reading.times
@@ -178,7 +169,7 @@ export class MeasureSignatures {
     group.statements.push(...keys)
     const key = keys.map((stated) => stated.value).find((stated) => stated !== undefined)
     if (key) {
-      transposition.keyConverted(at, first, group.place, this.#context, statingOf(keys, first))
+      transposition.keyConverted(at, first, this.#context, statingOf(keys, first))
     }
     const stated = { value: key, at, element: statingOf(keys, first) }
     if (compareFractions(at, fraction(0)) === 0) {
@@ -248,9 +239,8 @@ export class MeasureSignatures {
     // converted with a meter the music they cover does not have. Measured
     // against the meter in force, not the measure's own statement, because a
     // measure stating none keeps the one before it.
-    for (const { place, element: senzaMisura } of this.#unmetered) {
-      warnings.addAt(
-        place,
+    for (const senzaMisura of this.#unmetered) {
+      warnings.add(
         'unrepresentable:senza-misura',
         'This music is written senza misura, and MNX states meter as a time signature ' +
           `or nothing. The measure is converted with ${
@@ -270,7 +260,7 @@ export class MeasureSignatures {
   #statedAt<T>(groups: StatedAt<T>[], at: Fraction, first: XmlElement): StatedAt<T> {
     const opened = groups.find((group) => compareFractions(group.at, at) === 0)
     if (opened) return opened
-    const group: StatedAt<T> = { at, place: this.#warnings.reserve(), first, statements: [] }
+    const group: StatedAt<T> = { at, first, statements: [] }
     groups.push(group)
     return group
   }
@@ -374,7 +364,6 @@ function reportAcrossStaves<T>(
   warnings: WarningCollector,
   context: ReportContext,
   opening: XmlElement,
-  place: WarningPlace,
 ): void {
   const stated = new Set<number>()
   // A staff the part gains between the statements here, or after them, is
@@ -422,8 +411,7 @@ function reportAcrossStaves<T>(
         'states one for the whole score.'
       : `The staves of this part are in different ${kind.name}s, and MNX states one ` +
         `${kind.name} for the score.`
-  warnings.addAt(
-    place,
+  warnings.add(
     `unrepresentable:per-staff-${kind.element}`,
     `${disagreement} The one converted stands for every staff.`,
     context,
@@ -450,23 +438,14 @@ function settleStated<T>(
   warnings: WarningCollector,
   context: ReportContext,
 ): void {
-  reportAcrossStaves(
-    kind,
-    group.statements,
-    staves,
-    inForce,
-    warnings,
-    context,
-    group.first,
-    group.place,
-  )
+  reportAcrossStaves(kind, group.statements, staves, inForce, warnings, context, group.first)
   // Only what the measure opens with is settled against a converted value:
   // one stated after the start is carried to the next measure, and what
   // becomes of it is settled there.
   if (compareFractions(group.at, fraction(0)) !== 0) return
   const restated = restatement(group.statements)
   if (restated) {
-    reportSecondAtStart(kind, converted, restated, warnings, context, group.place)
+    reportSecondAtStart(kind, converted, restated, warnings, context)
   }
 }
 
@@ -497,7 +476,7 @@ function reportLateColor(
  * nothing.
  */
 function reportKeyColors(
-  { statements, place }: StatedAt<Key>,
+  { statements }: StatedAt<Key>,
   warnings: WarningCollector,
   context: ReportContext,
 ): void {
@@ -511,8 +490,7 @@ function reportKeyColors(
       (statement !== again || statement.value.color !== undefined),
   )
   if (!other) return
-  warnings.addAt(
-    place,
+  warnings.add(
     'unrepresentable:attribute',
     'This part draws the key in different colors at one point, and MNX states one key ' +
       'for the score. The first key stated is the one converted.',
@@ -558,11 +536,9 @@ function reportSecondAtStart<T>(
   second: StaffSignature<T>,
   warnings: WarningCollector,
   context: ReportContext,
-  place: WarningPlace,
 ): void {
   if (first === undefined ? second.value === undefined : kind.same(first, second.value)) return
-  warnings.addAt(
-    place,
+  warnings.add(
     `inconsistent:${kind.element}`,
     `Two different ${kind.element} signatures are stated at the start of this measure. ` +
       'The later one is not converted.',
