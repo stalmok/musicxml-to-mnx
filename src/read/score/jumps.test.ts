@@ -773,6 +773,9 @@ describe('a sign on both sides of a barline', () => {
     }
   }
   const START = { location: { fraction: [0, 1] } }
+  const worded = (words: string) =>
+    `<direction><direction-type><words>${words}</words></direction-type>` +
+    '<direction-type><segno/></direction-type></direction>'
 
   test.each<[string, ...string[][]]>([
     [
@@ -827,6 +830,34 @@ describe('a sign on both sides of a barline', () => {
 
     expect(types).toEqual([undefined, 'toCoda', 'dcAlCoda', undefined])
     expect(codas).toEqual([undefined, undefined, undefined, START])
+  })
+
+  test.each([
+    ['segno', [NOTE + right('<segno/>'), SEGNO + DAL_SEGNO + NOTE], [undefined, 'segno']],
+    [
+      'coda',
+      [NOTE + right('<coda/>'), CODA + TO_CODA + NOTE, NOTE + DA_CAPO],
+      [undefined, 'toCoda', 'dcAlCoda'],
+    ],
+  ])('stays the %s that jump goes to where the score has no other', (kind, bodies, jumps) => {
+    const { types, segnos, codas, warnings } = convert(bodies)
+
+    expect(types).toEqual(jumps)
+    expect((kind === 'segno' ? segnos : codas).map((sign) => sign?.location)).toEqual([
+      { fraction: [1, 4] },
+      ...bodies.slice(1).map(() => undefined),
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  // The words can make the sign the drawing of a jump the source gives no <sound>.
+  test.each([
+    ['first', [NOTE + worded('D.S.'), SEGNO + NOTE]],
+    ['second', [NOTE + SEGNO, worded('D.S.') + NOTE]],
+  ])('is two segnos where the %s is drawn with words', (_, bodies) => {
+    const { segnos } = convert(bodies)
+
+    expect(segnos).toEqual([{ location: { fraction: [1, 4] } }, START])
   })
 
   test('ends where the longest part does', () => {

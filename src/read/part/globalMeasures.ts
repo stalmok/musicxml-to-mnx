@@ -115,6 +115,24 @@ export function compareMarks(a: NavigationMark, b: NavigationMark): number {
   return compareFractions(a.location, b.location) || compareGraceIndexes(a.graceIndex, b.graceIndex)
 }
 
+/**
+ * How a segno or a coda at the point of a jump belongs to it. A segno beside
+ * a D.S. and a coda beside a to-coda jump draw the jump ("D.S.", "To Coda"),
+ * and are not signs it goes to. A coda beside a D.C. or a D.S. can draw its
+ * "al Coda", or be the coda the score goes on to. A sign with a grace note
+ * between it and its jump can also be either.
+ */
+export function drawingOf(
+  jump: ReadJump,
+  kind: UndrawnSign['kind'],
+  sign: ReadSign,
+): 'jump' | 'either' | undefined {
+  if (compareFractions(jump.location, sign.location) !== 0) return undefined
+  if (kind === 'segno' && jump.sound !== 'dalsegno') return undefined
+  if (kind === 'coda' && jump.sound !== 'tocoda') return 'either'
+  return compareMarks(jump, sign) === 0 ? 'jump' : 'either'
+}
+
 /** Whether two signs sit at one point with the same glyph and color. */
 export function sameSign(a: ReadSign, b: ReadSign): boolean {
   return compareMarks(a, b) === 0 && a.glyph === b.glyph && a.color === b.color

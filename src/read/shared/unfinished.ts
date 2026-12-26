@@ -100,8 +100,13 @@ type ReadMark<Mark, Open> = Mark extends unknown ? Omit<Mark, keyof Open> & Open
 
 export type ReadClef = ReadMark<Clef, GracedMark>
 export type ReadStaffConfig = ReadMark<StaffConfig, GracedMark>
+/** What a sign says of the direction it is written in, which the model leaves out. */
+interface SignDrawing extends GracedMark {
+  /** Set where the direction draws words too, which can make the sign part of a jump. */
+  readonly worded?: boolean
+}
 /** A segno or a coda, which have the same fields. */
-export type ReadSign = ReadMark<Segno, GracedMark>
+export type ReadSign = ReadMark<Segno, SignDrawing>
 export type ReadFine = ReadMark<Fine, GracedMark>
 export type ReadTempo = ReadMark<Tempo, GracedMark>
 export type ReadOttava = ReadMark<Ottava, OpenVoice>

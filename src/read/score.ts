@@ -80,7 +80,13 @@ import type { TimedPart } from './elements/measureWalk.js'
 import { markNextNotes } from './score/nextNotes.js'
 import { readPrint } from './elements/print.js'
 import { IdGenerator } from './shared/idGenerator.js'
-import { compareMarks, sameFermata, restatesColor, sameRepeatEnd } from './part/globalMeasures.js'
+import {
+  compareMarks,
+  drawingOf,
+  sameFermata,
+  restatesColor,
+  sameRepeatEnd,
+} from './part/globalMeasures.js'
 import type {
   KeysAcrossParts,
   NavigationMark,
@@ -88,7 +94,7 @@ import type {
   ReadJump,
   UndrawnSign,
 } from './part/globalMeasures.js'
-import { drawingOf, settleJumps } from './score/jumps.js'
+import { settleJumps } from './score/jumps.js'
 import { mergeGlobalMeasures } from './score/mergeMeasures.js'
 import { joinSignsAtBarlines } from './score/signsAtBarlines.js'
 import { writtenLengthOf } from './notation/tuplets.js'

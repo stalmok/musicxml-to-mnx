@@ -12,7 +12,7 @@ import type { TextChunk } from '../../model/score.js'
 import type { ReadJump, UndrawnSign } from '../part/globalMeasures.js'
 import type { WrittenAt } from '../shared/collector.js'
 import type { XmlElement } from '../../xml/parse.js'
-import { attribute, peekAttribute, peeking, text, trimmedText } from '../../xml/tree.js'
+import { attribute, children, peekAttribute, peeking, text, trimmedText } from '../../xml/tree.js'
 import { readColor } from '../shared/color.js'
 import { readDirectionPlace } from './directionPlace.js'
 import type { DirectionPlace } from './directionPlace.js'
@@ -316,8 +316,18 @@ class DirectionMarks {
       location: this.#place.takesEffect,
       glyph: attribute(found, 'smufl'),
       color: readColor(found, this.#context),
+      ...(this.#isWorded() ? { worded: true } : {}),
     }
     return { value, element: found }
+  }
+
+  /** Whether the direction draws words, beside whatever else it draws. */
+  #isWorded(): boolean {
+    return peeking(() =>
+      children(this.#element, 'direction-type').some((type) =>
+        children(type, 'words').some((words) => trimmedText(words) !== ''),
+      ),
+    )
   }
 
   /** Reads a glyph an <other-direction> draws, and reports any type not converted. */
