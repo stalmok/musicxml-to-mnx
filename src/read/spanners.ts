@@ -46,8 +46,13 @@ export interface OpenOttava {
 }
 
 /** An end of an octave shift, with the voice its direction names. */
-type OttavaEnd = SpanEnd<OpenOttava, GracedMark> & OttavaPlace
+type OttavaEnd = SpanEnd<OpenOttava, PlacedStop> & OttavaPlace
 type OttavaPlace = EndPlace & { directionVoice: string | undefined }
+
+/** A stop of a hairpin or an octave shift, and the side of the staff its direction states. */
+export interface PlacedStop extends GracedMark {
+  side?: { readonly placement: 'above' | 'below'; readonly where: WrittenAt }
+}
 
 /**
  * A hairpin that has begun, waiting to learn where it stops. It goes into the
@@ -78,7 +83,7 @@ export interface OpenHairpin {
  * one that is depends on ends not read yet. A <backup> can write a start
  * after this stop, although the music puts that start earlier.
  */
-export interface WedgeStop extends GracedMark {
+export interface WedgeStop extends PlacedStop {
   /** How many grace notes of its voice are written before it at its point. */
   graceNotesBefore?: number
   /** Wording at the closing edge. It waits until the pairing says which
@@ -123,6 +128,29 @@ function reportNienteEnd(
       'niente',
     )
   }
+}
+
+/**
+ * The side of the staff a hairpin or an octave shift is drawn on. MNX states one
+ * for the whole of it: the start's, or the stop's where the start states none.
+ */
+function sideOf(
+  kind: 'A hairpin' | 'An octave shift',
+  open: OpenHairpin | OpenOttava,
+  { side }: PlacedStop,
+  warnings: WarningCollector,
+): 'above' | 'below' | undefined {
+  if (open.placement !== undefined && side && side.placement !== open.placement) {
+    reportAt(
+      side.where,
+      'unrepresentable:attribute',
+      `${kind} stops on another side of the staff than it starts on, and MNX states ` +
+        'one side for the whole of it. The side it starts on is the one converted.',
+      warnings,
+      'placement',
+    )
+  }
+  return open.placement ?? side?.placement
 }
 
 /** The report of a niente where MusicXML gives it no meaning. */
@@ -289,7 +317,8 @@ export class SpannerResolver implements PartCollector {
         }
         if (open.value !== undefined) hairpin.value = open.value
         reportNienteEnd(open, stop, warnings)
-        if (open.placement !== undefined) hairpin.placement = open.placement
+        const placement = sideOf('A hairpin', open, stop.stop, warnings)
+        if (placement !== undefined) hairpin.placement = placement
         if (open.voice !== undefined) hairpin.voice = open.voice
         if (open.prefix !== undefined) hairpin.prefix = open.prefix
         if (open.suffix !== undefined) hairpin.suffix = open.suffix
@@ -384,8 +413,8 @@ export class SpannerResolver implements PartCollector {
     staff: number | undefined,
     directionVoice: string | undefined,
     where: WrittenAt,
-  ): GracedMark {
-    const stop: GracedMark = {}
+  ): PlacedStop {
+    const stop: PlacedStop = {}
     this.#ottavaEnds.push({
       kind: 'stop',
       number,
@@ -545,7 +574,7 @@ export class SpannerResolver implements PartCollector {
    * the source never closed cannot be written.
    */
   #resolveOttavas(measures: readonly Measure[], warnings: WarningCollector): void {
-    pairSpans<OpenOttava, GracedMark, OttavaPlace>(
+    pairSpans<OpenOttava, PlacedStop, OttavaPlace>(
       this.#ottavaEnds,
       (open, stop) => {
         // Assigned, not spread in, so the compiler tells an absent key from an
@@ -561,7 +590,8 @@ export class SpannerResolver implements PartCollector {
           value: open.value,
           staff: open.staff,
         }
-        if (open.placement !== undefined) ottava.placement = open.placement
+        const placement = sideOf('An octave shift', open, stop.stop, warnings)
+        if (placement !== undefined) ottava.placement = placement
         if (open.voice !== undefined) ottava.voice = open.voice
         if (open.graceIndex !== undefined) ottava.graceIndex = open.graceIndex
         measures[open.measure]?.ottavas.push(ottava)

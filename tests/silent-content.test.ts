@@ -10,15 +10,6 @@ import type { AcceptedSilence } from './support/silentContent.js'
 const ACCEPTED: readonly AcceptedSilence[] = [
   // === Losses the converter does not report yet ===
   {
-    reason:
-      'The side of a hairpin or an octave shift comes from its start. A stop that states ' +
-      'another side is not reported.',
-    kinds: [
-      'measure/direction(wedge[stop])@placement=*',
-      'measure/direction(octave-shift[stop])@placement=*',
-    ],
-  },
-  {
     reason: 'The words of a Fine or a jump placed below the staff lose their side.',
     kinds: ['measure/direction(sound@fine words)@placement=below'],
   },
@@ -120,6 +111,17 @@ const ACCEPTED: readonly AcceptedSilence[] = [
     reason: 'The first note of the tuplet states its ratio.',
     kinds: ['note/time-modification'],
     song: 'zumsteeg-2-der-geburtstag',
+  },
+
+  // === Stated again at the other end of a span ===
+  {
+    reason:
+      'The start and the stop of a hairpin or an octave shift each give its side. A stop that ' +
+      'states another side is reported.',
+    kinds: [
+      'measure/direction(wedge[*])@placement=*',
+      'measure/direction(octave-shift[*])@placement=*',
+    ],
   },
 
   // === The value that holds where none is stated ===

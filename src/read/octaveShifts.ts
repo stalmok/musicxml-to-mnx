@@ -8,8 +8,7 @@ import type { XmlElement } from '../xml/parse.js'
 import { attribute } from '../xml/tree.js'
 import { parseWholeNumber } from './numbers.js'
 import type { PartPosition } from './measureMarks.js'
-import type { GracedMark } from './graceMarks.js'
-import type { OpenOttava } from './spanners.js'
+import type { OpenOttava, PlacedStop } from './spanners.js'
 import type { PartState } from './state.js'
 
 // How far MusicXML's octave-shift sizes move the music, in octaves, each way
@@ -63,7 +62,7 @@ function startingShift(
 
 /** Which end of an octave shift an <octave-shift> marked. */
 export type OctaveShiftReading =
-  { edge: 'start'; shift: OpenOttava } | { edge: 'stop'; stop: GracedMark }
+  { edge: 'start'; shift: OpenOttava } | { edge: 'stop'; stop: PlacedStop }
 
 /**
  * An octave shift: a stretch drawn an octave or more from where it sounds, to

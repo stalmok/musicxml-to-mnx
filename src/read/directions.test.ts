@@ -4938,6 +4938,41 @@ describe('hairpins', () => {
     expect(dynamics[0]?.[0]?.placement).toBe('below')
   })
 
+  const placedStop = (side: string) =>
+    `<direction placement="${side}"><direction-type><wedge type="stop" number="1"/>` +
+    '</direction-type></direction>'
+
+  // MNX states one side for the whole hairpin.
+  test('reports a stop on another side than its hairpin starts on', () => {
+    const { dynamics, warnings } = readMeasures(placedWedge + NOTE, NOTE + placedStop('above'))
+
+    expect(dynamics[0]?.[0]?.placement).toBe('below')
+    expect(warnings).toEqual([
+      {
+        code: 'unrepresentable:attribute',
+        message:
+          'A hairpin stops on another side of the staff than it starts on, and MNX states ' +
+          'one side for the whole of it. The side it starts on is the one converted.',
+        element: 'direction',
+        attribute: 'placement',
+        context: { part: 'P1', measure: 2, line: 1 },
+      },
+    ])
+  })
+
+  test('says nothing of a stop on the side its hairpin starts on', () => {
+    const { warnings } = readMeasures(placedWedge + NOTE + placedStop('below'))
+
+    expect(warnings).toEqual([])
+  })
+
+  test('takes the side of a hairpin from its stop where its start states none', () => {
+    const { dynamics, warnings } = readMeasures(wedge('crescendo') + NOTE + placedStop('above'))
+
+    expect(dynamics[0]?.[0]?.placement).toBe('above')
+    expect(warnings).toEqual([])
+  })
+
   test('writes the side a hairpin is drawn on onto schema-valid MNX', () => {
     const { mnx } = convertValid(
       '<score-partwise><part id="P1"><measure number="1">' +

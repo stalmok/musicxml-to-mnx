@@ -1651,6 +1651,16 @@ const CALL_SITE_LIMITS: Readonly<
   ],
   'src/read/spanners.ts': [
     {
+      says: 'a hairpin and an octave shift each state one side',
+      holds: () =>
+        ['dynamic-group-gradual', 'ottava'].every(
+          (def) =>
+            has(def, 'placement') &&
+            !isList(def, 'placement') &&
+            !propertiesOf(def).some((name) => /placement(End|Start)|side/i.test(name)),
+        ),
+    },
+    {
       says: 'a hairpin states only the level it starts from',
       holds: () =>
         propertiesOf('dynamic-group-gradual').join() ===

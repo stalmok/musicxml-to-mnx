@@ -27,7 +27,7 @@ import type { PartCollector, PartMeasure } from './partCollector.js'
 import { parseDecimal, parseExactDecimal, readIntegerInRange } from './numbers.js'
 import type { GracedMark } from './graceMarks.js'
 import type { HasGraceNotesAt } from './timeline.js'
-import type { OpenHairpin, WedgeStop } from './spanners.js'
+import type { OpenHairpin, PlacedStop, WedgeStop } from './spanners.js'
 import { placementOf } from './marks.js'
 import { FARTHEST_OFFSET } from './measureMarks.js'
 import type { PartPosition, SoundTempo, StatedTempo } from './measureMarks.js'
@@ -121,6 +121,10 @@ export function readDirection(
   // Whether the direction starts a hairpin or an octave shift, or words a
   // hairpin's stop, which takes the voice.
   let marksSpan = false
+  const placeStop = (stop: PlacedStop): void => {
+    if (placement === undefined) return
+    stop.side = { placement, where: writtenAt(element.element, context, warnings) }
+  }
   const starts: GracedMark[] = []
   const shiftStops: GracedMark[] = []
 
@@ -200,6 +204,7 @@ export function readDirection(
             marksSpan = true
             starts.push(shift.shift)
           } else if (shift) {
+            placeStop(shift.stop)
             shiftStops.push(shift.stop)
           }
           break
@@ -227,6 +232,7 @@ export function readDirection(
             if (prefix !== undefined) wedge.hairpin.prefix = prefix.text
             lastMark = { kind: 'mark', mark: wedge.hairpin }
           } else if (wedge) {
+            placeStop(wedge.stop)
             reading.wedgeStops.push(wedge.stop)
             // Wording at a closing edge trails the mark. Words pending at the
             // stop wait on it until the pairing names the hairpin. Wording

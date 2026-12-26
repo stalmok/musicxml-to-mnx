@@ -93,6 +93,44 @@ describe('which way an octave shift goes', () => {
     expect(ottavas[0]?.[0]?.placement).toBe('above')
   })
 
+  const placed = (side: string, type: string) =>
+    `<direction placement="${side}"><direction-type><octave-shift type="${type}" number="1"/>` +
+    '</direction-type></direction>'
+
+  // MNX states one side for the whole shift.
+  test('reports a stop on another side than its shift starts on', () => {
+    const { ottavas, warnings } = read(
+      placed('above', 'down') + NOTE,
+      NOTE + placed('below', 'stop'),
+    )
+
+    expect(ottavas[0]?.[0]?.placement).toBe('above')
+    expect(warnings).toEqual([
+      {
+        code: 'unrepresentable:attribute',
+        message:
+          'An octave shift stops on another side of the staff than it starts on, and MNX states ' +
+          'one side for the whole of it. The side it starts on is the one converted.',
+        element: 'direction',
+        attribute: 'placement',
+        context: { part: 'P1', measure: 2, line: 1 },
+      },
+    ])
+  })
+
+  test('says nothing of a stop on the side its shift starts on', () => {
+    const { warnings } = read(placed('above', 'down') + NOTE + placed('above', 'stop'))
+
+    expect(warnings).toEqual([])
+  })
+
+  test('takes the side of a shift from its stop where its start states none', () => {
+    const { ottavas, warnings } = read(shift('down') + NOTE + placed('above', 'stop'))
+
+    expect(ottavas[0]?.[0]?.placement).toBe('above')
+    expect(warnings).toEqual([])
+  })
+
   test('writes the side the shift is drawn on onto schema-valid MNX', () => {
     const { mnx } = convertValid(
       '<score-partwise><part id="P1"><measure number="1">' +
