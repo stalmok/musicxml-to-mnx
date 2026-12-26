@@ -762,17 +762,21 @@ export class TupletTracker {
       if (inside && frame.list[0] !== inside.tuplet) break
       together.unshift(frame)
     }
-    const [outermost] = together
-    const innermost = together.at(-1)
-    if (!outermost || !innermost) return
-    const order = nestedByStops(
-      together.map((open) => ({ open, number: open.number, counts: countedLengthOf(open) })),
+    const innermost = together.pop()
+    if (!innermost) return
+    const started = (open: OpenTuplet) => ({
+      open,
+      number: open.number,
+      counts: countedLengthOf(open),
+    })
+    const nested = nestedByStops(
+      { around: together.map(started), innermost: started(innermost) },
       stopping,
       unsettledLengthOf(innermost.list),
-    ).map(({ open }) => open)
-    const inner = order.at(-1)
-    /* v8 ignore next -- the order holds the brackets of `together`. */
-    if (!inner) return
+    )
+    const inner = nested.innermost.open
+    const order = [...nested.around.map(({ open }) => open), inner]
+    const outermost = together[0] ?? innermost
 
     // Only the innermost holds notes, closed brackets and skips.
     const held = innermost.list

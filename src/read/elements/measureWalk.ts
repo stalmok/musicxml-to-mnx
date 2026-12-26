@@ -441,12 +441,12 @@ function tupletsStarting(
 function nestStopping(open: readonly OpenTuplet[], stopping: ReadonlySet<string>): OpenTuplet[] {
   const last = open.at(-1)
   if (!last) return []
-  const together = open.filter(({ startsOn }) => startsOn === last.startsOn)
+  const around = open.filter((one) => one !== last && one.startsOn === last.startsOn)
   const { holds } = last
   last.holds = fraction(0)
-  const nested = [...open.slice(0, -together.length), ...nestedByStops(together, stopping, holds)]
-  hold(nested, holds)
-  return nested
+  const nested = nestedByStops({ around, innermost: last }, stopping, holds)
+  nested.innermost.holds = holds
+  return [...open.slice(0, -around.length - 1), ...nested.around, nested.innermost]
 }
 
 /**

@@ -317,9 +317,15 @@ export interface StartedTogether {
   readonly counts: Fraction
 }
 
+/** Tuplets that start on one note: the innermost, and those around it, outermost first. */
+export interface TogetherNested<T extends StartedTogether> {
+  readonly around: readonly T[]
+  readonly innermost: T
+}
+
 /**
- * The tuplets that start on one note, outermost first, once a note states
- * stops of the numbers in `stopping`. MusicXML does not constrain which start
+ * How the tuplets that start on one note nest, once a note states stops of the
+ * numbers in `stopping`. MusicXML does not constrain which start
  * marker on a note is written first, so the order they open in says nothing
  * about which is inside. They hold the same notes, `held` in written length,
  * so the one that stops first is the inner one. The stop numbers can be the
@@ -328,16 +334,16 @@ export interface StartedTogether {
  * here.
  */
 export function nestedByStops<T extends StartedTogether>(
-  together: readonly T[],
+  { around, innermost }: TogetherNested<T>,
   stopping: ReadonlySet<string>,
   held: Fraction,
-): readonly T[] {
-  const order = [
-    ...together.filter(({ number }) => !stopping.has(number)),
-    ...together.filter(({ number }) => stopping.has(number)),
-  ]
-  const inner = order.at(-1)
-  return inner && compareFractions(held, inner.counts) >= 0 ? order : together
+): TogetherNested<T> {
+  const together = [...around, innermost]
+  const stops = together.filter(({ number }) => stopping.has(number))
+  const inner = stops.at(-1) ?? innermost
+  if (compareFractions(held, inner.counts) < 0) return { around, innermost }
+  const others = together.filter(({ number }) => !stopping.has(number))
+  return { around: [...others, ...stops].filter((one) => one !== inner), innermost: inner }
 }
 
 /**
