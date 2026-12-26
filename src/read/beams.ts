@@ -14,7 +14,8 @@ import type { Fraction } from '../fraction.js'
 import type { Beam, NoteValueBase } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, trimmedText } from '../xml/tree.js'
-import type { ReportContext, WarningCollector } from './collector.js'
+import { reportAt, writtenAt } from './collector.js'
+import type { ReportContext, WarningCollector, WrittenAt } from './collector.js'
 import type { ElementReader } from './element.js'
 import { parseWholeNumber } from './numbers.js'
 import { attributeLoss } from './unrepresentable.js'
@@ -38,7 +39,7 @@ export interface BeamMarker {
    * then stops before the event, as at an event with no marker there.
    */
   kind: BeamValue | undefined
-  element: XmlElement
+  written: WrittenAt
 }
 
 /** What one event says about the beams it carries, by level. */
@@ -234,16 +235,26 @@ interface OpenBeam {
  */
 export class OpenBeams {
   #open = new Map<string, OpenBeam>()
+  /**
+   * The markers that begin the inner beams reported so far. An open beam is
+   * read again with the measure that carries it on.
+   */
+  readonly #reported = new Set<BeamMarker>()
 
-  /** The beams of one measure, outermost first, less any it joins to an earlier measure. */
-  measure(runs: readonly BeamedRun[]): Beam[] {
+  /**
+   * The beams of one measure, outermost first, less any it joins to an earlier
+   * measure. Reports each inner beam that runs past the beams around it.
+   */
+  measure(runs: readonly BeamedRun[], warnings: WarningCollector): Beam[] {
     const carried = this.#open
     this.#open = new Map()
     const beams: Beam[] = []
     for (const { line, events, openAtBarline } of runs) {
       const joins = events[0]?.continuesFrom?.line
       const from = joins === undefined ? undefined : carried.get(joins)
-      const { beams: built, trailing } = beamRuns(from ? [...from.events, ...events] : events, 1)
+      const whole = from ? [...from.events, ...events] : events
+      const { beams: built, trailing } = beamRuns(whole, 1)
+      this.#reportUnnested(whole, built, warnings)
       for (const beam of built) {
         if (from && beam.events[0] === from.events[0]?.id) restate(from, beam)
         else beams.push(beam)
@@ -259,6 +270,61 @@ export class OpenBeams {
     }
     return beams
   }
+
+  #reportUnnested(
+    events: readonly BeamedEvent[],
+    beams: readonly Beam[],
+    warnings: WarningCollector,
+  ): void {
+    for (const { begin, level, count } of unnestedBeams(events, beams)) {
+      if (this.#reported.has(begin)) continue
+      this.#reported.add(begin)
+      reportAt(
+        begin.written,
+        'unrepresentable:element',
+        `A beam at level ${String(level)} runs over ${String(count)} notes, and the beams at the ` +
+          'lower levels do not all do so. MNX states a beam only inside the one at the level ' +
+          'before it, so it cannot be expressed over those notes.',
+        warnings,
+      )
+    }
+  }
+}
+
+/** An inner beam over notes the beams around it do not all run over. */
+interface UnnestedBeam {
+  /** The marker that begins it. */
+  begin: BeamMarker
+  level: number
+  /** How many events it runs over. */
+  count: number
+}
+
+/**
+ * The inner beams the markers of a line state and `beams`, the line's beams,
+ * do not hold whole. MNX nests each beam in the one at the level before it,
+ * so an inner beam is cut where an outer one stops, and left out where there
+ * is none. One over a single event is not among them: see beamRuns.
+ */
+function unnestedBeams(events: readonly BeamedEvent[], beams: readonly Beam[]): UnnestedBeam[] {
+  const deepest = events.reduce((most, { markers }) => Math.max(most, ...markers.keys()), 0)
+  const unnested: UnnestedBeam[] = []
+  const markers = new Map(events.map((event) => [event.id, event.markers]))
+  let outer = beams
+  for (let level = 2; level <= deepest; level++) {
+    outer = outer.flatMap((beam) => beam.beams)
+    // An event is in one beam at each level.
+    const held = new Map(outer.flatMap((beam) => beam.events.map((id) => [id, beam])))
+    for (const { events: run } of beamRuns(events, level).beams) {
+      const [first] = run
+      const begin = first === undefined ? undefined : markers.get(first)?.get(level)
+      if (first === undefined || begin === undefined || run.length < 2) continue
+      const beam = held.get(first)
+      if (beam && run.every((id) => held.get(id) === beam)) continue
+      unnested.push({ begin, level, count: run.length })
+    }
+  }
+  return unnested
 }
 
 /** States the joined beam in place of the open beam it carries on. */
@@ -395,10 +461,10 @@ export function beamMarkers(
     if (level === undefined) continue
     if (isBeamValue(kind)) {
       reportFan(beam, fan, warnings, context)
-      markers.set(level, { kind, element: beam })
+      markers.set(level, { kind, written: writtenAt(beam, context, warnings) })
     } else {
       warnings.addUndefinedText(beam, 'and the beam at its level stops before this note.', context)
-      markers.set(level, { kind: undefined, element: beam })
+      markers.set(level, { kind: undefined, written: writtenAt(beam, context, warnings) })
     }
   }
   return markers

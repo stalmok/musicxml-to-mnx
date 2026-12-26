@@ -24,10 +24,8 @@ function event(id: string, levels: string, beamCount?: number): BeamedEvent {
   for (const part of levels.split(';').filter(Boolean)) {
     const [level, kind = ''] = part.split(':')
     if (!isBeamValue(kind)) throw new Error(`"${kind}" is not a beam marker`)
-    markers.set(Number(level), {
-      kind,
-      element: { name: 'beam', attributes: {}, children: [], rawText: kind, line: 1 },
-    })
+    const element = { name: 'beam', attributes: {}, children: [], rawText: kind, line: 1 }
+    markers.set(Number(level), { kind, written: { context: {}, element, place: { place: 0 } } })
     deepest = Math.max(deepest, Number(level))
   }
   return { id, markers, beamCount: beamCount ?? deepest, continuesFrom: undefined }
@@ -384,6 +382,167 @@ describe('a beam marker MusicXML does not define', () => {
     expect(warnings.map((w) => [w.code, w.attribute])).toEqual([
       ['unresolved:attribute-value', 'number'],
     ])
+  })
+})
+
+// MNX nests a beam at an inner level inside the one at the level before it, so
+// an inner beam that runs past the outer ones cannot be stated there.
+describe('an inner beam that no outer beam runs over', () => {
+  const beamed = (step: string, levels: string, grace = false): string =>
+    `<note>${grace ? '<grace/>' : ''}<pitch><step>${step}</step><octave>4</octave></pitch>` +
+    `${grace ? '' : '<duration>1</duration>'}<type>32nd</type>` +
+    levels
+      .split(';')
+      .filter(Boolean)
+      .map((level) => {
+        const [number = '', kind = ''] = level.split(':')
+        return `\n<beam number="${number}">${kind}</beam>`
+      })
+      .join('') +
+    '</note>'
+
+  function read(...bodies: string[]) {
+    const warnings = new WarningCollector()
+    const measures = bodies.map(
+      (body, index) =>
+        `<measure number="${String(index + 1)}">` +
+        (index === 0 ? '<attributes><divisions>8</divisions></attributes>' : '') +
+        `${body}</measure>`,
+    )
+    const score = readValid(
+      `<score-partwise><part id="P1">${measures.join('')}</part></score-partwise>`,
+      warnings,
+    )
+    return {
+      beams: score.parts[0]?.measures.flatMap((measure) => measure.beams) ?? [],
+      reports: warnings
+        .list()
+        .map(({ code, element, message, context }) => [
+          code,
+          element,
+          /at level \d runs over \d notes/.exec(message)?.[0],
+          context.measure,
+          context.line,
+        ]),
+      messages: warnings.list().map(({ message }) => message),
+    }
+  }
+
+  const reported = (level: number, notes: number, measure: number, line: number) => [
+    'unrepresentable:element',
+    'beam',
+    `at level ${String(level)} runs over ${String(notes)} notes`,
+    measure,
+    line,
+  ]
+
+  test('is reported where the notes have no primary beam', () => {
+    const { beams, reports, messages } = read(
+      beamed('C', '2:begin') +
+        beamed('D', '2:continue') +
+        beamed('E', '2:continue') +
+        beamed('F', '2:end'),
+    )
+
+    expect(beams).toEqual([])
+    expect(reports).toEqual([reported(2, 4, 1, 2)])
+    expect(messages).toEqual([
+      'A beam at level 2 runs over 4 notes, and the beams at the lower levels do not all do ' +
+        'so. MNX states a beam only inside the one at the level before it, so it cannot be ' +
+        'expressed over those notes.',
+    ])
+  })
+
+  test('is reported once for each beam and each level', () => {
+    const { reports } = read(
+      beamed('C', '2:begin;3:begin') +
+        beamed('D', '2:end;3:end') +
+        beamed('E', '2:begin') +
+        beamed('F', '2:end'),
+    )
+
+    expect(reports).toEqual([reported(2, 2, 1, 2), reported(3, 2, 1, 3), reported(2, 2, 1, 6)])
+  })
+
+  test('is reported where the level between it and the primary beam is missing', () => {
+    const { beams, reports } = read(
+      beamed('C', '1:begin;3:begin') + beamed('D', '1:end;3:end') + beamed('E', ''),
+    )
+
+    expect(beams).toEqual([{ events: ['ev1', 'ev2'], beams: [], direction: undefined }])
+    expect(reports).toEqual([reported(3, 2, 1, 3)])
+  })
+
+  test('is reported where it runs on past the primary beam', () => {
+    const { beams, reports } = read(
+      beamed('C', '1:begin;2:begin') + beamed('D', '1:end;2:continue') + beamed('E', '2:end'),
+    )
+
+    expect(beams).toEqual([
+      {
+        events: ['ev1', 'ev2'],
+        beams: [{ events: ['ev1', 'ev2'], beams: [], direction: undefined }],
+        direction: undefined,
+      },
+    ])
+    expect(reports).toEqual([reported(2, 3, 1, 3)])
+  })
+
+  test('is reported where it runs over two primary beams', () => {
+    const { reports } = read(
+      beamed('C', '1:begin;2:begin') +
+        beamed('D', '1:end;2:continue') +
+        beamed('E', '1:begin;2:continue') +
+        beamed('F', '1:end;2:end'),
+    )
+
+    expect(reports).toEqual([reported(2, 4, 1, 3)])
+  })
+
+  test('is reported in a grace group', () => {
+    const { reports } = read(
+      beamed('C', '2:begin', true) + beamed('D', '2:end', true) + beamed('E', ''),
+    )
+
+    expect(reports).toEqual([reported(2, 2, 1, 2)])
+  })
+
+  test('is reported in the measure it starts in where it crosses the barline', () => {
+    const { beams, reports } = read(
+      beamed('C', '1:begin;3:begin'),
+      beamed('D', '1:end;3:end') + beamed('E', ''),
+    )
+
+    expect(beams.map(({ events }) => events)).toEqual([['ev1', 'ev2']])
+    expect(reports).toEqual([reported(3, 2, 1, 3)])
+  })
+
+  test('is reported once where its primary beam crosses the barline after it', () => {
+    const { reports } = read(
+      beamed('C', '1:begin;3:begin') + beamed('D', '1:continue;3:end'),
+      beamed('E', '1:continue') + beamed('F', '1:end'),
+    )
+
+    expect(reports).toEqual([reported(3, 2, 1, 3)])
+  })
+
+  test('is not reported over one note, which is drawn right without it', () => {
+    const { reports } = read(
+      beamed('C', '2:begin') + beamed('D', '') + beamed('E', '2:backward hook'),
+    )
+
+    expect(reports).toEqual([])
+  })
+
+  test('is not reported where each level is nested in the one before it', () => {
+    const { reports } = read(
+      beamed('C', '1:begin;2:begin;3:forward hook') +
+        beamed('D', '1:continue;2:end') +
+        beamed('E', '1:continue;2:begin;3:begin'),
+      beamed('F', '1:continue;2:continue;3:end') + beamed('G', '1:end;2:end'),
+    )
+
+    expect(reports).toEqual([])
   })
 })
 
@@ -1026,7 +1185,10 @@ describe('a beam crossing the barline', () => {
       ],
       [],
     ])
-    expect(warnings).toEqual([])
+    // Level 2 does not join the two notes, so level 3 cannot.
+    expect(warnings.map((w) => [w.code, w.element, w.context.measure])).toEqual([
+      ['unrepresentable:element', 'beam', 1],
+    ])
   })
 
   test('says nothing of a beam another voice left open', () => {

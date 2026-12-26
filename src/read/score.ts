@@ -1056,7 +1056,7 @@ function readMeasure(
       stringConfigs: state.tunings.settleMeasure(state.transposition, warnings, context),
       // Beams are stated over the measure in MNX rather than on the notes,
       // and each voice is beamed on its own.
-      beams: state.openBeams.measure(finished.beamedRuns),
+      beams: state.openBeams.measure(finished.beamedRuns, warnings),
       dynamics,
       arpeggios: finished.arpeggios,
       // Filled in once the whole part has been read.

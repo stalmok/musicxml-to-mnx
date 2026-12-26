@@ -8,13 +8,6 @@ import { probeSilentContent } from './support/silentContent.js'
 import type { AcceptedSilence } from './support/silentContent.js'
 
 const ACCEPTED: readonly AcceptedSilence[] = [
-  // === Losses the converter does not report yet ===
-  {
-    reason: 'Notes beamed at an inner level only, with no primary beam, lose the beam.',
-    kinds: ['note/beam=*', 'note/beam@number=2'],
-    song: '23f-Tuplets-DurationButNoBracket',
-  },
-
   // === Stated again in the same measure ===
   {
     reason: 'A written value and a duration each give the other.',

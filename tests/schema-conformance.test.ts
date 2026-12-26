@@ -1516,6 +1516,12 @@ const CALL_SITE_LIMITS: Readonly<
       holds: () => propertiesOf('ending').join() === 'color,duration,numbers,open',
     },
   ],
+  'src/read/beams.ts': [
+    {
+      says: 'a beam states no level but the beam it is nested in',
+      holds: () => propertiesOf('beam').join() === 'beams,direction,events',
+    },
+  ],
   'src/read/directions.ts': [
     {
       says: 'a position in a part names a measure of the score',
