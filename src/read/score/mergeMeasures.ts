@@ -72,12 +72,13 @@ export function mergeGlobalMeasures(
     )
   }
   // Where the endings of the earlier parts run. MNX states each on the measure it
-  // starts at, so one can overlap an ending that starts at another measure.
+  // starts at, so one can overlap an ending that starts at another measure. Two that
+  // start at one measure are compared there.
   const endings = target.flatMap(({ ending }, start) =>
     ending ? [{ start, end: start + ending.value.duration }] : [],
   )
   const overlapsAnother = ({ value: { duration } }: Stated<Ending>, at: number): boolean =>
-    endings.some(({ start, end }) => start !== at && start < at + duration && at < end)
+    endings.some(({ start, end }) => start < at + duration && at < end)
   found.forEach((measure, index) => {
     const existing = target[index]
     // The measure's position, as every other report names it, not the
