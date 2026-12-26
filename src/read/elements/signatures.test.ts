@@ -2163,6 +2163,40 @@ describe('the time signature worked out ahead of a part', () => {
       expect(warnings).toEqual([])
     })
 
+    test('takes the key and the clef written before it to the start of the measure', () => {
+      const clef = '<attributes><clef><sign>F</sign><line>4</line></clef></attributes>'
+      const key = '<attributes><key><fifths>2</fifths></key></attributes>'
+      const { mnx, warnings } = convertValid(parts([REST + clef + key + time(3), REST]))
+
+      expect(mnx.global.measures).toEqual([{ key: { fifths: 2 }, time: { count: 3, unit: 4 } }, {}])
+      expect(mnx.parts[0]?.measures[0]?.clefs).toEqual([{ clef: { sign: 'F', staffPosition: 2 } }])
+      expect(warnings).toEqual([])
+    })
+
+    test('leaves a clef written after it at the end of the measure', () => {
+      const clef = '<attributes><clef><sign>F</sign><line>4</line></clef></attributes>'
+      const { mnx } = convertValid(parts([REST + time(3) + clef, REST]))
+
+      expect(mnx.parts[0]?.measures[0]?.clefs).toEqual([
+        { clef: { sign: 'F', staffPosition: 2 }, position: { fraction: [3, 4] } },
+      ])
+    })
+
+    test('gives what stands beside it no place among grace notes after the rest', () => {
+      const grace =
+        '<note><grace/><pitch><step>D</step><octave>4</octave></pitch><type>eighth</type></note>'
+      const block = time(3).replace(
+        '</attributes>',
+        '<clef><sign>F</sign><line>4</line></clef><staff-details><staff-lines>4</staff-lines>' +
+          '</staff-details></attributes>',
+      )
+      const { mnx } = convertValid(parts([REST + grace + block + grace, REST]))
+      const measure = mnx.parts[0]?.measures[0]
+
+      expect(measure?.clefs).toEqual([{ clef: { sign: 'F', staffPosition: 3 } }])
+      expect(measure?.staffConfigs).toEqual([{ config: { lines: 4 } }])
+    })
+
     test('takes the transposition beside it to the start, for another voice', () => {
       const block = time(3).replace(
         '</attributes>',

@@ -686,6 +686,8 @@ function readMeasureTimes(
   let measuredByScore = false
   let turnsOnScore = false
   const opening = new Set<XmlElement>()
+  // The <attributes> after the rest, which open the measure with a time signature after them.
+  const beforeTime: XmlElement[] = []
   let restsUnmeasured = false
   let moved = false
   // A rest marked as the measure's lasts the time signature in force where
@@ -699,10 +701,12 @@ function readMeasureTimes(
   }
   const divisions = walkMeasure(measure, carried.divisions, measureLasts, (found, at, to) => {
     moved ||= compareFractions(at, to) !== 0
-    if (found.name !== 'attributes' || !child(found, 'time')) return
+    if (found.name !== 'attributes') return
+    if (restsUnmeasured && !moved) beforeTime.push(found)
+    if (!child(found, 'time')) return
     turnsOnScore ||= measuredByScore
     const time = unlessRefused(() => firstTimeStated(found))
-    if (restsUnmeasured && !moved) opening.add(found)
+    for (const block of beforeTime.splice(0)) opening.add(block)
     if (compareFractions(at, fraction(0)) > 0 && !opened?.blocks.has(found)) {
       // The last in time, which another voice can write before this one.
       if (lastLate && compareFractions(at, lastLate.at) < 0) return

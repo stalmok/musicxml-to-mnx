@@ -971,15 +971,19 @@ function readMeasure(
 
     switch (found.name) {
       case 'attributes': {
-        const at = state.opening.has(found) ? fraction(0) : builder.position()
+        const opens = state.opening.has(found)
+        const at = opens ? fraction(0) : builder.position()
         const reading = readAttributes(reader, state, at, context)
         const place: GracedMark = {}
-        // MNX states a string tuning for every staff of the part.
-        graceMarks.addBeforeNext([place, ...reading.tunings], undefined)
-        signatures.add(reading, at, place)
-        for (const { value: placed } of [...reading.clefs, ...reading.staffConfigs]) {
-          graceMarks.addBeforeNext([placed], placed.staff ?? 1)
+        // What opens the measure stands before every grace note.
+        if (!opens) {
+          // MNX states a string tuning for every staff of the part.
+          graceMarks.addBeforeNext([place, ...reading.tunings], undefined)
+          for (const { value: placed } of [...reading.clefs, ...reading.staffConfigs]) {
+            graceMarks.addBeforeNext([placed], placed.staff ?? 1)
+          }
         }
+        signatures.add(reading, at, place)
         clefs.push(...reading.clefs)
         staffConfigs.push(...reading.staffConfigs)
         multimeasureRests.push(...reading.multimeasureRests)
