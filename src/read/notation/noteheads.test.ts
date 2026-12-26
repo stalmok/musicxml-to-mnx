@@ -320,6 +320,16 @@ describe('a filled or open notehead in a two-note tremolo', () => {
     expect(lost(chord('stop')).sort()).toEqual([HALVED, LOST, LOST])
   })
 
+  test('says nothing of a later note of a chord that is filled as half the value is', () => {
+    const chord = end('start') + end('', head('yes'), { sounds: E5, chord: '<chord/>' })
+
+    expect(lost(chord)).toEqual([HALVED])
+  })
+
+  test('says nothing of a notehead that states no fill', () => {
+    expect(lost(end('start', '<notehead>x</notehead>'))).toEqual([HALVED])
+  })
+
   test('is compared with half the value on a kit note', () => {
     const sounds =
       '<unpitched><display-step>G</display-step><display-octave>5</display-octave></unpitched>'

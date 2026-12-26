@@ -290,6 +290,27 @@ describe('the attributes of the stem and the beams of a chord', () => {
     expect(codes.map(([code]) => code)).toEqual(expected)
   })
 
+  test('say nothing of the fan of a marker that only a note between them states', () => {
+    const { codes } = read(
+      chord(
+        begin(),
+        eighth(beam(1, 'continue')),
+        eighth('<beam number="1" fan="rit">continue</beam>'),
+      ) + END,
+    )
+
+    expect(codes.map(([code]) => code)).toEqual(['inconsistent:chord', 'inconsistent:chord'])
+  })
+
+  test('are reported where only a marker that is not used states the same fan', () => {
+    const { codes } = read(
+      chord(begin(), eighth('<beam number="1" fan="rit">continue</beam>'), begin(' fan="rit"')) +
+        END,
+    )
+
+    expect(codes).toEqual([['inconsistent:chord', 'beam', undefined], FAN])
+  })
+
   test('are reported at the eighth level, which is the last one there is', () => {
     const { codes } = read(
       chord(
