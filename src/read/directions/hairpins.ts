@@ -42,7 +42,7 @@ export type WedgeReading =
  */
 export function readWedge(
   found: XmlElement,
-  { cursor, offset, staysAtCursor, graceAtCursor, staff, placement }: DirectionPlace,
+  { cursor, offset, staysAtCursor, graceAtCursor, staff, placement, voice }: DirectionPlace,
   /** How many dynamics the measure holds before this one. */
   slot: number,
   state: PartState,
@@ -65,6 +65,7 @@ export function readWedge(
       position,
       staysAtCursor && graceAtCursor,
       staff,
+      voice?.value,
       where,
       cursor,
     )
@@ -93,6 +94,7 @@ export function readWedge(
         measure,
         position,
         staff,
+        directionVoice: voice?.value,
         where,
         cursor,
       })
@@ -104,7 +106,7 @@ export function readWedge(
     // The stop the source wrote for this hairpin goes with it, unreported: a
     // stop states its type as the word "stop", handled above, so an unknown
     // type can only be meant as a start.
-    state.spanners.dropWedgeStart(number, measure, position, staff, where, cursor)
+    state.spanners.dropWedgeStart(number, measure, position, staff, voice?.value, where, cursor)
     return undefined
   }
 
@@ -119,6 +121,7 @@ export function readWedge(
     ...(niente && wedge === 'decreasing' ? { nienteAt: where } : {}),
     staff,
     ...(placement !== undefined ? { placement } : {}),
+    ...(voice !== undefined ? { voice: voice.value } : {}),
     slot,
   }
   state.spanners.startWedge(hairpin, number, where, cursor)

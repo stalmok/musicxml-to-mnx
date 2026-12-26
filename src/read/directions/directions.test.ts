@@ -4658,6 +4658,104 @@ describe('hairpins', () => {
     `<voice>${String(voice)}</voice><type>half</type></note>`
   const BACK_TO_START = '<backup><duration>16</duration></backup>'
 
+  describe('hairpins of one number in two voices', () => {
+    const rest = (voice: number, quarters: number) =>
+      `<note><rest/><duration>${String(quarters * 4)}</duration>` +
+      `<voice>${String(voice)}</voice></note>`
+    // Voice 0 stands for a direction that names no voice.
+    const inVoice = (type: string, voice: number, side = '') =>
+      `<direction${side && ` placement="${side}"`}><direction-type>` +
+      `<wedge type="${type}" number="1"/></direction-type>` +
+      `${voice === 0 ? '' : `<voice>${String(voice)}</voice>`}</direction>`
+    const ends = (body: string) => {
+      const { dynamics, warnings } = readMeasures(body)
+      return {
+        ends: hairpins(dynamics[0]).map((d) => [d.wedge, d.end.position]),
+        sides: hairpins(dynamics[0]).map((d) => d.placement),
+        lost: warnings.map((w) => w.message),
+      }
+    }
+
+    test('each end at the stop of their own voice', () => {
+      expect(
+        ends(
+          inVoice('crescendo', 1) +
+            rest(1, 2) +
+            inVoice('stop', 1) +
+            rest(1, 2) +
+            BACK_TO_START +
+            inVoice('diminuendo', 2) +
+            rest(2, 3) +
+            inVoice('stop', 2) +
+            rest(2, 1),
+        ),
+      ).toMatchObject({
+        ends: [
+          ['increasing', { num: 1, den: 2 }],
+          ['decreasing', { num: 3, den: 4 }],
+        ],
+        lost: [],
+      })
+    })
+
+    test('each take the side a point partway along states in their own voice', () => {
+      expect(
+        ends(
+          inVoice('crescendo', 1) +
+            rest(1, 1) +
+            inVoice('continue', 1, 'above') +
+            rest(1, 1) +
+            inVoice('stop', 1) +
+            rest(1, 2) +
+            BACK_TO_START +
+            inVoice('diminuendo', 2) +
+            rest(2, 1) +
+            inVoice('continue', 2, 'below') +
+            rest(2, 2) +
+            inVoice('stop', 2) +
+            rest(2, 1),
+        ),
+      ).toMatchObject({ sides: ['above', 'below'], lost: [] })
+    })
+
+    // Neither stop is in the voice of a start, so each closes the last to start.
+    test.each([
+      ['in another voice', 3],
+      ['with no voice', 0],
+    ])('end at a stop %s in the order they start', (_, voice) => {
+      expect(
+        ends(
+          inVoice('crescendo', 0) +
+            rest(1, 1) +
+            inVoice('diminuendo', 2) +
+            rest(1, 1) +
+            inVoice('stop', voice) +
+            rest(1, 1) +
+            inVoice('stop', voice) +
+            rest(1, 1),
+        ),
+      ).toMatchObject({
+        ends: [
+          ['increasing', { num: 3, den: 4 }],
+          ['decreasing', { num: 1, den: 2 }],
+        ],
+        lost: [],
+      })
+    })
+  })
+
+  test('ends a hairpin at a stop in another voice', () => {
+    const inVoice = (type: string, voice: number) =>
+      `<direction><direction-type><wedge type="${type}"/></direction-type>` +
+      `<voice>${String(voice)}</voice></direction>`
+    const { dynamics, warnings } = readMeasures(
+      inVoice('crescendo', 1) + half(1) + half(1) + BACK_TO_START + half(2) + inVoice('stop', 2),
+    )
+
+    expect(hairpins(dynamics[0]).map((d) => d.end.position)).toEqual([{ num: 1, den: 2 }])
+    expect(warnings).toEqual([])
+  })
+
   test('writes a hairpin restated in each voice once', () => {
     const inVoice = (voice: number) =>
       wedge('crescendo') + half(voice) + wedge('stop') + half(voice)

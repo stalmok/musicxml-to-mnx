@@ -260,7 +260,6 @@ class DirectionMarks {
       const { hairpin } = wedge
       this.#marksSpan = true
       this.#starts.push(hairpin)
-      if (this.#place.voice !== undefined) hairpin.voice = this.#place.voice.value
       const prefix = wording.take()
       if (prefix !== undefined) hairpin.prefix = prefix.text
       return { kind: 'mark', mark: hairpin }

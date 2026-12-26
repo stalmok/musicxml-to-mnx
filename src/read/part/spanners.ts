@@ -29,9 +29,11 @@ export interface OpenOttava extends Place {
   graceIndex?: GraceIndex
 }
 
-/** An end of an octave shift, with the voice its direction names. */
-type OttavaEnd = SpanEnd<OpenOttava, PlacedStop> & OttavaPlace
-type OttavaPlace = EndPlace & { directionVoice: string | undefined }
+/** The place of an end, with the voice its direction names. */
+type VoicedPlace = EndPlace & { directionVoice: string | undefined }
+
+/** An end of an octave shift. */
+type OttavaEnd = SpanEnd<OpenOttava, PlacedStop> & VoicedPlace
 
 /** A place on a hairpin or an octave shift, and the side of the staff its direction states. */
 export interface PlacedPoint {
@@ -45,6 +47,7 @@ export interface PlacedStop extends GracedMark, PlacedPoint {}
 interface SpanPoint extends PartPosition {
   readonly number: string
   readonly staff: number | undefined
+  readonly directionVoice: string | undefined
   /** Where the source writes it, for a hairpin, which an <offset> can move. */
   readonly cursor?: PartPosition
   readonly where: WrittenAt
@@ -62,7 +65,8 @@ export interface OpenHairpin extends Place {
   readonly nienteAt?: WrittenAt
   readonly staff: number | undefined
   readonly placement?: 'above' | 'below'
-  voice?: string
+  /** The voice the direction names. */
+  readonly voice?: string
   prefix?: string
   suffix?: string
   graceIndex?: GraceIndex
@@ -89,7 +93,7 @@ export interface WedgeStop extends PlacedStop {
 }
 
 /** A hairpin end, and on a stop the wording waiting at it. */
-type WedgeEnd = SpanEnd<OpenHairpin, WedgeStop>
+type WedgeEnd = SpanEnd<OpenHairpin, WedgeStop> & VoicedPlace
 
 /**
  * Reports the niente circle at the end of a hairpin, once for each hairpin.
@@ -185,7 +189,7 @@ function settleSide(
 /** A hairpin or an octave shift, and the two ends it was joined from. */
 interface Joined<Span extends SidedSpan, Stop extends PlacedStop> {
   readonly span: Span
-  readonly start: EndPlace
+  readonly start: VoicedPlace
   readonly stop: StopEnd<Stop>
 }
 
@@ -209,7 +213,7 @@ function coincide(one: Joined<SidedSpan, PlacedStop>, other: Joined<SidedSpan, P
 /**
  * Settles the sides of the hairpins or the octave shifts of a part in time order,
  * because the first side stated counts. A point is on the last span of its number
- * to start before it, of its own staff where it can be, and on each span that
+ * to start before it, of its own staff and voice where it can be, and on each span that
  * another voice writes over that one. A span that is not carried over is reported
  * whole, with its points.
  */
@@ -217,7 +221,7 @@ function settleSides(
   kind: SpanKind,
   joined: readonly Joined<SidedSpan, PlacedStop>[],
   points: readonly SpanPoint[],
-  ends: readonly (EndPlace & { kind: 'start' | 'stop' })[],
+  ends: readonly (VoicedPlace & { kind: 'start' | 'stop' })[],
   warnings: WarningCollector,
 ): void {
   const carriedOver = new Set(joined.map(({ start }) => start))
@@ -230,7 +234,9 @@ function settleSides(
           startsBefore(start) && comparePositions(at.cursor ?? at, stop.cursor ?? stop) <= 0,
       )
       .sort((a, b) => compareWritten(b.start, a.start))
-    const on = around.find(({ start }) => start.staff === at.staff) ?? around[0]
+    const ofStaff = around.filter(({ start }) => start.staff === at.staff)
+    const ofVoice = ofStaff.find(({ start }) => start.directionVoice === at.directionVoice)
+    const on = ofVoice ?? ofStaff[0] ?? around[0]
     if (on) {
       for (const each of around) {
         if (coincide(each, on)) {
@@ -273,6 +279,10 @@ function wordingOf(hairpin: OpenHairpin): string {
     .join(' and ')
 }
 
+/** Whether the directions of a start and a stop name one voice. */
+const inOneVoice = (start: VoicedPlace, stop: VoicedPlace): boolean =>
+  stop.directionVoice !== undefined && start.directionVoice === stop.directionVoice
+
 /** Whether a span covers grace notes at the point it starts at, where it also stops. */
 const overGraceNotes = (open: Place, stop: EndPlace): boolean =>
   comparePositions(open, stop.covers) === 0 &&
@@ -295,6 +305,7 @@ export class SpannerResolver implements PartCollector {
       covers: { measure: open.measure, position: open.position },
       // The staff is the hairpin's own, so the two cannot disagree about it.
       staff: open.staff,
+      directionVoice: open.voice,
       payload: open,
       where,
       cursor,
@@ -315,6 +326,7 @@ export class SpannerResolver implements PartCollector {
     position: Fraction,
     afterGraceNotes: boolean,
     staff: number | undefined,
+    directionVoice: string | undefined,
     where: WrittenAt,
     cursor: PartPosition,
   ): WedgeStop {
@@ -327,6 +339,7 @@ export class SpannerResolver implements PartCollector {
       covers: { measure, position },
       afterGraceNotes,
       staff,
+      directionVoice,
       where,
       cursor,
       stop,
@@ -350,6 +363,7 @@ export class SpannerResolver implements PartCollector {
     measure: number,
     position: Fraction,
     staff: number | undefined,
+    directionVoice: string | undefined,
     where: WrittenAt,
     cursor: PartPosition,
   ): void {
@@ -360,6 +374,7 @@ export class SpannerResolver implements PartCollector {
       position,
       covers: { measure, position },
       staff,
+      directionVoice,
       dropped: true,
       where,
       cursor,
@@ -396,7 +411,7 @@ export class SpannerResolver implements PartCollector {
     const built = new Map<OpenHairpin, ReadHairpin>()
     // Each stop that closes nothing and restates one that closed a hairpin.
     const restating = new Map<StopEnd<WedgeStop>, StopEnd<WedgeStop>>()
-    pairSpans<OpenHairpin, WedgeStop>(
+    pairSpans<OpenHairpin, WedgeStop, VoicedPlace>(
       this.#wedgeEnds,
       (open, stop, start) => {
         const { covers } = stop
@@ -442,6 +457,11 @@ export class SpannerResolver implements PartCollector {
       },
       {
         overGraceNotes,
+        claim: {
+          prefers: inOneVoice,
+          owns: openedIn,
+          reaches: () => true,
+        },
         noLength: (start) => {
           if (start.dropped) return
           const words = wordingOf(start.payload)
@@ -686,7 +706,7 @@ export class SpannerResolver implements PartCollector {
    */
   #resolveOttavas(measures: readonly ReadPartMeasure[], warnings: WarningCollector): void {
     const joined: Joined<Draft<ReadOttava>, PlacedStop>[] = []
-    pairSpans<OpenOttava, PlacedStop, OttavaPlace>(
+    pairSpans<OpenOttava, PlacedStop, VoicedPlace>(
       this.#ottavaEnds,
       (open, stop, start) => {
         const ottava: Draft<ReadOttava> = {
