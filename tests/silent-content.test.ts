@@ -44,12 +44,6 @@ const ACCEPTED: readonly AcceptedSilence[] = [
       'note(chord)/grace@slash=yes',
     ],
   },
-  {
-    reason:
-      'The score takes the symbol of a time signature from the first part. Another part that ' +
-      'draws another symbol is not reported.',
-    kinds: ['attributes/time@symbol=*'],
-  },
 
   // === Stated again in the same measure ===
   {

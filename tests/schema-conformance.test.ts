@@ -1557,6 +1557,14 @@ const CALL_SITE_LIMITS: Readonly<
       holds: () =>
         !isList('measure-global', 'key') && !has('part-measure', 'key') && !isList('key', 'color'),
     },
+    {
+      says: 'the score states one time signature at a measure, drawn one way',
+      holds: () =>
+        has('time', 'display') &&
+        !isList('measure-global', 'time') &&
+        !has('part-measure', 'time') &&
+        !isList('time', 'display'),
+    },
   ],
   'src/read/jumps.ts': [
     {

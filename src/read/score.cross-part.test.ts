@@ -120,21 +120,79 @@ describe('several parts', () => {
     expect(warnings[0]?.context).toEqual({ part: 'P2', measure: 2 })
   })
 
-  // The C glyph and the numbers write the same meter, so they are not a
-  // disagreement.
-  test('says nothing where the parts differ only in how the meter is drawn', () => {
-    const { warnings } = read(
+  describe('the symbol of a time signature', () => {
+    const time = (symbol = '', beats = 4) =>
+      `<attributes><time${symbol && ` symbol="${symbol}"`}><beats>${String(beats)}</beats>` +
+      '<beat-type>4</beat-type></time></attributes>'
+    const parts = (...measures: string[][]) =>
       score(
-        '<part id="P1"><measure number="1">' +
-          '<attributes><time symbol="common"><beats>4</beats><beat-type>4</beat-type></time>' +
-          `</attributes>${NOTE}</measure></part>` +
-          '<part id="P2"><measure number="1">' +
-          '<attributes><time><beats>4</beats><beat-type>4</beat-type></time></attributes>' +
-          `${NOTE}</measure></part>`,
-      ),
-    )
+        measures
+          .map(
+            (contents, part) =>
+              `<part id="P${String(part + 1)}">` +
+              contents
+                .map((held, at) => `<measure number="${String(at + 1)}">${held}${SHORT}</measure>`)
+                .join('') +
+              '</part>',
+          )
+          .join(''),
+      )
+    const DIFFERENT_SYMBOL = {
+      code: 'unrepresentable:attribute',
+      message:
+        'The parts of this score draw the time signature with different symbols, and MNX ' +
+        'states one for the score. The first stated is the one converted.',
+      element: 'time',
+      attribute: 'symbol',
+    }
 
-    expect(warnings).toEqual([])
+    test.each([
+      ['common', 'cut'],
+      ['common', ''],
+      ['common', 'normal'],
+      ['', 'common'],
+      ['cut', 'common'],
+    ])('keeps "%s" from the first part and reports "%s" from another', (first, second) => {
+      const { score: result, warnings } = read(parts([time(first)], [time(second)]))
+
+      expect(result.globalMeasures[0]?.time).toEqual({
+        count: 4,
+        unit: 4,
+        display: first === '' ? undefined : first,
+      })
+      expect(warnings).toEqual([{ ...DIFFERENT_SYMBOL, context: { part: 'P2', measure: 1 } }])
+    })
+
+    test.each([
+      ['common', 'common'],
+      ['', 'normal'],
+    ])('says nothing of "%s" beside "%s"', (first, second) => {
+      const { warnings } = read(parts([time(first)], [time(second)]))
+
+      expect(warnings).toEqual([])
+    })
+
+    test('reports only the time signature where that differs too', () => {
+      const { warnings } = read(parts([time('common')], [time('', 3)]))
+
+      expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:cross-part-time'])
+    })
+
+    // A symbol stays in force until the next one, as the time signature does.
+    test('reports a part that keeps its symbol where another changes it', () => {
+      const { score: result, warnings } = read(
+        parts([time('common'), time('cut'), ''], [time('common'), '', '']),
+      )
+
+      expect(result.globalMeasures[1]?.time?.display).toBe('cut')
+      expect(warnings).toEqual([{ ...DIFFERENT_SYMBOL, context: { part: 'P2', measure: 2 } }])
+    })
+
+    test('says nothing of a part that states no time signature', () => {
+      const { warnings } = read(parts([time('common')], ['']))
+
+      expect(warnings).toEqual([])
+    })
   })
 
   test('says nothing where the parts restate the same key', () => {

@@ -261,7 +261,9 @@ export const WARNING_CODES = Object.freeze([
   // converted altered by the nearest whole one.
   'unrepresentable:microtone',
   // An attribute with no schema definition to hold it, such as the side an
-  // augmentation dot is drawn on, named with the element it sits on.
+  // augmentation dot is drawn on, named with the element it sits on. Also one
+  // that MNX states once for the score or for a mark, where the source gives
+  // two values, such as the symbol of a time signature in different parts.
   'unrepresentable:attribute',
 
   // --- The source disagreeing with itself, or omitting what reading it
