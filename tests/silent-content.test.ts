@@ -17,12 +17,7 @@ const ACCEPTED: readonly AcceptedSilence[] = [
   },
   {
     reason: 'A tie is stated at both of its ends, by <tie> and by <tied>.',
-    kinds: [
-      'note*/tie[*',
-      'notations/tied[start]',
-      'notations/tied[stop]',
-      'notations/tied[*]@type=*',
-    ],
+    kinds: ['note*/tie[*', 'notations/tied[start]', 'notations/tied[stop]'],
     restatedBy: ['note*/tie[*', 'notations/tied[*'],
   },
   {
