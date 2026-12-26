@@ -639,6 +639,92 @@ describe('a sign drawn at the point of a jump', () => {
     expect(result.warnings).toEqual([])
   })
 
+  describe('that another part draws otherwise', () => {
+    const drawnAs = (sign: string, sound = '') =>
+      `<direction><direction-type><${sign}/></direction-type>${sound}</direction>`
+    const convert = (...parts: string[][]) => {
+      const { mnx, warnings } = convertValid(
+        '<score-partwise>' +
+          parts
+            .map((bodies, part) => {
+              const measures = bodies.map(
+                (body, at) =>
+                  `<measure number="${String(at + 1)}">` +
+                  (at === 0 ? '<attributes><divisions>4</divisions></attributes>' : '') +
+                  `${body}</measure>`,
+              )
+              return `<part id="P${String(part + 1)}">${measures.join('')}</part>`
+            })
+            .join('') +
+          '</score-partwise>',
+      )
+      const { measures } = mnx.global
+      return {
+        segnos: measures.map(({ segno }) => segno && (segno.glyph ?? 'plain')),
+        codas: measures.map(({ coda }) => coda && (coda.glyph ?? 'plain')),
+        warnings: warnings.map(({ code, message, context: { part, measure } }) => [
+          code,
+          message,
+          part,
+          measure,
+        ]),
+      }
+    }
+    const NEITHER =
+      'The first stated is at the point of a jump and is not converted, so neither is this one.'
+
+    test('reports that neither coda beside an al Coda is converted', () => {
+      const { codas, warnings } = convert(
+        [NOTE + TO_CODA, NOTE + drawnAs('coda', DA_CAPO), CODA + NOTE],
+        [NOTE, NOTE + drawnAs('coda smufl="codaSquare"'), NOTE],
+        [NOTE, NOTE + CODA, CODA + NOTE],
+      )
+
+      expect(codas).toEqual([undefined, undefined, 'plain'])
+      expect(warnings).toEqual([
+        [
+          'unrepresentable:cross-part-mark',
+          `The parts of this score state different codas on this measure. ${NEITHER}`,
+          'P2',
+          2,
+        ],
+      ])
+    })
+
+    test('reports that neither segno beside a D.S. is converted', () => {
+      const { segnos, warnings } = convert(
+        [SEGNO + NOTE, NOTE + drawnAs('segno', DAL_SEGNO)],
+        [NOTE, NOTE + drawnAs('segno color="#FF0000"')],
+      )
+
+      expect(segnos).toEqual(['plain', undefined])
+      expect(warnings).toEqual([
+        [
+          'unrepresentable:cross-part-segno',
+          `The parts of this score state different segnos on this measure. ${NEITHER}`,
+          'P2',
+          2,
+        ],
+      ])
+    })
+
+    test('reports each part that differs from the coda converted', () => {
+      const square = [NOTE, drawnAs('coda smufl="codaSquare"') + NOTE]
+      const { codas, warnings } = convert([NOTE, CODA + NOTE], square, square)
+
+      expect(codas).toEqual([undefined, 'plain'])
+      expect(warnings).toEqual(
+        ['P2', 'P3'].map((part) => [
+          'unrepresentable:cross-part-mark',
+          `The parts of this score state different codas on this measure, and MNX ` +
+            'states one there. The first stated is the one converted.',
+          part,
+          2,
+        ]),
+      )
+    })
+  })
+
   test('writes one coda to schema-valid MNX', () => {
     const { mnx } = convertValid(score(NOTE + CODA + TO_CODA, NOTE + DA_CAPO, CODA + NOTE))
 
