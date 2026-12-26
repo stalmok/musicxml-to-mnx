@@ -1732,6 +1732,95 @@ describe('let-ring and the drawn side', () => {
     expect(warnings).toEqual([])
   })
 
+  test.each([
+    ['one for each side they state', ['over', 'under'], ['up', 'down']],
+    ['one where they state one side', ['under', 'under'], ['down']],
+    ['one where only the second states a side', [undefined, 'over'], ['up']],
+    ['one where neither states a side', [undefined, undefined], [undefined]],
+  ])('reads two let-ring ties on one note as %s', (_case, orientations, sides) => {
+    const { mnx, warnings } = convertValid(
+      measures(
+        DIVISIONS +
+          note(
+            'C',
+            `<notations>${orientations
+              .map(
+                (side) =>
+                  `<tied type="let-ring"${side === undefined ? '' : ` orientation="${side}"`}/>`,
+              )
+              .join('')}</notations>`,
+          ),
+      ),
+    )
+    const [event] = mnx.parts[0]?.measures[0]?.sequences[0]?.content ?? []
+
+    expect(event && 'notes' in event && event.notes?.[0]?.ties).toStrictEqual(
+      sides.map((side) => ({ lv: true, ...(side === undefined ? {} : { side }) })),
+    )
+    expect(warnings).toEqual([])
+  })
+
+  // The value is reported once, on the element that states it.
+  test.each([
+    ['let-ring', '<tied type="let-ring" orientation="up"/>', '', 'orientation', 'up'],
+    [
+      'started',
+      '<tied type="start" orientation="up"/>',
+      '<tied type="stop"/>',
+      'orientation',
+      'up',
+    ],
+    [
+      'started',
+      '<tied type="start" placement="left"/>',
+      '<tied type="stop"/>',
+      'placement',
+      'left',
+    ],
+    ['stopped', '<tied type="start"/>', '<tied type="stop" orientation=""/>', 'orientation', ''],
+    [
+      'started and stopped',
+      '<tied type="start"/>',
+      '<tied type="continue" placement="OVER"/>',
+      'placement',
+      'OVER',
+    ],
+  ])(
+    'reports a side of a %s tie that MusicXML does not define',
+    (_case, first, second, attribute, value) => {
+      const { notes, warnings } = read(
+        measures(
+          DIVISIONS +
+            note('C', `<notations>${first}</notations>`) +
+            note('C', `<notations>${second}</notations>`) +
+            note('C', second.includes('continue') ? tied('stop') : ''),
+        ),
+      )
+
+      expect(notes.flatMap(({ ties }) => ties.map((tie) => tie.side))).not.toContain('up')
+      expect(notes[0]?.ties).toHaveLength(1)
+      expect(warnings.map((w) => [w.code, w.element, w.attribute, w.message])).toEqual([
+        [
+          'unresolved:attribute-value',
+          'tied',
+          attribute,
+          `A <tied> of ${attribute} "${value}" is not one MusicXML defines, and is not carried over.`,
+        ],
+      ])
+    },
+  )
+
+  test('reports an undefined side of a tie of an undefined type too', () => {
+    const { warnings } = read(
+      measures(DIVISIONS + note('C', '<notations><tied type="x" orientation="up"/></notations>')),
+    )
+
+    expect(warnings.map((w) => [w.code, w.attribute])).toEqual([
+      ['unresolved:attribute-value', 'orientation'],
+      ['unresolved:attribute-value', 'type'],
+    ])
+  })
+
   // A note can end one tie and ring on, or start one and ring on. Each tie
   // takes the side of its own <tied>.
   test('keeps the side of a let-ring tie apart from the side of a started tie', () => {
@@ -1832,13 +1921,24 @@ describe('let-ring and the drawn side', () => {
     ['orientation="under"', 'orientation'],
     ['orientation="under" placement="above"', 'orientation'],
     ['placement="below"', 'placement'],
-    ['orientation="sideways" placement="below"', 'placement'],
   ])('keeps the side of the start and reports a stop of %s', (stated, attribute) => {
     const { notes, warnings } = read(drawnTie('orientation="over"', stated))
 
     expect(notes[0]?.ties[0]?.side).toBe('up')
     expect(warnings.map((w) => [w.code, w.element, w.attribute, w.context.measure])).toEqual([
       ['unrepresentable:attribute', 'tied', attribute, 2],
+    ])
+  })
+
+  test('takes the side of a stop from its placement where its orientation is undefined', () => {
+    const { notes, warnings } = read(
+      drawnTie('orientation="over"', 'orientation="sideways" placement="below"'),
+    )
+
+    expect(notes[0]?.ties[0]?.side).toBe('up')
+    expect(warnings.map((w) => [w.code, w.element, w.attribute])).toEqual([
+      ['unresolved:attribute-value', 'tied', 'orientation'],
+      ['unrepresentable:attribute', 'tied', 'placement'],
     ])
   })
 
@@ -2294,6 +2394,50 @@ describe('slurs', () => {
     )
 
     expect(events[0]?.slurs[0]?.side).toBe('down')
+  })
+
+  test.each([
+    ['start', ' orientation="up"', '', 'orientation'],
+    ['start', ' placement="over"', '', 'placement'],
+    ['stop', '', ' orientation="up"', 'orientation'],
+  ])(
+    'reports a side of a slur %s that MusicXML does not define',
+    (_edge, start, stop, attribute) => {
+      const { events, warnings } = read(
+        measures(
+          DIVISIONS + note('C', slur('start', '1', start)) + note('G', slur('stop', '1', stop)),
+        ),
+      )
+
+      expect(events[0]?.slurs).toEqual([{ target: events[1]?.id }])
+      expect(warnings.map((w) => [w.code, w.element, w.attribute])).toEqual([
+        ['unresolved:attribute-value', 'slur', attribute],
+      ])
+    },
+  )
+
+  test('takes the side of a slur from its placement where its orientation is undefined', () => {
+    const { events, warnings } = read(
+      measures(
+        DIVISIONS +
+          note('C', slur('start', '1', ' orientation="up" placement="below"')) +
+          note('G', slur('stop')),
+      ),
+    )
+
+    expect(events[0]?.slurs[0]?.side).toBe('down')
+    expect(warnings.map((w) => [w.code, w.attribute])).toEqual([
+      ['unresolved:attribute-value', 'orientation'],
+    ])
+  })
+
+  test('reports an undefined side of a slur of an undefined type too', () => {
+    const { warnings } = read(measures(DIVISIONS + note('C', slur('x', '1', ' orientation="up"'))))
+
+    expect(warnings.map((w) => [w.code, w.attribute])).toEqual([
+      ['unresolved:attribute-value', 'orientation'],
+      ['unresolved:attribute-value', 'type'],
+    ])
   })
 
   // An S-shaped slur bends one way at the start and the other at the end,
