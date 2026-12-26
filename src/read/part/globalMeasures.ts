@@ -127,10 +127,13 @@ export function drawingOf(
   kind: UndrawnSign['kind'],
   sign: ReadSign,
 ): 'jump' | 'either' | undefined {
-  if (compareFractions(jump.location, sign.location) !== 0) return undefined
+  const place = [sign, sign.barlineAt].find(
+    (each) => each && compareFractions(jump.location, each.location) === 0,
+  )
+  if (!place) return undefined
   if (kind === 'segno' && jump.sound !== 'dalsegno') return undefined
   if (kind === 'coda' && jump.sound !== 'tocoda') return 'either'
-  return compareMarks(jump, sign) === 0 ? 'jump' : 'either'
+  return compareMarks(jump, place) === 0 ? 'jump' : 'either'
 }
 
 /** Whether two signs sit at one point with the same glyph and color. */
