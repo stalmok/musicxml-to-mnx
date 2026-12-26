@@ -25,8 +25,11 @@ export interface SignatureKind<T> {
    * staves disagreeing about the meter.
    */
   agrees: (a: T, b: T | undefined) => boolean
-  /** Whether a staff in the second draws a symbol other than the first's. */
-  drawsAnother: (a: T, b: T) => boolean
+  /**
+   * Whether a staff in the second draws a symbol other than the first's. A key
+   * has no symbol.
+   */
+  drawsAnother?: (a: T, b: T) => boolean
   /** The color it is drawn in, where MNX states one. */
   color: (value: T) => string | undefined
 }
@@ -53,7 +56,6 @@ export const KEY: SignatureKind<Key> = {
   // reported on its own.
   same: sameFifths,
   agrees: sameFifths,
-  drawsAnother: () => false,
   color: ({ color }) => color,
 }
 

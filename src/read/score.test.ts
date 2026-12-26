@@ -1710,8 +1710,8 @@ describe('a measure running past its time signature', () => {
       [
         'as another part’s, stated in an earlier measure',
         [
-          part('P1', divisions + quarter, quarter, quarter.repeat(3)),
-          part('P2', divisions + quarter, time(2) + quarter, quarter),
+          part('P1', divisions + quarter, quarter, quarter.repeat(3), quarter),
+          part('P2', divisions + quarter, time(2) + quarter, quarter, time(4) + quarter),
         ],
         'a dotted half, past the 2/4 in force from measure 12 of part P2.',
         ['part P1', 'measure 13'],
