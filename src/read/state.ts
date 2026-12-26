@@ -9,7 +9,7 @@ import type { LyricLines } from './lyricLines.js'
 import type { OpenExtenders } from './lyrics.js'
 import type { PitchedClefSign, KitComponent, TimeSignature } from '../model/score.js'
 import type { Fraction } from '../fraction.js'
-import { IdGenerator } from './idGenerator.js'
+import type { IdGenerator } from './idGenerator.js'
 import { OpenBeams } from './beams.js'
 import { InstrumentChanges } from './instrumentChanges.js'
 import { PartLines } from './lines.js'
@@ -181,40 +181,33 @@ export function measureLength(state: PartState): Fraction | undefined {
 }
 
 export function newPartState(
-  ids: IdGenerator,
+  /** What is known of the part before its measures are read. */
+  given: Pick<PartState, 'ids' | 'severalStaves' | 'lyricLines' | 'names' | 'marks' | 'sounds'>,
   /**
    * Every voice name the part's notes state, in any measure. MNX reads one
    * voice name as one line across the score, so a name built for a laid-over
    * line steps past all of them.
    */
   voiceNames: ReadonlySet<string>,
-  severalStaves: boolean,
-  lyricLines: LyricLines,
   /** The score's later endings, as readAhead's laterEndings gives them. */
   endings: ReadonlyMap<number, number>,
-  names: NameChanges,
-  marks: MeasureMarks,
-  sounds: ReadonlyMap<string, ResolvedSound> = new Map(),
 ): PartState {
   const ties = new TieResolver(endings)
   return {
+    ...given,
     divisions: undefined,
     divisionsAssumed: false,
     time: undefined,
     staves: 1,
     mostStaves: 1,
-    severalStaves,
     clefs: new Map(),
     staffLines: new Map(),
-    ids,
     spanners: new SpannerResolver(),
     slurs: new SlurResolver(),
     ties,
     lyricExtenders: new Map(),
-    lyricLines,
     signatures: new PartSignatures(),
     lines: new PartLines(voiceNames, (note) => ties.tiesOn(note)),
-    sounds,
     kit: new Map(),
     kitKeys: new Map(),
     carriedTupletStops: [],
@@ -225,7 +218,5 @@ export function newPartState(
     tunings: new StringTunings(),
     graceColors: new GraceColors(),
     hiddenStaves: new HiddenStaves(),
-    names,
-    marks,
   }
 }

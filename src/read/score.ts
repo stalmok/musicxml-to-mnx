@@ -31,7 +31,7 @@ import type {
 import { joinsChord, reportChordDisagreements, withChordStatements } from './chordNotes.js'
 import type { WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
-import { attribute, children, descendants, peekAttribute, requireAttribute } from '../xml/tree.js'
+import { attribute, children, peekAttribute, requireAttribute } from '../xml/tree.js'
 import { readAttributes } from './attributes.js'
 import type { MeasureRepeatReading } from './attributes.js'
 import { Endings, RepeatsAcrossEdges, readBarline } from './barlines.js'
@@ -56,6 +56,7 @@ import { compareFractions, fraction, negate } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import { readNote } from './notes.js'
 import { readPartList } from './partList.js'
+import { readDefaults, readIdentification } from './scoreHeader.js'
 import {
   hasSeveralStaves,
   brokenSystems,
@@ -66,11 +67,12 @@ import {
 import type { PartList } from './partList.js'
 import { hiddenBySystem } from './hiddenStaves.js'
 import type { HiddenStaves } from './hiddenStaves.js'
-import { LyricLines } from './lyricLines.js'
+import type { LyricLines } from './lyricLines.js'
 import { MeasureMarks } from './measureMarks.js'
 import type { SoundTempo } from './measureMarks.js'
 import { labelsBySystem, NameChanges } from './nameChanges.js'
 import { pickupLengths, placeAttributes } from './measureWalk.js'
+import type { TimedPart } from './measureWalk.js'
 import { markNextNotes } from './nextNotes.js'
 import { readPrint } from './print.js'
 import { IdGenerator } from './idGenerator.js'
@@ -128,9 +130,9 @@ interface MeasureExtent {
 
 /**
  * What the measures of a part hand on to be settled once the part is read,
- * besides what they hand to the part's state. readPart settles them in the
- * order it builds them in, after the state's own. See `settling` there for what
- * depends on the order.
+ * besides what they hand to the part's state. settleMeasures settles them in the
+ * order readPart builds them in, after the state's own, and says what depends on
+ * the order.
  */
 type MeasureCollectors = {
   endings: Endings
@@ -155,142 +157,130 @@ interface MeasureReading {
 }
 
 export function readScore(root: XmlElement, warnings: WarningCollector): Score {
-  if (root.name !== 'score-partwise') {
-    let message: string
-    if (root.name === 'score-timewise') {
-      message = 'Timewise MusicXML is not supported; convert it to partwise first.'
-    } else if (root.name.includes(':')) {
-      // The parser does not resolve XML namespaces, so a prefix stays on the
-      // element name and no reader will match it. Name the prefix rather than
-      // report a <score-partwise> document as missing.
-      message =
-        `This document's root is <${root.name}>, an element with an XML namespace ` +
-        'prefix. Namespaces are not resolved, so the prefix must be removed for the ' +
-        'root to read as <score-partwise>.'
-    } else {
-      message = `Expected a <score-partwise> document, found <${root.name}>.`
-    }
-    throw new MusicXMLError(message, { path: [], line: root.line })
-  }
-
+  requirePartwise(root)
   const context = new ScoreContext(warnings)
   const reader = new ElementReader(root)
   // The parts themselves are read below, one at a time, each with a reader of
   // its own. Everything else the document holds is read here or reported.
   reader.skip('part')
-
-  // <defaults> is page geometry with no home in MNX, except the elements
-  // read here. Its <music-font>: the family names the SMuFL font the score is engraved in,
-  // which is MNX's part.smuflFont. The family is carried, and anything else
-  // in the element is reported as having no home. MusicXML allows one
-  // <defaults> and one <music-font> in it.
-  // A <lyric-language> has a home as well, on the verse lines, and may repeat.
-  // <concert-score> says the score is drawn at concert pitch.
-  let musicFont: string | undefined
-  let concertPitch = false
-  const lyricLines = new LyricLines()
-  for (const defaults of reader.children('defaults')) {
-    reader.readWhole(defaults)
-    for (const font of children(defaults, 'music-font')) {
-      musicFont ??= attribute(font, 'font-family')
-      reportUnreadAttributes(font, context)
-      reportUnreadText(font, context)
-    }
-    const languages = new Set(
-      children(defaults, 'lyric-language').filter((found) => lyricLines.takeDefault(found)),
-    )
-    for (const language of languages) {
-      reportUnreadAttributes(language, context)
-      reportUnreadText(language, context)
-    }
-    for (const concert of children(defaults, 'concert-score')) {
-      concertPitch = true
-      reportUnreadAttributes(concert, context)
-      reportUnreadText(concert, context)
-    }
-    const isRead = (found: XmlElement) =>
-      found.name === 'music-font' || found.name === 'concert-score' || languages.has(found)
-    if (!defaults.children.every(isRead)) {
-      const loss = elementLoss('defaults')
-      context.report(loss.code, `<defaults> ${loss.ending}`, defaults)
-    } else {
-      reportUnreadText(defaults, context)
-    }
-  }
-
-  // <identification> holds the composer, the rights and the encoding notes,
-  // and the schema has no header for any of them. The one part with a home
-  // is <encoding><supports>: a whole "yes" for accidentals or beams is the
-  // schema's support flag, and is carried. A "no", or a declaration narrowed
-  // to one attribute, cannot be written, and is reported with the rest.
-  // MusicXML allows one <encoding> and any number of <supports> in it.
-  let declaresBeams = false
-  let declaresAccidentals = false
-  for (const identification of reader.children('identification')) {
-    reader.readWhole(identification)
-    let rest = false
-    for (const found of identification.children) {
-      if (found.name !== 'encoding') {
-        rest = true
-        continue
-      }
-      for (const inner of found.children) {
-        const whole =
-          inner.name === 'supports' &&
-          inner.attributes['type'] === 'yes' &&
-          inner.attributes['attribute'] === undefined
-        const element = inner.attributes['element']
-        if (whole && element === 'beam') declaresBeams = true
-        else if (whole && element === 'accidental') declaresAccidentals = true
-        else rest = true
-      }
-    }
-    if (rest) {
-      const loss = elementLoss('identification')
-      context.report(loss.code, `<identification> ${loss.ending}`, identification)
-    } else {
-      // Only <encoding> and its whole declarations are left, so text is all
-      // that can be lost in them.
-      for (const found of [identification, ...descendants(identification)]) {
-        reportUnreadText(found, context)
-      }
-    }
-  }
-
+  const { musicFont, concertPitch, lyricLines } = readDefaults(reader, context)
+  const { declaresBeams, declaresAccidentals } = readIdentification(reader, context)
   const partList = readPartList(reader, context)
   reader.reportUnread(context)
 
+  const readings = readParts(root, partList, lyricLines, context)
+  const keys = settleKeys(readings)
+  const flips = keys.parts.map((part) => part.flips)
+  const globalMeasures = settleGlobalMeasures(readings, keys, context)
+  requireMeasuresWithinTime(readings)
+  reportUnwrittenParts(partList, readings, warnings)
+
+  // MNX reads a measure stating no key, and none before it, as C major.
+  let inForce = 0
+  const concertKeys = globalMeasures.map((measure) => (inForce = measure.key?.fifths ?? inForce))
+  const parts = respellParts(readings, flips, concertKeys)
+  // MusicXML draws a melisma line only where a lyric states <extend>, so the
+  // lines read are every line the lyrics draw.
+  const sungLines = lyricLineOrder(parts)
+  const named = renamePartIds(
+    {
+      globalMeasures,
+      parts,
+      // A staff pointing at a part the score does not hold would dangle, so the
+      // grouping keeps only parts that were written.
+      grouping: writtenGrouping(
+        partList.grouping,
+        parts.map(({ id }) => id),
+      ),
+      sounds: partList.sounds,
+      lyricLines: sungLines,
+      lyricLineMetadata: lyricLines.metadata(sungLines, warnings),
+      ...(musicFont !== undefined ? { musicFont } : {}),
+      ...(declaresBeams ? { declaresBeams } : {}),
+      ...(declaresAccidentals ? { declaresAccidentals } : {}),
+      ...(sungLines.length > 0 ? { statesAllLyricExtenders: true } : {}),
+      ...(concertPitch ? { concertPitch } : {}),
+    },
+    readings,
+    warnings,
+  )
+  const split = splitByInstrument(
+    settleStaffDrawing(named, readings, warnings),
+    readings,
+    flips,
+    concertKeys,
+    warnings,
+  )
+  settleNoteOrder(split.parts)
+  return split
+}
+
+/** Refuses a document that is not a <score-partwise>. */
+function requirePartwise(root: XmlElement): void {
+  if (root.name === 'score-partwise') return
+  let message: string
+  if (root.name === 'score-timewise') {
+    message = 'Timewise MusicXML is not supported; convert it to partwise first.'
+  } else if (root.name.includes(':')) {
+    // The parser does not resolve XML namespaces, so a prefix stays on the
+    // element name and no reader will match it. Name the prefix rather than
+    // report a <score-partwise> document as missing.
+    message =
+      `This document's root is <${root.name}>, an element with an XML namespace ` +
+      'prefix. Namespaces are not resolved, so the prefix must be removed for the ' +
+      'root to read as <score-partwise>.'
+  } else {
+    message = `Expected a <score-partwise> document, found <${root.name}>.`
+  }
+  throw new MusicXMLError(message, { path: [], line: root.line })
+}
+
+/** What is read ahead over the whole score, and every part is read with. */
+interface ScoreAhead {
+  /** The score's time signature at each measure. */
+  readonly times: readonly (TimeSignature | undefined)[]
+  /** How long each pickup lasts, by its measure. Measured once, where a part asks. */
+  readonly pickups: () => ReadonlyMap<number, Fraction>
+  /** As readAhead's laterEndings gives them. */
+  readonly endings: ReadonlyMap<number, number>
+  /** The measures that start a system or a page after the first. */
+  readonly systems: ReadonlySet<number>
+}
+
+/** What the parts of the score share, and each adds to as it is read. */
+type SharedState = Pick<PartState, 'ids' | 'lyricLines'>
+
+/** Reads every part, with what is read ahead of them over the whole score. */
+function readParts(
+  root: XmlElement,
+  partList: PartList,
+  lyricLines: LyricLines,
+  context: ScoreContext,
+): PartReading[] {
   const partElements = children(root, 'part')
   requireEqualMeasureCounts(partElements, context.path)
-  const ids = new IdGenerator()
   const partTimes = timesInForce(partElements)
   const scoreTimes = scoreTimesInForce(partTimes.map((times) => times.map(({ stated }) => stated)))
   // A measure is read in the part's own time signature, or else the score's.
-  const readParts = partElements.map((element, part) => ({
+  const timedParts = partElements.map((element, part) => ({
     element,
     times: scoreTimes.map((time, index) => partTimes[part]?.[index]?.inForce ?? time),
   }))
   let pickups: ReadonlyMap<number, Fraction> | undefined
-  const pickupsOnce = () => (pickups ??= pickupLengths(readParts))
-  const endings = laterEndings(root)
-  const systems = brokenSystems(root)
-  const readings = readParts.map(({ element, times }) =>
-    readPart(
-      element,
-      partList,
-      ids,
-      lyricLines,
-      times,
-      scoreTimes,
-      pickupsOnce,
-      endings,
-      systems,
-      context,
-    ),
-  )
+  const ahead: ScoreAhead = {
+    times: scoreTimes,
+    pickups: () => (pickups ??= pickupLengths(timedParts)),
+    endings: laterEndings(root),
+    systems: brokenSystems(root),
+  }
+  const shared = { ids: new IdGenerator(), lyricLines }
+  return timedParts.map((part) => readPart(part, partList, ahead, shared, context))
+}
 
+/** Settles the keys the parts state against each other. */
+function settleKeys(readings: readonly PartReading[]): ReturnType<typeof settleKeysAcrossParts> {
   // Held by position rather than by part id, which two parts can share.
-  const keys = settleKeysAcrossParts(
+  return settleKeysAcrossParts(
     readings.map(({ globals, lateKeys, part, instruments }) => {
       const stretches = instruments && new Stretches(instruments)
       return {
@@ -307,6 +297,17 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
       }
     }),
   )
+}
+
+/**
+ * Merges what the parts state for the score's measures, and settles the
+ * multi-measure rests, the jumps and the playback tempos on them.
+ */
+function settleGlobalMeasures(
+  readings: readonly PartReading[],
+  keys: ReturnType<typeof settleKeysAcrossParts>,
+  { warnings, path }: ScoreContext,
+): GlobalMeasure[] {
   const merged: ReadGlobalMeasure[] = []
   readings.forEach(({ element, globals, part }, index) => {
     const times = timeDifferences(merged, globals)
@@ -332,23 +333,26 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
     })),
     warnings,
   )
-  const flips = keys.parts.map((part) => part.flips)
   const globalMeasures = settleJumps(
     merged,
     readings.map((reading) => reading.undrawn),
     warnings,
-    context.path,
+    path,
   )
 
   for (const reading of readings) {
     reportSoundTempos(reading.soundTempos, globalMeasures, warnings)
   }
-  requireMeasuresWithinTime(readings)
+  return globalMeasures
+}
 
-  // A staff pointing at a part the score does not hold would dangle, so the
-  // grouping keeps only parts that were written.
-  const writtenIds = readings.map((reading) => reading.part.id)
-  const written = new Set(writtenIds)
+/** Reports a part the part list groups and the score never writes. */
+function reportUnwrittenParts(
+  partList: PartList,
+  readings: readonly PartReading[],
+  warnings: WarningCollector,
+): void {
+  const written = new Set(readings.map((reading) => reading.part.id))
   // Only a grouping draws a staff for each part it names, so only there is a
   // part the score never writes a staff that is not drawn.
   for (const [id, scorePart] of partList.grouping.length > 0 ? partList.scoreParts : []) {
@@ -361,45 +365,40 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
       scorePart,
     )
   }
-  // MNX reads a measure stating no key, and none before it, as C major.
-  let inForce = 0
-  const concertKeys = globalMeasures.map((measure) => (inForce = measure.key?.fifths ?? inForce))
-  const parts = readings.map(({ part }, index) => {
+}
+
+/**
+ * Where each instrument of a part flips to the enharmonic key signature, if it
+ * does.
+ */
+type KeyFlips = KeysAcrossParts['flips']
+
+/** The parts, with each transposed part respelled past its flip point. */
+function respellParts(
+  readings: readonly PartReading[],
+  flips: readonly KeyFlips[],
+  concertKeys: readonly number[],
+): Part[] {
+  return readings.map(({ part, instruments }, index) => {
     const flipAt = flips[index]?.[0]
     // The parts of a split part are spelled once it is split.
-    const split = readings[index]?.instruments !== undefined
-    if (split || flipAt === undefined || !part.transposition) return part
+    if (instruments !== undefined || flipAt === undefined || !part.transposition) return part
     return {
       ...part,
       transposition: { ...part.transposition, keyFifthsFlipAt: flipAt },
       measures: respellPastFlip(part.measures, part.transposition, flipAt, concertKeys),
     }
   })
-  // MusicXML draws a melisma line only where a lyric states <extend>, so the
-  // lines read are every line the lyrics draw.
-  const sungLines = lyricLineOrder(parts)
-  const named = renamePartIds(
-    {
-      globalMeasures,
-      parts,
-      grouping: writtenGrouping(partList.grouping, writtenIds),
-      sounds: partList.sounds,
-      lyricLines: sungLines,
-      lyricLineMetadata: lyricLines.metadata(sungLines, warnings),
-      ...(musicFont !== undefined ? { musicFont } : {}),
-      ...(declaresBeams ? { declaresBeams } : {}),
-      ...(declaresAccidentals ? { declaresAccidentals } : {}),
-      ...(sungLines.length > 0 ? { statesAllLyricExtenders: true } : {}),
-      ...(concertPitch ? { concertPitch } : {}),
-    },
-    readings,
-    warnings,
-  )
-  const splits = readings.map(
-    ({ instruments }, index) => instruments && { ...instruments, flips: flips[index] ?? [] },
-  )
+}
+
+/** Settles which staves each system hides, and what each staff is labeled with. */
+function settleStaffDrawing(
+  score: Score,
+  readings: readonly PartReading[],
+  warnings: WarningCollector,
+): Score {
   const hiddenStaves = hiddenBySystem(
-    named,
+    score,
     readings.map((reading) => ({
       hidden: reading.hiddenStaves,
       split: reading.instruments !== undefined,
@@ -407,27 +406,42 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
     warnings,
   )
   const staffLabels = labelsBySystem(
-    named,
+    score,
     readings.map(({ nameChanges }) => nameChanges),
     warnings,
   )
-  const split = splitParts(
-    {
-      ...named,
-      ...(hiddenStaves.size > 0 ? { hiddenStaves } : {}),
-      ...(staffLabels.size > 0 ? { staffLabels } : {}),
-    },
-    splits,
-    concertKeys,
-    warnings,
+  return {
+    ...score,
+    ...(hiddenStaves.size > 0 ? { hiddenStaves } : {}),
+    ...(staffLabels.size > 0 ? { staffLabels } : {}),
+  }
+}
+
+/** Splits each part that changes instrument into a part for each. */
+function splitByInstrument(
+  score: Score,
+  readings: readonly PartReading[],
+  flips: readonly KeyFlips[],
+  concertKeys: readonly number[],
+  warnings: WarningCollector,
+): Score {
+  const splits = readings.map(
+    ({ instruments }, index) => instruments && { ...instruments, flips: flips[index] ?? [] },
   )
-  for (const { measures } of split.parts) {
+  return splitParts(score, splits, concertKeys, warnings)
+}
+
+/**
+ * Settles what depends on which event follows another: the ties that end on
+ * the next event, and the grace notes a mark is on.
+ */
+function settleNoteOrder(parts: readonly Part[]): void {
+  for (const { measures } of parts) {
     markNextNotes(measures)
     for (const { dynamics, ottavas, texts } of measures) {
       for (const mark of [...dynamics, ...ottavas, ...texts]) settleGraceIndex(mark)
     }
   }
-  return split
 }
 
 /**
@@ -562,23 +576,16 @@ function requireMeasuresWithinTime(readings: readonly PartReading[]): void {
 }
 
 function readPart(
-  element: XmlElement,
+  { element, times }: TimedPart,
   partList: PartList,
-  ids: IdGenerator,
-  lyricLines: LyricLines,
-  times: readonly (TimeSignature | undefined)[],
-  scoreTimes: readonly (TimeSignature | undefined)[],
-  pickups: () => ReadonlyMap<number, Fraction>,
-  endings: ReadonlyMap<number, number>,
-  systems: ReadonlySet<number>,
+  ahead: ScoreAhead,
+  shared: SharedState,
   score: ScoreContext,
 ): PartReading {
   // Required by MusicXML, and what ties a part to its name and to every
   // warning reported against it.
   const id = requireAttribute(element, 'id', score.path)
   const context = new PartContext(score, id)
-  const { warnings } = context
-
   if (partList.listed.size > 0 && !partList.listed.has(id)) {
     context.report(
       'unresolved:part-id',
@@ -592,18 +599,19 @@ function readPart(
 
   const names = { name: partList.names.get(id), shortName: partList.shortNames.get(id) }
   const state = newPartState(
-    ids,
+    {
+      ...shared,
+      severalStaves: hasSeveralStaves(element),
+      names: new NameChanges(names),
+      marks: new MeasureMarks(
+        times.map((time) => time && lengthOfTime(time)),
+        ahead.pickups,
+        ahead.systems,
+      ),
+      sounds: partList.soundsByInstrument.get(id) ?? new Map(),
+    },
     voiceNames(element),
-    hasSeveralStaves(element),
-    lyricLines,
-    endings,
-    new NameChanges(names),
-    new MeasureMarks(
-      times.map((time) => time && lengthOfTime(time)),
-      pickups,
-      systems,
-    ),
-    partList.soundsByInstrument.get(id),
+    ahead.endings,
   )
   const collectors: MeasureCollectors = {
     endings: new Endings(),
@@ -611,51 +619,13 @@ function readPart(
     measureRepeats: new MeasureRepeats(),
     directionVoices: new DirectionVoices(),
   }
-  const placed = placeAttributes(element, times)
-  const readings = children(element, 'measure').map((measureElement, index, all) => {
-    state.transposition.startMeasure(placed[index] ?? [])
-    return readMeasure(
-      measureElement,
-      index,
-      { previous: index > 0, next: index < all.length - 1 },
-      state,
-      collectors,
-      times[index],
-      scoreTimes[index],
-      context,
-    )
-  })
-  const transposition = state.transposition.finish(warnings)
-  // Settled once the whole part is in, because the document's order is not
-  // the music's and an end can be measures from its start. What stays
-  // unsettled is reported.
-  //
-  // The order matters. state.spanners adds hairpins, octave shifts and texts to
-  // the measures. directionVoices then drops the voices that these and the
-  // other marks do not need. RestatedMarks runs after both, because two marks
-  // can be the same only once their voices are dropped. The order is also that
-  // of the warnings about one element.
-  const settling: readonly PartCollector[] = [
-    state.spanners,
-    state.slurs,
-    state.ties,
-    state.signatures,
-    state.graceColors,
-    ...Object.values(collectors),
-    new RestatedMarks(),
-    new MultimeasureRests(),
-  ]
-  for (const collector of settling) collector.finish(readings, context)
-
+  const readings = readMeasures({ element, times }, ahead.times, state, collectors, context)
+  const transposition = state.transposition.finish(context.warnings)
+  settleMeasures(readings, state, collectors, context)
   const measures = readings.map((reading) => reading.measure)
-  const splitBy = (played: PlayedInstruments | undefined) => played && splitAt(measures, played)
-  const byInstrument = splitBy(state.instruments.byInstrument())
-  const instruments = byInstrument ?? splitBy(state.instruments.byTransposition())
-  state.instruments.reportHeld(byInstrument, warnings)
-  if (!instruments) state.transposition.reportChanges(warnings)
 
   return {
-    instruments,
+    instruments: settleInstruments(measures, state, context.warnings),
     hiddenStaves: state.hiddenStaves,
     nameChanges: state.names,
     part: {
@@ -671,17 +641,83 @@ function readPart(
     lateKeys: readings.map((reading) => reading.lateKeys),
     soundTempos: readings.map((reading) => reading.soundTempos),
     undrawn: readings.map((reading) => reading.undrawn),
-    extents: readings.map(({ measure, path, line }) => ({
-      lasts: measure.sequences
-        .map((sequence) => writtenLengthOf(sequence.content))
-        .reduce(
-          (longest, length) => (compareFractions(length, longest) > 0 ? length : longest),
-          fraction(0),
-        ),
-      path,
-      line,
-    })),
+    extents: readings.map(extentOf),
   }
+}
+
+/** Reads the measures of a part in document order. */
+function readMeasures(
+  { element, times }: TimedPart,
+  scoreTimes: ScoreAhead['times'],
+  state: PartState,
+  collectors: MeasureCollectors,
+  context: PartContext,
+): MeasureReading[] {
+  const placed = placeAttributes(element, times)
+  return children(element, 'measure').map((measure, index, all) => {
+    state.transposition.startMeasure(placed[index] ?? [])
+    // A time signature stated at the start after a <backup> stands where the
+    // measure begins, so the notes written before it are measured against it.
+    // A part stating no time signature, or one stating it is unmetered, runs to
+    // the barline the score states.
+    state.time = times[index]
+    const neighbors = { previous: index > 0, next: index < all.length - 1 }
+    return readMeasure(measure, index, neighbors, state, collectors, scoreTimes[index], context)
+  })
+}
+
+/**
+ * Settles what the measures of a part gather. It is settled once the whole part
+ * is in, because the document's order is not the music's and an end can be
+ * measures from its start. What stays unsettled is reported.
+ *
+ * The order matters. state.spanners adds hairpins, octave shifts and texts to
+ * the measures. directionVoices then drops the voices that these and the
+ * other marks do not need. RestatedMarks runs after both, because two marks
+ * can be the same only once their voices are dropped. The order is also that
+ * of the warnings about one element.
+ */
+function settleMeasures(
+  readings: readonly MeasureReading[],
+  state: PartState,
+  collectors: MeasureCollectors,
+  context: PartContext,
+): void {
+  const settling: readonly PartCollector[] = [
+    state.spanners,
+    state.slurs,
+    state.ties,
+    state.signatures,
+    state.graceColors,
+    ...Object.values(collectors),
+    new RestatedMarks(),
+    new MultimeasureRests(),
+  ]
+  for (const collector of settling) collector.finish(readings, context)
+}
+
+/** The instruments a part is split into, where it changes between them and can be split. */
+function settleInstruments(
+  measures: readonly Measure[],
+  state: PartState,
+  warnings: WarningCollector,
+): PlayedInstruments | undefined {
+  const splitBy = (played: PlayedInstruments | undefined) => played && splitAt(measures, played)
+  const byInstrument = splitBy(state.instruments.byInstrument())
+  const instruments = byInstrument ?? splitBy(state.instruments.byTransposition())
+  state.instruments.reportHeld(byInstrument, warnings)
+  if (!instruments) state.transposition.reportChanges(warnings)
+  return instruments
+}
+
+/** How long the longest sequence of a measure lasts, and where the measure is. */
+function extentOf({ measure, path, line }: MeasureReading): MeasureExtent {
+  const lengths = measure.sequences.map((sequence) => writtenLengthOf(sequence.content))
+  const lasts = lengths.reduce(
+    (longest, length) => (compareFractions(length, longest) > 0 ? length : longest),
+    fraction(0),
+  )
+  return { lasts, path, line }
 }
 
 const ECHO_TOLERANCE = 0.01
@@ -748,7 +784,6 @@ function readMeasure(
   neighbors: Neighbors,
   state: PartState,
   collectors: MeasureCollectors,
-  opensWith: TimeSignature | undefined,
   scoreTime: TimeSignature | undefined,
   part: PartContext,
 ): MeasureReading {
@@ -761,11 +796,6 @@ function readMeasure(
   // loss.
   reportUnreadAttributes(element, context)
   reportUnreadText(element, context)
-  // A time signature stated at the start after a <backup> stands where the
-  // measure begins, so the notes written before it are measured against it.
-  // A part stating no time signature, or one stating it is unmetered, runs to
-  // the barline the score states.
-  state.time = opensWith
 
   const clefs: Stated<Clef>[] = []
   const staffConfigs: Stated<StaffConfig>[] = []
