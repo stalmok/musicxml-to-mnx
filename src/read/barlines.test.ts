@@ -728,6 +728,7 @@ describe('first and second time endings', () => {
     ['1', '1, 2', 'stop'],
     ['1, 2', '12', 'stop'],
     ['1', '10', 'stop'],
+    ['10', '100', 'stop'],
     ['', '1', 'stop'],
     ['1', 'first', 'stop'],
   ])('keeps the start numbered "%s" and reports the end numbered "%s"', (start, end, type) => {
@@ -758,7 +759,8 @@ describe('first and second time endings', () => {
   test.each([
     ['1,2', 'number="1, 2"'],
     ['1, 2', 'number=" 1,2 "'],
-    ['1', 'number="01"'],
+    ['1', 'number="001"'],
+    ['1,2', 'number="1,,2"'],
     ['1', 'number=""'],
     ['1', 'number=" "'],
     ['1', ''],
