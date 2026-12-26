@@ -146,8 +146,10 @@ npx musicxml-to-mnx scores/*.mxl --fail-on-loss
 
 The command reads `.musicxml`, `.xml`, and `.mxl` files.
 It writes `<basename>.mnx` beside each input, or into the directory set by `-o`.
-Output and report paths have each `..` removed by text, before any link in
-them is followed.
+Input, output and report paths follow the file system: a link is followed
+before a `..` after it is applied. Windows removes each `..` first. A `..` after
+an output or report directory that does not exist yet goes back to its parent,
+and that directory is not made.
 `musicxml-to-mnx to-mnx` is equivalent to `musicxml-to-mnx`.
 
 | Option                    | Effect                                                           |

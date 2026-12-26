@@ -16,13 +16,13 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { basename, dirname, extname, join, resolve } from 'node:path'
+import { basename, dirname, extname, join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { parseArgs } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { convertMusicXML, MusicXMLError } from '../src/index.js'
 import type { ConversionWarning } from '../src/index.js'
-import { ancestors, sameEntry } from './paths.js'
+import { directoryAt, entriesOn, place, sameEntry } from './paths.js'
 import { schemaErrors } from './validate.js'
 
 /** Where the command's lines go. The tests inject their own. */
@@ -183,9 +183,16 @@ export async function run(
   }
   const out = values.out?.[0]
   const reportPath = values.report?.[0]
-
-  const outputOf = (file: string) =>
-    join(out ?? dirname(file), `${basename(file, extname(file))}.mnx`)
+  // Every path is worked out once, before the first write, so each check and
+  // the write after it use the same one.
+  const reportTo =
+    reportPath === undefined
+      ? undefined
+      : { given: reportPath, path: join(directoryAt(dirname(reportPath)), basename(reportPath)) }
+  const outputs = files.map((file) => ({
+    file,
+    outPath: join(directoryAt(out ?? dirname(file)), `${basename(file, extname(file))}.mnx`),
+  }))
   // Each input's id, mapped to the first name it was given by.
   const inputs = new Map<string, string>()
   for (const file of files) {
@@ -202,29 +209,26 @@ export async function run(
   // The report is written last, so these are refused before any output is
   // written. The .json name keeps the report off every output and off a
   // score taken as the report's file name.
-  if (reportPath !== undefined) {
-    // The report is checked and written at this path, which has no `..` left
-    // in it, so the check and the write reach the same file. Outputs get the
-    // same from join().
-    const reportFile = resolve(reportPath)
-    if (!/\.json$/i.test(reportPath)) {
-      io.log(`--report ${reportPath} must end in .json.`)
+  if (reportTo !== undefined) {
+    if (!/\.json$/i.test(reportTo.given)) {
+      io.log(`--report ${reportTo.given} must end in .json.`)
       return 2
     }
-    if (isDirectory(reportFile)) {
-      io.log(`--report ${reportPath} is a directory.`)
+    if (isDirectory(reportTo.path)) {
+      io.log(`--report ${reportTo.given} is a directory.`)
       return 2
     }
     // The outputs make --out and every directory above it.
-    const made = out === undefined ? [] : ancestors(resolve(out))
-    if (made.some((path) => sameEntry(path, reportFile))) {
-      const inCase = made.includes(reportFile) ? '' : ', in another letter case'
-      io.log(`--report ${reportPath} names the --out directory or one above it${inCase}.`)
+    const made = out === undefined ? [] : entriesOn(out)
+    const reportEntry = join(place(dirname(reportTo.path)).path, basename(reportTo.path))
+    if (made.some((path) => sameEntry(path, reportEntry))) {
+      const inCase = made.includes(reportEntry) ? '' : ', in another letter case'
+      io.log(`--report ${reportTo.given} names the --out directory or one above it${inCase}.`)
       return 2
     }
-    const named = inputAt(reportFile)
+    const named = inputAt(reportTo.path)
     if (named !== undefined) {
-      io.log(`--report ${reportPath} would overwrite the input ${named}.`)
+      io.log(`--report ${reportTo.given} would overwrite the input ${named}.`)
       return 2
     }
   }
@@ -242,8 +246,7 @@ export async function run(
   let lossy = 0
   let invalid = 0
 
-  for (const file of files) {
-    const outPath = outputOf(file)
+  for (const { file, outPath } of outputs) {
     const output = fileId(outPath)
     const input = output === undefined ? undefined : inputs.get(output)
     if (input !== undefined) {
@@ -298,21 +301,20 @@ export async function run(
   }
 
   let reportFailed = false
-  if (reportPath !== undefined) {
-    const reportFile = resolve(reportPath)
+  if (reportTo !== undefined) {
     // The outputs make directories, and a link in the report path can lead
     // through one of them to an input, so the check is made again.
-    const named = inputAt(reportFile)
+    const named = inputAt(reportTo.path)
     if (named !== undefined) {
-      io.log(`could not write the report ${reportPath}: it would overwrite the input ${named}.`)
+      io.log(`could not write the report ${reportTo.given}: it would overwrite the input ${named}.`)
       reportFailed = true
     } else {
       // Creates the report's directory, so --report into a new path does not
       // fail after the outputs are written.
       try {
-        writeSafely(reportFile, `${JSON.stringify(Object.fromEntries(report), null, 2)}\n`)
+        writeSafely(reportTo.path, `${JSON.stringify(Object.fromEntries(report), null, 2)}\n`)
       } catch (error) {
-        io.log(`could not write the report ${reportPath}: ${String(error)}`)
+        io.log(`could not write the report ${reportTo.given}: ${String(error)}`)
         reportFailed = true
       }
     }

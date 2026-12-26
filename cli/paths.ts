@@ -1,12 +1,81 @@
-// How the command compares the paths that it writes.
+// How the command reads and compares the paths that it writes.
 
-import { existsSync, lstatSync, readdirSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { existsSync, lstatSync, readdirSync, readlinkSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, normalize, parse, resolve, sep } from 'node:path'
 
-/** The path itself and every directory above it. */
-export function ancestors(path: string): string[] {
+/** Where a path leads, and the links that it goes through to get there. */
+interface Place {
+  /** Absolute, with no link and no `..` in it. */
+  path: string
+  links: string[]
+}
+
+/** Linux refuses a path that goes through more links than this. */
+const MAX_LINKS = 40
+
+/** The target of the link at path, or undefined when no link is there. */
+function linkTarget(path: string): string | undefined {
+  try {
+    return readlinkSync(path)
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Follows path as the file system does: each link is followed before a `..`
+ * after it is applied. A name that does not exist yet counts as a directory
+ * still to be made. Windows removes each `..` by text before it follows a
+ * link, so there this does the same.
+ */
+export function place(path: string): Place {
+  const windows = process.platform === 'win32'
+  const links: string[] = []
+  let at = ''
+  const names: string[] = []
+  const enter = (absolute: string) => {
+    const { root } = parse(absolute)
+    // Letter case has no meaning in the name of a Windows drive or share.
+    at = root.toUpperCase()
+    names.unshift(...absolute.slice(root.length).split(sep))
+  }
+
+  enter(windows ? resolve(path) : isAbsolute(path) ? path : `${process.cwd()}/${path}`)
+  for (let name = names.shift(); name !== undefined; name = names.shift()) {
+    const next = join(at, name)
+    const target = links.length < MAX_LINKS ? linkTarget(next) : undefined
+    if (target === undefined) {
+      at = next
+      continue
+    }
+    links.push(next)
+    const text = windows ? normalize(target) : target
+    if (isAbsolute(text)) enter(text)
+    else names.unshift(...text.split(sep))
+  }
+  return { path: at, links }
+}
+
+/**
+ * The directory that the file system reaches by path, in a form with no `..`
+ * after a link or after a directory that does not exist yet. It keeps the form
+ * that the user gave where that form leads to the same place.
+ */
+export function directoryAt(path: string): string {
+  const text = normalize(path)
+  const reached = place(path).path
+  return place(text).path === reached ? text : reached
+}
+
+function ancestors(path: string): string[] {
   const parent = dirname(path)
   return parent === path ? [path] : [path, ...ancestors(parent)]
+}
+
+/** Every entry on the way to path: each link, each directory, and its end. */
+export function entriesOn(path: string): string[] {
+  const { path: end, links } = place(path)
+  return [...links, ...ancestors(end)]
 }
 
 /** One form for all names that some file system takes as the same name. */

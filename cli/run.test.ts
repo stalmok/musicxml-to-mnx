@@ -519,30 +519,93 @@ describe('a --report that reaches an input only once the outputs are written', (
   })
 })
 
-describe('a --report path with .. in it', () => {
-  // A `..` is removed by text, before any link is followed, so the run checks
-  // the same path that it writes.
-  test.each([
-    ['after a link', 'other/link/../song.json', 'other/song.json'],
-    [
-      'after a link and a directory not made yet',
-      'other/link/../new/../song.json',
-      'other/song.json',
-    ],
-    [
-      'after a directory not made yet and then a link',
-      'other/new/../link/../song.json',
-      'other/song.json',
-    ],
-  ])('%s is written at the path left by text, not over the input', async (_, given, written) => {
-    const file = input('real/song.json', LOSSLESS)
-    mkdirSync(join(dir, 'real', 'deeper'))
+describe('a path with .. in it', () => {
+  // other/link leads to real/deeper, so other/link/.. is real.
+  beforeEach(() => {
+    mkdirSync(join(dir, 'real', 'deeper'), { recursive: true })
     mkdirSync(join(dir, 'other'))
     symlinkSync(join(dir, 'real', 'deeper'), join(dir, 'other', 'link'))
+  })
 
-    expect(await run([file, '--report', `${dir}/${given}`], io)).toBe(0)
+  test('after a link puts the output beside the input that was read', async () => {
+    input('real/song.xml', LOSSLESS)
+    const old = input('other/song.mnx', 'old')
+    const file = `${dir}/other/link/../song.xml`
+
+    expect(await run([file], io)).toBe(0)
+    expect(lines[0]).toBe(`${file} -> ${join(dir, 'real', 'song.mnx')}`)
+    expect(readdirSync(join(dir, 'real')).sort()).toEqual(['deeper', 'song.mnx', 'song.xml'])
+    expect(readFileSync(old, 'utf8')).toBe('old')
+  })
+
+  test('after a link does not let an output overwrite an input', async () => {
+    const file = input('real/song.mnx', LOSSLESS)
+
+    expect(await run([`${dir}/other/link/../song.mnx`], io)).toBe(1)
     expect(readFileSync(file, 'utf8')).toBe(LOSSLESS)
-    expect(JSON.parse(readFileSync(join(dir, written), 'utf8'))).toEqual({ [file]: [] })
+    expect(lines[0]).toMatch(/would overwrite the input/)
+  })
+
+  test('after a link in --out selects the directory above the link target', async () => {
+    const file = input('song.xml', LOSSLESS)
+
+    expect(await run([file, '-o', `${dir}/other/link/../out`], io)).toBe(0)
+    expect(readdirSync(join(dir, 'real', 'out'))).toEqual(['song.mnx'])
+    expect(readdirSync(join(dir, 'other'))).toEqual(['link'])
+  })
+
+  test('after a directory not made yet in --out does not make that directory', async () => {
+    const file = input('song.xml', LOSSLESS)
+
+    expect(await run([file, '-o', `${dir}/new/../out`], io)).toBe(0)
+    expect(lines[0]).toBe(`${file} -> ${join(dir, 'out', 'song.mnx')}`)
+    expect(readdirSync(dir).sort()).toEqual(['other', 'out', 'real', 'song.xml'])
+  })
+
+  const reports = [
+    ['after a link', 'other/link/../'],
+    ['after a link and a directory not made yet', 'other/link/../new/../'],
+    ['after a directory not made yet and then a link', 'other/new/../link/../'],
+  ] as const
+
+  test.each(reports)('in --report, %s, writes above the link target', async (_, given) => {
+    const file = input('real/song.json', LOSSLESS)
+
+    expect(await run([file, '--report', `${dir}/${given}report.json`], io)).toBe(0)
+    expect(JSON.parse(readFileSync(join(dir, 'real', 'report.json'), 'utf8'))).toEqual({
+      [file]: [],
+    })
+    expect(readdirSync(join(dir, 'other'))).toEqual(['link'])
+  })
+
+  test.each(reports)('in --report, %s, is refused when it names an input', async (_, given) => {
+    const file = input('real/song.json', LOSSLESS)
+    const before = snapshot(dir)
+
+    expect(await run([file, '--report', `${dir}/${given}song.json`], io)).toBe(2)
+    expect(snapshot(dir)).toEqual(before)
+    expect(lines[0]).toMatch(/would overwrite the input/)
+  })
+
+  test('is refused in --out after a link that the report would replace', async () => {
+    const file = input('song.xml', LOSSLESS)
+    symlinkSync('gone', join(dir, 'link.json'))
+    const report = join(dir, 'link.json')
+
+    expect(await run([file, '-o', `${report}/out`, '--report', report], io)).toBe(2)
+    expect(lines[0]).toBe(`--report ${report} names the --out directory or one above it.`)
+  })
+
+  test('is compared by the directories it leads to', async () => {
+    const file = input('song.xml', LOSSLESS)
+    const report = join(dir, 'real', 'x.json')
+    const before = snapshot(dir)
+
+    const code = await run([file, '-o', `${dir}/other/link/../x.json/out`, '--report', report], io)
+
+    expect(code).toBe(2)
+    expect(snapshot(dir)).toEqual(before)
+    expect(lines[0]).toBe(`--report ${report} names the --out directory or one above it.`)
   })
 })
 
