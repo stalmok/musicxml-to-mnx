@@ -295,10 +295,17 @@ describe('a bracket over part of a chord', () => {
     expect(warnings).toEqual([])
   })
 
+  test('runs to the end of the chord past a mark that states no end', () => {
+    const { measure } = read(head(BOTTOM) + member('E', '<non-arpeggiate/>') + member('G'))
+
+    expect(measure?.arpeggios.map((one) => one.span)).toEqual([{ start: 'note1', end: 'note3' }])
+  })
+
   // An end no note states is where the chord ends.
   test.each([
     ['only its bottom', ['', BOTTOM, ''], ['note2', 'note3']],
     ['only its top', ['', TOP, ''], ['note1', 'note2']],
+    ['its bottom twice', [BOTTOM, BOTTOM, ''], ['note1', 'note3']],
     // The one end stated leaves no other note for the bracket to run to.
     ['only a top, on its lowest note', [TOP, '', ''], ['note1', 'note3']],
     ['only a bottom, on its highest note', ['', '', BOTTOM], ['note1', 'note3']],

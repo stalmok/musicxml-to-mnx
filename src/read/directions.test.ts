@@ -5025,10 +5025,11 @@ describe('hairpins', () => {
   })
 
   describe('the side of a hairpin that stops on another staff', () => {
+    // Staff 0 stands for a direction that names no staff.
     const onStaff = (staff: number, type: string, side: string) =>
       `<direction${side && ` placement="${side}"`}><direction-type>` +
       `<wedge type="${type}" number="1"/></direction-type>` +
-      `<staff>${String(staff)}</staff></direction>`
+      `${staff === 0 ? '' : `<staff>${String(staff)}</staff>`}</direction>`
     const between = (from: [number, string], to: [number, string]) =>
       readMeasures(
         '<attributes><staves>3</staves></attributes>' +
@@ -5043,6 +5044,9 @@ describe('hairpins', () => {
       [[2, ''], [1, 'below'], 'above'],
       [[1, 'below'], [2, 'above'], 'below'],
       [[2, 'above'], [1, 'below'], 'above'],
+      [[2, ''], [2, 'above'], 'above'],
+      [[2, ''], [0, 'above'], 'above'],
+      [[0, ''], [2, 'above'], 'above'],
     ])('from %j to %j is %s', (from, to, side) => {
       const { dynamics, warnings } = between(from, to)
 
