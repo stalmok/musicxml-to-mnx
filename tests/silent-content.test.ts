@@ -23,11 +23,6 @@ const ACCEPTED: readonly AcceptedSilence[] = [
     kinds: ['measure/direction(sound@fine words)@placement=below'],
   },
   {
-    reason: 'Notes beamed at an inner level only, with no primary beam, lose the beam.',
-    kinds: ['note/beam=*', 'note/beam@number=2'],
-    song: '23f-Tuplets-DurationButNoBracket',
-  },
-  {
     reason: 'An ending takes its number from its start. A stop that gives another is not reported.',
     kinds: ['barline/ending[stop]@number*', 'barline/ending[discontinue]@number*'],
   },
