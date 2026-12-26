@@ -25,6 +25,8 @@ export interface SignatureKind<T> {
    * staves disagreeing about the meter.
    */
   agrees: (a: T, b: T | undefined) => boolean
+  /** Whether a staff in the second draws a symbol other than the first's. */
+  drawsAnother: (a: T, b: T) => boolean
   /** The color it is drawn in, where MNX states one. */
   color: (value: T) => string | undefined
 }
@@ -51,6 +53,7 @@ export const KEY: SignatureKind<Key> = {
   // reported on its own.
   same: sameFifths,
   agrees: sameFifths,
+  drawsAnother: () => false,
   color: ({ color }) => color,
 }
 
@@ -59,6 +62,8 @@ export const TIME: SignatureKind<TimeSignature> = {
   name: 'time signature',
   same: sameTime,
   agrees: (a, b) => b !== undefined && sameMeter(a, b),
+  // A staff that hides its time signature draws no symbol.
+  drawsAnother: (a, b) => !b.hidden && a.display !== b.display,
   color: () => undefined,
 }
 

@@ -1672,6 +1672,13 @@ const CALL_SITE_LIMITS: Readonly<
       holds: () =>
         propertiesOf('key').join() === 'color,fifths' && heldOnlyAt('key', 'measure-global.key'),
     },
+    {
+      says: 'a time signature names no staff, so the staves share how it is drawn',
+      holds: () =>
+        !isList('time', 'display') &&
+        propertiesOf('time').join() === 'count,display,unit' &&
+        heldOnlyAt('time', 'measure-global.time'),
+    },
   ],
   'src/read/part/spanners.ts': [
     {

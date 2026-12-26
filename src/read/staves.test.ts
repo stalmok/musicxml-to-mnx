@@ -1283,19 +1283,86 @@ describe('key and time signatures stated per staff', () => {
   })
 
   // The glyph is only how the meter is drawn, so a staff drawn with a C
-  // beside one drawn with numbers is not a disagreement about the meter, as
-  // it is not between parts.
-  test('says nothing where the staves draw the same meter differently', () => {
-    const { warnings } = read(
-      measures(
-        '<attributes><divisions>4</divisions><staves>2</staves>' +
-          '<time number="1" symbol="common"><beats>4</beats><beat-type>4</beat-type></time>' +
-          '<time number="2"><beats>4</beats><beat-type>4</beat-type></time></attributes>' +
-          note('C', '1'),
-      ),
-    )
+  // beside one drawn with numbers does not disagree about the meter. MNX draws
+  // one of them, as it does where two parts draw it differently.
+  describe('the symbol of a time signature', () => {
+    const time = (staff: string, attributes = '', beats = 4) =>
+      `<time${staff && ` number="${staff}"`}${attributes}><beats>${String(beats)}</beats>` +
+      '<beat-type>4</beat-type></time>'
+    const COMMON = ' symbol="common"'
+    const HIDDEN = ' print-object="no"'
+    const block = (...times: string[]) => `<attributes>${times.join('')}</attributes>`
+    const written = (first: string, ...later: string[]) =>
+      read(
+        measures(
+          '<attributes><divisions>4</divisions><staves>2</staves></attributes>\n' +
+            first +
+            note('C', '1'),
+          ...later,
+        ),
+      )
+    const symbols = (warnings: ReturnType<typeof written>['warnings']) =>
+      warnings.filter(({ attribute }) => attribute === 'symbol')
 
-    expect(warnings).toEqual([])
+    test.each([
+      ['a C on the first staff', block(time('1', COMMON), '\n', time('2')), 'common', 3],
+      ['a C on the second staff', block(time('1'), '\n', time('2', COMMON)), undefined, 3],
+      ['a C and a cut C', block(time('1', COMMON), '\n', time('2', ' symbol="cut"')), 'common', 3],
+      ['one in each block', block(time('1', COMMON)) + '\n' + block(time('2')), 'common', 3],
+      [
+        'one drawn and one hidden before it',
+        block(time('1', HIDDEN), '\n', time('2', COMMON)),
+        undefined,
+        3,
+      ],
+    ])('is reported where the staves draw it differently, with %s', (_, times, display, line) => {
+      const { score: result, warnings } = written(times)
+
+      expect(result.globalMeasures[0]?.time?.display).toBe(display)
+      expect(symbols(warnings)).toEqual([
+        {
+          code: 'unrepresentable:attribute',
+          message:
+            'The staves of this part draw the time signature with different symbols, and MNX ' +
+            'states one for the score. The first stated is the one converted.',
+          element: 'time',
+          attribute: 'symbol',
+          context: { part: 'P1', measure: 1, line },
+        },
+      ])
+    })
+
+    // A symbol stays in force on a staff until the next one.
+    test('is reported where one staff changes it in a later measure', () => {
+      const { warnings } = written(
+        block(time('')),
+        block(time('1', COMMON)) + note('C', '1'),
+        block(time('1')) + note('C', '1'),
+      )
+
+      expect(warnings.map((w) => [w.code, w.attribute, w.context.measure])).toEqual([
+        ['unrepresentable:attribute', 'symbol', 2],
+      ])
+    })
+
+    test.each([
+      ['both staves draw a C', block(time('1', COMMON), time('2', COMMON)), []],
+      // It draws no symbol, and is reported as hidden.
+      ['the second is hidden', block(time('1', COMMON), time('2', HIDDEN)), ['print-object']],
+      [
+        'the staves are in different meters',
+        block(time('1', COMMON), time('2', '', 3)),
+        [undefined],
+      ],
+      ['one is stated again for both staves', block(time('', COMMON), time('')), [undefined]],
+      [
+        'one is stated again for each staff',
+        block(time('1', COMMON), time('2'), time('1')),
+        [undefined],
+      ],
+    ])('is not reported where %s', (_, times, attributes) => {
+      expect(written(times).warnings.map((w) => w.attribute)).toEqual(attributes)
+    })
   })
 
   // Reported where the first block stating one stands, which is where the
