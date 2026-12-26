@@ -482,6 +482,62 @@ describe('a --report and an --out that differ only in letter case', () => {
   })
 })
 
+describe('a --report whose path runs through an output', () => {
+  test.each([
+    ['beside its input', 'a.mnx/r.json', []],
+    ['with more directories below it', 'a.mnx/new/r.json', []],
+    ['through a link to it', 'link/r.json', []],
+    ['of a later input', 'b.mnx/r.json', []],
+    ['in --out', 'out/a.mnx/r.json', ['-o', 'out']],
+    ['through .. after a directory not made yet', 'new/../a.mnx/r.json', []],
+  ])('is refused, %s, and nothing is written', async (_, given, options) => {
+    const files = [input('a.xml', LOSSLESS), input('b.xml', LOSSLESS)]
+    symlinkSync('a.mnx', join(dir, 'link'))
+    const report = `${dir}/${given}`
+    const before = snapshot(dir)
+
+    const code = await run(
+      [...files, ...options.map((o) => (o === 'out' ? join(dir, o) : o)), '--report', report],
+      io,
+    )
+
+    expect(code).toBe(2)
+    expect(snapshot(dir)).toEqual(before)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatch(/^--report .* runs through the output .*[ab]\.mnx\.$/)
+  })
+
+  // The output replaces the link, so the report's path would then lead nowhere.
+  test('is refused when the output replaces a link on the way', async () => {
+    const file = input('a.xml', LOSSLESS)
+    mkdirSync(join(dir, 'data'))
+    symlinkSync('data', join(dir, 'a.mnx'))
+    const report = join(dir, 'a.mnx', 'r.json')
+
+    expect(await run([file, '--report', report], io)).toBe(2)
+    expect(lines).toEqual([`--report ${report} runs through the output ${join(dir, 'a.mnx')}.`])
+    expect(lstatSync(join(dir, 'a.mnx')).isSymbolicLink()).toBe(true)
+  })
+
+  test('is refused in another letter case where the file system ignores case', async () => {
+    ignoreCase.value = true
+    const file = input('a.xml', LOSSLESS)
+    const before = snapshot(dir)
+
+    expect(await run([file, '--report', join(dir, 'A.mnx', 'r.json')], io)).toBe(2)
+    expect(snapshot(dir)).toEqual(before)
+  })
+
+  test('is written where the path only looks like one', async () => {
+    const file = input('a.xml', LOSSLESS)
+
+    for (const given of ['A.mnx/r.json', 'a.mnx.d/r.json', 'new/a.mnx/r.json', 'a.mnx/../r.json']) {
+      expect(await run([file, '--report', `${dir}/${given}`], io)).toBe(0)
+    }
+    expect(readdirSync(dir).sort()).toEqual(['A.mnx', 'a.mnx', 'a.mnx.d', 'a.xml', 'new', 'r.json'])
+  })
+})
+
 describe('an output that would overwrite an input', () => {
   test('is skipped when it is the input itself', async () => {
     const file = input('song.mnx', LOSSLESS)

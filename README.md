@@ -165,15 +165,22 @@ Input-read, conversion and output-write errors are reported per file.
 Processing then continues with the remaining inputs. The report is written
 after every output, and a report that cannot be written fails the run.
 The command never overwrites an input. An output that would overwrite an input
-or an earlier output is skipped, and the run fails. These are usage errors,
-and nothing is written: a report whose name does not end in `.json`, or that
-names an input, a directory, the `--out` directory or a directory above it;
-an empty `--out` or `--report`; and either option given twice. Where the file
-system ignores letter case, or has no entry that shows whether it does, names
-that differ only in case count as one name. An output
-replaces a file or link at its path, unless it is an input. A glob such as
-`scores/*` also matches earlier outputs, which then count as inputs. Name the
-score extensions, as in `scores/*.mxl`.
+or an earlier output is skipped, and the run fails. An output replaces a file
+or link at its path, unless it is an input. A glob such as `scores/*` also
+matches earlier outputs, which then count as inputs. Name the score extensions,
+as in `scores/*.mxl`.
+
+These are usage errors, and nothing is written:
+
+- An empty `--out` or `--report`, or either option given twice.
+- A report whose name does not end in `.json`.
+- A report that names an input, a directory, the `--out` directory or a
+  directory above it.
+- A report whose path runs through an output, as in `song.mnx/report.json`.
+
+Where the file system ignores letter case, two names that differ only in case
+count as one name. They also do in a directory where no entry shows whether it
+ignores case, such as an empty one.
 
 | Exit code | Meaning                                                                         |
 | --------- | ------------------------------------------------------------------------------- |

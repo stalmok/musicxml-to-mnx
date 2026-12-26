@@ -72,6 +72,11 @@ function ancestors(path: string): string[] {
   return parent === path ? [path] : [path, ...ancestors(parent)]
 }
 
+/** The directory entry that a write to path replaces, which can be a link. */
+export function entryAt(path: string): string {
+  return join(place(dirname(path)).path, basename(path))
+}
+
 /** Every entry on the way to path: each link, each directory, and its end. */
 export function entriesOn(path: string): string[] {
   const { path: end, links } = place(path)

@@ -22,7 +22,7 @@ import { parseArgs } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { convertMusicXML, MusicXMLError } from '../src/index.js'
 import type { ConversionWarning } from '../src/index.js'
-import { directoryAt, entriesOn, place, sameEntry } from './paths.js'
+import { directoryAt, entriesOn, entryAt, sameEntry } from './paths.js'
 import { schemaErrors } from './validate.js'
 
 /** Where the command's lines go. The tests inject their own. */
@@ -233,10 +233,20 @@ export async function run(
     }
     // The outputs make --out and every directory above it.
     const made = out === undefined ? [] : entriesOn(out)
-    const reportEntry = join(place(dirname(reportTo.path)).path, basename(reportTo.path))
+    const reportEntry = entryAt(reportTo.path)
     if (made.some((path) => sameEntry(path, reportEntry))) {
       const inCase = made.includes(reportEntry) ? '' : ', in another letter case'
       io.log(`--report ${reportTo.given} names the --out directory or one above it${inCase}.`)
+      return 2
+    }
+    // An output is a file, so the report cannot go below it.
+    const above = entriesOn(dirname(reportTo.path))
+    const crossed = outputs.find(({ outPath }) => {
+      const output = entryAt(outPath)
+      return above.some((path) => sameEntry(path, output))
+    })
+    if (crossed !== undefined) {
+      io.log(`--report ${reportTo.given} runs through the output ${crossed.outPath}.`)
       return 2
     }
     const named = inputAt(reportTo.path)
