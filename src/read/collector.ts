@@ -3,6 +3,16 @@
 // A warning about an element takes its name and its line from the element
 // itself, so the two cannot disagree. The context says only which part and
 // measure the warning is in.
+//
+// The report is in source order: warnings are sorted by the offset of their
+// element in the source file. A warning with no element of its own takes the
+// offset of the most specific element known:
+//
+// - A <divisions> the source leaves out: the element that needs it.
+// - A key or time signature in force on a measure: the <measure> of its part.
+//
+// Warnings at one offset keep the order they were added in. So the reader can
+// report a loss at any time, such as once every part is read.
 
 import type { ConversionWarning, WarningCode, WarningContext } from '../warnings.js'
 import type { XmlElement } from '../xml/parse.js'
@@ -23,7 +33,7 @@ export interface HeldPlace {
 }
 
 export class WarningCollector {
-  readonly #warnings: { place: WarningPlace; warning: ConversionWarning }[] = []
+  readonly #warnings: { offset: number; warning: ConversionWarning }[] = []
   readonly #held: { held: HeldPlace; line: number }[] = []
   #next = 0
 
@@ -111,7 +121,7 @@ export class WarningCollector {
     context: ReportContext,
     at: XmlElement,
   ): void {
-    this.#push(this.reserve(), {
+    this.#push(at.offset, {
       code,
       message,
       element: 'divisions',
@@ -124,23 +134,22 @@ export class WarningCollector {
    * Reports parts that disagree about the key or time signature in force on a
    * measure. A part may carry it over from an earlier measure, so no element
    * in this measure need state it. The warning names the kind of element and
-   * gives no line.
+   * gives no line. measure is the <measure> of the part.
    */
   addForMeasure(
     code: WarningCode,
     message: string,
     context: ReportContext,
+    measure: XmlElement,
     element: 'key' | 'time',
     attribute?: string,
   ): void {
-    this.#push(this.reserve(), { code, message, element, attribute, context })
+    this.#push(measure.offset, { code, message, element, attribute, context })
   }
 
   /**
-   * Keeps this point in the report for a decision that cannot be made yet,
-   * such as one that depends on what a later part writes. Take a place where
-   * the element is read and report through it later with addAt, so the report
-   * stays in document order.
+   * Gives a place for addAt. The report is sorted by offset, so a place no
+   * longer has an effect on it.
    */
   reserve(): WarningPlace {
     return this.#next++
@@ -168,9 +177,9 @@ export class WarningCollector {
     this.#held.length = 0
   }
 
-  /** Reports at a place taken earlier. Otherwise the same as add. */
+  /** The same as add. The place has no effect. */
   addAt(
-    place: WarningPlace,
+    _place: WarningPlace,
     code: WarningCode,
     message: string,
     context: ReportContext,
@@ -179,19 +188,16 @@ export class WarningCollector {
   ): void {
     if (attribute !== undefined) readAttribute(found, attribute)
     const at = { ...context, line: found.line }
-    this.#push(place, { code, message, element: found.name, attribute, context: at })
+    this.#push(found.offset, { code, message, element: found.name, attribute, context: at })
   }
 
-  #push(place: WarningPlace, warning: ConversionWarning): void {
-    this.#warnings.push({ place, warning })
+  #push(offset: number, warning: ConversionWarning): void {
+    this.#warnings.push({ offset, warning })
   }
 
-  /**
-   * A copy of the report, in document order. The sort is stable, so two
-   * warnings reported through one place keep the order they were added in.
-   */
+  /** A copy of the report, in source order. */
   list(): readonly ConversionWarning[] {
-    return [...this.#warnings].sort((a, b) => a.place - b.place).map((entry) => entry.warning)
+    return [...this.#warnings].sort((a, b) => a.offset - b.offset).map((entry) => entry.warning)
   }
 }
 

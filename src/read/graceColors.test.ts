@@ -83,8 +83,8 @@ describe('the color of a grace group', () => {
 
   test('is not read from a grace note that joins a full note', () => {
     expect(convert(QUARTER, member(RED, 'F')).warnings).toEqual([
-      ['inconsistent:grace', 'chord', undefined, 1],
       LOST,
+      ['inconsistent:grace', 'chord', undefined, 1],
     ])
   })
 })

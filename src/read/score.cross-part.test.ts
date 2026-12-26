@@ -54,6 +54,24 @@ describe('several parts', () => {
     expect(warnings[0]?.context).toEqual({ part: 'P2', measure: 1 })
   })
 
+  // No element of the measure need state the key in force, so the measure is
+  // the closest element. It comes after the parts before it, and before what it
+  // holds, although parts are compared once all of them are read.
+  test('puts a difference between the parts at the measure of the part that differs', () => {
+    const pedal = '<direction><direction-type><pedal type="start"/></direction-type></direction>'
+    const part = (id: string, fifths: number) =>
+      `<part id="${id}"><measure number="1"><attributes><key><fifths>${String(fifths)}</fifths>` +
+      `</key></attributes>${pedal}${NOTE}</measure></part>`
+    const { warnings } = read(score(part('P1', 0) + part('P2', 2) + part('P3', 0)))
+
+    expect(warnings.map((w) => [w.context.part, w.element])).toEqual([
+      ['P1', 'pedal'],
+      ['P2', 'key'],
+      ['P2', 'pedal'],
+      ['P3', 'pedal'],
+    ])
+  })
+
   // A repeat sign belongs to the score and is usually written into one part
   // only, so a part not stating one is not disagreeing: the sign any part
   // states is the score's.

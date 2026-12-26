@@ -639,7 +639,7 @@ describe('grace notes', () => {
           newLine(grace('B', 9, 4, start('1') + start('2')), inner(9, 4, 8)),
         )
 
-        expect(warnings.map((w) => w.code)).toEqual(['inconsistent:duration', 'inconsistent:voice'])
+        expect(warnings.map((w) => w.code)).toEqual(['inconsistent:voice', 'inconsistent:duration'])
       })
 
       // The markers' 3:2 and 3:2 disagree with the note's 3:2. The inner
@@ -671,8 +671,8 @@ describe('grace notes', () => {
         const { warnings } = readLines(intoBracket(STATED).replace(opening(9, 4, STATED), graces))
 
         expect(warnings.map((w) => w.code)).toEqual([
-          'unrepresentable:tuplet-untimed',
           'inconsistent:voice',
+          'unrepresentable:tuplet-untimed',
         ])
       })
 
@@ -697,7 +697,7 @@ describe('grace notes', () => {
           ),
         )
 
-        expect(warnings.map((w) => w.code)).toEqual([...untimed, 'inconsistent:voice'])
+        expect(warnings.map((w) => w.code)).toEqual(['inconsistent:voice', ...untimed])
       })
 
       // The markers' 3:2 and 3:2 agree with 27:8 inside B's 3:2, where A and C
@@ -720,9 +720,9 @@ describe('grace notes', () => {
         )
 
         expect(warnings.map((w) => w.code)).toEqual([
+          'inconsistent:voice',
           'inconsistent:tuplet',
           ...untimed,
-          'inconsistent:voice',
         ])
       })
 
@@ -885,14 +885,14 @@ describe('grace notes', () => {
         // MNX states no share of the time a grace note takes.
         const share = 'unrepresentable:grace-time'
         expect(warnings.map((w) => w.code)).toEqual([
-          'inconsistent:tuplet',
+          'inconsistent:voice',
           share,
+          'inconsistent:tuplet',
           share,
           untimed[0],
           share,
           untimed[1],
           share,
-          'inconsistent:voice',
         ])
       })
 
@@ -912,16 +912,16 @@ describe('grace notes', () => {
       test('reports a start marker that disagrees in the line the bracket moves to', () => {
         const { warnings } = readLines(outOfBracket(9, 4, 8, STATED))
 
-        // The marker is reported where the bracket opens, before what the
-        // bracket turned out to hold.
+        // The voice is reported at a note before the bracket. The marker is
+        // reported where the bracket opens, before what it turned out to hold.
         expect(warnings.map((w) => w.code)).toEqual([
-          'inconsistent:tuplet',
-          'inconsistent:tuplet',
           'inconsistent:voice',
+          'inconsistent:tuplet',
+          'inconsistent:tuplet',
         ])
-        expect(warnings[0]).toMatchObject({ element: 'tuplet' })
-        expect(warnings[0]?.message).toContain('start marker')
-        expect(warnings[1]?.message).not.toContain('start marker')
+        expect(warnings[1]).toMatchObject({ element: 'tuplet' })
+        expect(warnings[1]?.message).toContain('start marker')
+        expect(warnings[2]?.message).not.toContain('start marker')
       })
     })
 

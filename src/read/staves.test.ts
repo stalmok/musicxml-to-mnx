@@ -169,10 +169,10 @@ describe('clefs', () => {
     // after-barline drawing position is its own, separate loss, with no
     // home in MNX's clef.
     expect(warnings.map((w) => w.code)).toEqual([
-      'unrepresentable:attribute',
       'unrepresentable:clef',
+      'unrepresentable:attribute',
     ])
-    expect(warnings[1]).toMatchObject({ element: 'clef', context: { line: 2 } })
+    expect(warnings[0]).toMatchObject({ element: 'clef', context: { line: 2 } })
   })
 
   // A clef naming no staff draws the first, so the two ways of naming staff 1
@@ -1100,10 +1100,10 @@ describe('key and time signatures stated per staff', () => {
 
     expect(result.globalMeasures[1]?.time).toBeUndefined()
     expect(warnings.map((w) => w.code)).toEqual([
-      'unrepresentable:senza-misura',
       'unrepresentable:per-staff-time',
+      'unrepresentable:senza-misura',
     ])
-    expect(warnings[1]?.message).toBe(
+    expect(warnings[0]?.message).toBe(
       'A time signature is stated for one staff and not the others, and MNX states one ' +
         'for the whole score. The one converted stands for every staff.',
     )
@@ -1334,11 +1334,11 @@ describe('key and time signatures stated per staff', () => {
 
     expect(result.globalMeasures[0]?.time).toEqual({ count: 3, unit: 4, display: undefined })
     expect(warnings.map((w) => w.code)).toEqual([
-      'unrepresentable:senza-misura',
       'unrepresentable:per-staff-time',
+      'unrepresentable:senza-misura',
     ])
-    expect(warnings[0]?.message).toContain('the time signature in force')
-    expect(warnings[1]?.message).toContain('different time signatures')
+    expect(warnings[0]?.message).toContain('different time signatures')
+    expect(warnings[1]?.message).toContain('the time signature in force')
   })
 
   // A number tells several staves apart, and a part written on one staff has

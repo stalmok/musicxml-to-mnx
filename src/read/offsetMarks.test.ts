@@ -543,10 +543,10 @@ describe('an offset that is not applied', () => {
     expect(mnx.global.measures[0]?.jump).toMatchObject({ location: { fraction: [1, 2] } })
     expect(mnx.global.measures[1]).not.toHaveProperty('jump')
     expect(lost).toEqual([
-      ['unrepresentable:element', 'offset', 1],
       ['unrepresentable:jump-wording', 'words', 1],
+      ['unrepresentable:element', 'offset', 1],
     ])
-    expect(messages[0]).toBe(
+    expect(messages[1]).toBe(
       'An <offset> of 2 draws this mark in another measure than it takes effect in, and MNX ' +
         'states only where it takes effect. The mark stays in the measure it is written in.',
     )

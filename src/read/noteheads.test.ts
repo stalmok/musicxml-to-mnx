@@ -450,8 +450,8 @@ describe('parentheses around a rest', () => {
 
     expect(found[0]?.fullMeasure).not.toHaveProperty('markings')
     expect(warnings.map(({ code, attribute }) => ({ code, attribute }))).toEqual([
-      { code: 'unrepresentable:notehead', attribute: undefined },
       { code: 'redundant:rest', attribute: undefined },
+      { code: 'unrepresentable:notehead', attribute: undefined },
       { code: 'redundant:rest', attribute: 'parentheses' },
     ])
     expect(warnings[2]?.message).toBe(

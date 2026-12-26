@@ -363,8 +363,8 @@ describe('an instrument id set up twice', () => {
 
     expect(mnx.global.sounds).toEqual({ I1: { name: 'Snare' } })
     expect(warnings.map((w) => [w.code, w.element])).toEqual([
-      ['inconsistent:instrument-id', 'midi-instrument'],
       ['unsupported:element', 'midi-unpitched'],
+      ['inconsistent:instrument-id', 'midi-instrument'],
     ])
   })
 })
@@ -901,9 +901,9 @@ describe('the MNX a percussion part converts to', () => {
       )
 
       expect(span).toEqual({ start: notes[0], end: notes[1] })
-      expect(warnings.map((w) => w.code)).toEqual(['missing:display-step', 'unsupported:element'])
-      expect(warnings[1]?.element).toBe('arpeggiate')
-      expect(warnings[1]?.message).toContain('rolled')
+      expect(warnings.map((w) => w.code)).toEqual(['unsupported:element', 'missing:display-step'])
+      expect(warnings[0]?.element).toBe('arpeggiate')
+      expect(warnings[0]?.message).toContain('rolled')
     })
 
     // A bracket marking the chord struck together is not a roll, so the report
@@ -918,8 +918,8 @@ describe('the MNX a percussion part converts to', () => {
         '<attributes><divisions>1</divisions></attributes>',
       )
 
-      expect(warnings.map((w) => w.element)).toEqual(['unpitched', 'non-arpeggiate'])
-      expect(warnings[1]?.message).toContain('struck together')
+      expect(warnings.map((w) => w.element)).toEqual(['non-arpeggiate', 'unpitched'])
+      expect(warnings[0]?.message).toContain('struck together')
     })
 
     test('brackets a pitched note and a kit note struck together', () => {
@@ -969,7 +969,7 @@ describe('the MNX a percussion part converts to', () => {
       )
 
       expect(span).toEqual({ start: notes[0], end: notes[1] })
-      expect(warnings.map((w) => w.code)).toEqual(['missing:display-step', 'unsupported:element'])
+      expect(warnings.map((w) => w.code)).toEqual(['unsupported:element', 'missing:display-step'])
     })
   })
 

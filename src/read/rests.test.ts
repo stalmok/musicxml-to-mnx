@@ -644,7 +644,7 @@ describe('a rest in a line laid over a measure rest', () => {
       const unnamed = (measureRest() + halfRest).replaceAll('<voice>1</voice>', '')
       expect(voices(unnamed + otherChord(''))).toEqual({
         voices: [undefined, '2'],
-        codes: ['redundant:rest', 'missing:voice'],
+        codes: ['missing:voice', 'redundant:rest'],
       })
     })
   })
@@ -1038,8 +1038,8 @@ describe('a rest filling a measure a grace note leads into', () => {
       [['event'], undefined],
     ])
     expect(warnings.map((warning) => warning.code)).toEqual([
-      'redundant:rest',
       'inconsistent:voice',
+      'redundant:rest',
     ])
   })
 
@@ -1495,8 +1495,8 @@ describe('a rest filling a measure a grace note leads into', () => {
     const carried = ['unrepresentable:element', element, 1]
 
     expect(kinds(rest).warnings).toEqual([carried])
-    expect(kinds(grace + rest).warnings).toEqual([carried, ...reported])
-    expect(kinds(rest + grace).warnings).toEqual([carried, ...reported])
+    expect(kinds(grace + rest).warnings).toEqual([...reported, carried])
+    expect(kinds(rest + grace).warnings).toEqual([...reported, carried])
   })
 
   test('says why what the rest carries has no home', () => {
@@ -1538,8 +1538,8 @@ describe('a rest filling a measure a grace note leads into', () => {
     )
 
     expect(kinds(rest).warnings).toEqual([
-      ['unrepresentable:element', 'doit', 1],
       ['unrepresentable:element', 'staccato', 1],
+      ['unrepresentable:element', 'doit', 1],
       ['unsupported:element', 'slur', 1],
     ])
   })
@@ -1548,8 +1548,8 @@ describe('a rest filling a measure a grace note leads into', () => {
     const rest = irregularRest.replace('<rest measure="yes"/>', '<rest measure="yes" wibble="1"/>')
 
     expect(kinds(rest.replace('</note>', '<stem>up</stem></note>')).warnings).toEqual([
-      ['unrepresentable:element', 'stem', 1],
       ['unsupported:attribute', 'rest', 1],
+      ['unrepresentable:element', 'stem', 1],
     ])
   })
 

@@ -244,14 +244,14 @@ describe('a time signature stated after the measure start', () => {
     expect(result.globalMeasures[1]?.time).toBeUndefined()
     expect(warnings).toEqual([
       expect.objectContaining({
+        code: 'unrepresentable:mid-measure-time',
+        message: expect.stringContaining('A later one in this measure replaces it'),
+      }),
+      expect.objectContaining({
         code: 'unrepresentable:senza-misura',
         // The measure it is written in opens with a meter and keeps it; the
         // unmetered music starts at the measure after.
         message: expect.stringContaining('converted with the time signature in force'),
-      }),
-      expect.objectContaining({
-        code: 'unrepresentable:mid-measure-time',
-        message: expect.stringContaining('A later one in this measure replaces it'),
       }),
     ])
   })
@@ -547,8 +547,8 @@ describe('a time signature stated after the measure start', () => {
     )
 
     expect(warnings.map((w) => w.code)).toEqual([
-      'unrepresentable:senza-misura',
       'unrepresentable:per-staff-time',
+      'unrepresentable:senza-misura',
     ])
   })
 
@@ -653,7 +653,7 @@ describe('a time signature stated after the measure start', () => {
       untimedBesideNext(timed(3) + note(36) + back(48) + timed(2) + note(36, 2), 36),
     )
 
-    expect(warnings.map((w) => w.code)).toEqual(['inconsistent:time', 'inconsistent:backup'])
+    expect(warnings.map((w) => w.code)).toEqual(['inconsistent:backup', 'inconsistent:time'])
   })
 
   test('reads ahead a note written after a <backup> past the start as moving on from the start', () => {
@@ -951,11 +951,11 @@ describe('a key signature stated after the measure start', () => {
 
     expect(result.globalMeasures[1]?.key).toBeUndefined()
     expect(warnings).toEqual([
-      expect.objectContaining({ code: 'unrepresentable:non-traditional-key' }),
       expect.objectContaining({
         code: 'unrepresentable:mid-measure-key',
         message: expect.stringContaining('A later one in this measure replaces it'),
       }),
+      expect.objectContaining({ code: 'unrepresentable:non-traditional-key' }),
     ])
   })
 

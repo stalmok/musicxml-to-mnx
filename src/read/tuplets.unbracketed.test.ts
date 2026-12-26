@@ -473,8 +473,8 @@ describe('a tuplet the source states as a ratio with no bracket', () => {
           'event',
         ])
         expect(warnings.list().map((w) => w.code)).toEqual([
-          'unrepresentable:tuplet-untimed',
           'inconsistent:voice',
+          'unrepresentable:tuplet-untimed',
         ])
       })
     })

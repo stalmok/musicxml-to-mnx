@@ -973,10 +973,10 @@ describe('a stop naming a number two open groups carry', () => {
     const { warnings } = convertValid(CROSSED)
 
     expect(warnings.map((warning) => [warning.code, warning.context.line])).toEqual([
-      ['unrepresentable:part-group-overlap', 8],
       // The bracket on line 2, not the brace on line 4: the brace is the one
       // the stop crossed, and a crossed group is not reported as unclosed.
       ['unclosed:part-group', 2],
+      ['unrepresentable:part-group-overlap', 8],
     ])
   })
 })

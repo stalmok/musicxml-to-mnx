@@ -2695,7 +2695,7 @@ describe('where an end with nothing to join is reported', () => {
     [
       'dynamic letters at a hairpin stop that closes nothing',
       wedge('stop', '<dynamics><other-dynamics>sp</other-dynamics></dynamics>') + note('C'),
-      ['wedge', 'other-dynamics'],
+      ['other-dynamics', 'wedge'],
     ],
   ])('reports %s before a loss in a later measure', (_what, body, elements) => {
     const { warnings } = read(

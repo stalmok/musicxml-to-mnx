@@ -174,7 +174,7 @@ The reader modules are:
 | `numbers.ts`                  | Read whole and decimal numbers strictly, and check ranges.                                                                                                                                                                                                                                                                                                                                                                         |
 | `color.ts`                    | Read MusicXML colors into MNX color strings.                                                                                                                                                                                                                                                                                                                                                                                       |
 | `tables.ts`                   | Provide typed helpers for tables keyed by model unions.                                                                                                                                                                                                                                                                                                                                                                            |
-| `collector.ts`                | Collect warnings in reading order. Take a warning's line and place from its element.                                                                                                                                                                                                                                                                                                                                               |
+| `collector.ts`                | Collect warnings, and sort them by the offset of their element in the source file.                                                                                                                                                                                                                                                                                                                                                 |
 | `wording.ts`                  | Define dynamic wording. Hold wording until the mark it qualifies, and make text of wording that qualifies no mark.                                                                                                                                                                                                                                                                                                                 |
 | `element.ts`                  | Track consumed XML content and report unhandled content.                                                                                                                                                                                                                                                                                                                                                                           |
 | `unrepresentable.ts`          | Record notation that the pinned MNX schema cannot express.                                                                                                                                                                                                                                                                                                                                                                         |
@@ -225,8 +225,8 @@ order is a data dependency:
 3. `RestatedMarks` removes a mark that states what another one states. Two marks
    that differ only in a dropped voice are the same mark, so it runs after step 2.
 
-The order also sets the order of the warnings that have no place reserved in the
-document.
+The order also sets the order of the warnings about one element. The report sorts
+all others by position. See [Errors and warnings](#errors-and-warnings).
 
 The score phase runs in this order:
 
@@ -269,6 +269,14 @@ Warnings allow conversion to continue. They report omitted notation,
 source inconsistencies, and corrections made by the reader.
 Each warning has a stable code and the available source context.
 A warning about an element takes its element name and line from that element.
+
+The report is sorted once, by the offset of each element in the source file. So
+the reader can report a loss at any time, such as once every part is read.
+Warnings at one offset keep the order they were added in. A warning with no
+element of its own takes the offset of the most specific element known: a missing
+`<divisions>` takes the element that needs it, and a key or time signature in
+force on a measure takes the `<measure>` of its part. `read/collector.ts` states
+this rule. The offset is not part of the public `ConversionWarning`.
 
 `unsupported:` identifies a converter gap. `unrepresentable:` identifies a
 limitation of the pinned MNX schema. Other prefixes identify source problems

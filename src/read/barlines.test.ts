@@ -228,8 +228,8 @@ describe('repeat signs', () => {
     expect(globals[0]?.barline).toBeUndefined()
     expect(globals[0]?.repeatEnd).toBeUndefined()
     expect(warnings.map((w) => [w.code, w.element])).toEqual([
-      ['unrepresentable:barline', 'repeat'],
       ['unrepresentable:barline', 'bar-style'],
+      ['unrepresentable:barline', 'repeat'],
     ])
   })
 

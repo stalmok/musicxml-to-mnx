@@ -122,7 +122,7 @@ describe('two-note tremolos', () => {
 
       expect(content).toHaveLength(1)
       expect(tripletOf(content)).toEqual([3, 2, ['event', 'event', 'event', 'event']])
-      expect(warnings.map((w) => w.code)).toEqual(['unclosed:tremolo', 'inconsistent:tremolo'])
+      expect(warnings.map((w) => w.code)).toEqual(['inconsistent:tremolo', 'unclosed:tremolo'])
     })
 
     // One in the time of one holds no 2:1 and leaves no tuplet either.
@@ -372,7 +372,7 @@ describe('two-note tremolos', () => {
       const { content, warnings } = read(measure(degenerate))
 
       expect(content?.map((item) => item.kind === 'event' && item.value.base)).toEqual(['quarter'])
-      expect(warnings.map((w) => w.code)).toEqual(['unclosed:tremolo', 'unsupported:element'])
+      expect(warnings.map((w) => w.code)).toEqual(['unsupported:element', 'unclosed:tremolo'])
     })
   })
 

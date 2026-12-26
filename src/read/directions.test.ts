@@ -1377,8 +1377,8 @@ describe('dynamics', () => {
     expect(measure?.dynamics[0]).toMatchObject({ value: 'p' })
     expect(measure?.dynamics[0]?.prefix).toBeUndefined()
     expect(warnings.map((w) => w.message)).toEqual([
-      'A dynamic of "fffffff" is not converted yet.',
       'A dynamic wording of "più" is not converted yet, because the "fffffff" it qualifies is not.',
+      'A dynamic of "fffffff" is not converted yet.',
     ])
   })
 
@@ -3847,8 +3847,8 @@ describe('an offset moving a direction', () => {
 
     expect(positions).toEqual([{ num: 1, den: 4 }])
     expect(warnings.map((w) => w.code)).toEqual([
-      'unrepresentable:element',
       'unrepresentable:mid-measure-time',
+      'unrepresentable:element',
     ])
   })
 
@@ -3953,8 +3953,8 @@ describe('the tempo a <sound> states', () => {
 
     expect(found).toEqual([])
     expect(warnings.map((w) => w.message)).toEqual([
-      soundTempoDropped,
       'The "dynamics" of a <sound> cannot be expressed in MNX.',
+      soundTempoDropped,
     ])
   })
 

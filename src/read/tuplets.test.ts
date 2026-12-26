@@ -1225,9 +1225,9 @@ describe('tuplets', () => {
     expect(warnings.map((w) => w.code)).toEqual([
       'unrepresentable:tuplet-span',
       'missing:time-modification',
-      'inconsistent:tuplet',
       'unrepresentable:tuplet-span',
       'inconsistent:voice',
+      'inconsistent:tuplet',
     ])
   })
 
@@ -1290,7 +1290,7 @@ describe('tuplets', () => {
     ])
   })
 
-  test('closes every bracket a measure leaves open, innermost first', () => {
+  test('reports every bracket a measure leaves open, the outer one first', () => {
     const nested =
       '<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration>' +
       '<type>eighth</type><time-modification><actual-notes>3</actual-notes>' +
@@ -1300,8 +1300,8 @@ describe('tuplets', () => {
 
     expect(warnings.map((w) => w.code)).toEqual([
       'unrepresentable:tuplet-span',
-      'unrepresentable:tuplet-span',
       'unrepresentable:tuplet-ratio',
+      'unrepresentable:tuplet-span',
     ])
   })
 
@@ -1739,8 +1739,8 @@ describe('a tuplet marker on a chord member', () => {
     // the stop naming that bracket is then the one with nothing to close.
     expect(warnings.map((w) => w.code)).toEqual([
       'unsupported:element',
-      'inconsistent:tuplet',
       'unrepresentable:tuplet-crossing',
+      'inconsistent:tuplet',
     ])
   })
 

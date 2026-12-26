@@ -5,6 +5,8 @@
 import { describe, expect, test } from 'vitest'
 import { notesOf, readFailure, readValid } from '../../tests/support/read.js'
 import type { Event, GraceGroup } from '../model/score.js'
+import { parseXmlRoot } from '../xml/parse.js'
+import { withChordStatements } from './chordNotes.js'
 import { WarningCollector } from './collector.js'
 
 /** What a test note states besides its pitch. */
@@ -50,6 +52,31 @@ function read(body: string) {
     codes: warnings.list().map(({ code, element, attribute }) => [code, element, attribute]),
   }
 }
+
+describe('the first note of a chord, with what the later notes state', () => {
+  // The report is sorted by offset, so a copy must stand where the original does.
+  test('keeps the offset of each element it copies', () => {
+    const measure = parseXmlRoot(
+      `<measure><forward/>${chord(
+        { grace: '<grace/>' },
+        { grace: '<grace slash="yes"/>', rest: '<type>eighth</type><stem>up</stem>' },
+      )}</measure>`,
+    ).children
+    const [, first, second] = measure
+    const whole = withChordStatements(first!, measure, 1)
+    const offsets = (of: typeof whole | undefined, names: readonly string[]) =>
+      of?.children
+        .filter(({ name }) => names.includes(name))
+        .map(({ name, offset }) => [name, offset])
+
+    expect(whole).not.toBe(first)
+    expect(whole.offset).toBe(first?.offset)
+    expect(whole.children[0]?.attributes['slash']).toBe('yes')
+    expect(offsets(whole, ['grace', 'pitch'])).toEqual(offsets(first, ['grace', 'pitch']))
+    expect(offsets(whole, ['type', 'stem'])).toEqual(offsets(second, ['type', 'stem']))
+    expect(offsets(whole, ['type', 'stem'])).toHaveLength(2)
+  })
+})
 
 describe('the stem of a chord', () => {
   test('is the one a later note states where the first states none', () => {

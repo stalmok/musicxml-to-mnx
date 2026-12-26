@@ -99,6 +99,11 @@ Each `ConversionWarning` has these fields:
 The measure position counts measures within the part. A pickup labelled `0`
 can therefore have warning position `1`.
 
+Warnings are in the order of their elements in the source file. A warning
+without an element of its own takes the position of the closest element known.
+For example, parts in different keys are reported at the measure of the part
+that differs.
+
 Warning prefixes identify three categories:
 
 | Prefix                                                                | Meaning                                    | Helper                  |

@@ -309,11 +309,12 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
     }),
   )
   const merged: ReadGlobalMeasure[] = []
-  readings.forEach(({ globals, part }, index) => {
+  readings.forEach(({ element, globals, part }, index) => {
     const times = timeDifferences(merged, globals)
     mergeGlobalMeasures(
       merged,
       globals,
+      children(element, 'measure'),
       part.id,
       {
         ...(keys.parts[index] as KeysAcrossParts),

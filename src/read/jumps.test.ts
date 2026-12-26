@@ -541,9 +541,15 @@ describe('a sign drawn at the point of a jump', () => {
       'segno beside a D.S.',
       [NOTE + '<sound segno="s"/>', NOTE + drawn('segno', DAL_SEGNO)],
       'segno',
+      ['unrepresentable:attribute', 'unrepresentable:undrawn-destination'],
     ],
-    ['coda beside a to-coda jump', [NOTE + CODA + TO_CODA, NOTE + '<sound coda="coda"/>'], 'coda'],
-  ] as const)('keeps a %s to a sign marked only for playback', (_, bodies, kind) => {
+    [
+      'coda beside a to-coda jump',
+      [NOTE + CODA + TO_CODA, NOTE + '<sound coda="coda"/>'],
+      'coda',
+      ['unrepresentable:undrawn-destination', 'unrepresentable:attribute'],
+    ],
+  ] as const)('keeps a %s to a sign marked only for playback', (_, bodies, kind, codes) => {
     const warnings = new WarningCollector()
     const { globalMeasures } = readValid(score(...bodies), warnings)
 
@@ -551,10 +557,7 @@ describe('a sign drawn at the point of a jump', () => {
     expect(globalMeasures.map((measure) => measure[kind] !== undefined)).toEqual(
       kind === 'segno' ? [false, true] : [true, false],
     )
-    expect(warnings.list().map((w) => w.code)).toEqual([
-      'unrepresentable:attribute',
-      'unrepresentable:undrawn-destination',
-    ])
+    expect(warnings.list().map((w) => w.code)).toEqual(codes)
   })
 
   // MNX states one jump per measure, so the second is reported, and its

@@ -524,8 +524,8 @@ describe('a part stating more than one transposition', () => {
       expect(score.globalMeasures[0]?.key).toEqual({ fifths: -2 })
       // The second instrument keeps the signature, which sounds another key on it.
       expect(warnings.map((w) => w.code)).toEqual([
-        'unrepresentable:per-staff-transposition',
         'unrepresentable:cross-part-key',
+        'unrepresentable:per-staff-transposition',
       ])
     })
 
@@ -957,8 +957,8 @@ describe('a part stating more than one transposition', () => {
     })
     expect(warnings.map((w) => [w.code, w.context.measure, w.element])).toEqual([
       ['unrepresentable:per-staff-transposition', 1, 'transpose'],
-      ['unrepresentable:hidden-staff', 2, 'staves'],
       ['unsupported:transposition-change', 2, 'staves'],
+      ['unrepresentable:hidden-staff', 2, 'staves'],
     ])
   })
 
@@ -1007,9 +1007,9 @@ describe('a part stating more than one transposition', () => {
 
     expect(warnings.map((w) => [w.code, w.context.measure, w.element, w.context.line])).toEqual([
       ['unrepresentable:per-staff-transposition', 1, 'transpose', 1],
+      ['unsupported:transposition-change', 2, 'staves', 1],
       ['unrepresentable:hidden-staff', 2, 'staves', 1],
       ['unrepresentable:per-staff-transposition', 2, 'transpose', 2],
-      ['unsupported:transposition-change', 2, 'staves', 1],
     ])
   })
 

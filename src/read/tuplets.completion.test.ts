@@ -405,7 +405,7 @@ describe('a bracket the silence after it completes', () => {
         held: ['event', 'space'],
       })
       expect(content?.map((item) => item.kind)).toEqual(kinds)
-      expect(codes).toEqual(['inconsistent:tuplet', 'unrepresentable:cross-part-time'])
+      expect(codes).toEqual(['unrepresentable:cross-part-time', 'inconsistent:tuplet'])
     },
   )
 
@@ -424,7 +424,7 @@ describe('a bracket the silence after it completes', () => {
       outer: { value: { base: '16th', dots: 0 }, multiple: 2 },
       held: ['event', 'space'],
     })
-    expect(codes).toEqual(['inconsistent:tuplet', 'unrepresentable:cross-part-time'])
+    expect(codes).toEqual(['unrepresentable:cross-part-time', 'inconsistent:tuplet'])
   })
 
   // The second part states 3/8 and the score 2/4. The bracket is missing 8
@@ -443,7 +443,7 @@ describe('a bracket the silence after it completes', () => {
       outer: { value: { base: '16th', dots: 0 }, multiple: 2 },
       held: ['event', 'space'],
     })
-    expect(codes).toEqual(['inconsistent:tuplet', 'unrepresentable:cross-part-time'])
+    expect(codes).toEqual(['unrepresentable:cross-part-time', 'inconsistent:tuplet'])
   })
 
   // Both parts open in 4/4. In the second measure the first part states
@@ -470,8 +470,8 @@ describe('a bracket the silence after it completes', () => {
     })
     expect(spaces(content?.[3])).toEqual([fraction(1, 16)])
     expect(warnings.list().map((w) => w.code)).toEqual([
-      'inconsistent:tuplet',
       'unrepresentable:cross-part-time',
+      'inconsistent:tuplet',
     ])
   })
 

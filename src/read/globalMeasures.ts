@@ -14,6 +14,7 @@ import type {
   Segno,
   Tempo,
 } from '../model/score.js'
+import type { XmlElement } from '../xml/parse.js'
 import type { ReportContext, WarningCollector } from './collector.js'
 import type { Stated } from './element.js'
 import { canShareNote, takeGraceIndex } from './graceMarks.js'
@@ -92,10 +93,12 @@ export interface AcrossParts extends KeysAcrossParts {
 // part repeating it is not treated as a change. A part declaring a different
 // one cannot be carried, because MNX states one key and one time signature
 // for the whole score, so the disagreement is reported. The keys are settled
-// over every part before the merge. `target` is the score's measure list.
+// over every part before the merge. `target` is the score's measure list, and
+// `measures` holds the part's <measure> elements.
 export function mergeGlobalMeasures(
   target: ReadGlobalMeasure[],
   found: readonly ReadGlobalMeasure[],
+  measures: readonly XmlElement[],
   part: string,
   { keys, keyDisagreesAt, timeDifferenceAt }: AcrossParts,
   warnings: WarningCollector,
@@ -128,12 +131,14 @@ export function mergeGlobalMeasures(
     // The measure's position, as every other report names it, not the
     // source's label.
     const context = { part, measure: index + 1 }
+    const element = measures[index] as XmlElement
     if (keyDisagreesAt(index)) {
       warnings.addForMeasure(
         'unrepresentable:cross-part-key',
         'The parts of this score are in different keys, and MNX states one key for ' +
           'the score, so a part is drawn in a key its source does not state.',
         context,
+        element,
         'key',
       )
     }
@@ -144,6 +149,7 @@ export function mergeGlobalMeasures(
         'The parts of this score do not all draw the key in one color, and MNX states ' +
           'one key for the score. The first key stated is the one converted.',
         context,
+        element,
         'key',
         'color',
       )
@@ -155,6 +161,7 @@ export function mergeGlobalMeasures(
         'The parts of this score are in different time signatures, and MNX states one ' +
           'for the score. The first stated is the one converted.',
         context,
+        element,
         'time',
       )
     }
@@ -164,6 +171,7 @@ export function mergeGlobalMeasures(
         'The parts of this score draw the time signature with different symbols, and MNX ' +
           'states one for the score. The first stated is the one converted.',
         context,
+        element,
         'time',
         'symbol',
       )

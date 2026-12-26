@@ -10,7 +10,7 @@ describe('WarningCollector', () => {
     expect(new WarningCollector().list()).toEqual([])
   })
 
-  test('keeps warnings in the order they were reported', () => {
+  test('keeps warnings about one element in the order they were reported', () => {
     const warnings = new WarningCollector()
 
     warnings.add('unsupported:element', 'first', {}, NOTE)
@@ -30,64 +30,53 @@ describe('WarningCollector', () => {
   })
 })
 
-// A warning the reader can only decide after every part is read goes in the
-// report at the place of its element, so the report stays in document order.
-describe('a place kept for a decision made later', () => {
-  test('reports through a place where it was taken, not where it was added', () => {
+// The reader reports some losses long after it reads their element, such as
+// once every part is read.
+describe('the order of the report', () => {
+  test('follows where the elements are written, not when they were reported', () => {
     const warnings = new WarningCollector()
+    const measure = parseXmlRoot('<measure>\n<note/>\n<sound/>\n</measure>')
+    const [note, sound] = [measure.children[0]!, measure.children[1]!]
 
-    warnings.add('unsupported:element', 'first', {}, NOTE)
-    const place = warnings.reserve()
-    warnings.add('unsupported:element', 'third', {}, NOTE)
-    warnings.addAt(place, 'unsupported:element', 'second', {}, NOTE)
+    warnings.add('unsupported:element', 'third', {}, sound)
+    warnings.add('unsupported:element', 'first', {}, measure)
+    warnings.add('unsupported:element', 'second', {}, note)
 
     expect(warnings.list().map((w) => w.message)).toEqual(['first', 'second', 'third'])
   })
 
-  test('keeps two reported through one place in the order they were added', () => {
+  test('tells apart two elements on one line', () => {
     const warnings = new WarningCollector()
+    const [tie, slur] = parseXmlRoot('<notations><tied/><slur/></notations>').children
 
-    const place = warnings.reserve()
-    warnings.add('unsupported:element', 'last', {}, NOTE)
-    warnings.addAt(place, 'unsupported:element', 'first', {}, NOTE)
-    warnings.addAt(place, 'unsupported:element', 'second', {}, NOTE)
+    warnings.add('unclosed:spanner', 'second', {}, slur!)
+    warnings.add('unclosed:spanner', 'first', {}, tie!)
 
-    expect(warnings.list().map((w) => w.message)).toEqual(['first', 'second', 'last'])
+    expect(warnings.list().map((w) => w.message)).toEqual(['first', 'second'])
   })
 
-  test('leaves a place nothing was reported through out of the report', () => {
+  test('puts a <divisions> left out at the element that needs it', () => {
     const warnings = new WarningCollector()
+    const [first, second, third] = parseXmlRoot('<measure><a/><note/><b/></measure>').children
 
-    warnings.reserve()
-    warnings.add('unsupported:element', 'only', {}, NOTE)
+    warnings.add('unsupported:element', 'third', {}, third!)
+    warnings.addMissing('missing:divisions', 'second', {}, second!)
+    warnings.add('unsupported:element', 'first', {}, first!)
 
-    expect(warnings.list().map((w) => w.message)).toEqual(['only'])
+    expect(warnings.list().map((w) => w.message)).toEqual(['first', 'second', 'third'])
   })
 
-  test('records the same fields a warning reported in place carries', () => {
+  test('puts a signature in force on a measure at the measure', () => {
     const warnings = new WarningCollector()
+    const [before, measure] = parseXmlRoot(
+      '<part><measure/><measure><attributes/></measure></part>',
+    ).children
 
-    const sound = parseXmlRoot('<sound tempo="60"/>')
+    warnings.add('unsupported:element', 'third', {}, measure!.children[0]!)
+    warnings.addForMeasure('unrepresentable:cross-part-key', 'second', {}, measure!, 'key')
+    warnings.add('unsupported:element', 'first', {}, before!)
 
-    const place = warnings.reserve()
-    warnings.addAt(
-      place,
-      'unsupported:attribute',
-      'The "tempo" of a <sound> is not converted yet.',
-      { part: 'P1', measure: 2 },
-      sound,
-      'tempo',
-    )
-
-    expect(warnings.list()).toEqual([
-      {
-        code: 'unsupported:attribute',
-        message: 'The "tempo" of a <sound> is not converted yet.',
-        element: 'sound',
-        attribute: 'tempo',
-        context: { part: 'P1', measure: 2, line: 1 },
-      },
-    ])
+    expect(warnings.list().map((w) => w.message)).toEqual(['first', 'second', 'third'])
   })
 })
 
@@ -127,20 +116,6 @@ describe('a warning about an element', () => {
     expect(warnings.list()[0]?.element).toBe('fermata')
     expect([...(readAttributeNames(fermata) ?? [])]).toEqual(['type', 'placement'])
   })
-
-  test('reports through a place taken earlier with the element it names', () => {
-    const warnings = new WarningCollector()
-    const tuplet = parseXmlRoot('<measure>\n<tuplet/>\n</measure>').children[0]!
-
-    const place = warnings.reserve()
-    warnings.add('unsupported:element', 'second', {}, tuplet)
-    warnings.addAt(place, 'unsupported:element', 'first', {}, tuplet)
-
-    expect(warnings.list().map((w) => [w.message, w.element, w.context.line])).toEqual([
-      ['first', 'tuplet', 2],
-      ['second', 'tuplet', 2],
-    ])
-  })
 })
 
 describe('a warning about an element the source leaves out', () => {
@@ -165,7 +140,15 @@ describe('a warning about the signature in force on a measure', () => {
   test('names the kind of element and gives no line', () => {
     const warnings = new WarningCollector()
 
-    warnings.addForMeasure('unrepresentable:cross-part-key', 'differ', { measure: 3 }, 'key')
+    const measure = parseXmlRoot('<measure/>')
+
+    warnings.addForMeasure(
+      'unrepresentable:cross-part-key',
+      'differ',
+      { measure: 3 },
+      measure,
+      'key',
+    )
 
     expect(warnings.list()).toEqual([
       {
