@@ -347,6 +347,134 @@ describe('a bracket over part of a chord', () => {
   })
 })
 
+// Each mark is the bottom or the top of a bracket. A chord whose ends alternate
+// from the lowest note up holds one bracket for each bottom and the top after it.
+describe('two brackets on one chord', () => {
+  const mark = (type: string, number?: string) =>
+    `<non-arpeggiate type="${type}"${number === undefined ? '' : ` number="${number}"`}/>`
+  const BOTTOM = mark('bottom')
+  const TOP = mark('top')
+  const spans = (measure: ReturnType<typeof read>['measure']) =>
+    measure?.arpeggios.map(({ kind, span }) => [kind, span.start, span.end])
+
+  test.each([
+    ['with no number', [BOTTOM, TOP, BOTTOM, TOP]],
+    ['where one states a number', [mark('bottom', '1'), mark('top', '1'), BOTTOM, TOP]],
+    ['where one end of each states a number', [mark('bottom', '1'), TOP, BOTTOM, TOP]],
+  ])('are two brackets %s', (_name, [c, e, g, b]) => {
+    const { measure, warnings } = read(head(c) + member('E', e) + member('G', g) + member('B', b))
+
+    expect(spans(measure)).toEqual([
+      ['struck', 'note1', 'note2'],
+      ['struck', 'note3', 'note4'],
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  test('are paired by height where the source writes the notes in another order', () => {
+    const { measure, warnings } = read(
+      head(TOP, 'B') + member('G', BOTTOM) + member('E', TOP) + member('C', BOTTOM),
+    )
+
+    expect(spans(measure)).toEqual([
+      ['struck', 'note4', 'note3'],
+      ['struck', 'note2', 'note1'],
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  test.each([
+    ['its top first', TOP + BOTTOM],
+    ['its bottom first', BOTTOM + TOP],
+  ])('can share a note that writes %s', (_name, both) => {
+    const { measure, warnings } = read(head(BOTTOM) + member('E', both) + member('G', TOP))
+
+    expect(spans(measure)).toEqual([
+      ['struck', 'note1', 'note2'],
+      ['struck', 'note2', 'note3'],
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  test('are both written to the MNX measure', () => {
+    const { mnx } = convertValid(
+      '<score-partwise><part id="P1"><measure number="1">' +
+        '<attributes><divisions>4</divisions></attributes>' +
+        `${head(BOTTOM)}${member('E', TOP)}${member('G', BOTTOM)}${member('B', TOP)}` +
+        '</measure></part></score-partwise>',
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.nonArpeggios?.map((one) => one.span)).toEqual([
+      { start: 'note1', end: 'note2' },
+      { start: 'note3', end: 'note4' },
+    ])
+  })
+
+  test.each([
+    ['one inside or across the other', [BOTTOM, BOTTOM, TOP, TOP], 'note4'],
+    ['a top below each bottom', [TOP, BOTTOM, TOP, BOTTOM], 'note4'],
+    ['a top too many', [BOTTOM, TOP, TOP, ''], 'note3'],
+    ['a bottom too many', [BOTTOM, TOP, BOTTOM, ''], 'note3'],
+    ['two bottoms at its ends', [BOTTOM, '', '', BOTTOM], 'note4'],
+    ['one number on two of them', [mark('bottom', '1'), TOP, mark('bottom', '1'), TOP], 'note4'],
+  ])('are reported and drawn as one where the chord states %s', (_name, [c, e, g, b], end) => {
+    const { measure, warnings } = read(head(c) + member('E', e) + member('G', g) + member('B', b))
+
+    expect(spans(measure)).toEqual([['struck', 'note1', end]])
+    expect(warnings.map((w) => [w.code, w.element, w.message])).toEqual([
+      [
+        'inconsistent:arpeggio',
+        'non-arpeggiate',
+        'A chord states the ends of more than one bracket marking notes as struck together, ' +
+          'and which bottom goes with which top is not known. One bracket is converted, over ' +
+          'all of them.',
+      ],
+    ])
+  })
+
+  // One number joins what states it into one bracket.
+  test('are one bracket where every end states one number', () => {
+    const { measure, warnings } = read(
+      head(mark('bottom', '1')) +
+        member('E', mark('top', '1')) +
+        member('G', mark('bottom', '1')) +
+        member('B', mark('top', '1')),
+    )
+
+    expect(spans(measure)).toEqual([['struck', 'note1', 'note4']])
+    expect(warnings).toEqual([])
+  })
+
+  test('are reported where a number joins one of them to another chord', () => {
+    const { measure, warnings } = read(
+      [
+        head(mark('bottom', '1')),
+        member('E', mark('top', '1')),
+        member('G', BOTTOM),
+        member('B', TOP),
+      ]
+        .join('')
+        .replaceAll('<type>', '<voice>1</voice><type>') +
+        '<backup><duration>4</duration></backup>' +
+        [head(mark('bottom', '1'), 'C'), member('E', mark('top', '1'))]
+          .join('')
+          .replaceAll('<octave>4</octave>', '<octave>5</octave>')
+          .replaceAll('<type>', '<voice>2</voice><type>'),
+    )
+
+    expect(spans(measure)).toEqual([['struck', 'note1', 'note6']])
+    expect(warnings.map((w) => w.code)).toEqual(['inconsistent:arpeggio'])
+  })
+
+  test('are reported once where the chord states bottoms alone', () => {
+    const { warnings } = read(
+      head(BOTTOM) + member('E', BOTTOM) + member('G', BOTTOM) + member('B'),
+    )
+
+    expect(warnings.map((w) => w.code)).toEqual(['unclosed:spanner'])
+  })
+})
+
 // One number over two chords sounding together is one bracket over both.
 describe('a bracket over two chords', () => {
   const at = (step: string, octave: number, type = '', chord = '') =>
