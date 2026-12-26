@@ -91,7 +91,7 @@ import { MeasureRepeats } from './elements/measureRepeats.js'
 import { MultimeasureRests, settleMultimeasureRests } from './score/multimeasureRests.js'
 import type { PartCollector } from './part/partCollector.js'
 import { canShareNote, settleGraceIndex } from './shared/places.js'
-import { lengthOfTime } from './part/partSignatures.js'
+import { lengthOfTime, sameMeter } from './part/partSignatures.js'
 import { RepeatedRests } from './measure/repeatedRests.js'
 import {
   MeasureSignatures,
@@ -120,6 +120,8 @@ interface PartReading {
   part: ReadPart
   /** The <part>, for the warnings about it reported once every part is read. */
   element: XmlElement
+  /** The part's own time signature at the start of each of its measures, by position. */
+  ownTimes: readonly (TimeSignature | undefined)[]
   /** What this part declared for each of its measures, by position. */
   globals: readonly ReadGlobalMeasure[]
   /** The keys each measure writes after its start. */
@@ -280,6 +282,7 @@ function readParts(
   const timedParts = partElements.map((element, part) => ({
     element,
     times: scoreTimes.map((time, index) => partTimes[part]?.[index]?.inForce ?? time),
+    ownTimes: scoreTimes.map((_, index) => partTimes[part]?.[index]?.inForce),
   }))
   let pickups: ReadonlyMap<number, Fraction> | undefined
   const ahead: ScoreAhead = {
@@ -591,15 +594,15 @@ function requireEqualMeasureCounts(parts: readonly XmlElement[], path: DocumentP
 // where a written value or a tuplet's ratio is converted over a <duration>.
 function requireMeasuresWithinTime(readings: readonly PartReading[]): void {
   const times = scoreTimesInForce(readings.map(({ globals }) => globals.map(({ time }) => time)))
-  for (const { extents } of readings) {
-    extents.forEach(({ lasts, path, line }, index) => {
+  for (const reading of readings) {
+    reading.extents.forEach(({ lasts, path, line }, index) => {
       const time = times[index]
       if (time === undefined || compareFractions(lasts, lengthOfTime(time)) <= 0) {
         return
       }
       throw new MusicXMLError(
         `This measure converts to ${describeLength(lasts)}, past the ` +
-          `${String(time.count)}/${String(time.unit)} its time signature allows. ` +
+          `${String(time.count)}/${String(time.unit)} ${boundBy(time, readings, reading, index)}. ` +
           'MNX treats a measure that runs past its time signature as an error.',
         { path, line },
       )
@@ -607,8 +610,31 @@ function requireMeasuresWithinTime(readings: readonly PartReading[]): void {
   }
 }
 
+/**
+ * Says whose time signature a measure of a part is held to: its own, or else the
+ * one in force in the score, from the measure and the part that state it. MNX
+ * keeps a time signature in force through a measure written senza misura.
+ */
+function boundBy(
+  time: TimeSignature,
+  readings: readonly PartReading[],
+  part: PartReading,
+  index: number,
+): string {
+  const own = part.ownTimes[index]
+  if (own && sameMeter(own, time)) return 'its time signature allows'
+  // The last measure each part states one at.
+  const stating = readings.map(({ globals }) =>
+    Math.max(...globals.slice(0, index + 1).flatMap(({ time }, at) => (time ? [at] : []))),
+  )
+  const from = Math.max(...stating)
+  const source = readings[stating.indexOf(from)] as PartReading
+  const measure = source.extents[from]?.path.at(-1) as string
+  return `in force from ${measure}${source === part ? '' : ` of part ${source.part.id}`}`
+}
+
 function readPart(
-  { element, times }: TimedPart,
+  { element, times, ownTimes }: TimedPart & Pick<PartReading, 'ownTimes'>,
   partList: PartList,
   ahead: ScoreAhead,
   shared: SharedState,
@@ -669,6 +695,7 @@ function readPart(
       measures,
     },
     element,
+    ownTimes,
     globals: readings.map((reading) => reading.global),
     lateKeys: readings.map((reading) => reading.lateKeys),
     soundTempos: readings.map((reading) => reading.soundTempos),

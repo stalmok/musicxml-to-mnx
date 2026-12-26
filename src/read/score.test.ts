@@ -1680,6 +1680,71 @@ describe('a measure running past its time signature', () => {
     expect(error.path).toEqual(['score-partwise', 'part P2', 'measure 1'])
   })
 
+  // The refusal says where the time signature the measure runs past comes from.
+  describe('names the time signature the measure runs past', () => {
+    const senzaMisura = '<attributes><time><senza-misura/></time></attributes>'
+    const divisions = '<attributes><divisions>1</divisions></attributes>'
+    const part = (id: string, ...measures: string[]) =>
+      `<part id="${id}">` +
+      measures
+        .map((body, index) => `<measure number="${String(index + 11)}">${body}</measure>`)
+        .join('') +
+      '</part>'
+
+    test.each([
+      [
+        'as the one before an unmetered measure',
+        [part('P1', time(4) + quarter, senzaMisura + quarter.repeat(8))],
+        'a breve, past the 4/4 in force from measure 11.',
+        ['part P1', 'measure 12'],
+      ],
+      [
+        'as another part’s, stated in the same measure',
+        [
+          part('P1', time(4) + quarter, time(2) + quarter),
+          part('P2', time(4) + quarter, quarter.repeat(3)),
+        ],
+        'a dotted half, past the 2/4 in force from measure 12 of part P1.',
+        ['part P2', 'measure 12'],
+      ],
+      [
+        'as another part’s, stated in an earlier measure',
+        [
+          part('P1', divisions + quarter, quarter, quarter.repeat(3)),
+          part('P2', divisions + quarter, time(2) + quarter, quarter),
+        ],
+        'a dotted half, past the 2/4 in force from measure 12 of part P2.',
+        ['part P1', 'measure 13'],
+      ],
+      [
+        'as another part’s, stated after the notes of the measure before',
+        [
+          part('P1', time(4) + quarter + time(2), quarter),
+          part('P2', divisions + quarter, quarter.repeat(3)),
+        ],
+        'a dotted half, past the 2/4 in force from measure 12 of part P1.',
+        ['part P2', 'measure 12'],
+      ],
+      [
+        'as its own, where another part states the same one',
+        [
+          part('P1', time(2) + quarter, time(2) + quarter),
+          part('P2', time(2) + quarter, quarter.repeat(3)),
+        ],
+        'a dotted half, past the 2/4 its time signature allows.',
+        ['part P2', 'measure 12'],
+      ],
+    ])('%s', (_, parts, reason, place) => {
+      const error = readFailure(score(parts.join('')))
+
+      expect(error.detail).toBe(
+        `This measure converts to ${reason} ` +
+          'MNX treats a measure that runs past its time signature as an error.',
+      )
+      expect(error.path).toEqual(['score-partwise', ...place])
+    })
+  })
+
   test('reads a measure filling its time signature, or falling short of it', () => {
     const { warnings } = read(
       score(
