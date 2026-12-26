@@ -239,8 +239,8 @@ reader settles it in three phases. Each phase uses the result of the one before.
 3. **Score**: `readScore` in `score.ts` settles what the parts share once every
    part is read.
 
-Until then a measure holds its events, tuplets and grace groups as the reader types
-of `unfinished.ts`, which can change. The finished measure holds the model types.
+A measure that is still read holds its events, tuplets and grace groups as reader types
+from `unfinished.ts`, which can change. The finished measure holds the model types.
 
 The collectors of a part run in the order of the `settling` list. Part of that
 order is a data dependency:

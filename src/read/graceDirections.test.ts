@@ -633,6 +633,15 @@ describe('a span over grace notes alone', () => {
     expect(lost).toEqual([])
   })
 
+  test('ends a hairpin from an earlier grace note on the one before a stop in another voice', () => {
+    const start = grace() + crescendo + grace() + grace() + note()
+
+    expect(spans(start + back(1) + inSecond(grace() + stop + note()))).toEqual({
+      spans: [[place(0, 1, 2), place(0, 1, 1)]],
+      lost: [],
+    })
+  })
+
   test('takes no second stop that another voice states', () => {
     const body = crescendo + grace() + grace() + stop + note()
 
