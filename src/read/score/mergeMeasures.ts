@@ -13,7 +13,7 @@ import type {
   ReadJump,
   TimeDifference,
 } from '../part/globalMeasures.js'
-import { takeGraceIndex } from '../shared/graceMarks.js'
+import { takeGraceIndex } from '../part/graceMarks.js'
 import type { StatedTempo } from '../part/measureMarks.js'
 import { canShareNote } from '../shared/places.js'
 import type { ReadTempo } from '../shared/unfinished.js'

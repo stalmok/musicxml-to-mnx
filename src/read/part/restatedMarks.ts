@@ -1,7 +1,7 @@
 // A mark the source states twice at one place: each voice restating a mark
 // its staff shares, or one direction written twice over.
 
-import { takeGraceIndex } from '../shared/graceMarks.js'
+import { takeGraceIndex } from './graceMarks.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
 import { canShareNote } from '../shared/places.js'
 import type { ReadDynamic, ReadOttava, ReadText } from '../shared/unfinished.js'

@@ -10,7 +10,7 @@ import { child, descendants, peeking } from '../../xml/tree.js'
 import { noteLength } from '../shared/duration.js'
 import { endsTwoNoteTremolo } from '../notation/eventNotations.js'
 import { voiceNamed } from '../shared/voiceName.js'
-import { opensMultimeasureRest, soundingVoices } from '../shared/readAhead.js'
+import { opensMultimeasureRest, soundingVoices } from '../part/readAhead.js'
 
 export class RepeatedRests {
   /** The voices that cannot rest the measure twice, once that is known. */

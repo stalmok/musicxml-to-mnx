@@ -39,7 +39,7 @@ import { Endings, RepeatsAcrossEdges, readBarline } from './elements/barlines.js
 import type { Neighbors } from './elements/barlines.js'
 import { DirectionVoices, readDirection, readNoteDynamics } from './directions/directions.js'
 import type { DirectionReading } from './directions/directions.js'
-import { GraceMarks, takeGraceIndex } from './shared/graceMarks.js'
+import { GraceMarks, takeGraceIndex } from './part/graceMarks.js'
 import { RestatedMarks } from './part/restatedMarks.js'
 import { readSound, soundSigns } from './directions/sounds.js'
 import { requireDuration } from './part/divisions.js'
@@ -64,7 +64,7 @@ import {
   laterEndings,
   soundingVoices,
   voiceNames,
-} from './shared/readAhead.js'
+} from './part/readAhead.js'
 import type { PartList } from './header/partList.js'
 import { hiddenBySystem } from './part/hiddenStaves.js'
 import type { HiddenStaves } from './part/hiddenStaves.js'
