@@ -148,8 +148,8 @@ const ACCEPTED: readonly AcceptedSilence[] = [
     kinds: ['time-modification/normal-type*'],
   },
   {
-    reason: 'The converter reads a transposition with no <diatonic> as one of no steps.',
-    kinds: ['transpose/diatonic=0'],
+    reason: 'A transposition with no <diatonic> moves the usual staff steps for its half steps.',
+    kinds: ['transpose/diatonic*'],
   },
   {
     reason: 'A clef with no line is on the usual line of its sign.',

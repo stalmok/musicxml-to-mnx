@@ -269,11 +269,83 @@ describe('a part written for a transposing instrument', () => {
   })
 
   // <chromatic> is the only one MusicXML requires. A part stating it alone
-  // moves the same number of staff steps as it does letters, which is none.
-  test('reads a transpose stating only its half steps', () => {
-    const { part } = read(inPart('<transpose><chromatic>-2</chromatic></transpose>', NOTE))
+  // moves the usual number of staff steps for its half steps.
+  test.each([
+    [0, 0],
+    [1, 1],
+    [2, 1],
+    [3, 2],
+    [4, 2],
+    [5, 3],
+    [7, 4],
+    [8, 5],
+    [9, 5],
+    [10, 6],
+    [11, 6],
+    [12, 7],
+    [14, 8],
+  ])('reads %i half steps with no <diatonic> as %i staff steps', (halfSteps, staffDistance) => {
+    for (const sign of ['-', '']) {
+      const { part, warnings } = read(
+        inPart(`<transpose><chromatic>${sign}${String(halfSteps)}</chromatic></transpose>`, NOTE),
+      )
+      const away = sign === '-' || halfSteps === 0 ? 1 : -1
 
-    expect(part?.transposition).toEqual({ staffDistance: 0, halfSteps: 2 })
+      expect(part?.transposition).toEqual({
+        staffDistance: away * staffDistance,
+        halfSteps: away * halfSteps,
+      })
+      expect(warnings).toEqual([])
+    }
+  })
+
+  test('adds the octaves to the staff steps it works out', () => {
+    const { part } = read(
+      inPart(
+        '<transpose><chromatic>-2</chromatic><octave-change>-1</octave-change></transpose>',
+        NOTE,
+      ),
+    )
+
+    expect(part?.transposition).toEqual({ staffDistance: 8, halfSteps: 14 })
+  })
+
+  test('spells the pitch and the key as with a <diatonic>', () => {
+    const inKey = (diatonic: string) =>
+      convertValid(
+        inPart(
+          `<key><fifths>2</fifths></key><transpose>${diatonic}<chromatic>-2</chromatic></transpose>`,
+          NOTE,
+        ),
+      )
+
+    expect(inKey('')).toEqual(inKey('<diatonic>-1</diatonic>'))
+  })
+
+  // A tritone is an augmented fourth or a diminished fifth, and neither is the
+  // usual one.
+  test.each([
+    ['6', -3, -6],
+    ['-6', 3, 6],
+    ['-18', 10, 18],
+  ])('reads %s half steps with no <diatonic> as a fourth, and says so', (written, steps, half) => {
+    const { part, warnings } = read(
+      inPart(`<transpose><chromatic>${written}</chromatic></transpose>`, NOTE),
+    )
+
+    expect(part?.transposition).toEqual({ staffDistance: steps, halfSteps: half })
+    expect(warnings.map((w) => [w.code, w.element, w.context.measure])).toEqual([
+      ['missing:diatonic', 'transpose', 1],
+    ])
+  })
+
+  test('says nothing of a tritone that states its staff steps', () => {
+    const { part, warnings } = read(
+      inPart('<transpose><diatonic>-4</diatonic><chromatic>-6</chromatic></transpose>', NOTE),
+    )
+
+    expect(part?.transposition).toEqual({ staffDistance: 4, halfSteps: 6 })
+    expect(warnings).toEqual([])
   })
 
   // Without <chromatic> there is no interval to read.
