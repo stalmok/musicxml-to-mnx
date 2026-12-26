@@ -4,7 +4,7 @@
 // from the note, which is 0.
 
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
+import { convertValid } from '../../../tests/support/convert.js'
 
 const direction = (type: string, more = '') =>
   `<direction><direction-type>${type}</direction-type>${more}</direction>`

@@ -1,14 +1,14 @@
 // Reading a <wedge>: one edge of a hairpin.
 
-import type { WedgeType } from '../model/score.js'
-import type { XmlElement } from '../xml/parse.js'
-import { attribute } from '../xml/tree.js'
+import type { WedgeType } from '../../model/score.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { attribute } from '../../xml/tree.js'
 import type { DirectionPlace } from './directionPlace.js'
-import { nienteOutOfPlace } from './part/spanners.js'
-import type { OpenHairpin, WedgeStop } from './part/spanners.js'
-import type { PartState } from './part/state.js'
-import { entriesOf } from './shared/tables.js'
-import type { ReadingContext } from './shared/readingContext.js'
+import { nienteOutOfPlace } from '../part/spanners.js'
+import type { OpenHairpin, WedgeStop } from '../part/spanners.js'
+import type { PartState } from '../part/state.js'
+import { entriesOf } from '../shared/tables.js'
+import type { ReadingContext } from '../shared/readingContext.js'
 
 // MusicXML's wedge types, in MNX's. A hairpin opening to the right gets
 // louder; one closing gets softer.

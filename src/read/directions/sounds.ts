@@ -1,16 +1,16 @@
 // Reading a <sound>: playback, and the navigation it carries.
 
-import type { Fraction } from '../fraction.js'
-import type { Fine } from '../model/score.js'
-import type { ReadJump, UndrawnSign } from './part/globalMeasures.js'
-import type { XmlElement } from '../xml/parse.js'
-import { attribute, children } from '../xml/tree.js'
-import type { ElementReader, Stated } from './shared/element.js'
-import type { InstrumentChanges } from './part/instrumentChanges.js'
-import type { SoundTempo } from './part/measureMarks.js'
-import { parseDecimal } from './shared/numbers.js'
-import { attributeLoss } from './shared/unrepresentable.js'
-import type { ReadingContext } from './shared/readingContext.js'
+import type { Fraction } from '../../fraction.js'
+import type { Fine } from '../../model/score.js'
+import type { ReadJump, UndrawnSign } from '../part/globalMeasures.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { attribute, children } from '../../xml/tree.js'
+import type { ElementReader, Stated } from '../shared/element.js'
+import type { InstrumentChanges } from '../part/instrumentChanges.js'
+import type { SoundTempo } from '../part/measureMarks.js'
+import { parseDecimal } from '../shared/numbers.js'
+import { attributeLoss } from '../shared/unrepresentable.js'
+import type { ReadingContext } from '../shared/readingContext.js'
 
 /** The navigation a single <sound> element carries a home for. */
 export interface SoundReading {

@@ -2,8 +2,8 @@
 // the measure, so it goes where the note starts.
 
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
-import { score } from '../../tests/support/musicxml.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { score } from '../../../tests/support/musicxml.js'
 
 const dynamics = (inner: string, attributes = '') =>
   `<notations><dynamics${attributes}>${inner}</dynamics></notations>`

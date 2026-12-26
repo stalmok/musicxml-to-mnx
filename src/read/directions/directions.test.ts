@@ -3,11 +3,11 @@
 // on the score's measure, since tempo is the whole score's. What MNX cannot
 // state, like a pedal, is reported.
 
-import { readValid } from '../../tests/support/read.js'
+import { readValid } from '../../../tests/support/read.js'
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
-import { WarningCollector } from './shared/collector.js'
-import type { Dynamic, GradualDynamic } from '../model/score.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { WarningCollector } from '../shared/collector.js'
+import type { Dynamic, GradualDynamic } from '../../model/score.js'
 
 function note(step: string, quarters = 1): string {
   return (

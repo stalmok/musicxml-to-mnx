@@ -3,8 +3,8 @@
 // MNX states a mark in the measure it is drawn in.
 
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
-import { score } from '../../tests/support/musicxml.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { score } from '../../../tests/support/musicxml.js'
 
 const QUARTER =
   '<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration>' +

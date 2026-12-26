@@ -2,22 +2,22 @@
 // staff, the side of the staff it is on, and the voice it names. Every mark of
 // the direction takes these.
 
-import { addFractions, compareFractions } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import type { WarningCode } from '../warnings.js'
-import type { XmlElement } from '../xml/parse.js'
-import { attribute, trimmedText } from '../xml/tree.js'
-import { divisionsInForce, wholeNotesOf } from './part/divisions.js'
-import { stated } from './shared/element.js'
-import type { ElementReader, Stated } from './shared/element.js'
-import { placementOf } from './notation/marks.js'
-import { FARTHEST_OFFSET } from './part/measureMarks.js'
-import type { PartPosition } from './shared/places.js'
-import { voiceNamed } from './shared/voiceName.js'
-import { parseDecimal, parseExactDecimal, readIntegerInRange } from './shared/numbers.js'
-import type { MeasureContext, ReadingContext } from './shared/readingContext.js'
-import type { PartState } from './part/state.js'
-import type { HasGraceNotesAt } from './shared/timeline.js'
+import { addFractions, compareFractions } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import type { WarningCode } from '../../warnings.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { attribute, trimmedText } from '../../xml/tree.js'
+import { divisionsInForce, wholeNotesOf } from '../part/divisions.js'
+import { stated } from '../shared/element.js'
+import type { ElementReader, Stated } from '../shared/element.js'
+import { placementOf } from '../notation/marks.js'
+import { FARTHEST_OFFSET } from '../part/measureMarks.js'
+import type { PartPosition } from '../shared/places.js'
+import { voiceNamed } from '../shared/voiceName.js'
+import { parseDecimal, parseExactDecimal, readIntegerInRange } from '../shared/numbers.js'
+import type { MeasureContext, ReadingContext } from '../shared/readingContext.js'
+import type { PartState } from '../part/state.js'
+import type { HasGraceNotesAt } from '../shared/timeline.js'
 
 /** Where a direction is. */
 export interface DirectionPlace {
