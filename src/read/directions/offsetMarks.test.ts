@@ -120,6 +120,40 @@ describe('a mark carried into another measure', () => {
     expect(dynamics).toEqual([[], [], [['p', '1/8']]])
   })
 
+  // The eighth notes are a triplet, inside a triplet of quarter notes that
+  // starts on the same note. The pickup lasts a half note.
+  test('stands in the one after a pickup of two tuplets that start on one note', () => {
+    const three = (type: string) =>
+      ['actual', 'normal']
+        .map(
+          (side, at) =>
+            `<tuplet-${side}><tuplet-number>${String(3 - at)}</tuplet-number>` +
+            `<tuplet-type>${type}</tuplet-type></tuplet-${side}>`,
+        )
+        .join('')
+    const note = (type: string, tuplets = '', ratio = '') =>
+      '<note><pitch><step>C</step><octave>4</octave></pitch>' +
+      `<voice>1</voice><type>${type}</type>${ratio}<notations>${tuplets}</notations></note>`
+    const { dynamics } = convertOpening(
+      PICKUP,
+      direction(P, 10) +
+        note(
+          'eighth',
+          `<tuplet type="start" number="1">${three('quarter')}</tuplet>` +
+            `<tuplet type="start" number="2">${three('eighth')}</tuplet>`,
+          '<time-modification><actual-notes>9</actual-notes><normal-notes>4</normal-notes>' +
+            '</time-modification>',
+        ) +
+        note('eighth') +
+        note('eighth', '<tuplet type="stop" number="2"/>') +
+        note('quarter') +
+        note('quarter', '<tuplet type="stop" number="1"/>'),
+      BAR,
+    )
+
+    expect(dynamics).toEqual([[], [['p', '1/8']]])
+  })
+
   test('is the end of a hairpin written in a pickup', () => {
     const { part } = convertOpening(
       PICKUP,
