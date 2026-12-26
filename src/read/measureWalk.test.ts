@@ -200,16 +200,16 @@ test.each([
   ['a second rest in a measure that opens no multi-measure rest', HALF_REST + untyped(12), '1/1'],
   ['a second rest that states its value', MULTI_REST + HALF_REST + HALF_REST, '1/1'],
   [
-    'a rest after a rest marked as the measure that states no <duration>',
+    'a rest that repeats one marked as the measure that states no <duration>',
     MULTI_REST + marked('') + untyped(24),
-    '2/1',
+    '1/1',
   ],
   [
-    'a rest after a rest marked as the measure that starts a slur',
+    'a rest that repeats one marked as the measure that starts a slur',
     MULTI_REST +
       marked('<duration>24</duration>').replace('</note>', `${SLUR}</note>`) +
       untyped(24),
-    '2/1',
+    '1/1',
   ],
 ])('the walk lasts as long as the measure builder over %s', (_, notes, furthest) => {
   const source = measure(SIXTHS + notes)

@@ -220,6 +220,26 @@ export function readNote(
   const enclosed = restEnclosure ? { enclosure: restEnclosure } : {}
   const note: VoicedNote = { ...statement, voice, restEnclosure }
 
+  // Asked first, because a rest that writes the measure a second time can be
+  // marked as the measure's, and a second such rest is refused where it is placed.
+  if (
+    restElement &&
+    builder.repeatedRests.take(element.element, builder.position(), duration, written)
+  ) {
+    dropRedundantRest(
+      note,
+      restElement,
+      'rests before',
+      state,
+      builder,
+      measureIndex,
+      warnings,
+      context,
+      path,
+    )
+    return
+  }
+
   // Sources sometimes write an extra rest over a rest that already fills the
   // same voice's measure. Both are silence, so the measure rest stands and the
   // extra is dropped. That is settled before anything opens around the rest or
@@ -243,23 +263,6 @@ export function readNote(
       )
       return
     }
-  }
-  if (
-    restElement &&
-    builder.repeatedRests.take(element.element, builder.position(), duration, written)
-  ) {
-    dropRedundantRest(
-      note,
-      restElement,
-      'rests before',
-      state,
-      builder,
-      measureIndex,
-      warnings,
-      context,
-      path,
-    )
-    return
   }
 
   const opened = openTupletsAndTremolo(note, builder, warnings, context, path)

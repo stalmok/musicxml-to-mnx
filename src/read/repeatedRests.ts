@@ -6,12 +6,11 @@ import { addFractions, compareFractions, fraction, isZero } from '../fraction.js
 import type { Fraction } from '../fraction.js'
 import type { NoteValue } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
-import { attribute, child, descendants, peeking } from '../xml/tree.js'
+import { child, descendants, peeking } from '../xml/tree.js'
 import { noteLength } from './duration.js'
 import { endsTwoNoteTremolo } from './eventNotations.js'
 import { voiceNamed } from './noteStatement.js'
 import { opensMultimeasureRest, soundingVoices } from './readAhead.js'
-import { statesSlurEnd } from './tiesAndSlurs.js'
 
 export class RepeatedRests {
   /** The voices that cannot rest the measure twice, once that is known. */
@@ -53,7 +52,7 @@ export class RepeatedRests {
     const restedTo = this.#restedTo.get(voice)
     const length = noteLength(duration, undefined, written, fraction(1))
 
-    if (child(note, 'grace') || !length || fillsAsWritten(note)) {
+    if (child(note, 'grace') || !length) {
       this.#ruledOut.add(voice)
       return false
     }
@@ -70,16 +69,6 @@ export class RepeatedRests {
     else this.#restedTo.delete(voice)
     return false
   }
-}
-
-/**
- * Whether a rest that states its <type> is the measure's rest as it stands.
- * A rest written over it is dropped as one over a measure rest.
- */
-function fillsAsWritten(note: XmlElement): boolean {
-  const rest = child(note, 'rest')
-  const marked = rest !== undefined && attribute(rest, 'measure') === 'yes'
-  return marked && (!child(note, 'duration') || statesSlurEnd(note))
 }
 
 /** Whether a tuplet or a two-note tremolo scales a rest. */

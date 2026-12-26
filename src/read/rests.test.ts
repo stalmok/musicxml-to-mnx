@@ -2698,6 +2698,27 @@ describe('a rest repeating the rests before it in a multi-measure rest', () => {
     expect(warnings.map((w) => w.code)).not.toContain('redundant:rest')
   })
 
+  test.each([
+    ['a slur stop', '<duration>16</duration>', '<notations><slur type="stop"/></notations>'],
+    ['a lyric and no <duration>', '', '<lyric><text>la</text></lyric>'],
+    ['nothing and no <duration>', '', ''],
+  ])('drops a marked rest repeating a marked rest with %s', (_, duration, carried) => {
+    const { mnx, warnings } = convertValid(
+      '<score-partwise><part id="P1"><measure number="1"><attributes><divisions>4</divisions>' +
+        '<time><beats>4</beats><beat-type>4</beat-type></time></attributes>' +
+        '<note><pitch><step>C</step><octave>4</octave></pitch><duration>16</duration>' +
+        '<voice>1</voice><type>whole</type><notations><slur type="start"/></notations></note>' +
+        `</measure><measure number="2"><attributes>${multiRest}</attributes>` +
+        `<note><rest measure="yes"/>${duration}<voice>1</voice><type>whole</type>${carried}</note>` +
+        '<note><rest measure="yes"/><duration>16</duration><voice>1</voice></note></measure>' +
+        '<measure number="3"><note><rest measure="yes"/><duration>16</duration><voice>1</voice>' +
+        '</note></measure></part></score-partwise>',
+    )
+
+    expect(mnx.parts[0]?.measures).toHaveLength(3)
+    expect(warnings.filter((w) => w.code === 'redundant:rest')).toHaveLength(1)
+  })
+
   test('drops every rest repeating the same rests', () => {
     const { mnx, warnings } = convertValid(
       opening(
