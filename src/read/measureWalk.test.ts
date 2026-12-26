@@ -57,6 +57,14 @@ const SIXTHS =
 
 // The corpus states a <duration> on every note, so its songs do not reach the
 // rules for a note that states none.
+const MULTI_REST =
+  '<attributes><measure-style><multiple-rest>2</multiple-rest></measure-style></attributes>'
+const HALF_REST = '<note><rest/><duration>12</duration><voice>1</voice><type>half</type></note>'
+const untyped = (duration: number) =>
+  `<note><rest/><duration>${String(duration)}</duration><voice>1</voice></note>`
+const marked = (more: string) =>
+  `<note><rest measure="yes"/>${more}<voice>1</voice><type>whole</type></note>`
+const SLUR = '<notations><slur type="start"/></notations>'
 test.each([
   ['a rest that fills the measure', '<note><rest measure="yes"/><voice>1</voice></note>', '1/1'],
   ['a written value', quarter(), '1/4'],
@@ -120,6 +128,50 @@ test.each([
     'a two-note tremolo opening a tuplet that states no ratio',
     SIXTHS_FIRST + quarter(tremolo('stop')) + quarter() + quarter(tuplet('stop')),
     '1/2',
+  ],
+  ['a rest that repeats the rest before it', MULTI_REST + HALF_REST + untyped(12), '1/2'],
+  [
+    'a rest that repeats two rests before it',
+    MULTI_REST + quarter() + quarter() + untyped(12),
+    '1/2',
+  ],
+  [
+    'a marked rest and one that repeats it',
+    MULTI_REST + marked('<duration>24</duration>') + untyped(24),
+    '1/1',
+  ],
+  [
+    'what follows a rest that repeats the rest before it',
+    MULTI_REST + HALF_REST + untyped(12) + back(24) + quarter('', '', 2) + TRANSPOSE,
+    '1/2',
+  ],
+  [
+    'a <forward> after a rest that repeats the rest before it',
+    MULTI_REST + HALF_REST + untyped(12) + '<forward><duration>6</duration></forward>',
+    '5/4',
+  ],
+  [
+    'a grace note and an <attributes> after a rest that repeats the rest before it',
+    MULTI_REST +
+      HALF_REST +
+      untyped(12) +
+      '<note><grace/><rest/><voice>2</voice><type>eighth</type></note>' +
+      TRANSPOSE,
+    '1/2',
+  ],
+  ['a second rest in a measure that opens no multi-measure rest', HALF_REST + untyped(12), '1/1'],
+  ['a second rest that states its value', MULTI_REST + HALF_REST + HALF_REST, '1/1'],
+  [
+    'a rest after a rest marked as the measure that states no <duration>',
+    MULTI_REST + marked('') + untyped(24),
+    '2/1',
+  ],
+  [
+    'a rest after a rest marked as the measure that starts a slur',
+    MULTI_REST +
+      marked('<duration>24</duration>').replace('</note>', `${SLUR}</note>`) +
+      untyped(24),
+    '2/1',
   ],
 ])('the walk lasts as long as the measure builder over %s', (_, notes, furthest) => {
   const source = measure(SIXTHS + notes)

@@ -28,7 +28,7 @@ import type { NoteStatement, RestNote, VoicedNote } from './noteStatement.js'
 import { readCountedRatio } from './noteTuplets.js'
 import { measureLength } from './state.js'
 import type { PartState } from './state.js'
-import { stopsFirst } from './tiesAndSlurs.js'
+import { statesSlurEnd, stopsFirst } from './tiesAndSlurs.js'
 import type { MeasureBuilder } from './voices.js'
 import { measuredValue, reportDurationMismatch } from './writtenValues.js'
 import type { NoteScale } from './writtenValues.js'
@@ -80,7 +80,7 @@ export type FillsMeasure = Extract<RestReading, { kind: 'fills' }>
 
 /** Reads how a <note> stands against its voice's measure, as a rest. */
 export function readRest(note: RestNote, state: PartState, builder: MeasureBuilder): RestReading {
-  const { element, notations, grace, written, duration, voice } = note
+  const { element, grace, written, duration, voice } = note
   // A grace note takes none of the measure's time, so a grace rest is never
   // the measure's rest, whatever it states.
   const rest = grace ? undefined : note.rest
@@ -137,7 +137,7 @@ export function readRest(note: RestNote, state: PartState, builder: MeasureBuild
   // element directly so that an unkept lyric or slur stays unread and
   // reported.
   const carriesLyric = element.element.children.some((c) => c.name === 'lyric')
-  const carriesSlurEnd = statesSlurEnd(notations)
+  const carriesSlurEnd = statesSlurEnd(element.element)
   const eventValue =
     written ??
     (duration !== undefined && !state.divisionsAssumed ? noteValueOf(duration) : undefined)
@@ -199,16 +199,6 @@ export function readRest(note: RestNote, state: PartState, builder: MeasureBuild
     }
   }
   return isCandidate ? { kind: 'candidate', written, duration } : { kind: 'ordinary' }
-}
-
-/** Whether a slur starts or stops in a note's <notations>, rather than passing over it. */
-export function statesSlurEnd(notations: readonly ElementReader[]): boolean {
-  return notations.some((block) =>
-    block.element.children.some(
-      (c) =>
-        c.name === 'slur' && (attribute(c, 'type') === 'start' || attribute(c, 'type') === 'stop'),
-    ),
-  )
 }
 
 /**
@@ -449,7 +439,7 @@ function reportCarriedByUnwritableRest(
 /**
  * Drops a rest that adds nothing to its voice's measure: one written over the
  * voice's rest through the measure, or one that repeats the rests before it
- * (see MeasureBuilder.restRepeatsMeasure). The rest and each notation it
+ * (see RepeatedRests). The rest and each notation it
  * carries are reported. The cursor moves past the rest, where the source
  * stood it, but a repeated rest does not make the measure longer.
  */

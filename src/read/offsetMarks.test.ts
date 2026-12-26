@@ -185,6 +185,24 @@ describe('a mark carried into another measure', () => {
     ).toEqual([undefined, [{ fraction: [1, 4] }]])
   })
 
+  // The second rest writes the pickup a second time, so the pickup lasts a
+  // quarter note with it or without it.
+  test.each([
+    ['once', ''],
+    ['twice', '<note><rest/><duration>4</duration><voice>1</voice></note>'],
+  ])('goes past a pickup that writes its multi-measure rest %s', (_, repeated) => {
+    const multiRest =
+      '<attributes><measure-style><multiple-rest>2</multiple-rest></measure-style></attributes>'
+    const rest = '<note><rest/><duration>4</duration><voice>1</voice><type>quarter</type></note>'
+    const { dynamics } = convertOpening(
+      PICKUP,
+      multiRest + direction(P, 6) + rest + repeated,
+      '<note><rest measure="yes"/><duration>8</duration><voice>1</voice></note>',
+    )
+
+    expect(dynamics).toEqual([[], [['p', '1/8']]])
+  })
+
   test('stays in an implicit measure that a rest fills', () => {
     const rest = '<note><rest measure="yes"/><voice>1</voice></note>'
     const { dynamics } = convertOpening(PICKUP, direction(P, 8) + rest, BAR)

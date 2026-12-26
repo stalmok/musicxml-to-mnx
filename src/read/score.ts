@@ -59,7 +59,6 @@ import {
   hasSeveralStaves,
   brokenSystems,
   laterEndings,
-  opensMultimeasureRest,
   soundingVoices,
   voiceNames,
 } from './readAhead.js'
@@ -82,6 +81,7 @@ import { MeasureRepeats } from './measureRepeats.js'
 import { MultimeasureRests, settleMultimeasureRests } from './multimeasureRests.js'
 import type { PartCollector } from './partCollector.js'
 import { lengthOfTime } from './partSignatures.js'
+import { RepeatedRests } from './repeatedRests.js'
 import {
   MeasureSignatures,
   scoreTimesInForce,
@@ -802,7 +802,7 @@ function readMeasure(
     state.carriedTremolos,
     soundingVoices(element),
     state.lines,
-    opensMultimeasureRest(element),
+    new RepeatedRests(element),
   )
 
   let noteStart = builder.position()

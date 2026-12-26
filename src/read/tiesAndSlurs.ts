@@ -261,3 +261,16 @@ function slurLineType(slur: XmlElement): LineType | undefined {
   const lineType = attribute(slur, 'line-type')
   return lineType !== undefined && isLineType(lineType) ? lineType : undefined
 }
+
+/** Whether a slur starts or stops in a note's <notations>, rather than passing over it. */
+export function statesSlurEnd(note: XmlElement): boolean {
+  return note.children.some(
+    (block) =>
+      block.name === 'notations' &&
+      block.children.some(
+        (c) =>
+          c.name === 'slur' &&
+          (attribute(c, 'type') === 'start' || attribute(c, 'type') === 'stop'),
+      ),
+  )
+}
