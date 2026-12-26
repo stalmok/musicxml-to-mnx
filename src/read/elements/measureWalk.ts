@@ -281,11 +281,11 @@ class OpenRatios {
       dropped: new DroppedStarts(),
     }
     this.#open.set(voice, open)
+    // Below zero where the voice goes back to write a second line. The notes of
+    // that line then count once.
     const skipped = subtractFractions(at, open.end)
-    if (skipped.num > 0) {
-      hold(open.tuplets, divideFractions(skipped, sharesOf(open.tuplets)))
-      open.end = at
-    }
+    hold(open.tuplets, divideFractions(skipped, sharesOf(open.tuplets)))
+    open.end = at
     const markers = tupletMarkers(note)
     const starts = markers.filter(isStart)
     const tremolo = twoNoteTremolo(note)

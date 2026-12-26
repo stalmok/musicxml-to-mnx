@@ -350,6 +350,18 @@ test.each([
     '47/90',
   ],
   [
+    // The two eighths do not fill the three the first stop names.
+    'two tuplets that start on one note, a second line of the voice beside them',
+    '<attributes><divisions>18</divisions></attributes>' +
+      eighth(fourths(1, 'eighth') + threeInTwo(2, 'quarter'), NINE_IN_EIGHT) +
+      back(8) +
+      lasting(9, eighth()) +
+      back(1) +
+      eighth(stop(1)) +
+      quarter(stop(2)),
+    '5/9',
+  ],
+  [
     'two tuplets that start on one note, a skip in the one that stops first',
     eighth(fourths(1, 'eighth') + threeInTwo(2, 'quarter'), NINE_IN_EIGHT) +
       '<forward><duration>4</duration></forward>' +
