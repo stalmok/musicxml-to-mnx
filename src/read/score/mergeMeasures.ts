@@ -63,6 +63,13 @@ export function mergeGlobalMeasures(
       attribute,
     )
   }
+  // Where the endings of the earlier parts run. MNX states each on the measure it
+  // starts at, so one can overlap an ending that starts at another measure.
+  const endings = target.flatMap(({ ending }, start) =>
+    ending ? [{ start, end: start + ending.value.duration }] : [],
+  )
+  const overlapsAnother = ({ value: { duration } }: Stated<Ending>, at: number): boolean =>
+    endings.some(({ start, end }) => start !== at && start < at + duration && at < end)
   found.forEach((measure, index) => {
     const existing = target[index]
     // The measure's position, as every other report names it, not the
@@ -164,6 +171,17 @@ export function mergeGlobalMeasures(
       context,
     )
     reportDifferingMark('ending', undefined, existing?.ending, measure.ending, sameEnding, context)
+    let ending = existing?.ending ?? measure.ending
+    if (ending && !existing?.ending && overlapsAnother(ending, index)) {
+      warnings.add(
+        'unrepresentable:cross-part-mark',
+        'The parts of this score state endings that overlap, and MNX states one over a ' +
+          'measure. The first stated is the one converted.',
+        context,
+        ending.element,
+      )
+      ending = undefined
+    }
     reportDifferingMark(
       'fermata',
       undefined,
@@ -194,7 +212,7 @@ export function mergeGlobalMeasures(
       // from "nothing said", so there is no disagreement to report.
       repeatStart: (existing?.repeatStart ?? false) || measure.repeatStart,
       repeatEnd: existing?.repeatEnd ?? measure.repeatEnd,
-      ending: existing?.ending ?? measure.ending,
+      ending,
       fermata: existing?.fermata ?? measure.fermata,
       // A segno, a coda, a Fine and a jump are the score's navigation marks,
       // restated in each part like the barline, so the first part to state

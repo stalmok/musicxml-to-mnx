@@ -70,8 +70,9 @@ export const WARNING_CODES = Object.freeze([
   // converted opaque and the alpha is not.
   'unrepresentable:color',
   // The parts of the score state different repeats, endings, fermatas, codas,
-  // fines, or jumps on the same measure, and MNX states one of each there. The
-  // element field names which mark. Segnos have their own code above.
+  // fines, or jumps on the same measure, and MNX states one of each there. Also
+  // endings of two parts that overlap from different measures. The element field
+  // names which mark. Segnos have their own code above.
   'unrepresentable:cross-part-mark',
   // A D.S. or a to-coda jump that goes to a segno or a coda the source marks
   // only for playback, with <sound segno> or <sound coda>, and does not draw.

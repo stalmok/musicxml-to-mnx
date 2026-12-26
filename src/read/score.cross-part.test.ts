@@ -6,6 +6,7 @@
 import { describe, expect, test } from 'vitest'
 import { NO_BARLINE, readFailure, readValid } from '../../tests/support/read.js'
 import { NOTE, QUARTER, score } from '../../tests/support/musicxml.js'
+import { convertValid } from '../../tests/support/convert.js'
 import { WarningCollector } from './shared/collector.js'
 
 // A note short enough for any time signature these tests state.
@@ -393,6 +394,103 @@ describe('several parts', () => {
     ])
     expect(warnings[0]?.element).toBe('ending')
     expect(warnings[0]?.context.line).toBe(2)
+  })
+
+  describe('endings over measures of which only some are the same', () => {
+    // Each part has a bracket from the first measure to the second it names.
+    const read = (...parts: (readonly [number, number])[][]) => {
+      const { mnx, warnings } = convertValid(
+        score(
+          parts
+            .map((brackets, part) => {
+              const edge = (at: number, side: 0 | 1, type: string) =>
+                brackets.some((bracket) => bracket[side] === at)
+                  ? `<barline location="${side === 0 ? 'left' : 'right'}">` +
+                    `<ending number="1" type="${type}"/></barline>`
+                  : ''
+              const measures = [1, 2, 3, 4].map(
+                (at) =>
+                  `<measure number="${String(at)}">` +
+                  `${edge(at, 0, 'start')}${NOTE}${edge(at, 1, 'stop')}</measure>`,
+              )
+              return `<part id="P${String(part + 1)}">${measures.join('')}</part>`
+            })
+            .join(''),
+        ),
+      )
+      return {
+        durations: mnx.global.measures.map(({ ending }) => ending?.duration ?? 0),
+        warnings,
+      }
+    }
+
+    test('keeps the first stated and reports the other', () => {
+      const { durations, warnings } = read([[2, 3]], [[3, 3]])
+
+      expect(durations).toEqual([0, 2, 0, 0])
+      expect(warnings).toMatchObject([
+        {
+          code: 'unrepresentable:cross-part-mark',
+          element: 'ending',
+          context: { part: 'P2', measure: 3 },
+          message:
+            'The parts of this score state endings that overlap, and MNX states one over ' +
+            'a measure. The first stated is the one converted.',
+        },
+      ])
+    })
+
+    test.each([
+      ['starts before the first and runs into it', [[3, 4]], [[2, 3]], [0, 0, 2, 0], [2]],
+      ['starts before the first and runs past it', [[3, 3]], [[2, 4]], [0, 0, 1, 0], [2]],
+      [
+        'meets two of the first',
+        [
+          [1, 2],
+          [3, 4],
+        ],
+        [[2, 3]],
+        [2, 0, 2, 0],
+        [2],
+      ],
+      [
+        'starts with one and runs into the next',
+        [
+          [1, 1],
+          [2, 2],
+        ],
+        [[1, 2]],
+        [1, 1, 0, 0],
+        [1],
+      ],
+      [
+        'starts with one that runs on',
+        [[1, 2]],
+        [
+          [1, 1],
+          [2, 2],
+        ],
+        [2, 0, 0, 0],
+        [1, 2],
+      ],
+    ] as [string, [number, number][], [number, number][], number[], number[]][])(
+      'reports one that %s',
+      (_, first, second, kept, reported) => {
+        const { durations, warnings } = read(first, second)
+
+        expect(durations).toEqual(kept)
+        expect(warnings.map(({ context }) => [context.part, context.measure])).toEqual(
+          reported.map((measure) => ['P2', measure]),
+        )
+      },
+    )
+
+    test('keeps those that stand side by side', () => {
+      const { durations, warnings } = read([[2, 2]], [[1, 1]], [[3, 4]])
+
+      expect(durations).toEqual([1, 1, 2, 0])
+      expect(warnings).toEqual([])
+    })
   })
 
   test('reports parts holding different fermatas over the same barline', () => {
