@@ -1,6 +1,7 @@
 // The score's measure as each part states it and as the reader holds it while the
 // parts are merged. The comparisons say whether two statements of a mark differ.
 
+import { compareFractions } from '../../fraction.js'
 import type { Fraction } from '../../fraction.js'
 import type { Coda, Fermata, GlobalMeasure, RepeatEnd, Segno } from '../../model/score.js'
 import type { ReportContext } from '../shared/collector.js'
@@ -93,6 +94,13 @@ export function sameNumbers(a: readonly number[], b: readonly number[]): boolean
 
 export function sameFermata(a: Fermata, b: Fermata): boolean {
   return a.symbol === b.symbol && a.pointing === b.pointing && a.placement === b.placement
+}
+
+/** Whether two signs sit at one point with the same glyph and color. */
+export function sameSign(a: Segno, b: Segno): boolean {
+  return (
+    compareFractions(a.location, b.location) === 0 && a.glyph === b.glyph && a.color === b.color
+  )
 }
 
 /** Whether a second statement of a mark says nothing against the color of the first. */

@@ -245,6 +245,7 @@ settled at the end of that part, before those of the score.
 | `score/nextNotes.ts`         | Mark each tie that ends on the next event of its sequence, once each instrument has its own part.                                                                                                                                                                                                                         |
 | `score/mergeMeasures.ts`     | Merge the measures of each part into the score's, and report where the parts disagree. Keep the segnos and codas that differ for `score/jumps.ts` to report.                                                                                                                                                              |
 | `score/multimeasureRests.ts` | Settle multi-measure rests: cut one past the last measure, drop one that starts inside another or spans a note, and choose one where parts state different spans.                                                                                                                                                         |
+| `score/signsAtBarlines.ts`   | Join the segnos and the codas drawn at the end of one measure and at the start of the next, where the music runs on.                                                                                                                                                                                                      |
 | `score/jumps.ts`             | Settle each D.C. and D.S. as plain, al Fine or al Coda. Refuse a jump unless the score draws exactly one segno, coda or Fine for it. Read a segno or coda at the point of its jump as part of the jump. Drop a jump to a segno or coda marked only for playback. Report the segnos and codas on which the parts disagree. |
 | `score/splitParts.ts`        | Divide a part that changes instrument into a part for each instrument, joined by a performer. Start an instrument at the tuplet that holds its first note. Refuse a split where a tuplet, a tremolo, a group of grace notes or a measure repeat holds music of two instruments.                                           |
 | `score/cutMarks.ts`          | Cut the beams, hairpins and octave shifts that run over a change of instrument, leave out the ties, and report each.                                                                                                                                                                                                      |
@@ -326,8 +327,9 @@ all others by position. See [Errors and warnings](#errors-and-warnings).
 The score phase runs in this order:
 
 1. Settle the keys across the parts, and merge the global measures.
-2. Settle the multi-measure rests and the jumps on the merged measures. Compare
-   each `<sound tempo>` with the merged tempos.
+2. Settle the multi-measure rests on the merged measures. Join the signs drawn on both
+   sides of a barline, and settle the jumps. Compare each `<sound tempo>` with the merged
+   tempos.
 3. Rename the part ids. The hidden staves and staff labels name parts, so they
    are settled after this.
 4. Split each part that changes instrument.
