@@ -13,8 +13,9 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const doc = readFileSync(join(root, 'docs/architecture.md'), 'utf8')
 
 // The names in the first column of the table rows under heading, up to the
-// next heading. A cell can name more than one module, as in
-// `part-groups.ts`, `print.ts`.
+// next heading. A section can hold more than one table, and a cell can name
+// more than one module. A module in a directory is named with it, as in
+// `notes/pitches.ts`.
 function tableModules(heading: string): string[] {
   const start = doc.indexOf(`\n${heading}\n`)
   expect(start, `docs/architecture.md has no "${heading}" section`).toBeGreaterThan(-1)

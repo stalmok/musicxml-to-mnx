@@ -151,7 +151,7 @@ measure gathers it. Nothing in it depends on the state of a part.
 | `notation/beams.ts`          | Read a note's beam markers. Record each line's markers in a measure, and the primary beam it carries on or leaves open. Assemble beam groups. Report an inner beam that runs past the beams around it. |
 
 `part/` holds what a part carries from one measure to the next, and what it settles once
-its last measure is read.
+its last measure is read. It also holds the reads that look ahead over a part.
 
 | Module                      | Responsibility                                                                                                                                                                                                                                                                    |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -176,7 +176,8 @@ its last measure is read.
 | `part/state.ts`             | Hold state shared across measures in a part.                                                                                                                                                                                                                                      |
 | `part/partCollector.ts`     | Define what a part gathers across its measures and settles once it is read.                                                                                                                                                                                                       |
 
-`measure/` holds the measure builder, which puts each note in a line of its voice.
+`measure/` holds the measure builder, which puts each note in a line of its voice and
+settles the measure once it is whole. The way in is `measure/voices.ts`.
 
 | Module                       | Responsibility                                                                                                                                                                          |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -188,7 +189,7 @@ its last measure is read.
 | `measure/repeatedRests.ts`   | Find the rest that writes the first measure of a multi-measure rest a second time, for the measure builder and the walk ahead of it.                                                    |
 | `measure/tupletTracker.ts`   | Track the tuplets and two-note tremolos open in a voice.                                                                                                                                |
 
-`notes/` reads a `<note>` into the measure builder.
+`notes/` reads a `<note>` into the measure builder. The way in is `notes/notes.ts`.
 
 | Module                   | Responsibility                                                                                                                                |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -201,7 +202,8 @@ its last measure is read.
 | `notes/tiesAndSlurs.ts`  | Read the tie and slur starts and stops a note carries.                                                                                        |
 | `notes/writtenValues.ts` | Read a note's written value, or recover it from its duration. Report a mismatch.                                                              |
 
-`directions/` reads a `<direction>` or a `<sound>`.
+`directions/` reads a `<direction>` or a `<sound>`. The way in is
+`directions/directions.ts`.
 
 | Module                         | Responsibility                                                                                                                                                                                                                                                                                   |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -214,7 +216,7 @@ its last measure is read.
 | `directions/sounds.ts`         | Read a sound's Fine, jumps and tempo, and report its playback.                                                                                                                                                                                                                                   |
 
 `elements/` reads the other elements of a measure: `<attributes>`, `<barline>` and
-`<print>`.
+`<print>`. It also walks a measure ahead of the reader.
 
 | Module                       | Responsibility                                                                                                                                                           |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -225,7 +227,8 @@ its last measure is read.
 | `elements/barlines.ts`       | Read barlines and repeats. Move a repeat sign written on the far edge of a measure. Join each ending's start and stop across the part.                                   |
 | `elements/print.ts`          | Read layout breaks.                                                                                                                                                      |
 
-`header/` reads what stands before the first part.
+`header/` reads what stands before the first part: the part list, `<defaults>` and
+`<identification>`.
 
 | Module                  | Responsibility                                                                                                                                                   |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -266,7 +269,7 @@ gives. A `MeasureContext` also holds the index of the measure in its part.
 
 ### Note assembly order
 
-`notes.ts`, `noteTuplets.ts` and `rests.ts` call `MeasureBuilder` in `voices.ts`.
+`notes/notes.ts`, `notes/noteTuplets.ts` and `notes/rests.ts` call `MeasureBuilder` in `measure/voices.ts`.
 Chord members join an existing event through a separate path before group
 opening. They do not open groups.
 
@@ -289,7 +292,7 @@ members depend on it.
 Much of a score is known only after the notation that follows it is read. The
 reader settles it in three phases. Each phase uses the result of the one before.
 
-1. **Measure**: `finishedMeasure.ts` settles the rests, tuplets and sequences of
+1. **Measure**: `measure/finishedMeasure.ts` settles the rests, tuplets and sequences of
    a measure once its last element is read. The hairpin and octave shift stops in
    the measure then learn which event they cover.
 2. **Part**: `settleMeasures` in `score.ts` runs each `PartCollector` once the
@@ -298,7 +301,7 @@ reader settles it in three phases. Each phase uses the result of the one before.
    part is read.
 
 A measure that is still read holds its events, tuplets and grace groups as reader types
-from `unfinished.ts`, which can change. The finished measure holds the model types.
+from `shared/unfinished.ts`, which can change. The finished measure holds the model types.
 
 The collectors of a part run in the order of the `settling` list. Part of that
 order is a data dependency:
@@ -331,7 +334,7 @@ The score phase runs in this order:
 
 A clef, a dynamic, a text or another mark that stands before all the grace notes at its
 position has the grace index `'before all'` in the reader. MNX states no index
-there, so `settleGraceIndex` in `places.ts` leaves it out. The model takes only a
+there, so `settleGraceIndex` in `shared/places.ts` leaves it out. The model takes only a
 number, so the compiler rejects a mark that is not settled. A clef and a staff line
 count are settled with their measure, a tempo with the jumps, and the marks of a part
 in step 5. A hairpin cut at a change of instrument needs to know whether it stands

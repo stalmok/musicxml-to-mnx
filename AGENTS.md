@@ -67,7 +67,7 @@ MusicXML → xml/ (strict parse) → read/ → model/ (internal IR) → write/ �
 ```
 
 - `xml/`: a thin layer over `@rgrove/parse-xml`. It parses, maps character offsets to line numbers, and gives typed tree accessors that throw `MusicXMLError` with position context.
-- `read/`: most of the logic. Divisions arithmetic as exact fractions, `<backup>`/`<forward>` cursor handling, voice bucketing, staff assignment, spanner resolution by `number` attribute.
+- `read/`: most of the logic. Divisions arithmetic as exact fractions, `<backup>`/`<forward>` cursor handling, voice bucketing, staff assignment, spanner resolution by `number` attribute. `score.ts` is the entry. The other modules are in one directory for each phase, and `READER_IMPORTS` in `.dependency-cruiser.js` says which directories each may import.
 - `model/`: the internal score IR. **Internal, never exported.** It follows MNX's structure. It keeps MusicXML encoding out of the writer and MNX types out of the reader. It is not a notation framework. Keep it conversion-scoped.
 - `write/`: walks the model and emits MNX. Thin by design.
 
