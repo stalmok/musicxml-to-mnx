@@ -266,6 +266,99 @@ describe('a filled or open notehead', () => {
   })
 })
 
+// Each note of a two-note tremolo is written with the value of the pair. Where
+// the tremolo has one end, its note is converted with half that value.
+describe('a filled or open notehead in a two-note tremolo', () => {
+  const end = (type: string, notehead = '', { sounds = '', chord = '' } = {}) =>
+    `<note>${chord}${sounds || '<pitch><step>C</step><octave>5</octave></pitch>'}` +
+    '<duration>2</duration><type>half</type><time-modification><actual-notes>2</actual-notes>' +
+    `<normal-notes>1</normal-notes></time-modification>${notehead}` +
+    (type === ''
+      ? ''
+      : `<notations><ornaments><tremolo type="${type}">3</tremolo></ornaments></notations>`) +
+    '</note>'
+  const head = (filled: string, more = '') =>
+    `<notehead filled="${filled}"${more}>normal</notehead>`
+  const E5 = '<pitch><step>E</step><octave>5</octave></pitch>'
+  const HALVED = 'unclosed:tremolo'
+  const LOST = 'unrepresentable:attribute filled'
+  const lost = (body: string, attributes?: string) =>
+    convert(body, attributes).warnings.map(({ code, attribute }) =>
+      attribute === undefined ? code : `${code} ${attribute}`,
+    )
+
+  test.each([
+    ['not stopped by the note after it', (notes: string) => notes + note(''), 'start'],
+    ['open at the barline', (notes: string) => notes, 'start'],
+    ['stopped where none is open', (notes: string) => notes + note(''), 'stop'],
+  ])('is compared with half the value where the tremolo is %s', (_case, inMeasure, type) => {
+    const { events, warnings } = convert(inMeasure(end(type, head('no'))))
+
+    expect(events[0]?.duration).toEqual({ base: 'quarter' })
+    expect(warnings.map(({ code, element, attribute }) => [code, element, attribute])).toEqual(
+      expect.arrayContaining([
+        ['unrepresentable:attribute', 'notehead', 'filled'],
+        [HALVED, 'tremolo', undefined],
+      ]),
+    )
+    expect(warnings).toHaveLength(2)
+    expect(lost(inMeasure(end(type, head('yes'))))).toEqual([HALVED])
+  })
+
+  test('is reported in the words any lost fill is reported in', () => {
+    const [plain] = convert(note(head('no'))).warnings
+    const [halved] = convert(end('start', head('no'))).warnings
+
+    expect(halved).toEqual(plain)
+  })
+
+  test('is compared with half the value on each note of a chord', () => {
+    const chord = (type: string) =>
+      end(type, head('no')) + end('', head('no'), { sounds: E5, chord: '<chord/>' })
+
+    expect(lost(chord('start')).sort()).toEqual([HALVED, LOST, LOST])
+    expect(lost(chord('stop')).sort()).toEqual([HALVED, LOST, LOST])
+  })
+
+  test('is compared with half the value on a kit note', () => {
+    const sounds =
+      '<unpitched><display-step>G</display-step><display-octave>5</display-octave></unpitched>'
+
+    expect(lost(end('start', head('no'), { sounds }), PERCUSSION).sort()).toEqual([HALVED, LOST])
+  })
+
+  test('is compared with the written value where the tremolo has both its ends', () => {
+    expect(lost(end('start', head('no')) + end('stop', head('no')))).toEqual([])
+    expect(lost(end('start', head('yes')) + end('stop', head('yes')))).toEqual([LOST, LOST])
+  })
+
+  test('is compared with its own value on a grace note between the two ends', () => {
+    const grace = (filled: string) => `<note><grace/>${E5}<type>half</type>${head(filled)}</note>`
+
+    expect(lost(end('start') + grace('yes') + note(''))).toContain(LOST)
+    expect(lost(end('start') + grace('no') + note(''))).not.toContain(LOST)
+  })
+
+  test('is not compared where a SMuFL glyph draws the fill', () => {
+    expect(lost(end('start', head('no', ' smufl="noteheadHalf"')))).toEqual([HALVED])
+  })
+
+  test('is not compared where the notehead is reported whole', () => {
+    const cluster = '<notehead filled="no">cluster</notehead>'
+
+    expect(lost(end('start', cluster)).sort()).toEqual([HALVED, 'unrepresentable:notehead'])
+  })
+
+  test('is not compared on a hidden rest, which draws none', () => {
+    const rest = end('start', head('no'), { sounds: '<rest/>' }).replace(
+      '<note>',
+      '<note print-object="no">',
+    )
+
+    expect(lost(rest)).not.toContain(LOST)
+  })
+})
+
 describe('what a notehead states beyond its shape', () => {
   test('reports its color', () => {
     const { events, warnings } = convert(note('<notehead color="#FF0000">normal</notehead>'))

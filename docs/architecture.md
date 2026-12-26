@@ -140,7 +140,7 @@ measure gathers it. Nothing in it depends on the state of a part.
 
 | Module                       | Responsibility                                                                                                                                                                                         |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `notation/noteheads.ts`      | Read a note's notehead shape, SMuFL glyph and parentheses, and a rest's parentheses. Report a shape MNX has none for.                                                                                  |
+| `notation/noteheads.ts`      | Read a note's notehead shape, SMuFL glyph and parentheses, and a rest's parentheses. Report a shape MNX has none for, and a fill the note value does not draw.                                         |
 | `notation/marks.ts`          | Read the marks, single-note tremolo, fermata and stem on an event, a note's slides, string and fret, and a barline's fermata.                                                                          |
 | `notation/tremolos.ts`       | Read a tremolo's beam count, and a two-note tremolo's start and stop.                                                                                                                                  |
 | `notation/eventNotations.ts` | Read the notations a note states on its event, and reconcile a chord's notes.                                                                                                                          |

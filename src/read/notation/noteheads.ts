@@ -8,8 +8,9 @@
 
 import type { XmlElement } from '../../xml/parse.js'
 import type { Enclosure, Notehead, NoteheadShape, NoteValueBase } from '../../model/score.js'
+import { reportAttributeLoss } from '../shared/element.js'
 import type { ElementReader } from '../shared/element.js'
-import { attribute, peekAttribute, trimmedText } from '../../xml/tree.js'
+import { attribute, peekAttribute, readAttributeNames, trimmedText } from '../../xml/tree.js'
 import type { ReadingContext } from '../shared/readingContext.js'
 
 type NoteheadValue =
@@ -101,6 +102,11 @@ const OPEN: Readonly<Record<NoteValueBase, boolean>> = {
   '1024th': false,
 }
 
+/** The filled value of a head as MNX draws it. */
+function fillOf(drawnAs: NoteValueBase): 'yes' | 'no' {
+  return OPEN[drawnAs] ? 'no' : 'yes'
+}
+
 /** The notehead a note is drawn with, and the pair around it. */
 export interface DrawnHead {
   /** Set only where the source names a head MNX can state. */
@@ -110,7 +116,7 @@ export interface DrawnHead {
 
 /**
  * How a note's head is drawn. drawnAs is the note value MNX draws the note as,
- * where it is known.
+ * where it is known. Where it is not, holdFill checks the fill later.
  */
 export function readNotehead(
   note: ElementReader,
@@ -155,10 +161,29 @@ export function readNotehead(
   // A glyph draws its own fill. Otherwise MNX draws the fill of the note value,
   // and a filled attribute that disagrees is left for the sweep to report.
   const filled = peekAttribute(notehead, 'filled')
-  if (glyph !== undefined || (drawnAs !== undefined && filled === (OPEN[drawnAs] ? 'no' : 'yes'))) {
+  if (glyph !== undefined || (drawnAs !== undefined && filled === fillOf(drawnAs))) {
     attribute(notehead, 'filled')
   }
   return { ...(drawn ? { notehead: drawn } : {}), ...(enclosure ? { enclosure } : {}) }
+}
+
+/**
+ * Holds the fill a note states, read by readNotehead, until the value MNX
+ * draws the note as is settled. Gives the check to make then, or nothing where
+ * the source states no fill or it is accounted for already.
+ */
+export function holdFill(
+  note: ElementReader,
+  context: ReadingContext,
+): ((drawnAs: NoteValueBase) => void) | undefined {
+  // MusicXML allows one <notehead> on a note.
+  const notehead = note.child('notehead')
+  if (!notehead || readAttributeNames(notehead)?.has('filled')) return undefined
+  const filled = attribute(notehead, 'filled')
+  if (filled === undefined) return undefined
+  return (drawnAs) => {
+    if (filled !== fillOf(drawnAs)) reportAttributeLoss(notehead, 'filled', context)
+  }
 }
 
 function readParentheses(notehead: XmlElement, context: ReadingContext): Enclosure | undefined {

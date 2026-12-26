@@ -82,14 +82,23 @@ export function reportUnreadAttributes(element: XmlElement, context: ReadingCont
   const read = readAttributeNames(element)
   for (const name of Object.keys(element.attributes)) {
     if (read?.has(name) || isPresentationAttribute(name)) continue
-    const loss = attributeLoss(element.name, name)
-    context.report(
-      loss.code,
-      `The "${name}" attribute of ${articleFor(element).toLowerCase()} <${element.name}> ${loss.ending}`,
-      element,
-      name,
-    )
+    reportAttributeLoss(element, name, context)
   }
+}
+
+/** Report an attribute the converter does not carry over, in the words of the sweep. */
+export function reportAttributeLoss(
+  element: XmlElement,
+  name: string,
+  context: ReadingContext,
+): void {
+  const loss = attributeLoss(element.name, name)
+  context.report(
+    loss.code,
+    `The "${name}" attribute of ${articleFor(element).toLowerCase()} <${element.name}> ${loss.ending}`,
+    element,
+    name,
+  )
 }
 
 export class ElementReader {
