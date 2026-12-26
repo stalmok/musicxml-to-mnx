@@ -16,12 +16,6 @@ const ACCEPTED: readonly AcceptedSilence[] = [
   },
   {
     reason:
-      'A bracket runs over the whole chord. The notes that state its ends are not used, and one ' +
-      'over part of the chord is not reported.',
-    kinds: ['notations/non-arpeggiate[*]@type=*'],
-  },
-  {
-    reason:
       'A chord takes its value, its stem and its slash from its first note. A later note that ' +
       'states another, or the only stem or slash, is not reported.',
     kinds: [
@@ -85,13 +79,9 @@ const ACCEPTED: readonly AcceptedSilence[] = [
     restatedBy: [],
   },
   {
-    reason: 'Each note of a chord carries its roll or its bracket.',
-    kinds: [
-      'notations/arpeggiate',
-      'notations/arpeggiate@direction=*',
-      'notations/non-arpeggiate[*]',
-    ],
-    restatedBy: ['notations/arpeggiate', 'notations/non-arpeggiate[*]'],
+    reason: 'Each note of a chord carries its roll.',
+    kinds: ['notations/arpeggiate', 'notations/arpeggiate@direction=*'],
+    restatedBy: ['notations/arpeggiate'],
   },
   {
     reason: 'The first note of the tuplet states its ratio.',

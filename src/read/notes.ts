@@ -618,14 +618,18 @@ function readChordMember(
   let placed: JoinedEvent
   if ('pitch' in chordNote) {
     placed = builder.addChordNote(chord, chordNote, chordDurationOrNone, path, element.line)
-    // A roll is drawn across the notes of a chord, so it is the pitched
-    // members that say how far it reaches. A kit note has no pitch to order
-    // it by, and the chord it sits on is what the roll spans anyway.
-    readArpeggio(notations, placed, builder.arpeggios, chordNote, () => pitchHeights(state))
   } else {
     placed = builder.addChordKitNote(chord, chordNote, chordDurationOrNone, path, element.line)
-    readArpeggio(notations, placed, builder.arpeggios, undefined, () => pitchHeights(state))
   }
+  readArpeggio(
+    notations,
+    placed,
+    builder.arpeggios,
+    chordNote,
+    () => pitchHeights(state),
+    warnings,
+    context,
+  )
   // MNX states lyrics on the event, so a note of a chord sings on the chord's.
   const { event } = chord.last
   event.lyrics = readLyrics(
@@ -713,8 +717,10 @@ function readEventSpanners(
     notations,
     placed,
     builder.arpeggios,
-    body.kind === 'notes' ? body.notes[0] : undefined,
+    body.kind === 'notes' ? (body.notes[0] ?? body.kitNotes[0]) : undefined,
     () => pitchHeights(state),
+    warnings,
+    context,
   )
   // A rest sounds nothing, so a tie in its voice reaches across it.
   if (body.kind === 'notes') state.ties.sound(voice.name, inGraceGroup)
