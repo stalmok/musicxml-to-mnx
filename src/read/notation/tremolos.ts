@@ -1,11 +1,11 @@
 // Reading the beam count of a tremolo, and a tremolo written across two notes.
 
-import type { XmlElement } from '../xml/parse.js'
-import { attribute, trimmedText } from '../xml/tree.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { attribute, trimmedText } from '../../xml/tree.js'
 import { writtenFor } from './eventNotations.js'
 import type { EventNotation } from './eventNotations.js'
-import { parseWholeNumber } from './shared/numbers.js'
-import type { ReadingContext } from './shared/readingContext.js'
+import { parseWholeNumber } from '../shared/numbers.js'
+import type { ReadingContext } from '../shared/readingContext.js'
 
 /**
  * The beam count a `<tremolo>` states in its text: three where it states none,

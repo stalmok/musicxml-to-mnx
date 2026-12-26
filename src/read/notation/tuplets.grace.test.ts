@@ -8,11 +8,11 @@ import {
   measure,
   measures,
   tupletNote,
-} from '../../tests/support/tuplets.js'
-import { readValid } from '../../tests/support/read.js'
-import { convertValid } from '../../tests/support/convert.js'
-import type { SequenceItem } from '../model/score.js'
-import { WarningCollector } from './shared/collector.js'
+} from '../../../tests/support/tuplets.js'
+import { readValid } from '../../../tests/support/read.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import type { SequenceItem } from '../../model/score.js'
+import { WarningCollector } from '../shared/collector.js'
 
 function read(source: string) {
   const warnings = new WarningCollector()

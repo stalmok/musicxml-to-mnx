@@ -3,11 +3,11 @@
 // them as a set keyed by name on the event, so a note carries at most one of
 // each and the order the source wrote them in says nothing.
 
-import { readValid } from '../../tests/support/read.js'
+import { readValid } from '../../../tests/support/read.js'
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
-import { WarningCollector } from './shared/collector.js'
-import type { Event } from '../model/score.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { WarningCollector } from '../shared/collector.js'
+import type { Event } from '../../model/score.js'
 
 function read(body: string) {
   const warnings = new WarningCollector()

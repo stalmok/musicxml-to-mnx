@@ -28,7 +28,7 @@ import { CLEF_OCTAVES, LONGEST_MNX_REPEAT } from '../src/read/attributes.js'
 import { FEWEST_REPEAT_TIMES } from '../src/read/barlines.js'
 import { BASE_VALUES } from '../src/read/shared/duration.js'
 import { MNX_ID_PATTERN } from '../src/ids.js'
-import { TREMOLO_MARKS } from '../src/read/tremolos.js'
+import { TREMOLO_MARKS } from '../src/read/notation/tremolos.js'
 import { MIDI_NUMBERS } from '../src/read/partList.js'
 import { NO_HOME_ATTRIBUTES, NO_HOME_IN_MNX } from '../src/read/shared/unrepresentable.js'
 import type { FormatLimit } from '../src/warnings.js'
@@ -1516,7 +1516,7 @@ const CALL_SITE_LIMITS: Readonly<
       holds: () => propertiesOf('ending').join() === 'color,duration,numbers,open',
     },
   ],
-  'src/read/beams.ts': [
+  'src/read/notation/beams.ts': [
     {
       says: 'a beam states no level but the beam it is nested in',
       holds: () => propertiesOf('beam').join() === 'beams,direction,events',
@@ -1569,7 +1569,7 @@ const CALL_SITE_LIMITS: Readonly<
       holds: () => propertiesOf('jump').join() === 'location,type',
     },
   ],
-  'src/read/lyricLines.ts': [
+  'src/read/notation/lyricLines.ts': [
     {
       says: 'a verse line has one label, over the whole score',
       holds: () =>
@@ -1586,7 +1586,7 @@ const CALL_SITE_LIMITS: Readonly<
         !has('event-lyric-line', 'lang'),
     },
   ],
-  'src/read/marks.ts': [
+  'src/read/notation/marks.ts': [
     {
       says: 'a tremolo is a count of beams',
       holds: () =>
@@ -1697,7 +1697,7 @@ const CALL_SITE_LIMITS: Readonly<
       holds: () => has('tie', 'side') && !isList('tie', 'side') && !has('tie', 'sideEnd'),
     },
   ],
-  'src/read/tremolos.ts': [
+  'src/read/notation/tremolos.ts': [
     {
       says: 'a two-note tremolo states no side',
       holds: () => !has('multi-note-tremolo', 'placement'),

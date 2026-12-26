@@ -2,8 +2,8 @@
 // the kit component an unpitched note strikes. Also where on the staff a rest
 // or an unpitched note is written.
 
-import { readNoteMarkings, readTablature, reportPitchedOnly } from './marks.js'
-import { readNotehead } from './noteheads.js'
+import { readNoteMarkings, readTablature, reportPitchedOnly } from './notation/marks.js'
+import { readNotehead } from './notation/noteheads.js'
 import { MusicXMLError } from '../errors.js'
 import type {
   AccidentalDisplay,
@@ -20,7 +20,7 @@ import type { ElementReader } from './shared/element.js'
 import { parseWholeNumber, readIntegerInRange } from './shared/numbers.js'
 import type { NoteStatement } from './noteStatement.js'
 import type { ClefInForce, PartState } from './state.js'
-import type { PitchHeight } from './arpeggios.js'
+import type { PitchHeight } from './notation/arpeggios.js'
 import { diatonicIndex, isStep, parseSemitones } from './shared/steps.js'
 import type { ReadingContext } from './shared/readingContext.js'
 

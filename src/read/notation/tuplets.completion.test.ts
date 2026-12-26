@@ -2,12 +2,12 @@
 // the silence or the notes around it.
 
 import { describe, expect, test } from 'vitest'
-import { measures, TRIPLET } from '../../tests/support/tuplets.js'
-import { readValid } from '../../tests/support/read.js'
-import { convertValid } from '../../tests/support/convert.js'
-import { fraction } from '../fraction.js'
-import type { SequenceItem } from '../model/score.js'
-import { WarningCollector } from './shared/collector.js'
+import { measures, TRIPLET } from '../../../tests/support/tuplets.js'
+import { readValid } from '../../../tests/support/read.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { fraction } from '../../fraction.js'
+import type { SequenceItem } from '../../model/score.js'
+import { WarningCollector } from '../shared/collector.js'
 
 function read(source: string) {
   const warnings = new WarningCollector()

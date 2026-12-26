@@ -1,7 +1,7 @@
 // MusicXML's <notehead> names the shape a note is drawn with. MNX states a
 // notehead shape and, where the source names one, a SMuFL glyph.
 
-import { convertValid } from '../../tests/support/convert.js'
+import { convertValid } from '../../../tests/support/convert.js'
 import { describe, expect, test } from 'vitest'
 
 const DURATION: Readonly<Record<string, number>> = { eighth: 1, quarter: 2, half: 4, whole: 8 }

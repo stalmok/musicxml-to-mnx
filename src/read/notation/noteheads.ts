@@ -6,11 +6,11 @@
 // drawn as a custom glyph. Without one, the head is reported and the note is
 // drawn with the head its note value calls for.
 
-import type { XmlElement } from '../xml/parse.js'
-import type { Enclosure, Notehead, NoteheadShape, NoteValueBase } from '../model/score.js'
-import type { ElementReader } from './shared/element.js'
-import { attribute, peekAttribute, trimmedText } from '../xml/tree.js'
-import type { ReadingContext } from './shared/readingContext.js'
+import type { XmlElement } from '../../xml/parse.js'
+import type { Enclosure, Notehead, NoteheadShape, NoteValueBase } from '../../model/score.js'
+import type { ElementReader } from '../shared/element.js'
+import { attribute, peekAttribute, trimmedText } from '../../xml/tree.js'
+import type { ReadingContext } from '../shared/readingContext.js'
 
 type NoteheadValue =
   | 'slash'

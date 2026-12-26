@@ -13,7 +13,7 @@ import type {
   SequenceItem,
   Space,
 } from '../model/score.js'
-import type { LineBeams } from './beams.js'
+import type { LineBeams } from './notation/beams.js'
 import type { ReadEvent } from './shared/unfinished.js'
 
 /**

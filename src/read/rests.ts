@@ -26,7 +26,7 @@ import {
   noteLength,
   noteValueOf,
 } from './shared/duration.js'
-import { readFermata, statesNoStem, writtenMarks } from './marks.js'
+import { readFermata, statesNoStem, writtenMarks } from './notation/marks.js'
 import type { NoteStatement, RestNote, VoicedNote } from './noteStatement.js'
 import { readCountedRatio } from './noteTuplets.js'
 import { measureLength } from './state.js'

@@ -3,11 +3,11 @@
 // MNX states the lyric on the event, keyed by verse, with a line type where
 // the syllable is part of a word.
 
-import { readValid } from '../../tests/support/read.js'
+import { readValid } from '../../../tests/support/read.js'
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
-import { WarningCollector } from './shared/collector.js'
-import type { Event } from '../model/score.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { WarningCollector } from '../shared/collector.js'
+import type { Event } from '../../model/score.js'
 
 function note(step: string, body = ''): string {
   return (

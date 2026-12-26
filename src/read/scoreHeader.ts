@@ -5,7 +5,7 @@ import type { XmlElement } from '../xml/parse.js'
 import { attribute, children, descendants } from '../xml/tree.js'
 import { reportUnreadAttributes, reportUnreadText } from './shared/element.js'
 import type { ElementReader } from './shared/element.js'
-import { LyricLines } from './lyricLines.js'
+import { LyricLines } from './notation/lyricLines.js'
 import type { ScoreContext } from './shared/readingContext.js'
 import { elementLoss } from './shared/unrepresentable.js'
 

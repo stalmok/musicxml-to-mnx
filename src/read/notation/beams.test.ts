@@ -5,10 +5,10 @@
 // a direction for a hook. The support block is tested in
 // tests/support-block.test.ts.
 
-import { convertValid } from '../../tests/support/convert.js'
-import { readValid } from '../../tests/support/read.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { readValid } from '../../../tests/support/read.js'
 import { describe, expect, test } from 'vitest'
-import { WarningCollector } from './shared/collector.js'
+import { WarningCollector } from '../shared/collector.js'
 import { buildBeams, isBeamValue } from './beams.js'
 import type { BeamedEvent, BeamMarker } from './beams.js'
 

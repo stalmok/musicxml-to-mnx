@@ -22,16 +22,21 @@ import type {
 import type { ReadEvent } from './shared/unfinished.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, child, requireChild, trimmedText } from '../xml/tree.js'
-import { beamCountForValue, beamMarkers } from './beams.js'
-import { readArpeggio } from './arpeggios.js'
-import type { BeamedEvent } from './beams.js'
+import { beamCountForValue, beamMarkers } from './notation/beams.js'
+import { readArpeggio } from './notation/arpeggios.js'
+import type { BeamedEvent } from './notation/beams.js'
 import { readDuration } from './divisions.js'
 import { describeLength, describeValue, lengthOf, noteLength } from './shared/duration.js'
 import type { ElementReader } from './shared/element.js'
-import { readEventNotations, reconcile, writtenFor } from './eventNotations.js'
+import { readEventNotations, reconcile, writtenFor } from './notation/eventNotations.js'
 import { reportHidden } from './shared/unrepresentable.js'
-import { readFermata, readMarkings, readStemDirection, reportPitchedOnly } from './marks.js'
-import { readLyrics } from './lyrics.js'
+import {
+  readFermata,
+  readMarkings,
+  readStemDirection,
+  reportPitchedOnly,
+} from './notation/marks.js'
+import { readLyrics } from './notation/lyrics.js'
 import {
   dropRedundantRest,
   readRest,
@@ -61,7 +66,7 @@ import {
 } from './writtenValues.js'
 import type { NoteScale } from './writtenValues.js'
 import { pitchHeights, readKitNoteAt, readNoteAt, restStaffPosition } from './pitches.js'
-import { readRestEnclosure } from './noteheads.js'
+import { readRestEnclosure } from './notation/noteheads.js'
 import { entriesOf } from './shared/tables.js'
 import { readSlurs, readTies, statesSlurEnd } from './tiesAndSlurs.js'
 import type { MeasureBuilder, PlacedGraceNote } from './voices.js'

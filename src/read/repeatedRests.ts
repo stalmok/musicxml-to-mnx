@@ -8,7 +8,7 @@ import type { NoteValue } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { child, descendants, peeking } from '../xml/tree.js'
 import { noteLength } from './shared/duration.js'
-import { endsTwoNoteTremolo } from './eventNotations.js'
+import { endsTwoNoteTremolo } from './notation/eventNotations.js'
 import { voiceNamed } from './shared/voiceName.js'
 import { opensMultimeasureRest, soundingVoices } from './shared/readAhead.js'
 

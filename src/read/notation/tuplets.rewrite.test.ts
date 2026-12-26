@@ -3,10 +3,10 @@
 // counts them, the bracket is dropped.
 
 import { describe, expect, test } from 'vitest'
-import { measure } from '../../tests/support/tuplets.js'
-import { readFailure, readValid } from '../../tests/support/read.js'
-import { convertValid } from '../../tests/support/convert.js'
-import { WarningCollector } from './shared/collector.js'
+import { measure } from '../../../tests/support/tuplets.js'
+import { readFailure, readValid } from '../../../tests/support/read.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { WarningCollector } from '../shared/collector.js'
 
 function read(source: string) {
   const warnings = new WarningCollector()

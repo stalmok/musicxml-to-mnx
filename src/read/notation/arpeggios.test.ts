@@ -3,10 +3,10 @@
 // because it is drawn as a line beside the chord rather than as a mark on any
 // one note.
 
-import { readValid } from '../../tests/support/read.js'
+import { readValid } from '../../../tests/support/read.js'
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
-import { WarningCollector } from './shared/collector.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { WarningCollector } from '../shared/collector.js'
 
 function read(body: string) {
   const warnings = new WarningCollector()

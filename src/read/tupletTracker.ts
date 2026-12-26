@@ -25,8 +25,8 @@ import {
   tupletLevels,
   unwrapTuplet,
   writtenLengthOf,
-} from './tuplets.js'
-import type { OpenSkip, TupletClaim, TupletStart, VoiceTail } from './tuplets.js'
+} from './notation/tuplets.js'
+import type { OpenSkip, TupletClaim, TupletStart, VoiceTail } from './notation/tuplets.js'
 import type { NoteValue, NoteValueQuantity, SequenceItem } from '../model/score.js'
 import { describeValue, lengthOf, noteValueOf } from './shared/duration.js'
 import type { Draft } from './shared/draft.js'

@@ -22,7 +22,7 @@ import { stated } from './shared/element.js'
 import type { ElementReader, Stated } from './shared/element.js'
 import { entriesOf } from './shared/tables.js'
 import { reportHidden } from './shared/unrepresentable.js'
-import { readFermataAt } from './marks.js'
+import { readFermataAt } from './notation/marks.js'
 import { parseWholeNumber } from './shared/numbers.js'
 import type { PartContext, ReadingContext } from './shared/readingContext.js'
 

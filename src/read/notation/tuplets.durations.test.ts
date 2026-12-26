@@ -3,11 +3,17 @@
 // does not agree with that, or is missing.
 
 import { describe, expect, test } from 'vitest'
-import { measure, measures, tremoloNote, TRIPLET, tupletNote } from '../../tests/support/tuplets.js'
-import { notesOf, readFailure, readValid } from '../../tests/support/read.js'
-import { convertValid } from '../../tests/support/convert.js'
-import { MusicXMLError } from '../errors.js'
-import { WarningCollector } from './shared/collector.js'
+import {
+  measure,
+  measures,
+  tremoloNote,
+  TRIPLET,
+  tupletNote,
+} from '../../../tests/support/tuplets.js'
+import { notesOf, readFailure, readValid } from '../../../tests/support/read.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { MusicXMLError } from '../../errors.js'
+import { WarningCollector } from '../shared/collector.js'
 
 function read(source: string) {
   const warnings = new WarningCollector()

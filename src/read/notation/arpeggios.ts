@@ -3,7 +3,7 @@
 // on the measure, spanning the notes it runs between, so the span is worked
 // out once the measure is whole.
 
-import type { Fraction } from '../fraction.js'
+import type { Fraction } from '../../fraction.js'
 import type {
   Arpeggio,
   Event,
@@ -12,13 +12,13 @@ import type {
   Note,
   Pitch,
   TieTarget,
-} from '../model/score.js'
-import type { XmlElement } from '../xml/parse.js'
-import { attribute } from '../xml/tree.js'
-import type { ElementReader } from './shared/element.js'
+} from '../../model/score.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { attribute } from '../../xml/tree.js'
+import type { ElementReader } from '../shared/element.js'
 import { upOrDown } from './marks.js'
-import { diatonicIndex } from './shared/steps.js'
-import type { ReadingContext } from './shared/readingContext.js'
+import { diatonicIndex } from '../shared/steps.js'
+import type { ReadingContext } from '../shared/readingContext.js'
 
 /**
  * Where a pitch is drawn on a staff of the part, in steps from the middle

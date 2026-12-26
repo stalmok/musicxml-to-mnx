@@ -9,17 +9,17 @@
 // it runs over, nested beams for the secondary levels, and a beam of one event
 // with a direction for a hook.
 
-import { isZero } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import type { Beam, NoteValueBase } from '../model/score.js'
-import type { XmlElement } from '../xml/parse.js'
-import { attribute, trimmedText } from '../xml/tree.js'
-import type { WarningCollector, WrittenAt } from './shared/collector.js'
-import type { ElementReader } from './shared/element.js'
-import { parseWholeNumber } from './shared/numbers.js'
-import { attributeLoss } from './shared/unrepresentable.js'
-import { entriesOf, recogniser } from './shared/tables.js'
-import type { ReadingContext } from './shared/readingContext.js'
+import { isZero } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import type { Beam, NoteValueBase } from '../../model/score.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { attribute, trimmedText } from '../../xml/tree.js'
+import type { WarningCollector, WrittenAt } from '../shared/collector.js'
+import type { ElementReader } from '../shared/element.js'
+import { parseWholeNumber } from '../shared/numbers.js'
+import { attributeLoss } from '../shared/unrepresentable.js'
+import { entriesOf, recogniser } from '../shared/tables.js'
+import type { ReadingContext } from '../shared/readingContext.js'
 
 /** MusicXML's beam-value: what the beam at a level does at a note. */
 export type BeamValue = 'begin' | 'continue' | 'end' | 'forward hook' | 'backward hook'

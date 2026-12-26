@@ -18,19 +18,19 @@ import {
   isZero,
   multiplyFractions,
   subtractFractions,
-} from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import { lengthOf, noteValueOf } from './shared/duration.js'
-import type { XmlElement } from '../xml/parse.js'
+} from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import { lengthOf, noteValueOf } from '../shared/duration.js'
+import type { XmlElement } from '../../xml/parse.js'
 import type {
   NoteValue,
   NoteValueQuantity,
   SequenceItem,
   Space,
   TupletDisplay,
-} from '../model/score.js'
-import type { ReadSpace, ReadTuplet } from './shared/unfinished.js'
-import type { ReadingContext } from './shared/readingContext.js'
+} from '../../model/score.js'
+import type { ReadSpace, ReadTuplet } from '../shared/unfinished.js'
+import type { ReadingContext } from '../shared/readingContext.js'
 
 /**
  * A tuplet stop the measure that meets it does not close anything with: the

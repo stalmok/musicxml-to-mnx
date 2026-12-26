@@ -2,8 +2,8 @@
 // score and MusicXML writes on each lyric.
 
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
-import { QUARTER, score } from '../../tests/support/musicxml.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { QUARTER, score } from '../../../tests/support/musicxml.js'
 
 const sing = (...lyrics: string[]) => QUARTER.replace('</note>', `${lyrics.join('')}</note>`)
 const lyric = (text: string, attributes = '', lang?: string) =>
