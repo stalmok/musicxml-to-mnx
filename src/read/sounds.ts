@@ -3,7 +3,6 @@
 import type { Fraction } from '../fraction.js'
 import type { Fine } from '../model/score.js'
 import type { ReadJump, UndrawnSign } from './globalMeasures.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, children } from '../xml/tree.js'
 import type { ElementReader, Stated } from './element.js'
@@ -11,6 +10,7 @@ import type { InstrumentChanges } from './instrumentChanges.js'
 import type { SoundTempo } from './measureMarks.js'
 import { parseDecimal } from './numbers.js'
 import { attributeLoss } from './unrepresentable.js'
+import type { ReadingContext } from './readingContext.js'
 
 /** The navigation a single <sound> element carries a home for. */
 export interface SoundReading {
@@ -56,8 +56,7 @@ export function readSound(
   sound: ElementReader,
   position: Fraction,
   instruments: InstrumentChanges,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): SoundReading {
   let fine: Fine | undefined
   const jumps: ReadJump[] = []
@@ -69,7 +68,7 @@ export function readSound(
         position,
         bpm: parseDecimal((attribute(sound.element, 'tempo') ?? '').trim()),
         element: sound.element,
-        context,
+        context: context.location,
       }
       continue
     }
@@ -82,10 +81,9 @@ export function readSound(
         fine = { location: position }
         continue
       }
-      warnings.add(
+      context.report(
         'unresolved:attribute-value',
         `The "fine" of a <sound> is "${written}", which is neither "yes" nor a duration.`,
-        context,
         sound.element,
         'fine',
       )
@@ -104,10 +102,9 @@ export function readSound(
       const written = (attribute(sound.element, 'dacapo') ?? '').trim()
       if (written === 'yes') jumps.push({ sound: 'dacapo', location: position })
       if (written !== 'yes' && written !== 'no') {
-        warnings.add(
+        context.report(
           'unresolved:attribute-value',
           `The "dacapo" of a <sound> is "${written}", which is neither "yes" nor "no".`,
-          context,
           sound.element,
           'dacapo',
         )
@@ -121,18 +118,12 @@ export function readSound(
     // Classified by attribute name, not element name: <sound dynamics> is a
     // playback velocity with no home, unlike the <dynamics> element.
     const loss = attributeLoss('sound', name)
-    warnings.add(
-      loss.code,
-      `The "${name}" of a <sound> ${loss.ending}`,
-      context,
-      sound.element,
-      name,
-    )
+    context.report(loss.code, `The "${name}" of a <sound> ${loss.ending}`, sound.element, name)
   }
   // MusicXML allows any number of these in a <sound>.
   for (const change of children(sound.element, 'instrument-change')) {
     sound.readWhole(change)
-    instruments.hold(change, context)
+    instruments.hold(change, context.location)
   }
   return { fine, jumps, marks, tempo }
 }

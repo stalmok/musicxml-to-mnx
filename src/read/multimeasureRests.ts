@@ -7,6 +7,7 @@ import type { WarningCollector } from './collector.js'
 import type { Stated } from './element.js'
 import type { ReadGlobalMeasure } from './globalMeasures.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
+import type { PartContext } from './readingContext.js'
 
 /**
  * The multi-measure rests of a part. A rest that starts inside an earlier
@@ -14,22 +15,16 @@ import type { PartCollector, PartMeasure } from './partCollector.js'
  * part's own measures contradict, and is not converted.
  */
 export class MultimeasureRests implements PartCollector {
-  readonly #partId: string
-
-  constructor(partId: string) {
-    this.#partId = partId
-  }
-
-  finish(measures: readonly PartMeasure[], warnings: WarningCollector): void {
+  finish(measures: readonly PartMeasure[], part: PartContext): void {
     let open: { start: number; end: number } | undefined
     measures.forEach(({ global }, index) => {
       const rest = global.multimeasureRest
       if (rest === undefined) return
       const report = (message: string) =>
-        warnings.add(
+        part.warnings.add(
           'inconsistent:multimeasure-rest',
           message,
-          { part: this.#partId, measure: index + 1 },
+          part.measureAt(index),
           rest.element,
         )
       if (open !== undefined && index < open.end) {

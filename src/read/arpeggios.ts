@@ -13,12 +13,12 @@ import type {
   Pitch,
   TieTarget,
 } from '../model/score.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute } from '../xml/tree.js'
 import type { ElementReader } from './element.js'
 import { upOrDown } from './marks.js'
 import { diatonicIndex } from './steps.js'
+import type { ReadingContext } from './readingContext.js'
 
 /**
  * Where a pitch is drawn on a staff of the part, in steps from the middle
@@ -252,8 +252,7 @@ export class Arpeggios {
    * where the chord it decorates does, and the two are still two chords.
    */
   settle(
-    warnings: WarningCollector,
-    context: ReportContext,
+    context: ReadingContext,
     /** The components this part strikes, which is where a kit note's height is. */
     kit: ReadonlyMap<string, KitComponent>,
     /** The staff an event of the measure was placed on, where the part has more than one. */
@@ -266,11 +265,10 @@ export class Arpeggios {
     for (const marked of this.#marked) {
       const first = kept.find((one) => one.event === marked.event)
       if (first && first.struck !== marked.struck) {
-        warnings.add(
+        context.report(
           'inconsistent:arpeggio',
           'A chord is marked both as rolled and as struck together, which are opposite ' +
             'instructions. The first is the one converted.',
-          context,
           marked.element,
         )
         continue
@@ -330,13 +328,12 @@ export class Arpeggios {
       if (ordered.length === 0) {
         // MNX states a roll as the two notes it runs between, and there are
         // none to name.
-        warnings.add(
+        context.report(
           'unsupported:element',
           (first.struck
             ? 'A rest is bracketed as struck together, and a bracket runs between notes, '
             : 'A rest is marked as rolled, and a roll runs between notes, ') +
             'so it is not carried over.',
-          context,
           first.element,
         )
         continue
@@ -351,11 +348,10 @@ export class Arpeggios {
       /* v8 ignore next -- the list is not empty, so it has both ends. */
       if (!lowest || !highest) continue
       if (first.struck && lowest === highest) {
-        warnings.add(
+        context.report(
           'unclosed:spanner',
           'A bracket marking notes as struck together has only one note under it, ' +
             'and is not carried over.',
-          context,
           first.element,
         )
         continue
@@ -369,12 +365,11 @@ export class Arpeggios {
       // still turn out not to be carried.
       const unplaced = kitNotes.length > 0 && drawn === undefined
       if (unplaced) {
-        warnings.add(
+        context.report(
           'unsupported:element',
           `A chord ${first.struck ? 'bracketed as struck together' : 'rolled'} across a ` +
             'pitched staff and a percussion kit is carried over its pitched notes only, ' +
             'which is not the whole chord.',
-          context,
           first.element,
         )
       }
@@ -384,11 +379,10 @@ export class Arpeggios {
       const carries = (note: TieTarget): boolean =>
         group.some(({ marks }) => marks.some((mark) => mark.note.id === note.id))
       if (first.struck && !unplaced && !(carries(lowest) && carries(highest))) {
-        warnings.add(
+        context.report(
           'unclosed:spanner',
           'A bracket marking notes as struck together states only one of its two ends. ' +
             'It is converted as running to the end of the chord.',
-          context,
           first.element,
         )
       }
@@ -398,23 +392,21 @@ export class Arpeggios {
       // carries none, so which of them each number covers is not known, and
       // both come out over the whole chord.
       if (notes.length === 0 && group.some((one) => divided.has(one.event))) {
-        warnings.add(
+        context.report(
           'unsupported:element',
           'A chord struck on a percussion kit is marked twice under different numbers, ' +
             'and which notes each covers is not known. Each is carried over the whole ' +
             'chord.',
-          context,
           first.element,
         )
       }
 
       const crossed = group.find((one) => one.crossed)?.crossed
       if (crossed) {
-        warnings.add(
+        context.report(
           'inconsistent:arpeggio',
           'A chord is rolled upwards by one mark and downwards by another. The first ' +
             'is the one converted.',
-          context,
           crossed,
         )
       }
@@ -423,11 +415,10 @@ export class Arpeggios {
         group.find((one) => one.conflicted)?.conflicted ??
         group.find((one) => one.struck !== first.struck)?.element
       if (conflicted) {
-        warnings.add(
+        context.report(
           'inconsistent:arpeggio',
           'A chord is marked both as rolled and as struck together, which are opposite ' +
             'instructions. The first is the one converted.',
-          context,
           conflicted,
         )
       }
@@ -461,8 +452,7 @@ export function readArpeggio(
   /** The note carrying these notations, or nothing where a rest carries them. */
   note: Note | KitNote | undefined,
   heights: () => PitchHeight,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): void {
   for (const block of notations) {
     for (const rolled of block.children('arpeggiate')) {
@@ -490,11 +480,10 @@ export function readArpeggio(
       const type = attribute(struck, 'type')
       const end = type === 'bottom' || type === 'top' ? type : undefined
       if (end === undefined) {
-        warnings.addUndefinedAttribute(
+        context.reportUndefinedAttribute(
           struck,
           'type',
           'so which end of the bracket its note is at is not known.',
-          context,
         )
       }
       arpeggios.mark(

@@ -8,11 +8,11 @@ import { MusicXMLError } from '../errors.js'
 import type { DocumentPath } from '../errors.js'
 import { divideFractions, fraction, multiplyFractions } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import type { ElementReader } from './element.js'
 import { readDecimalInRange } from './numbers.js'
 import type { PartState } from './state.js'
+import type { ReadingContext } from './readingContext.js'
 
 /**
  * The divisions in force. A file may state durations with no <divisions>. The
@@ -23,16 +23,15 @@ import type { PartState } from './state.js'
  */
 export function divisionsInForce(
   state: PartState,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
   at: XmlElement,
 ): Fraction {
   if (state.divisions === undefined) {
-    warnings.addMissing(
+    context.warnings.addMissing(
       'missing:divisions',
       'A duration appears before any <divisions> said how long one is. ' +
         'One division per quarter note is assumed.',
-      context,
+      context.location,
       at,
     )
     state.divisions = ASSUMED_DIVISIONS
@@ -68,29 +67,25 @@ export function wholeNotesOf(count: Fraction, divisions: Fraction): Fraction {
 export function readDuration(
   element: ElementReader,
   state: PartState,
-  warnings: WarningCollector,
-  context: ReportContext,
-  path: DocumentPath,
+  context: ReadingContext,
 ): Fraction | undefined {
   const durationElement = element.child('duration')
   if (!durationElement) return undefined
 
-  const divisions = divisionsInForce(state, warnings, context, durationElement)
-  return lengthOfDuration(durationElement, divisions, path)
+  const divisions = divisionsInForce(state, context, durationElement)
+  return lengthOfDuration(durationElement, divisions, context.path)
 }
 
 /** The duration of a <backup> or <forward>, which must state one. */
 export function requireDuration(
   element: ElementReader,
   state: PartState,
-  warnings: WarningCollector,
-  context: ReportContext,
-  path: DocumentPath,
+  context: ReadingContext,
 ): Fraction {
-  const duration = readDuration(element, state, warnings, context, path)
+  const duration = readDuration(element, state, context)
   if (!duration) {
     throw new MusicXMLError(`A <${element.name}> states no <duration>.`, {
-      path,
+      path: context.path,
       line: element.line,
     })
   }

@@ -4,6 +4,7 @@
 
 import { describe, expect, test } from 'vitest'
 import { WarningCollector } from './collector.js'
+import { ReadingContext } from './readingContext.js'
 import { parseXmlRoot } from '../xml/parse.js'
 import { attribute, child, peeking, readWholeElement, trimmedText } from '../xml/tree.js'
 import { ElementReader } from './element.js'
@@ -14,7 +15,7 @@ function reader(body: string): ElementReader {
 
 function reported(element: ElementReader): string[] {
   const warnings = new WarningCollector()
-  element.reportUnread(warnings, { measure: 1 })
+  element.reportUnread(new ReadingContext(warnings, { measure: 1 }, []))
   return warnings.list().map((warning) => warning.message)
 }
 
@@ -49,7 +50,7 @@ describe('reportUnread', () => {
   test('carries the measure it was read in', () => {
     const element = reader('<lyric/>')
     const warnings = new WarningCollector()
-    element.reportUnread(warnings, { part: 'P1', measure: 4 })
+    element.reportUnread(new ReadingContext(warnings, { part: 'P1', measure: 4 }, []))
 
     expect(warnings.list()[0]?.context).toEqual({ part: 'P1', measure: 4, line: 1 })
   })
@@ -151,7 +152,7 @@ describe('below a child read plainly', () => {
     const warnings = new WarningCollector()
     const fermata = element.child('notations')!.children[0]!
     warnings.addWhole('unsupported:element', 'reported by hand', { measure: 1 }, fermata)
-    element.reportUnread(warnings, { measure: 1 })
+    element.reportUnread(new ReadingContext(warnings, { measure: 1 }, []))
 
     expect(warnings.list().map((warning) => warning.message)).toEqual(['reported by hand'])
   })
@@ -221,7 +222,7 @@ describe('the text sweep', () => {
     const element = reader('<staff-type>cue</staff-type>')
     element.child('staff-type')
     const warnings = new WarningCollector()
-    element.reportUnread(warnings, { measure: 1 })
+    element.reportUnread(new ReadingContext(warnings, { measure: 1 }, []))
 
     expect(warnings.list().map((warning) => [warning.code, warning.message])).toEqual([
       ['unrepresentable:element', 'The text "cue" of a <staff-type> cannot be expressed in MNX.'],
@@ -292,7 +293,7 @@ describe('the attribute sweep', () => {
   test('reports an attribute with no home as a format limit', () => {
     const element = new ElementReader(parseXmlRoot('<dot placement="above"/>'))
     const warnings = new WarningCollector()
-    element.reportUnread(warnings, { measure: 1 })
+    element.reportUnread(new ReadingContext(warnings, { measure: 1 }, []))
 
     expect(warnings.list()[0]?.code).toBe('unrepresentable:attribute')
     expect(warnings.list()[0]?.message).toBe(
@@ -305,7 +306,7 @@ describe('the attribute sweep', () => {
   test('names the attribute as a field beside the element', () => {
     const element = new ElementReader(parseXmlRoot('<measure implicit="yes"/>'))
     const warnings = new WarningCollector()
-    element.reportUnread(warnings, { measure: 1 })
+    element.reportUnread(new ReadingContext(warnings, { measure: 1 }, []))
 
     expect(warnings.list()[0]?.element).toBe('measure')
     expect(warnings.list()[0]?.attribute).toBe('implicit')
@@ -337,7 +338,7 @@ describe('the attribute sweep', () => {
       parseXmlRoot('<score-partwise xmlns:xlink="http://www.w3.org/1999/xlink"/>'),
     )
     const warnings = new WarningCollector()
-    element.reportUnread(warnings, { measure: 1 })
+    element.reportUnread(new ReadingContext(warnings, { measure: 1 }, []))
 
     expect(warnings.list()).toEqual([])
   })
@@ -345,7 +346,7 @@ describe('the attribute sweep', () => {
   test('reports an attribute whose name only ends with xmlns', () => {
     const element = new ElementReader(parseXmlRoot('<measure data-xmlns="yes"/>'))
     const warnings = new WarningCollector()
-    element.reportUnread(warnings, { measure: 1 })
+    element.reportUnread(new ReadingContext(warnings, { measure: 1 }, []))
 
     expect(warnings.list().map((w) => w.attribute)).toEqual(['data-xmlns'])
   })

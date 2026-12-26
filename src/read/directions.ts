@@ -7,12 +7,11 @@
 // since a tempo is the whole score's. Much of what a direction can carry has
 // no home in MNX, and is reported.
 
-import type { DocumentPath } from '../errors.js'
 import { addFractions, compareFractions } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { Coda, Dynamic, Fine, MeasureText, Ottava, Segno, TextChunk } from '../model/score.js'
 import type { ReadJump, UndrawnSign } from './globalMeasures.js'
-import type { ReportContext, WarningCollector, WrittenAt } from './collector.js'
+import type { WrittenAt } from './collector.js'
 import type { WarningCode } from '../warnings.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, peekAttribute, peeking, text, trimmedText } from '../xml/tree.js'
@@ -39,6 +38,7 @@ import { readMetronome } from './metronome.js'
 import { readOctaveShift } from './octaveShifts.js'
 import { readWedge } from './hairpins.js'
 import { readSound, soundSigns } from './sounds.js'
+import type { MeasureContext, PartContext, ReadingContext } from './readingContext.js'
 
 /** What one <direction> was found to carry. */
 export interface DirectionReading {
@@ -68,13 +68,11 @@ export function readDirection(
   element: ElementReader,
   position: Fraction,
   hasGraceNotesAt: HasGraceNotesAt,
-  measure: number,
   state: PartState,
-  warnings: WarningCollector,
-  context: ReportContext,
-  path: DocumentPath,
+  context: MeasureContext,
 ): DirectionReading {
-  const offset = readOffset(element, { measure, position }, state, warnings, context)
+  const measure = context.measureIndex
+  const offset = readOffset(element, { measure, position }, state, context)
   const at = offset.drawn.position
   // Where the music takes note of the direction. A jump, a sign it goes to and
   // a tuning belong to the measure they are written in, wherever they are drawn.
@@ -105,7 +103,9 @@ export function readDirection(
   // reads a mark naming none as every staff's. Where the part has one staff here
   // and more elsewhere, the direction is on the first.
   const staffElement = element.child('staff')
-  const named = staffElement ? readIntegerInRange(staffElement, path, 1, state.staves) : undefined
+  const named = staffElement
+    ? readIntegerInRange(staffElement, context.path, 1, state.staves)
+    : undefined
   const staff = state.severalStaves ? (named ?? (state.staves === 1 ? 1 : undefined)) : undefined
 
   // Which side of the staff the direction is drawn on. MNX states it on the
@@ -122,7 +122,7 @@ export function readDirection(
   let marksSpan = false
   const placeStop = (stop: PlacedStop): void => {
     if (placement === undefined) return
-    stop.side = { placement, where: { context, element: element.element } }
+    stop.side = { placement, where: context.writtenAt(element.element) }
   }
   const starts: GracedMark[] = []
   const shiftStops: GracedMark[] = []
@@ -171,7 +171,6 @@ export function readDirection(
             staff,
             placement,
             wording,
-            warnings,
             context,
           )
           reading.dynamics.push(...marks)
@@ -180,8 +179,8 @@ export function readDirection(
           break
         }
         case 'metronome':
-          for (const tempo of readMetronome(directionType.block(found), at, warnings, context)) {
-            reading.tempos.push({ value: tempo, element: found, context })
+          for (const tempo of readMetronome(directionType.block(found), at, context)) {
+            reading.tempos.push({ value: tempo, element: found, context: context.location })
           }
           break
         case 'octave-shift': {
@@ -196,7 +195,6 @@ export function readDirection(
             placement,
             voice?.value,
             state,
-            warnings,
             context,
           )
           if (shift?.edge === 'start') {
@@ -220,7 +218,6 @@ export function readDirection(
             staff,
             placement,
             state,
-            warnings,
             context,
           )
           if (wedge?.edge === 'start') {
@@ -242,7 +239,7 @@ export function readDirection(
               wedge.stop.wording = {
                 text: suffix.text,
                 place,
-                where: { context, element: suffix.element },
+                where: context.writtenAt(suffix.element),
               }
             }
             lastMark = { kind: 'stop', stop: wedge.stop }
@@ -253,7 +250,7 @@ export function readDirection(
           // Read whole, because one report covers a tuning that is not converted.
           directionType.readWhole(found)
           const staff = named ?? state.tunings.tunedStaff
-          const accords = readAccords(found, warnings, context)
+          const accords = readAccords(found, context)
           if (accords) {
             const tuning = { kind: 'retuned', accords, element: found } as const
             state.tunings.add({ staff, position: takesEffect, tuning })
@@ -266,18 +263,17 @@ export function readDirection(
           written.push(found)
           break
         case 'symbol':
-          readSymbol(directionType, found, words, warnings, context)
+          readSymbol(directionType, found, words, context)
           written.push(found)
           break
         case 'rehearsal':
           readWords(directionType, found, rehearsals)
           written.push(found)
           if (peekAttribute(found, 'enclosure') === undefined && text(found).trim() !== '') {
-            warnings.add(
+            context.report(
               'unrepresentable:attribute',
               'A <rehearsal> states no enclosure, so it is drawn in a square, and MNX text ' +
                 'states no enclosure. The mark is converted without its square.',
-              context,
               found,
             )
           }
@@ -288,7 +284,7 @@ export function readDirection(
           // A segno belongs to the score's measure, like a tempo, not to the
           // part it is written in.
           reading.segnos.push({
-            value: readSign(found, takesEffect, warnings, context),
+            value: readSign(found, takesEffect, context),
             element: found,
           })
           break
@@ -297,7 +293,7 @@ export function readDirection(
           directionType.children('coda')
           // Belongs to the score's measure, like a segno.
           reading.codas.push({
-            value: readSign(found, takesEffect, warnings, context),
+            value: readSign(found, takesEffect, context),
             element: found,
           })
           break
@@ -309,7 +305,7 @@ export function readDirection(
           // Accounted for by the warning below, which names the whole of it.
           directionType.skip(found.name)
           const loss = elementLoss(found.name)
-          warnings.add(loss.code, `A <${found.name}> direction ${loss.ending}`, context, found)
+          context.report(loss.code, `A <${found.name}> direction ${loss.ending}`, found)
         }
       }
     }
@@ -320,12 +316,12 @@ export function readDirection(
       const wording = {
         text: trailing.text,
         place,
-        where: { context, element: trailing.element },
+        where: context.writtenAt(trailing.element),
       }
       if (closeWithWording(lastMark, wording)) {
         marksSpan = true
       } else {
-        lone.push({ text: loneWording(wording, warnings), element: trailing.element })
+        lone.push({ text: loneWording(wording, context.warnings), element: trailing.element })
         written.push(trailing.element)
       }
     }
@@ -336,11 +332,10 @@ export function readDirection(
   // beside it takes the placement and keeps it.
   const sideless = reading.segnos.length + reading.codas.length + reading.tempos.length
   if (placement === 'below' && sideless > 0) {
-    warnings.add(
+    context.report(
       'unrepresentable:attribute',
       'This <direction> places a segno, a coda or a tempo below the staff, and MNX ' +
         'states no side for any of them. The mark is converted without its placement.',
-      context,
       element.element,
       'placement',
     )
@@ -351,7 +346,7 @@ export function readDirection(
   // mark waits for the end of the score, because the mark can be drawn by a
   // later <direction> at the same point, or by another part.
   for (const sound of element.blocks('sound')) {
-    const soundReading = readSound(sound, takesEffect, state.instruments, warnings, context)
+    const soundReading = readSound(sound, takesEffect, state.instruments, context)
     if (soundReading.fine) reading.fines.push({ value: soundReading.fine, element: sound.element })
     reading.jumps.push(
       ...soundReading.jumps.map((jump) => ({ value: jump, element: sound.element })),
@@ -365,12 +360,11 @@ export function readDirection(
     ({ length }) => length > 0,
   )
   if (leaves && staysPut) {
-    warnings.add(
+    context.report(
       'unrepresentable:element',
       `An <offset> of ${offset.written} draws this mark in another measure than it takes effect ` +
         'in, and MNX states only where it takes effect. The mark stays in the measure it is ' +
         'written in.',
-      context,
       offset.element,
     )
   }
@@ -383,26 +377,24 @@ export function readDirection(
   if (drawn && (reading.jumps.length > 0 || reading.fines.length > 0)) {
     // MNX states no color on a jump.
     if (reading.jumps.length === 0) {
-      const color = sharedColor(words, warnings, context)
+      const color = sharedColor(words, context)
       if (color !== undefined) {
         reading.fines = reading.fines.map((fine) => ({ ...fine, value: { ...fine.value, color } }))
       }
     }
-    warnings.add(
+    context.report(
       'unrepresentable:jump-wording',
       `The words "${drawn.chunks.map((chunk) => (typeof chunk === 'string' ? chunk : chunk.glyph)).join('')}" draw the jump or Fine this direction states. ` +
         'MNX draws those itself and states no wording for them, so the words are not ' +
         'written as text.',
-      context,
       drawn.element,
     )
     // The report of a segno, a coda or a tempo names this placement already.
     if (placement === 'below' && sideless === 0) {
-      warnings.add(
+      context.report(
         'unrepresentable:attribute',
         'This <direction> places the words of a jump or a Fine below the staff, and MNX ' +
           'states no side for either. The mark is converted without its placement.',
-        context,
         element.element,
         'placement',
       )
@@ -423,7 +415,10 @@ export function readDirection(
   }
   // Only a direction with a mark to state it on names a voice in the measure.
   if (voice && (reading.texts.length > 0 || reading.dynamics.length > 0 || marksSpan)) {
-    reading.voice = { value: voice.value, where: { context, element: voice.element } }
+    reading.voice = {
+      value: voice.value,
+      where: context.writtenAt(voice.element),
+    }
   }
 
   // The wording at a hairpin's stop can still become a text at the place.
@@ -446,9 +441,7 @@ export function readNoteDynamics(
   note: ElementReader,
   at: Fraction,
   state: PartState,
-  warnings: WarningCollector,
-  context: ReportContext,
-  path: DocumentPath,
+  context: ReadingContext,
 ): Pick<DirectionReading, 'dynamics' | 'texts' | 'voice'> {
   const dynamics: Dynamic[] = []
   const texts: MeasureText[] = []
@@ -456,14 +449,14 @@ export function readNoteDynamics(
   if (blocks.length === 0) return { dynamics, texts, voice: undefined }
 
   const staffElement = note.child('staff')
-  const named = staffElement ? readIntegerInRange(staffElement, path, 1, state.staves) : 1
+  const named = staffElement ? readIntegerInRange(staffElement, context.path, 1, state.staves) : 1
   const staff = state.severalStaves ? named : undefined
   const voiceElement = note.child('voice')
   const voice = voiceElement && stated(voiceNamed(voiceElement), voiceElement)
   for (const block of blocks) {
     const placement = placementOf(block.element)
     const wording = new PendingWording()
-    const marks = readDynamics(block, at, staff, placement, wording, warnings, context)
+    const marks = readDynamics(block, at, staff, placement, wording, context)
     dynamics.push(...marks)
     const trailing = wording.take()
     if (trailing === undefined) continue
@@ -473,15 +466,15 @@ export function readNoteDynamics(
       continue
     }
     const place: TextPlace = { position: at, staff, ...(placement ? { placement } : {}) }
-    const where = { context, element: trailing.element }
-    texts.push(loneWording({ text: trailing.text, place, where }, warnings))
+    const where = context.writtenAt(trailing.element)
+    texts.push(loneWording({ text: trailing.text, place, where }, context.warnings))
   }
   if (voice === undefined) return { dynamics, texts, voice }
   for (const mark of [...dynamics, ...texts]) mark.voice = voice.value
   return {
     dynamics,
     texts,
-    voice: { value: voice.value, where: { context, element: voice.element } },
+    voice: { value: voice.value, where: context.writtenAt(voice.element) },
   }
 }
 
@@ -532,15 +525,14 @@ function readSymbol(
   directionType: ElementReader,
   found: XmlElement,
   words: Stated<TextChunk>[],
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): void {
   const glyph = trimmedText(found)
   if (glyph === '') {
     directionType.readWhole(found)
   } else if (!GLYPH_NAME.test(glyph)) {
     directionType.block(found)
-    warnings.addUndefinedText(found, 'and is not converted.', context, { whole: true })
+    context.reportUndefinedText(found, 'and is not converted.', { whole: true })
   } else {
     readPlainDrawing(directionType, found)
     words.push({ value: { glyph }, element: found })
@@ -604,8 +596,7 @@ function drawnWords(
  */
 function sharedColor(
   words: readonly Stated<TextChunk>[],
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): string | undefined {
   const drawing = words.filter(({ value }) => typeof value !== 'string' || value.trim() !== '')
   const [first, ...rest] = drawing.map(({ element }) => peekAttribute(element, 'color'))
@@ -613,7 +604,7 @@ function sharedColor(
   if (rest.some((color) => color?.toLowerCase() !== shared)) {
     return undefined
   }
-  const [color] = drawing.map(({ element }) => readColor(element, warnings, context))
+  const [color] = drawing.map(({ element }) => readColor(element, context))
   return color?.toLowerCase()
 }
 
@@ -633,8 +624,7 @@ function readOffset(
   direction: ElementReader,
   cursor: PartPosition,
   state: PartState,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): OffsetReading {
   // MusicXML allows one <offset> in a <direction>.
   const element = direction.child('offset')
@@ -646,7 +636,7 @@ function readOffset(
 
   const written = trimmedText(element)
   const stays = (code: WarningCode, reason: string): OffsetReading => {
-    warnings.add(code, `An <offset> of ${reason}`, context, element)
+    context.report(code, `An <offset> of ${reason}`, element)
     return { drawn: cursor, written, element }
   }
   // MusicXML measures an offset in divisions and allows a fractional one. One
@@ -666,7 +656,7 @@ function readOffset(
     )
   }
 
-  const divisions = divisionsInForce(state, warnings, context, element)
+  const divisions = divisionsInForce(state, context, element)
   const drawn = state.marks.reach({
     measure: cursor.measure,
     position: addFractions(cursor.position, wholeNotesOf(count, divisions)),
@@ -733,16 +723,11 @@ function closeWithWording(target: SuffixTarget | undefined, wording: Wording): b
  * optional smufl attribute names a specific glyph, which MNX carries as the
  * sign's glyph.
  */
-function readSign(
-  found: XmlElement,
-  at: Fraction,
-  warnings: WarningCollector,
-  context: ReportContext,
-): Segno & Coda {
+function readSign(found: XmlElement, at: Fraction, context: ReadingContext): Segno & Coda {
   return {
     location: at,
     glyph: attribute(found, 'smufl'),
-    color: readColor(found, warnings, context),
+    color: readColor(found, context),
   }
 }
 
@@ -783,7 +768,7 @@ export class DirectionVoices implements PartCollector {
     else this.#named.set(at, [voice])
   }
 
-  finish(measures: readonly PartMeasure[], warnings: WarningCollector): void {
+  finish(measures: readonly PartMeasure[], { warnings }: PartContext): void {
     measures.forEach(({ measure }, index) => {
       const named = this.#named.get(index)
       if (named === undefined) return

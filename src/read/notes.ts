@@ -6,11 +6,9 @@
 // stands in the cursor's path.
 
 import { MusicXMLError } from '../errors.js'
-import type { DocumentPath } from '../errors.js'
 import { compareFractions, fraction } from '../fraction.js'
 import type { Event, EventNotes, EventRest, GraceType } from '../model/score.js'
 import type { Draft } from './draft.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, child, requireChild, trimmedText } from '../xml/tree.js'
 import { beamCountForValue, beamMarkers } from './beams.js'
@@ -56,16 +54,13 @@ import { readSlurs, readTies, statesSlurEnd } from './tiesAndSlurs.js'
 import { tiePairing } from './ties.js'
 import { MeasureBuilder } from './voices.js'
 import type { JoinedEvent, PlacedEvent, VoiceLine } from './voiceLine.js'
+import type { MeasureContext, ReadingContext } from './readingContext.js'
 
 export function readNote(
   element: ElementReader,
   state: PartState,
-  /** Which measure of the part the note is in, counted from zero. */
-  measureIndex: number,
   builder: MeasureBuilder,
-  warnings: WarningCollector,
-  context: ReportContext,
-  path: DocumentPath,
+  context: MeasureContext,
 ): void {
   const restElement = element.child('rest')
   const pitchElement = element.child('pitch')
@@ -77,13 +72,13 @@ export function readNote(
   )
   if (sounded.length > 1) {
     throw new MusicXMLError('A <note> states more than one of <pitch>, <unpitched> and <rest>.', {
-      path,
+      path: context.path,
       line: element.line,
     })
   }
   if (sounded.length === 0) {
     throw new MusicXMLError('A <note> states none of <pitch>, <unpitched> and <rest>.', {
-      path,
+      path: context.path,
       line: element.line,
     })
   }
@@ -129,12 +124,12 @@ export function readNote(
     ? undefined
     : writtenFor(eventNotations, 'fermata')[0]?.found
   const reportHiddenNote = (only?: 'fermata') => {
-    reportHidden(element.element, warnings, context)
+    reportHidden(element.element, context)
     for (const block of hiddenBlocks) {
       const holdsFermata = fermata !== undefined && block.children.includes(fermata)
       if (only !== undefined && !holdsFermata) continue
       if (!holdsFermata && block.children.every((one) => one.name === 'fermata')) continue
-      reportHidden(block, warnings, context, only ?? block.children[0]?.name)
+      reportHidden(block, context, only ?? block.children[0]?.name)
     }
   }
   if (!restElement) reportHiddenNote()
@@ -143,8 +138,8 @@ export function readNote(
   const tieds = notations.flatMap((block) => block.children('tied'))
 
   const namedVoice = voiceNamed(element.child('voice'))
-  const duration = readDuration(element, state, warnings, context, path)
-  const written = readWrittenValue(element, path)
+  const duration = readDuration(element, state, context)
+  const written = readWrittenValue(element, context.path)
   const graceElement = element.child('grace')
 
   // Which sequence of its voice this note is written in, settled before
@@ -161,14 +156,16 @@ export function readNote(
     ? undefined
     : graceElement
       ? builder.graceLine(namedVoice)
-      : builder.beginNote(namedVoice, element.element, warnings, context, path, element.line)
+      : builder.beginNote(namedVoice, element.element, context, element.line)
 
   // Which staff the note names. It is range-checked even in a one-staff part,
   // so a note naming a staff that <staves> has not declared is rejected, not
   // placed on the first. It is stated only where the part has more than one
   // staff, and a note naming none there is on the first.
   const staffElement = element.child('staff')
-  const named = staffElement ? readIntegerInRange(staffElement, path, 1, state.staves) : undefined
+  const named = staffElement
+    ? readIntegerInRange(staffElement, context.path, 1, state.staves)
+    : undefined
   const staff = state.staves > 1 ? (named ?? 1) : undefined
 
   // A rest may be pinned to a height with <display-step>/<display-octave>, read
@@ -176,7 +173,7 @@ export function readNote(
   // steps from the middle line. Without both, or without a clef to read them
   // against, the height cannot be placed and is reported rather than guessed.
   const staffPosition = restElement
-    ? restStaffPosition(restElement, hidden, staff, state, warnings, context)
+    ? restStaffPosition(restElement, hidden, staff, state, context)
     : undefined
 
   const statement: NoteStatement = {
@@ -204,18 +201,17 @@ export function readNote(
   // belongs to the event it joins. It has no line of its own: it takes its
   // chord's.
   if (!voice) {
-    readChordMember(statement, state, measureIndex, builder, warnings, context, path)
+    readChordMember(statement, state, builder, context)
     return
   }
   // MNX states a slide and tablature on a pitched note, and a rest is none.
   // They are reported before any path below keeps or drops the rest.
-  if (restElement) reportPitchedOnly(notations, 'rest', warnings, context)
+  if (restElement) reportPitchedOnly(notations, 'rest', context)
   // A hidden rest draws no notehead, so one it states loses nothing.
   if (restElement && hidden) element.skip('notehead')
   // A rest sounds no instrument.
   if (restElement) element.skip('instrument')
-  const restEnclosure =
-    restElement && !hidden ? readRestEnclosure(element, warnings, context) : undefined
+  const restEnclosure = restElement && !hidden ? readRestEnclosure(element, context) : undefined
   const enclosed = restEnclosure ? { enclosure: restEnclosure } : {}
   const note: VoicedNote = { ...statement, voice, restEnclosure }
 
@@ -225,17 +221,7 @@ export function readNote(
     restElement &&
     builder.repeatedRests.take(element.element, builder.position(), duration, written)
   ) {
-    dropRedundantRest(
-      note,
-      restElement,
-      'rests before',
-      state,
-      builder,
-      measureIndex,
-      warnings,
-      context,
-      path,
-    )
+    dropRedundantRest(note, restElement, 'rests before', state, builder, context)
     return
   }
 
@@ -249,22 +235,12 @@ export function readNote(
   if (restElement && !graceElement && builder.restIsRedundant(voice)) {
     const reading = readRest(note, state, builder)
     if (reading.kind !== 'fills' || reading.unwritableLength !== undefined) {
-      dropRedundantRest(
-        note,
-        restElement,
-        'measure rest',
-        state,
-        builder,
-        measureIndex,
-        warnings,
-        context,
-        path,
-      )
+      dropRedundantRest(note, restElement, 'measure rest', state, builder, context)
       return
     }
   }
 
-  const opened = openTupletsAndTremolo(note, builder, warnings, context, path)
+  const opened = openTupletsAndTremolo(note, builder, context)
 
   const restReading = readRest(note, state, builder)
 
@@ -274,15 +250,15 @@ export function readNote(
   // value can write the rest, both stay unread and are reported as a loss.
   const fills = restReading.kind === 'fills' ? restReading : undefined
   const canStayEvent = fills?.canStayEvent ?? false
-  const restMarkings = canStayEvent ? readMarkings(eventNotations, warnings, context) : undefined
-  const restStem = canStayEvent ? readStemDirection(element, warnings, context) : undefined
+  const restMarkings = canStayEvent ? readMarkings(eventNotations, context) : undefined
+  const restStem = canStayEvent ? readStemDirection(element, context) : undefined
   const carriesMarking = restMarkings !== undefined && Object.keys(restMarkings).length > 0
   // A hidden rest draws no stem it states.
   const carriesStem = restStem !== undefined && !hidden
 
   if (fills && !((fills.needsEvent || carriesMarking || carriesStem) && fills.canStayEvent)) {
-    reportMarkersOnMeasureRest(opened.markers, warnings, context)
-    setMeasureRest(note, fills, state, builder, measureIndex, warnings, context, path)
+    reportMarkersOnMeasureRest(opened.markers, context)
+    setMeasureRest(note, fills, state, builder, context)
     return
   }
   // What the tuplets and tremolos open around this note scale its written
@@ -302,7 +278,7 @@ export function readNote(
   // value to, so the written value stands, as for any other note.
   const lasting = fills !== undefined || (candidate !== undefined && scale.by === undefined)
   if (written && lasts && !fills && !candidate) {
-    reportDurationMismatch(element, written, lasts, scale, warnings, context)
+    reportDurationMismatch(element, written, lasts, scale, context)
   }
 
   const value =
@@ -310,9 +286,9 @@ export function readNote(
     // A grace note carries no <duration> to measure a value from, so where it
     // states no <type> the beams over it are what say how it is drawn.
     (graceElement && duration === undefined
-      ? drawnGraceValue(element, graceElement, warnings, context)
+      ? drawnGraceValue(element, graceElement, context)
       : undefined) ??
-    measuredValue(element, duration, scale, state, path)
+    measuredValue(element, duration, scale, state, context.path)
   const rest: EventRest | undefined = restElement && { kind: 'rest', staffPosition, ...enclosed }
   // The event states this note's staff, so the note says nothing of its own.
   // A note sounding neither a rest nor a pitch was refused above, so it
@@ -323,17 +299,7 @@ export function readNote(
       ? {
           kind: 'notes',
           notes: [
-            readNoteAt(
-              element,
-              pitchElement,
-              notations,
-              state,
-              path,
-              undefined,
-              value.base,
-              warnings,
-              context,
-            ),
+            readNoteAt(element, pitchElement, notations, state, undefined, value.base, context),
           ],
           kitNotes: [],
         }
@@ -343,13 +309,12 @@ export function readNote(
           kitNotes: [
             readKitNoteAt(
               element,
-              requireChild(element.element, 'unpitched', path),
+              requireChild(element.element, 'unpitched', context.path),
               notations,
               staff,
               undefined,
               value.base,
               state,
-              warnings,
               context,
             ),
           ],
@@ -358,8 +323,8 @@ export function readNote(
   // A draft, because a two-note tremolo found to have one end once the note
   // after it is read halves its value.
   const id = state.ids.nextEvent()
-  const { lyrics, endsLine } = readLyrics(element, voice.name, id, state, warnings, context)
-  const stem = fills ? restStem : readStemDirection(element, warnings, context)
+  const { lyrics, endsLine } = readLyrics(element, voice.name, id, state, context)
+  const stem = fills ? restStem : readStemDirection(element, context)
   const event: Draft<Event> = {
     kind: 'event',
     id,
@@ -368,8 +333,8 @@ export function readNote(
     slurs: [],
     lyrics,
     stemDirection: rest && hidden ? undefined : stem,
-    markings: restMarkings ?? readMarkings(eventNotations, warnings, context),
-    fermata: readFermata(eventNotations, warnings, context),
+    markings: restMarkings ?? readMarkings(eventNotations, context),
+    fermata: readFermata(eventNotations, context),
     body,
   }
 
@@ -387,7 +352,7 @@ export function readNote(
     !statesSlurEnd(element.element) &&
     child(element.element, 'beam') === undefined
   if (restElement && !undrawn) reportHiddenNote()
-  if (fills) reportRestEventValue(element, written, lasts, undrawn, warnings, context)
+  if (fills) reportRestEventValue(element, written, lasts, undrawn, context)
 
   // A grace note is drawn small beside the note it ornaments and takes none
   // of the measure's time, which is why it carries no <duration>. It joins a
@@ -398,10 +363,10 @@ export function readNote(
       event,
       eventNotations,
       attribute(graceElement, 'slash') === 'yes',
-      graceSideToKeep(element, graceElement, voice, warnings, context),
+      graceSideToKeep(element, graceElement, voice, context),
       staff,
     )
-    state.graceColors.take(event.id, element.element, warnings, context)
+    state.graceColors.take(event.id, element.element, context)
     readEventSpanners(
       element,
       notations,
@@ -409,8 +374,6 @@ export function readNote(
       voice,
       builder,
       state,
-      measureIndex,
-      warnings,
       context,
       tieds,
       placed.beams,
@@ -418,20 +381,28 @@ export function readNote(
     // A bracket can stop on a grace note, and the stop is read here as it is
     // on any other note. Left unread, the bracket would run on past the group
     // and take in whatever sounded next.
-    closeTremoloAndTuplets(opened, placed, builder, voice, warnings, context, path, element.line)
+    closeTremoloAndTuplets(opened, placed, builder, voice, context, element.line)
     return
   }
 
   const length = noteLength(duration, measure, value, scale.factor)
   const placed = fills
-    ? builder.addMeasureRestEvent(voice, event, eventNotations, length, path, element.line, staff)
+    ? builder.addMeasureRestEvent(
+        voice,
+        event,
+        eventNotations,
+        length,
+        context.path,
+        element.line,
+        staff,
+      )
     : builder.addEvent(
         voice,
         event,
         eventNotations,
         scale.factor,
         length,
-        path,
+        context.path,
         element.line,
         staff,
       )
@@ -446,37 +417,22 @@ export function readNote(
   if (candidate && rest) {
     const { written: drawn, duration: lasts } = candidate
     const reportValue = lasting
-      ? () => reportRestEventValue(element, drawn, lasts, undrawn, warnings, context)
-      : () => reportDurationMismatch(element, drawn, lasts, scale, warnings, context)
+      ? () => reportRestEventValue(element, drawn, lasts, undrawn, context)
+      : () => reportDurationMismatch(element, drawn, lasts, scale, context)
     if (endsLine) reportValue()
     else voice.markMeasureRest(event, rest, drawn, { event: reportValue })
   }
-  readEventSpanners(
-    element,
-    notations,
-    placed,
-    voice,
-    builder,
-    state,
-    measureIndex,
-    warnings,
-    context,
-    tieds,
-    undefined,
-  )
+  readEventSpanners(element, notations, placed, voice, builder, state, context, tieds, undefined)
 
-  closeTremoloAndTuplets(opened, placed, builder, voice, warnings, context, path, element.line)
+  closeTremoloAndTuplets(opened, placed, builder, voice, context, element.line)
 }
 
 /** A note carrying <chord>, joined to the event before it. */
 function readChordMember(
   note: NoteStatement,
   state: PartState,
-  measureIndex: number,
   builder: MeasureBuilder,
-  warnings: WarningCollector,
-  context: ReportContext,
-  path: DocumentPath,
+  context: MeasureContext,
 ): void {
   const {
     element,
@@ -492,20 +448,22 @@ function readChordMember(
     staff,
   } = note
   if (restElement) {
-    throw new MusicXMLError('A rest cannot be part of a chord.', { path, line: element.line })
+    throw new MusicXMLError('A rest cannot be part of a chord.', {
+      path: context.path,
+      line: element.line,
+    })
   }
   // A chord member joins the note written just before it. Sibelius leaves
   // <voice> off a chord member, so the chord's voice is the one used, not
   // the member's.
-  const chord = builder.chordToJoin(path, element.line)
+  const chord = builder.chordToJoin(context.path, element.line)
   if (namedVoice !== undefined && namedVoice !== chord.voice.name) {
-    warnings.add(
+    context.report(
       'inconsistent:voice',
       `A note of a chord names voice ${namedVoice}, and the note it joins is in ` +
         `${chord.voice.name === undefined ? 'no named voice' : `voice ${chord.voice.name}`}. ` +
         'It is converted in the voice of the note it joins.',
-      context,
-      requireChild(element.element, 'voice', path),
+      requireChild(element.element, 'voice', context.path),
     )
   }
   // A chord member is drawn with the event it joins, so its stem and its
@@ -514,13 +472,7 @@ function readChordMember(
   // that differs. The ratio it repeats, one per note, is likewise the
   // event's, and one that disagrees is reported.
   element.skip('stem', 'beam', 'time-modification')
-  reportChordMemberRatio(
-    child(element.element, 'time-modification'),
-    chord.last.share,
-    warnings,
-    context,
-    path,
-  )
+  reportChordMemberRatio(child(element.element, 'time-modification'), chord.last.share, context)
   // A grace member's slash and the side it takes its time from are the
   // group's, carried from the note that opened it. The slash is compared with
   // the chord's where the stem and the beams are. Both are read here so
@@ -533,11 +485,10 @@ function readChordMember(
     for (const [side, named] of entriesOf(GRACE_TIME_ATTRIBUTES)) {
       if (attribute(graceElement, named) === undefined) continue
       if (open === undefined || open === side) continue
-      warnings.add(
+      context.report(
         'inconsistent:grace-time',
         `A note of a grace chord names ${named}, and the chord it joins takes its ` +
           'time from another side. The side the chord states is the one converted.',
-        context,
         graceElement,
       )
     }
@@ -546,17 +497,16 @@ function readChordMember(
   // A chord cannot be part grace note and part full note. The note the chord
   // opened with decides, and a member marked the other way is reported.
   const joinsGrace = chord.last.duration === undefined
-  if (joinsGrace) state.graceColors.take(chord.last.event.id, element.element, warnings, context)
+  if (joinsGrace) state.graceColors.take(chord.last.event.id, element.element, context)
   if (joinsGrace === (graceElement === undefined)) {
-    warnings.add(
+    context.report(
       'inconsistent:grace',
       joinsGrace
         ? 'A note of a chord states no <grace>, and the grace note it joins does. It is ' +
             'converted as a grace note of that chord.'
         : 'A note of a chord is a grace note, and the note it joins is not. It is ' +
             'converted as a full note of that chord.',
-      context,
-      requireChild(element.element, 'chord', path),
+      requireChild(element.element, 'chord', context.path),
     )
   }
 
@@ -571,16 +521,15 @@ function readChordMember(
   // A member is drawn as the value of the chord it joins.
   const drawnAs = chord.last.event.value.base
   const chordNote = pitchElement
-    ? readNoteAt(element, pitchElement, notations, state, path, reaches, drawnAs, warnings, context)
+    ? readNoteAt(element, pitchElement, notations, state, reaches, drawnAs, context)
     : readKitNoteAt(
         element,
-        requireChild(element.element, 'unpitched', path),
+        requireChild(element.element, 'unpitched', context.path),
         notations,
         staff,
         reaches,
         drawnAs,
         state,
-        warnings,
         context,
       )
 
@@ -599,30 +548,27 @@ function readChordMember(
     chordDuration &&
     compareFractions(duration, chordDuration) !== 0
   ) {
-    warnings.add(
+    context.report(
       'inconsistent:duration',
       `A <note> in a chord lasts ${describeLength(duration)} but is written as ` +
         `${describeValue(written)}, as the chord is. The written value is the one converted.`,
-      context,
       element.element,
     )
   }
   const chordDurationOrNone = writtenMatches ? undefined : duration
   let placed: JoinedEvent
   if ('pitch' in chordNote) {
-    placed = builder.addChordNote(chord, chordNote, chordDurationOrNone, path, element.line)
+    placed = builder.addChordNote(chord, chordNote, chordDurationOrNone, context.path, element.line)
   } else {
-    placed = builder.addChordKitNote(chord, chordNote, chordDurationOrNone, path, element.line)
+    placed = builder.addChordKitNote(
+      chord,
+      chordNote,
+      chordDurationOrNone,
+      context.path,
+      element.line,
+    )
   }
-  readArpeggio(
-    notations,
-    placed,
-    builder.arpeggios,
-    chordNote,
-    () => pitchHeights(state),
-    warnings,
-    context,
-  )
+  readArpeggio(notations, placed, builder.arpeggios, chordNote, () => pitchHeights(state), context)
   // MNX states lyrics on the event, so a note of a chord sings on the chord's.
   const { event } = chord.last
   event.lyrics = readLyrics(
@@ -630,35 +576,22 @@ function readChordMember(
     chord.voice.name,
     event.id,
     state,
-    warnings,
     context,
     event.lyrics,
   ).lyrics
-  readSlurs(
-    notations,
-    placed,
-    chord.voice.name,
-    measureIndex,
-    state,
-    warnings,
-    context,
-    joinsGrace,
-    chordNote.id,
-  )
+  readSlurs(notations, placed, chord.voice.name, state, context, joinsGrace, chordNote.id)
   // Exporters write a chord's marks, fermata, tremolo and tuplet bracket on
   // every note of it. What restates the chord's own is passed over: a
   // tuplet stop read again would close a bracket nothing opened.
-  const ownMarkers = reconcile(placed.notations, eventNotations, warnings, context)
+  const ownMarkers = reconcile(placed.notations, eventNotations, context)
   readTies(
     element,
     chordNote,
     tiePairing(chordNote),
     chord.voice.name,
-    measureIndex,
     placed,
     graceElement !== undefined,
     state,
-    warnings,
     context,
     tieds,
   )
@@ -669,16 +602,15 @@ function readChordMember(
     // member is read, so the bracket would begin after the chord it
     // belongs to. The number is recorded so the stop that matches it is
     // dropped too, rather than closing the bracket around it.
-    warnings.addWhole(
+    context.reportWhole(
       'unsupported:element',
       'A <tuplet> starts on a chord member, where the bracket would begin after the ' +
         'chord it belongs to, so it is not converted yet.',
-      context,
       marker,
     )
     chord.voice.dropTupletStart(attribute(marker, 'number') ?? '1')
   }
-  closeTuplets(builder, chord.voice, ownMarkers, warnings, context, path, element.line)
+  closeTuplets(builder, chord.voice, ownMarkers, context, element.line)
 }
 
 /**
@@ -694,9 +626,7 @@ function readEventSpanners(
   voice: VoiceLine,
   builder: MeasureBuilder,
   state: PartState,
-  measureIndex: number,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: MeasureContext,
   tieds: readonly XmlElement[],
   /** The run a grace note's group beams within; nothing for any other event. */
   graceBeams: BeamedEvent[] | undefined,
@@ -712,7 +642,6 @@ function readEventSpanners(
     builder.arpeggios,
     body.kind === 'notes' ? (body.notes[0] ?? body.kitNotes[0]) : undefined,
     () => pitchHeights(state),
-    warnings,
     context,
   )
   // A rest sounds nothing, so a tie in its voice reaches across it.
@@ -723,20 +652,18 @@ function readEventSpanners(
       note,
       tiePairing(note),
       voice.name,
-      measureIndex,
       placed,
       inGraceGroup,
       state,
-      warnings,
       context,
       tieds,
     )
   }
-  readSlurs(notations, placed, voice.name, measureIndex, state, warnings, context, inGraceGroup)
+  readSlurs(notations, placed, voice.name, state, context, inGraceGroup)
   builder.addBeamMarkers(
     voice,
     event.id,
-    beamMarkers(element, warnings, context),
+    beamMarkers(element, context),
     beamCountForValue(event.value.base),
     placed.start,
     graceBeams,
@@ -767,10 +694,9 @@ function graceSideToKeep(
   element: ElementReader,
   grace: XmlElement,
   voice: VoiceLine,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): GraceType | undefined {
-  const side = readGraceType(grace, warnings, context)
+  const side = readGraceType(grace, context)
   const open = voice.graceType()
   if (side === undefined || open === undefined || open === side) return side
   // The <beam> children are read directly, so that a marker this never keeps
@@ -782,12 +708,11 @@ function graceSideToKeep(
       ['continue', 'end'].includes(trimmedText(child)),
   )
   if (!joined) return side
-  warnings.add(
+  context.report(
     'unrepresentable:grace-time',
     `A grace note states it takes its time from another side than the grace notes it ` +
       'is beamed to. MNX states one side for each group of grace notes, and splitting ' +
       'the group would break the beam, so the side already stated is the one converted.',
-    context,
     grace,
   )
   return undefined
@@ -800,32 +725,26 @@ function graceSideToKeep(
  * because MNX states one. The sides are read in a fixed order rather than the
  * source's, because attributes carry none.
  */
-function readGraceType(
-  grace: XmlElement,
-  warnings: WarningCollector,
-  context: ReportContext,
-): GraceType | undefined {
+function readGraceType(grace: XmlElement, context: ReadingContext): GraceType | undefined {
   let kind: GraceType | undefined
   for (const [type, written] of entriesOf(GRACE_TIME_ATTRIBUTES)) {
     const amount = attribute(grace, written)
     if (amount === undefined) continue
     if (kind !== undefined) {
-      warnings.add(
+      context.report(
         'unrepresentable:grace-time',
         `A grace note names ${written} as well as another side to take its time from. ` +
           'MNX states one side, and only one is converted.',
-        context,
         grace,
       )
       continue
     }
     kind = type
-    warnings.add(
+    context.report(
       'unrepresentable:grace-time',
       `A grace note states ${written}="${amount}", and MNX states which side a grace ` +
         'group takes its time from without an amount. The side is converted and the ' +
         'amount is not.',
-      context,
       grace,
     )
   }

@@ -1,10 +1,8 @@
 // Reading the part list: each part's names and instrument setup, and the part
 // group edges.
 
-import type { DocumentPath } from '../errors.js'
 import { GENERATED_ID_KINDS, GENERATED_ID_PATTERN, MNX_ID_PATTERN, renamedId } from '../ids.js'
 import type { GroupingItem, InstrumentSound } from '../model/score.js'
-import type { WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import {
   attribute,
@@ -18,6 +16,8 @@ import { drawnName, ElementReader } from './element.js'
 import { GroupingBuilder } from './part-groups.js'
 import { parseWholeNumber } from './numbers.js'
 import type { ResolvedSound } from './state.js'
+import { ReadingContext } from './readingContext.js'
+import type { ScoreContext } from './readingContext.js'
 
 /**
  * The part list, read once. `names` holds only the names drawn, while
@@ -52,7 +52,7 @@ export const MIDI_NUMBERS = { lowest: 0, highest: 127 } as const
  * Reads the part list: each part's names and instrument setup, and the part
  * group edges. Everything not read here is reported.
  */
-export function readPartList(root: ElementReader, warnings: WarningCollector): PartList {
+export function readPartList(root: ElementReader, score: ScoreContext): PartList {
   const names = new Map<string, string>()
   const shortNames = new Map<string, string>()
   const listed = new Set<string>()
@@ -81,7 +81,7 @@ export function readPartList(root: ElementReader, warnings: WarningCollector): P
     } while (instrumentIds.has(key))
     return key
   }
-  const LIST_PATH: DocumentPath = ['score-partwise', 'part-list']
+  const context = new ReadingContext(score.warnings, score.location, [...score.path, 'part-list'])
 
   for (const list of root.blocks('part-list')) {
     // Both kinds are accounted for here and walked below through readers of
@@ -92,18 +92,20 @@ export function readPartList(root: ElementReader, warnings: WarningCollector): P
     for (const element of list.element.children) {
       if (element.name === 'score-part') {
         const id = attribute(element, 'id')
+        const partContext =
+          id === undefined
+            ? context
+            : new ReadingContext(score.warnings, { part: id }, context.path)
         if (id !== undefined && listed.has(id)) {
-          warnings.addWhole(
+          partContext.reportWhole(
             'inconsistent:part-id',
             `The part list has an entry for part "${id}" already, and MNX names each part ` +
               'once. This entry is not converted.',
-            { part: id },
             element,
           )
           continue
         }
         const scorePart = new ElementReader(element)
-        const context = id !== undefined ? { part: id } : {}
         if (id !== undefined) {
           listed.add(id)
           scoreParts.set(id, element)
@@ -122,14 +124,13 @@ export function readPartList(root: ElementReader, warnings: WarningCollector): P
         // may set up several, one per kit component, so every block is read.
         const named = new Map<string, { name: string | undefined; element: XmlElement }>()
         for (const found of children(element, 'score-instrument')) {
-          const instrumentId = requireAttribute(found, 'id', LIST_PATH)
+          const instrumentId = requireAttribute(found, 'id', context.path)
           if (named.has(instrumentId)) {
             scorePart.readWhole(found)
-            warnings.addWhole(
+            partContext.reportWhole(
               'inconsistent:instrument-id',
               `The part sets up the instrument "${instrumentId}" already, and a note names ` +
                 'one instrument by its id. This one is not converted.',
-              context,
               found,
             )
             continue
@@ -162,11 +163,10 @@ export function readPartList(root: ElementReader, warnings: WarningCollector): P
           const midiId = attribute(found, 'id')
           if (midiId !== undefined && midiRead.has(midiId)) {
             scorePart.readWhole(found)
-            warnings.addWhole(
+            partContext.reportWhole(
               'inconsistent:instrument-id',
               `The part sets up the sound of the instrument "${midiId}" already. This one is ` +
                 'not converted.',
-              context,
               found,
             )
             continue
@@ -190,7 +190,7 @@ export function readPartList(root: ElementReader, warnings: WarningCollector): P
           const fits = MNX_ID_PATTERN.test(key)
           if (!fits || GENERATED_ID_PATTERN.test(key)) {
             key = rename()
-            warnings.add(
+            partContext.report(
               'unrepresentable:instrument-id',
               fits
                 ? `The instrument id "${instrumentId}" is shaped like the ids the converter ` +
@@ -198,16 +198,14 @@ export function readPartList(root: ElementReader, warnings: WarningCollector): P
                     `instrument is renamed ${key}.`
                 : `The instrument id "${instrumentId}" does not fit MNX's id, which is 1 to 256 ` +
                     `printable ASCII characters, so the instrument is renamed ${key}.`,
-              context,
               instrument,
             )
           } else if (sounds.has(key)) {
             key = rename()
-            warnings.add(
+            partContext.report(
               'inconsistent:instrument-id',
               `Another part sets up the instrument "${instrumentId}" already, and MNX names ` +
                 `each sound once, so this part's instrument is renamed ${key}.`,
-              context,
               instrument,
             )
           }
@@ -222,11 +220,11 @@ export function readPartList(root: ElementReader, warnings: WarningCollector): P
           }
         }
 
-        scorePart.reportUnread(warnings, context)
+        scorePart.reportUnread(partContext)
       } else if (element.name === 'part-group') {
         const group = new ElementReader(element)
-        grouping.edge(group, warnings, ['score-partwise', 'part-list'])
-        group.reportUnread(warnings, {})
+        grouping.edge(group, context)
+        group.reportUnread(context)
       }
     }
   }
@@ -236,7 +234,7 @@ export function readPartList(root: ElementReader, warnings: WarningCollector): P
     shortNames,
     listed,
     scoreParts,
-    grouping: grouping.finish(warnings),
+    grouping: grouping.finish(context),
     sounds,
     soundsByInstrument,
   }

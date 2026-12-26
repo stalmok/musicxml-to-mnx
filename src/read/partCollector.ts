@@ -3,8 +3,8 @@
 // ending's start and stop, a measure repeat sign's edges.
 
 import type { Measure } from '../model/score.js'
-import type { WarningCollector } from './collector.js'
 import type { ReadGlobalMeasure } from './globalMeasures.js'
+import type { PartContext } from './readingContext.js'
 
 /** One measure of the part as read, and the score's measure it stands in. */
 export interface PartMeasure {
@@ -18,5 +18,5 @@ export interface PartMeasure {
  * stays unsettled.
  */
 export interface PartCollector {
-  finish(measures: readonly PartMeasure[], warnings: WarningCollector): void
+  finish(measures: readonly PartMeasure[], part: PartContext): void
 }

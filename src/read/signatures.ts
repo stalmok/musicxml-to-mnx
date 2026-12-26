@@ -10,7 +10,6 @@
 // part that states none runs to the barline the other parts state.
 
 import { unlessRefused } from '../errors.js'
-import type { DocumentPath } from '../errors.js'
 import { compareFractions, fraction } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { Key, TimeSignature, Transposition } from '../model/score.js'
@@ -33,6 +32,7 @@ import {
   writtenFifths,
   writtenFifthsWithFlip,
 } from './transposition.js'
+import type { ReadingContext } from './readingContext.js'
 
 /**
  * A key or time signature stated after the start of a measure. A statement
@@ -73,9 +73,7 @@ export interface SettledSignatures {
  */
 export class MeasureSignatures {
   readonly #state: PartState
-  readonly #warnings: WarningCollector
-  readonly #context: ReportContext
-  readonly #path: DocumentPath
+  readonly #context: ReadingContext
   #key: Key | undefined
   #time: TimeSignature | undefined
   // Whether an <attributes> block has spoken on each. Kept apart from the
@@ -97,16 +95,9 @@ export class MeasureSignatures {
   // has settled what it converts.
   readonly #unmetered: XmlElement[] = []
 
-  constructor(
-    state: PartState,
-    warnings: WarningCollector,
-    context: ReportContext,
-    path: DocumentPath,
-  ) {
+  constructor(state: PartState, context: ReadingContext) {
     this.#state = state
-    this.#warnings = warnings
     this.#context = context
-    this.#path = path
   }
 
   /**
@@ -121,7 +112,7 @@ export class MeasureSignatures {
     }
     for (const stated of reading.times) {
       if (stated.value === undefined) {
-        this.#unmetered.push(requireChild(stated.element, 'senza-misura', this.#path))
+        this.#unmetered.push(requireChild(stated.element, 'senza-misura', this.#context.path))
       }
     }
     const [firstTime] = reading.times
@@ -169,7 +160,7 @@ export class MeasureSignatures {
     group.statements.push(...keys)
     const key = keys.map((stated) => stated.value).find((stated) => stated !== undefined)
     if (key) {
-      transposition.keyConverted(at, first, this.#context, statingOf(keys, first))
+      transposition.keyConverted(at, first, this.#context.location, statingOf(keys, first))
     }
     const stated = { value: key, at, element: statingOf(keys, first) }
     if (compareFractions(at, fraction(0)) === 0) {
@@ -188,16 +179,15 @@ export class MeasureSignatures {
   settle(end: Fraction): SettledSignatures {
     const state = this.#state
     const signatures = state.signatures
-    const warnings = this.#warnings
     const context = this.#context
     // Settled with the measure whole, so a staff stated in a block of its own
     // stands beside the staves the blocks around it state.
     for (const group of this.#keyGroups) {
-      settleStated(KEY, group, this.#key, state.staves, signatures.staffKeys, warnings, context)
-      reportKeyColors(group, warnings, context)
+      settleStated(KEY, group, this.#key, state.staves, signatures.staffKeys, context)
+      reportKeyColors(group, context)
     }
     for (const group of this.#timeGroups) {
-      settleStated(TIME, group, this.#time, state.staves, signatures.staffTimes, warnings, context)
+      settleStated(TIME, group, this.#time, state.staves, signatures.staffTimes, context)
     }
 
     // A measure stating none, or one MNX cannot carry, leaves the one before
@@ -206,32 +196,18 @@ export class MeasureSignatures {
       KEY,
       signatures.heldKey,
       { settled: this.#keySettled, value: this.#key },
-      warnings,
+      context.warnings,
     )
     signatures.convertedKey = key ?? signatures.convertedKey
-    signatures.heldKey = holdLate(
-      KEY,
-      this.#lateKeys,
-      signatures.convertedKey,
-      end,
-      warnings,
-      context,
-    )
+    signatures.heldKey = holdLate(KEY, this.#lateKeys, signatures.convertedKey, end, context)
     const time = opening(
       TIME,
       signatures.heldTime,
       { settled: this.#timeSettled, value: this.#time },
-      warnings,
+      context.warnings,
     )
     signatures.convertedTime = time ?? signatures.convertedTime
-    signatures.heldTime = holdLate(
-      TIME,
-      this.#lateTimes,
-      signatures.convertedTime,
-      end,
-      warnings,
-      context,
-    )
+    signatures.heldTime = holdLate(TIME, this.#lateTimes, signatures.convertedTime, end, context)
 
     // Unmetered music is a loss whatever the measure converts. What it says
     // depends on that: a measure stating a time signature beside the unmetered
@@ -240,13 +216,12 @@ export class MeasureSignatures {
     // against the meter in force, not the measure's own statement, because a
     // measure stating none keeps the one before it.
     for (const senzaMisura of this.#unmetered) {
-      warnings.add(
+      context.report(
         'unrepresentable:senza-misura',
         'This music is written senza misura, and MNX states meter as a time signature ' +
           `or nothing. The measure is converted with ${
             signatures.convertedTime ? 'the time signature in force' : 'no time signature'
           }.`,
-        context,
         senzaMisura,
       )
     }
@@ -298,8 +273,7 @@ function holdLate<T>(
   lates: readonly LateSignature<T>[],
   inForce: T | undefined,
   end: Fraction,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): HeldSignature<T> | undefined {
   const changes: LateSignature<T>[] = []
   let current = inForce
@@ -315,14 +289,14 @@ function holdLate<T>(
       // Two at one point are compared there.
       !lates.slice(0, index).some(({ at }) => compareFractions(at, late.at) === 0)
     ) {
-      reportLateColor({ context, element: late.element }, warnings)
+      reportLateColor(context.writtenAt(late.element), context.warnings)
     }
     current = late.value
   }
   const held = ({ at, element }: LateSignature<T>, value: T): HeldSignature<T> => ({
     value,
     partway: compareFractions(at, end) < 0,
-    context,
+    context: context.location,
     element,
   })
   const last = changes.pop()
@@ -333,7 +307,7 @@ function holdLate<T>(
       kind,
       held(replaced, replaced.value),
       'A later one in this measure replaces it, so it is not converted.',
-      warnings,
+      context.warnings,
     )
   }
   if (!last || last.value === undefined || kind.same(last.value, inForce)) return undefined
@@ -361,8 +335,7 @@ function reportAcrossStaves<T>(
   statements: readonly StaffSignature<T>[],
   staves: number,
   inForce: Map<number, T | undefined>,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
   opening: XmlElement,
 ): void {
   const stated = new Set<number>()
@@ -411,10 +384,9 @@ function reportAcrossStaves<T>(
         'states one for the whole score.'
       : `The staves of this part are in different ${kind.name}s, and MNX states one ` +
         `${kind.name} for the score.`
-  warnings.add(
+  context.report(
     `unrepresentable:per-staff-${kind.element}`,
     `${disagreement} The one converted stands for every staff.`,
-    context,
     opening,
   )
 }
@@ -435,17 +407,16 @@ function settleStated<T>(
   converted: T | undefined,
   staves: number,
   inForce: Map<number, T | undefined>,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): void {
-  reportAcrossStaves(kind, group.statements, staves, inForce, warnings, context, group.first)
+  reportAcrossStaves(kind, group.statements, staves, inForce, context, group.first)
   // Only what the measure opens with is settled against a converted value:
   // one stated after the start is carried to the next measure, and what
   // becomes of it is settled there.
   if (compareFractions(group.at, fraction(0)) !== 0) return
   const restated = restatement(group.statements)
   if (restated) {
-    reportSecondAtStart(kind, converted, restated, warnings, context)
+    reportSecondAtStart(kind, converted, restated, context)
   }
 }
 
@@ -475,11 +446,7 @@ function reportLateColor(
  * two statements for one staff. A key written again with no color loses
  * nothing.
  */
-function reportKeyColors(
-  { statements }: StatedAt<Key>,
-  warnings: WarningCollector,
-  context: ReportContext,
-): void {
+function reportKeyColors({ statements }: StatedAt<Key>, context: ReadingContext): void {
   const first = statements.find(({ value }) => value !== undefined)?.value
   const again = restatement(statements)
   const other = statements.find(
@@ -490,11 +457,10 @@ function reportKeyColors(
       (statement !== again || statement.value.color !== undefined),
   )
   if (!other) return
-  warnings.add(
+  context.report(
     'unrepresentable:attribute',
     'This part draws the key in different colors at one point, and MNX states one key ' +
       'for the score. The first key stated is the one converted.',
-    context,
     other.element,
     'color',
   )
@@ -534,15 +500,13 @@ function reportSecondAtStart<T>(
   kind: SignatureKind<T>,
   first: T | undefined,
   second: StaffSignature<T>,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): void {
   if (first === undefined ? second.value === undefined : kind.same(first, second.value)) return
-  warnings.add(
+  context.report(
     `inconsistent:${kind.element}`,
     `Two different ${kind.element} signatures are stated at the start of this measure. ` +
       'The later one is not converted.',
-    context,
     second.element,
   )
 }

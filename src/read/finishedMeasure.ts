@@ -4,8 +4,6 @@
 
 import { compareFractions, fraction } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
-import type { ReportContext, WarningCollector } from './collector.js'
-import type { DocumentPath } from '../errors.js'
 import type { XmlElement } from '../xml/parse.js'
 import type { BeamedRun } from './beams.js'
 import { highestFirst, notesWritten } from './lines.js'
@@ -24,6 +22,7 @@ import type {
 } from '../model/score.js'
 import { lengthOf } from './duration.js'
 import type { HiddenRest, VoiceBuilder, VoiceLayers } from './voiceLine.js'
+import type { ReadingContext } from './readingContext.js'
 
 /** What the measure builder read, for the passes that wait for the measure to be whole. */
 export interface ReadMeasure {
@@ -85,18 +84,16 @@ export function finishMeasure(
   settleSpanCovers: (length: Fraction, timeline: EventTimeline) => void,
   /** The components this part strikes, which is where a kit note's height is. */
   kit: ReadonlyMap<string, KitComponent>,
-  warnings: WarningCollector,
-  context: ReportContext,
-  path: DocumentPath,
+  context: ReadingContext,
   line: number,
 ): FinishedMeasure {
   // A tremolo still open is the innermost frame of its line, so it is
   // converted before anything around it closes.
-  const carriedTremolos = convertOpenTremolos(measure, warnings, context, path, line)
+  const carriedTremolos = convertOpenTremolos(measure, context, line)
   // A tuplet the source stated as a ratio with no bracket has no stop to
   // close it, so the measure's end is where its run ends.
-  closeImpliedTuplets(measure, warnings, context, path, line)
-  const carriedTupletStops = closeAtBarline(measure, warnings, context, path, line)
+  closeImpliedTuplets(measure, context, line)
+  const carriedTupletStops = closeAtBarline(measure, context, line)
 
   // A pickup measure's beats line up with the barline it ends on, and it
   // has no silence past its own end.
@@ -118,7 +115,6 @@ export function finishMeasure(
       bound,
       written: scoreSignature,
     },
-    warnings,
     context,
   )
   settleCandidateRests(measure)
@@ -129,8 +125,8 @@ export function finishMeasure(
   const placed = placeLines(measure)
   return {
     beamedRuns: beamedRuns(measure, placed),
-    arpeggios: measure.arpeggios.settle(warnings, context, kit, (event) => staffOf(measure, event)),
-    sequences: sequences(measure, placed, warnings, context),
+    arpeggios: measure.arpeggios.settle(context, kit, (event) => staffOf(measure, event)),
+    sequences: sequences(measure, placed, context),
     carriedTupletStops,
     carriedTremolos,
   }
@@ -192,15 +188,9 @@ function beamedRuns(
  * Closes any tuplet the ratio alone opened, in every voice. A run of such
  * notes ends where the measure does, whether or not it filled its ratio.
  */
-function closeImpliedTuplets(
-  measure: ReadMeasure,
-  warnings: WarningCollector,
-  context: ReportContext,
-  path: DocumentPath,
-  line: number,
-): void {
+function closeImpliedTuplets(measure: ReadMeasure, context: ReadingContext, line: number): void {
   for (const builder of allBuilders(measure)) {
-    builder.tuplets.closeImplied(builder.end, warnings, context, path, line)
+    builder.tuplets.closeImplied(builder.end, context, line)
   }
 }
 
@@ -210,22 +200,19 @@ function closeImpliedTuplets(
  */
 function convertOpenTremolos(
   measure: ReadMeasure,
-  warnings: WarningCollector,
-  context: ReportContext,
-  path: DocumentPath,
+  context: ReadingContext,
   line: number,
 ): (string | undefined)[] {
   const carried: (string | undefined)[] = []
   for (const [voice, layers] of measure.voices) {
     for (const builder of layers.layers) {
-      const tremolo = builder.tuplets.convertUnclosedTremolo(path, line)
+      const tremolo = builder.tuplets.convertUnclosedTremolo(context.path, line)
       if (!tremolo) continue
-      warnings.add(
+      context.report(
         'unclosed:tremolo',
         'A two-note tremolo is still open at the barline. Its note is converted as a ' +
           'plain note, half the value it is written as, and so is the note that stops it ' +
           'where that is the next note of its voice.',
-        context,
         tremolo,
       )
       carried.push(voice)
@@ -245,15 +232,13 @@ function convertOpenTremolos(
  */
 function closeAtBarline(
   measure: ReadMeasure,
-  warnings: WarningCollector,
-  context: ReportContext,
-  path: DocumentPath,
+  context: ReadingContext,
   line: number,
 ): CarriedTupletStop[] {
   const carried = [...measure.carriedStops]
   for (const [voice, layers] of measure.voices) {
     for (const builder of layers.layers) {
-      const numbers = builder.tuplets.closeAtBarline(builder.end, warnings, context, path, line)
+      const numbers = builder.tuplets.closeAtBarline(builder.end, context, line)
       carried.push(...numbers.map((number) => ({ voice, number })))
     }
   }
@@ -284,8 +269,7 @@ function settleFillingRests(measure: ReadMeasure, bound: Fraction | undefined): 
 function settleBrackets(
   measure: ReadMeasure,
   extent: MeasureExtent,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): void {
   for (const builder of allBuilders(measure)) {
     const voice = {
@@ -293,7 +277,7 @@ function settleBrackets(
       measure: extent,
       spent: builder.spent,
     }
-    builder.end = builder.tuplets.settle(voice, warnings, context)
+    builder.end = builder.tuplets.settle(voice, context)
   }
 }
 
@@ -351,8 +335,7 @@ type Replace = (rest: Event, space: Space) => void
 function sequences(
   measure: ReadMeasure,
   placed: ReadonlyMap<VoiceBuilder, PlacedLine>,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): Sequence[] {
   // A note that names no voice goes into its own bucket. Beside notes that do
   // name a voice, that splits one measure into two sequences with no way to
@@ -360,10 +343,9 @@ function sequences(
   // silent.
   const unnamed = measure.unnamedNote
   if (unnamed && measure.voices.size > 1 && measure.voices.has(undefined)) {
-    warnings.add(
+    context.report(
       'missing:voice',
       'A note names no voice while others in the measure do. It is kept as a ' + 'separate line.',
-      context,
       unnamed,
     )
   }
@@ -377,12 +359,11 @@ function sequences(
     // first and was opened by nothing.
     const openedAt = layers[1]?.openedAt
     if (openedAt === undefined) continue
-    warnings.add(
+    context.report(
       'inconsistent:voice',
       `Voice ${voice ?? '(unnamed)'} sounds ` +
         `${String(layers.length)} lines at once in this measure. Each is kept as a ` +
         'separate sequence.',
-      context,
       openedAt,
     )
   }

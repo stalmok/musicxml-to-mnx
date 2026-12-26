@@ -2,17 +2,16 @@
 
 import type { Fraction } from '../fraction.js'
 import type { Tempo } from '../model/score.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import { trimmedText } from '../xml/tree.js'
 import type { ElementReader } from './element.js'
 import { noteValueBaseOf } from './noteValues.js'
 import { parseDecimal } from './numbers.js'
+import type { ReadingContext } from './readingContext.js'
 
 export function readMetronome(
   reader: ElementReader,
   position: Fraction,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): Tempo[] {
   const element = reader.element
   // MusicXML allows several <beat-unit> children: a second one states the
@@ -39,11 +38,10 @@ export function readMetronome(
   // them per minute, and that form carries no number, so there is
   // nothing to put there.
   if (!perMinute || !beatUnit) {
-    warnings.add(
+    context.report(
       'unrepresentable:tempo',
       'A <metronome> written as one note value equalling another cannot be expressed ' +
         'in MNX, which states a tempo as beats per minute.',
-      context,
       element,
     )
     return dropWholeMark()
@@ -55,11 +53,10 @@ export function readMetronome(
   // is reported, not refused.
   const base = noteValueBaseOf(beatUnit)
   if (!base) {
-    warnings.add(
+    context.report(
       'unresolved:element-value',
       `A <metronome> states a beat unit of "${trimmedText(beatUnit)}", which is not a note ` +
         'value, so the mark is not converted.',
-      context,
       element,
     )
     return dropWholeMark()
@@ -70,11 +67,10 @@ export function readMetronome(
   // which cannot spell every tie, and the first unit alone would state the
   // wrong tempo.
   if (tied.length > 0) {
-    warnings.add(
+    context.report(
       'unrepresentable:tempo',
       'A <metronome> whose beat unit is tied to another cannot be expressed in MNX, ' +
         'which states a tempo as one note value and a count of them per minute.',
-      context,
       element,
     )
     return dropWholeMark()
@@ -85,11 +81,10 @@ export function readMetronome(
   // mark is dropped and reported.
   const written = trimmedText(perMinute)
   if (written === '') {
-    warnings.add(
+    context.report(
       'unrepresentable:tempo',
       'A <metronome> with no beats-per-minute number cannot be expressed in MNX, ' +
         'which states a tempo as beats per minute.',
-      context,
       element,
     )
     return dropWholeMark()
@@ -102,11 +97,10 @@ export function readMetronome(
   // Read as a plain decimal. Number() would read "0x10" as sixteen.
   const bpm = parseDecimal(written)
   if (bpm === undefined || bpm <= 0) {
-    warnings.add(
+    context.report(
       'unrepresentable:tempo',
       `A <metronome> states its tempo as "${written}", which cannot be expressed in MNX, ` +
         'which states a tempo as a positive number of beats per minute.',
-      context,
       element,
     )
     return dropWholeMark()

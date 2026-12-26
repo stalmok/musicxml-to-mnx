@@ -7,7 +7,6 @@
 // states, so which rests are the measure's is read here from what the note
 // states and where it stands in its voice.
 
-import type { DocumentPath } from '../errors.js'
 import {
   compareFractions,
   divideFractions,
@@ -17,7 +16,6 @@ import {
 } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { NoteValue } from '../model/score.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import type { ElementReader } from './element.js'
 import { attribute, children, descendants, readWholeElement } from '../xml/tree.js'
@@ -31,6 +29,7 @@ import { statesSlurEnd, stopsFirst } from './tiesAndSlurs.js'
 import type { MeasureBuilder } from './voices.js'
 import { measuredValue, reportDurationMismatch } from './writtenValues.js'
 import type { NoteScale } from './writtenValues.js'
+import type { MeasureContext, ReadingContext } from './readingContext.js'
 
 /**
  * How a <note> stands against its voice's measure.
@@ -206,14 +205,12 @@ export function readRest(note: RestNote, state: PartState, builder: MeasureBuild
  */
 export function reportMarkersOnMeasureRest(
   markers: readonly XmlElement[],
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): void {
   for (const marker of markers) {
-    warnings.addWhole(
+    context.reportWhole(
       'unsupported:element',
       'A <tuplet> on a rest that fills the measure closes no bracket, and is not converted.',
-      context,
       marker,
     )
   }
@@ -241,10 +238,7 @@ export function setMeasureRest(
   fills: FillsMeasure,
   state: PartState,
   builder: MeasureBuilder,
-  measureIndex: number,
-  warnings: WarningCollector,
-  context: ReportContext,
-  path: DocumentPath,
+  context: MeasureContext,
 ): void {
   const { element, eventNotations, voice, written, duration, staff, staffPosition } = note
   const enclosed = note.restEnclosure ? { enclosure: note.restEnclosure } : {}
@@ -253,10 +247,10 @@ export function setMeasureRest(
   element.skip('beam')
   if (!fills.canStayEvent) {
     const at = builder.position()
-    reportCarriedByUnwritableRest(note, warnings, context, (type, slur) => {
+    reportCarriedByUnwritableRest(note, context, (type, slur) => {
       const number = attribute(slur, 'number') ?? '1'
-      state.slurs.dropSlurEnd(type, number, voice.name, measureIndex, at, {
-        context,
+      state.slurs.dropSlurEnd(type, number, voice.name, context.measureIndex, at, {
+        context: context.location,
         element: slur,
       })
     })
@@ -273,7 +267,7 @@ export function setMeasureRest(
   // of silence is drawn as a whole rest in any meter, so the written value is
   // what it lasts only where no time signature says how long the measure is.
   const lasts = duration ?? measureLength(state) ?? (written && lengthOf(written))
-  const fermata = readFermata(eventNotations, warnings, context)
+  const fermata = readFermata(eventNotations, context)
   builder.setFullMeasure(
     voice,
     {
@@ -309,7 +303,7 @@ export function setMeasureRest(
       // scales its written value.
       event: () => {
         reportHidden()
-        reportRestEventValue(element, written, lasts, false, warnings, context)
+        reportRestEventValue(element, written, lasts, false, context)
       },
       sequence: () => {
         reportHidden()
@@ -320,7 +314,7 @@ export function setMeasureRest(
         // not. A space written for the rest beside grace notes states the
         // length.
         if (unwritableRest) {
-          warnings.add(
+          context.report(
             'unrepresentable:rest-length',
             `A rest lasting ${describeLength(unwritableRest)} is the whole of its voice in ` +
               (state.time === undefined
@@ -328,24 +322,22 @@ export function setMeasureRest(
                 : 'this measure, and no note value can write that length. ') +
               'MNX states such a rest on the sequence, which carries no length, so the ' +
               'length is not converted.',
-            context,
             fills.rest,
           )
         }
       },
       space: () => {
-        warnings.add(
+        context.report(
           'unrepresentable:grace-beside-rest',
           'A grace note stands beside a rest that fills the measure, and no note value ' +
             'can write that rest as an event. MNX states such a rest on a sequence that ' +
             'holds nothing, so the rest is converted as a space of its length. The rest ' +
             'is not drawn, nor a fermata, a position or parentheses stated on it.',
-          context,
           fills.rest,
         )
       },
     },
-    path,
+    context.path,
     element.line,
   )
 }
@@ -374,23 +366,21 @@ export function reportRestEventValue(
   written: NoteValue | undefined,
   lasts: Fraction | undefined,
   undrawn: boolean,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): void {
   if (written === undefined || lasts === undefined) return
   const value = noteValueOf(lasts) ?? written
   if (value === written) {
     const scale = { factor: fraction(1), by: undefined }
-    reportDurationMismatch(element, written, lasts, scale, warnings, context)
+    reportDurationMismatch(element, written, lasts, scale, context)
     return
   }
   if (undrawn || compareFractions(lengthOf(value), lengthOf(written)) === 0) return
-  warnings.add(
+  context.report(
     'unrepresentable:rest-value',
     `A rest is drawn as ${describeValue(written)} but lasts ${describeValue(value)}, and ` +
       'stays an event. An MNX event is drawn as the value it lasts, so the rest is ' +
       `converted as ${describeValue(value)}, and the value it is drawn as is not.`,
-    context,
     element.element,
   )
 }
@@ -402,11 +392,10 @@ export function reportRestEventValue(
  */
 function reportCarriedByUnwritableRest(
   note: NoteStatement,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
   dropSlurEnd: (type: 'start' | 'stop', slur: XmlElement) => void,
 ): void {
-  const marks = [...writtenMarks(note.eventNotations, warnings, context)].flatMap(
+  const marks = [...writtenMarks(note.eventNotations, context)].flatMap(
     ({ marking, found, block, notations }) => {
       block.read(found)
       // A mark MNX cannot state was reported as it was read.
@@ -415,12 +404,11 @@ function reportCarriedByUnwritableRest(
     },
   )
   reportCarriedByRest(note, marks, dropSlurEnd, (found) => {
-    warnings.add(
+    context.report(
       'unrepresentable:element',
       `A <${found.name}> on a rest that fills the measure is not converted. No note value ` +
         'writes the rest as an event, and neither the rest MNX states on the sequence nor a ' +
         'space written for it carries one.',
-      context,
       found,
     )
   })
@@ -439,31 +427,31 @@ export function dropRedundantRest(
   over: 'measure rest' | 'rests before',
   state: PartState,
   builder: MeasureBuilder,
-  measureIndex: number,
-  warnings: WarningCollector,
-  context: ReportContext,
-  path: DocumentPath,
+  context: MeasureContext,
 ): void {
   const { element, eventNotations, voice, duration, written } = note
   // The voice rests the measure, so no bracket is open around the rest, and a
   // ratio on it scales it alone. One counting no note value scales nothing.
   const ratio = element.child('time-modification')
-  const rated = ratio && readCountedRatio(ratio, element, path)
+  const rated = ratio && readCountedRatio(ratio, element, context.path)
   const scale: NoteScale = rated
     ? { factor: fraction(rated.outer.multiple, rated.inner.multiple), by: 'tuplet' }
     : { factor: fraction(1), by: undefined }
   if (written && duration) {
-    reportDurationMismatch(element, written, duration, scale, warnings, context)
+    reportDurationMismatch(element, written, duration, scale, context)
   }
   const lasts =
     noteLength(duration, undefined, written, scale.factor) ??
-    multiplyFractions(lengthOf(measuredValue(element, duration, scale, state, path)), scale.factor)
+    multiplyFractions(
+      lengthOf(measuredValue(element, duration, scale, state, context.path)),
+      scale.factor,
+    )
 
   const description =
     over === 'measure rest'
       ? 'written over a rest that already fills the measure'
       : 'repeating the rests before it in the first measure of a multi-measure rest'
-  warnings.add(
+  context.report(
     'redundant:rest',
     over === 'measure rest'
       ? 'A rest is written over a rest that already fills the measure in the same voice. ' +
@@ -471,7 +459,6 @@ export function dropRedundantRest(
       : 'A rest with no <type> lasts as long as the rests before it in its voice, in the ' +
           'first measure of a multi-measure rest. It writes the measure a second time, and ' +
           'is not converted.',
-    context,
     rest,
   )
   // A beam over a rest alone is not a beam, so a source stating one says
@@ -487,26 +474,24 @@ export function dropRedundantRest(
     notations,
     (type, slur) => {
       const number = attribute(slur, 'number') ?? '1'
-      state.slurs.dropSlurEnd(type, number, voice.name, measureIndex, at, {
-        context,
+      state.slurs.dropSlurEnd(type, number, voice.name, context.measureIndex, at, {
+        context: context.location,
         element: slur,
       })
     },
     (found) => {
-      warnings.add(
+      context.report(
         'redundant:rest',
         `A <${found.name}> on a rest ${description} is not converted.`,
-        context,
         found,
       )
     },
   )
   const notehead = element.child('notehead')
   if (note.restEnclosure && notehead) {
-    warnings.add(
+    context.report(
       'redundant:rest',
       `The parentheses around a rest ${description} are not converted.`,
-      context,
       notehead,
       'parentheses',
     )

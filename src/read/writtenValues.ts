@@ -6,7 +6,6 @@ import type { DocumentPath } from '../errors.js'
 import { compareFractions, divideFractions, multiplyFractions } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { NoteValue } from '../model/score.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, trimmedText } from '../xml/tree.js'
 import { MOST_BEAM_LEVELS, valueForBeamCount } from './beams.js'
@@ -15,6 +14,7 @@ import type { ElementReader } from './element.js'
 import { noteValueBaseOf } from './noteValues.js'
 import { parseWholeNumber } from './numbers.js'
 import type { PartState } from './state.js'
+import type { ReadingContext } from './readingContext.js'
 
 /** The value as written: `<type>` plus however many `<dot>`s follow it. */
 export function readWrittenValue(
@@ -63,8 +63,7 @@ export interface NoteScale {
 export function drawnGraceValue(
   element: ElementReader,
   grace: XmlElement,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): NoteValue {
   const levels = element.children('beam').flatMap((beam) => {
     const level = parseWholeNumber(attribute(beam, 'number') ?? '1')
@@ -74,12 +73,11 @@ export function drawnGraceValue(
   const beams = Math.max(0, ...levels)
   const base = valueForBeamCount(beams) ?? 'eighth'
 
-  warnings.add(
+  context.report(
     'missing:note-type',
     `A grace note states no <type>, and carries no <duration> to measure one from. ` +
       `MNX states a value for every event, so it is converted as ${describeValue({ base, dots: 0 })}` +
       (beams > 0 ? ', which its beams draw.' : ', which is how a grace note is drawn.'),
-    context,
     grace,
   )
   return { base, dots: 0 }
@@ -141,8 +139,7 @@ export function reportDurationMismatch(
   written: NoteValue,
   duration: Fraction,
   scale: NoteScale,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): void {
   const scaledBy = scale.by
   const wanted = multiplyFractions(lengthOf(written), scale.factor)
@@ -152,7 +149,7 @@ export function reportDurationMismatch(
   // tuplet or a tremolo the message names the length that ratio wants, and
   // which of the two states it. Naming the written value alone would give
   // "written as an eighth but lasts an eighth", the same length twice.
-  warnings.add(
+  context.report(
     'inconsistent:duration',
     scaledBy
       ? `A <note> is written as ${describeValue(written)}, which the ${scaledBy} around ` +
@@ -160,7 +157,6 @@ export function reportDurationMismatch(
           'The written value is the one converted.'
       : `A <note> is written as ${describeValue(written)} but lasts ` +
           `${describeLength(duration)}. The written value is the one converted.`,
-    context,
     element.element,
   )
 }

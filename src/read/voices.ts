@@ -13,7 +13,6 @@ import { MusicXMLError } from '../errors.js'
 import type { DocumentPath } from '../errors.js'
 import { addFractions, compareFractions, fraction, subtractFractions } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import type { EventNotation } from './eventNotations.js'
 import type { XmlElement } from '../xml/parse.js'
 import type { BeamedEvent, BeamMarker } from './beams.js'
@@ -48,6 +47,7 @@ import type {
   VoiceLayers,
   VoiceLine,
 } from './voiceLine.js'
+import type { ReadingContext } from './readingContext.js'
 
 /** A grace note just put in its group, with the run its group beams within. */
 export interface PlacedGraceNote extends PlacedEvent {
@@ -123,8 +123,8 @@ export class MeasureBuilder {
   }
 
   /** Moves the cursor, as <backup> and <forward> do. See MeasureCursor.shift. */
-  shift(by: Fraction, warnings: WarningCollector, context: ReportContext, moved: XmlElement): void {
-    this.#cursor.shift(by, warnings, context, moved)
+  shift(by: Fraction, context: ReadingContext, moved: XmlElement): void {
+    this.#cursor.shift(by, context, moved)
   }
 
   /**
@@ -247,17 +247,15 @@ export class MeasureBuilder {
   beginNote(
     voice: string | undefined,
     note: XmlElement,
-    warnings: WarningCollector,
-    context: ReportContext,
-    path: DocumentPath,
+    context: ReadingContext,
     line: number,
   ): VoiceLine {
     this.#cursor.writeAt()
     const layers = this.#layersFor(voice)
     const before = layers.layers[layers.active] as VoiceBuilder
     const taken = this.#layerAt(voice, note)
-    if (taken !== before) this.#carryGrace(before, taken, warnings, context, path, line)
-    taken.tuplets.closeImpliedBeneath(taken.end, warnings, context, path, line)
+    if (taken !== before) this.#carryGrace(before, taken, context, line)
+    taken.tuplets.closeImpliedBeneath(taken.end, context, line)
     return newLine(voice, taken)
   }
 
@@ -287,14 +285,7 @@ export class MeasureBuilder {
    * a group a bracket closed on: the bracket holds it, and it is no longer
    * the last thing written in its line.
    */
-  #carryGrace(
-    from: VoiceBuilder,
-    to: VoiceBuilder,
-    warnings: WarningCollector,
-    context: ReportContext,
-    path: DocumentPath,
-    line: number,
-  ): void {
+  #carryGrace(from: VoiceBuilder, to: VoiceBuilder, context: ReadingContext, line: number): void {
     const waiting = from.grace
     if (!waiting || compareFractions(waiting.at, this.#cursor.at()) !== 0) return
     if (waiting.group.graceType === 'stealPrevious') return
@@ -304,12 +295,12 @@ export class MeasureBuilder {
     // ratio alone opened in the sequence it joins, as either does where the
     // group stays in its sequence.
     if (from.tuplets.bracketOpensOnLast() || to.tuplets.impliedFullAt(this.#cursor.at(), to.end)) {
-      this.#closeImplied(to, warnings, context, path, line)
+      this.#closeImplied(to, context, line)
     }
     // The sequence it joins may have been silent since it last sounded, and
     // that silence comes before the group and the brackets it opened.
     this.#fillGap(to)
-    from.tuplets.moveLastTo(waiting.group, to.tuplets, to.end, path, line)
+    from.tuplets.moveLastTo(waiting.group, to.tuplets, to.end, context.path, line)
     from.beams.moveGraceRun(waiting.beams, to.beams)
     to.placed.push(...from.placed.splice(waiting.placedFrom))
     to.last = from.last
@@ -605,9 +596,7 @@ export class MeasureBuilder {
     settleSpanCovers: (length: Fraction, timeline: EventTimeline) => void,
     /** The components this part strikes, which is where a kit note's height is. */
     kit: ReadonlyMap<string, KitComponent>,
-    warnings: WarningCollector,
-    context: ReportContext,
-    path: DocumentPath,
+    context: ReadingContext,
     line: number,
   ): FinishedMeasure {
     const measure = {
@@ -619,7 +608,7 @@ export class MeasureBuilder {
       unnamedNote: this.#unnamedNote,
       furthest: this.#cursor.furthest(),
     }
-    return finishMeasure(measure, opening, settleSpanCovers, kit, warnings, context, path, line)
+    return finishMeasure(measure, opening, settleSpanCovers, kit, context, line)
   }
 
   /**
@@ -693,25 +682,13 @@ export class MeasureBuilder {
    * skip that fills exactly what the run's ratio still counts goes inside it
    * first.
    */
-  closeImpliedTuplet(
-    voice: VoiceLine,
-    warnings: WarningCollector,
-    context: ReportContext,
-    path: DocumentPath,
-    line: number,
-  ): void {
-    this.#closeImplied(layerOf(voice), warnings, context, path, line)
+  closeImpliedTuplet(voice: VoiceLine, context: ReadingContext, line: number): void {
+    this.#closeImplied(layerOf(voice), context, line)
   }
 
-  #closeImplied(
-    builder: VoiceBuilder,
-    warnings: WarningCollector,
-    context: ReportContext,
-    path: DocumentPath,
-    line: number,
-  ): void {
+  #closeImplied(builder: VoiceBuilder, context: ReadingContext, line: number): void {
     if (builder.tuplets.impliedCompletedAt(this.#cursor.at(), builder.end)) this.#fillGap(builder)
-    builder.tuplets.closeImplied(builder.end, warnings, context, path, line)
+    builder.tuplets.closeImplied(builder.end, context, line)
   }
 
   /**

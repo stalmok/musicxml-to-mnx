@@ -24,6 +24,7 @@ import type { TiesOn } from './lines.js'
 import { inTimeOrder, openedIn, pairSpans, voiceKey } from './spanPairing.js'
 import { chromaticIndex } from './steps.js'
 import type { EndPlace, StartEnd, StopEnd } from './spanPairing.js'
+import type { PartContext } from './readingContext.js'
 
 /** A tie that has begun, waiting for the note that ends it. */
 interface OpenTie {
@@ -746,7 +747,7 @@ export class TieResolver implements PartCollector {
   }
 
   /** Joins every tie in the part, and reports what stays unpaired. */
-  finish(measures: readonly PartMeasure[], warnings: WarningCollector): void {
+  finish(measures: readonly PartMeasure[], { warnings }: PartContext): void {
     this.#resolveTies(
       measures.map((reading) => reading.measure),
       warnings,

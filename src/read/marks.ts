@@ -18,7 +18,6 @@ import type {
   TremoloMarking,
 } from '../model/score.js'
 import type { Draft } from './draft.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, readWholeElement, trimmedText } from '../xml/tree.js'
 import type { ElementReader } from './element.js'
@@ -27,6 +26,7 @@ import { parseWholeNumber } from './numbers.js'
 import type { EventNotation } from './eventNotations.js'
 import { entriesOf, recogniser } from './tables.js'
 import { TREMOLO_MARKS, tremoloBeamCount } from './tremolos.js'
+import type { ReadingContext } from './readingContext.js'
 
 /**
  * The side an element is drawn on, from its placement. MusicXML's above and
@@ -49,16 +49,12 @@ const isBreathSymbol = recogniser<BreathSymbol>({
 })
 
 /** A breath mark, which names its glyph as its text: a comma, a tick. */
-function readBreath(
-  found: XmlElement,
-  warnings: WarningCollector,
-  context: ReportContext,
-): BreathMarking {
+function readBreath(found: XmlElement, context: ReadingContext): BreathMarking {
   const placement = placementOf(found)
   const text = trimmedText(found)
   if (text === '') return { placement, symbol: undefined }
   if (isBreathSymbol(text)) return { placement, symbol: text }
-  warnings.addUndefinedText(found, 'and the breath mark is converted without its glyph.', context)
+  context.reportUndefinedText(found, 'and the breath mark is converted without its glyph.')
   return { placement, symbol: undefined }
 }
 
@@ -73,17 +69,13 @@ const isCaesuraShape = recogniser<CaesuraShape>({
  * A caesura, from the shape MusicXML names as its text. MusicXML's "single"
  * is one stroke; MNX draws two unless told otherwise.
  */
-function readCaesura(
-  found: XmlElement,
-  warnings: WarningCollector,
-  context: ReportContext,
-): CaesuraMarking | undefined {
+function readCaesura(found: XmlElement, context: ReadingContext): CaesuraMarking | undefined {
   const text = trimmedText(found)
   if (text === '') return { marks: undefined, shape: undefined }
   if (text === 'single') return { marks: 1, shape: undefined }
   if (isCaesuraShape(text)) return { marks: undefined, shape: text }
   // The one warning accounts for the caesura whole, its side included.
-  warnings.addUndefinedText(found, 'and the caesura is not converted.', context, { whole: true })
+  context.reportUndefinedText(found, 'and the caesura is not converted.', { whole: true })
   return undefined
 }
 
@@ -101,8 +93,7 @@ type WrittenMark = {
 /** The marks written on a note, each read off its element. */
 export function* writtenMarks(
   written: readonly EventNotation[],
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): Generator<WrittenMark> {
   for (const notation of written) {
     const { found, block, notations } = notation
@@ -119,10 +110,10 @@ export function* writtenMarks(
         continue
       }
       case 'breath':
-        yield { ...at, kind: notation.kind, marking: readBreath(found, warnings, context) }
+        yield { ...at, kind: notation.kind, marking: readBreath(found, context) }
         continue
       case 'caesura':
-        yield { ...at, kind: notation.kind, marking: readCaesura(found, warnings, context) }
+        yield { ...at, kind: notation.kind, marking: readCaesura(found, context) }
         continue
       case 'bowDirection': {
         const { direction } = notation
@@ -131,7 +122,7 @@ export function* writtenMarks(
       }
       case 'tremolo': {
         const type = attribute(found, 'type') ?? 'single'
-        const marking = readSingleTremolo(found, type, warnings, context)
+        const marking = readSingleTremolo(found, type, context)
         yield { ...at, kind: notation.kind, marking }
         continue
       }
@@ -148,8 +139,7 @@ export function* writtenMarks(
 function readSingleTremolo(
   found: XmlElement,
   type: string,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): TremoloMarking | undefined {
   const placement = placementOf(found)
   // Read before the type is checked, so the count of a dropped tremolo is not
@@ -158,16 +148,15 @@ function readSingleTremolo(
   // An unmeasured tremolo has no beam count, and MNX states a tremolo as a
   // count of beams.
   if (type === 'unmeasured') {
-    warnings.add(
+    context.report(
       'unrepresentable:element',
       `A tremolo of type "${type}" cannot be stated in MNX, which counts beams.`,
-      context,
       found,
     )
     return undefined
   }
   if (type !== 'single') {
-    warnings.addUndefinedAttribute(found, 'type', 'and the tremolo is not converted.', context)
+    context.reportUndefinedAttribute(found, 'type', 'and the tremolo is not converted.')
     return undefined
   }
 
@@ -175,15 +164,14 @@ function readSingleTremolo(
   // rather than degrading it.
   const marks = tremoloBeamCount(text)
   if (marks === undefined) {
-    warnings.addUndefinedText(found, 'and the tremolo is not converted.', context)
+    context.reportUndefinedText(found, 'and the tremolo is not converted.')
     return undefined
   }
   // Zero beams write an unmeasured tremolo, and MNX counts from one.
   if (marks < TREMOLO_MARKS.fewest) {
-    warnings.add(
+    context.report(
       'unrepresentable:element',
       `A tremolo drawn with ${text} beams cannot be stated in MNX, which counts from one.`,
-      context,
       found,
     )
     return undefined
@@ -192,17 +180,13 @@ function readSingleTremolo(
 }
 
 /** The marks written on this event. */
-export function readMarkings(
-  written: readonly EventNotation[],
-  warnings: WarningCollector,
-  context: ReportContext,
-): Markings {
+export function readMarkings(written: readonly EventNotation[], context: ReadingContext): Markings {
   // Held as a draft: each notation the note carries sets its own key as it
   // is read, and the event takes the finished set.
   const markings: Draft<Markings> = {}
   const reported = new Set<XmlElement>()
 
-  for (const mark of writtenMarks(written, warnings, context)) {
+  for (const mark of writtenMarks(written, context)) {
     const { kind, marking, found, block } = mark
     block.read(found)
     if (marking === undefined) continue
@@ -211,7 +195,7 @@ export function readMarkings(
     // for a second fermata. The one warning accounts for the rejected mark
     // whole, its side included, which a caesura does not otherwise read.
     if (markings[kind] !== undefined) {
-      reportSecondMark(kind, found, reported, warnings, context)
+      reportSecondMark(kind, found, reported, context)
       continue
     }
     setMarking(markings, mark)
@@ -254,14 +238,12 @@ const FERMATA_SYMBOLS = new Map<string, FermataSymbol>(
  */
 export function readFermata(
   written: readonly EventNotation[],
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): Fermata | undefined {
   const fermatas = writtenFor(written, 'fermata')
   for (const { found, block } of fermatas) block.read(found)
   return readFermataAt(
     fermatas.map(({ found }) => found),
-    warnings,
     context,
   )
 }
@@ -273,8 +255,7 @@ export function readFermata(
  */
 export function readFermataAt(
   found: readonly XmlElement[],
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): Fermata | undefined {
   const first = found[0]
   if (!first) return undefined
@@ -283,11 +264,10 @@ export function readFermataAt(
     // The one warning accounts for the extras whole, facing, side and shape
     // included.
     for (const extra of found.slice(1)) readWholeElement(extra)
-    warnings.add(
+    context.report(
       'unrepresentable:fermata',
       'More than one fermata is written at the same place, and MNX states one. ' +
         'The first is the one converted.',
-      context,
       first,
     )
   }
@@ -295,7 +275,7 @@ export function readFermataAt(
   // The table holds every shape MusicXML defines.
   const shape = trimmedText(first)
   if (shape !== '' && !FERMATA_SYMBOLS.has(shape)) {
-    warnings.addUndefinedText(first, 'and the fermata is converted without its shape.', context)
+    context.reportUndefinedText(first, 'and the fermata is converted without its shape.')
   }
   return fermataOf(first)
 }
@@ -312,8 +292,7 @@ function fermataOf(found: XmlElement): Fermata {
 
 export function readStemDirection(
   element: ElementReader,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): 'up' | 'down' | undefined {
   const stem = element.child('stem')
   if (!stem) return undefined
@@ -323,16 +302,15 @@ export function readStemDirection(
   if (statesNoStem(stem) && element.child('rest')) return undefined
 
   if (direction !== 'none' && direction !== 'double') {
-    warnings.addUndefinedText(stem, 'and is not carried over.', context)
+    context.reportUndefinedText(stem, 'and is not carried over.')
     return undefined
   }
 
   // MNX's stem direction is up or down and nothing else, so "none" and
   // "double" have no home.
-  warnings.add(
+  context.report(
     'unrepresentable:stem-direction',
     `A <stem> of "${direction}" cannot be expressed in MNX, which states only up or down.`,
-    context,
     stem,
   )
   return undefined
@@ -371,8 +349,7 @@ function* writtenSlides(
  */
 export function readNoteMarkings(
   notations: readonly ElementReader[],
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): NoteMarkings | undefined {
   const markings: Draft<NoteMarkings> = {}
   for (const { found, block, slide } of writtenSlides(notations)) {
@@ -383,11 +360,10 @@ export function readNoteMarkings(
       continue
     }
     block.readWhole(found)
-    warnings.add(
+    context.report(
       'unrepresentable:marking',
       `A note has two slides ${side === 'slideIn' ? 'into' : 'out of'} it, and MNX states ` +
         'one on a note. The first is the one converted.',
-      context,
       found,
     )
   }
@@ -416,8 +392,7 @@ function writtenTablature(
  */
 export function readTablature(
   notations: readonly ElementReader[],
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): Tablature | undefined {
   const written = writtenTablature(notations)
   const first = (name: 'string' | 'fret') => {
@@ -431,10 +406,9 @@ export function readTablature(
         continue
       }
       block.readWhole(found)
-      warnings.add(
+      context.report(
         'unrepresentable:marking',
         `A note states more than one <${name}>, and MNX states one. The first is the one converted.`,
-        context,
         found,
       )
     }
@@ -446,10 +420,9 @@ export function readTablature(
   if (string === undefined) {
     if (fret) {
       fret.block.readWhole(fret.found)
-      warnings.add(
+      context.report(
         'unrepresentable:element',
         'A <fret> with no <string> cannot be expressed in MNX, which counts frets on a string.',
-        context,
         fret.found,
       )
     }
@@ -457,17 +430,16 @@ export function readTablature(
   }
   if (string.count === undefined || string.count < 1) {
     if (fret) fret.block.readWhole(fret.found)
-    warnings.addUndefinedText(
+    context.reportUndefinedText(
       string.found,
       'and the note is converted without its string and fret.',
-      context,
       { whole: true },
     )
     return undefined
   }
   if (fret === undefined) return { string: string.count }
   if (fret.count === undefined || fret.count < 0) {
-    warnings.addUndefinedText(fret.found, 'and the note is converted without its fret.', context, {
+    context.reportUndefinedText(fret.found, 'and the note is converted without its fret.', {
       whole: true,
     })
     return { string: string.count }
@@ -482,8 +454,7 @@ export function readTablature(
 export function reportPitchedOnly(
   notations: readonly ElementReader[],
   carrier: 'rest' | 'kit note',
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): void {
   const lost = [
     ...[...writtenSlides(notations)].map((slide) => ({ ...slide, stated: 'a slide' })),
@@ -491,11 +462,10 @@ export function reportPitchedOnly(
   ]
   for (const { found, block, stated } of lost) {
     block.readWhole(found)
-    warnings.add(
+    context.report(
       'unrepresentable:element',
       `A <${found.name}> on a ${carrier} cannot be expressed in MNX, which states ${stated} on ` +
         'a pitched note.',
-      context,
       found,
     )
   }

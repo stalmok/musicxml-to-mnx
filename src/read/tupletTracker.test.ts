@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { WarningCollector } from './collector.js'
+import { ReadingContext } from './readingContext.js'
 import { TupletTracker } from './tupletTracker.js'
 import { fraction } from '../fraction.js'
 import type { SequenceItem } from '../model/score.js'
@@ -167,7 +168,7 @@ test('a run the ratio alone opened and nothing went into is removed when it clos
   )
 
   const warnings = new WarningCollector()
-  tracker.closeImplied(fraction(1, 8), warnings, {}, [], 1)
+  tracker.closeImplied(fraction(1, 8), new ReadingContext(warnings, {}, []), 1)
 
   expect(tracker.content()).toEqual([before])
   expect(warnings.list()).toEqual([])

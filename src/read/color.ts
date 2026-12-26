@@ -6,19 +6,15 @@
 // carried as written. A fully opaque alpha says nothing and is dropped. Any
 // other alpha is reported, and the color is converted opaque.
 
-import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute } from '../xml/tree.js'
+import type { ReadingContext } from './readingContext.js'
 
 const RGB = /^#[0-9A-Fa-f]{6}$/
 const ARGB = /^#[0-9A-Fa-f]{8}$/
 
 /** The color an element is drawn in, or undefined where none survives. */
-export function readColor(
-  element: XmlElement,
-  warnings: WarningCollector,
-  context: ReportContext,
-): string | undefined {
+export function readColor(element: XmlElement, context: ReadingContext): string | undefined {
   const written = attribute(element, 'color')
   if (written === undefined) return undefined
 
@@ -27,21 +23,19 @@ export function readColor(
   if (ARGB.test(written)) {
     const opaque = `#${written.slice(3)}`
     if (written.slice(1, 3).toUpperCase() === 'FF') return opaque
-    warnings.add(
+    context.report(
       'unrepresentable:color',
       `A color of "${written}" has an alpha channel, and MNX states no form for one. ` +
         'The color is converted opaque.',
-      context,
       element,
       'color',
     )
     return opaque
   }
 
-  warnings.add(
+  context.report(
     'unresolved:attribute-value',
     `A color of "${written}" is not a MusicXML color, and is not carried over.`,
-    context,
     element,
     'color',
   )

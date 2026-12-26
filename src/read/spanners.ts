@@ -25,6 +25,7 @@ import { loneWording } from './wording.js'
 import type { Wording } from './wording.js'
 import { openedIn, pairSpans } from './spanPairing.js'
 import type { EndPlace, SpanEnd, StopEnd } from './spanPairing.js'
+import type { PartContext } from './readingContext.js'
 
 /** An event read on a staff, and the measure it is in. */
 interface LastSeen {
@@ -285,7 +286,7 @@ export class SpannerResolver implements PartCollector {
    * entry point, so a caller cannot pair the spans and skip the report of
    * what stays unpaired.
    */
-  finish(measures: readonly PartMeasure[], warnings: WarningCollector): void {
+  finish(measures: readonly PartMeasure[], { warnings }: PartContext): void {
     const partMeasures = measures.map((reading) => reading.measure)
     this.#resolveWedges(partMeasures, warnings)
     this.#resolveOttavas(partMeasures, warnings)

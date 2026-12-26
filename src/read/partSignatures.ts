@@ -10,6 +10,7 @@ import type { Key, TimeSignature } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import type { ReportContext, WarningCollector } from './collector.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
+import type { PartContext } from './readingContext.js'
 
 /** What reports and compares a key or a time signature stated late. */
 export interface SignatureKind<T> {
@@ -106,7 +107,7 @@ export class PartSignatures implements PartCollector {
    * Reports a signature the part's last measure stated after its start,
    * which no measure is left to take.
    */
-  finish(_measures: readonly PartMeasure[], warnings: WarningCollector): void {
+  finish(_measures: readonly PartMeasure[], { warnings }: PartContext): void {
     const outcome = 'This is the last measure of the part, so it is not converted.'
     if (this.heldKey) reportLate(KEY, this.heldKey, outcome, warnings)
     if (this.heldTime) reportLate(TIME, this.heldTime, outcome, warnings)

@@ -2,11 +2,9 @@
 // handle a note is given to write in it.
 
 import { MusicXMLError } from '../errors.js'
-import type { DocumentPath } from '../errors.js'
 import { compareFractions, divideFractions, fraction } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import { describeLength, noteValueOf } from './duration.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import type { EventNotation } from './eventNotations.js'
 import type { XmlElement } from '../xml/parse.js'
 import { LineBeams } from './beams.js'
@@ -24,6 +22,7 @@ import type {
   SequenceItem,
 } from '../model/score.js'
 import type { Draft } from './draft.js'
+import type { ReadingContext } from './readingContext.js'
 
 /**
  * An event just put in its voice, where it begins in the measure, and how
@@ -266,9 +265,7 @@ export class VoiceLine {
    */
   closeTremolo(
     marker: { marks: number; element: XmlElement },
-    warnings: WarningCollector,
-    context: ReportContext,
-    path: DocumentPath,
+    context: ReadingContext,
     line: number,
   ): void {
     const { marks } = marker
@@ -277,7 +274,7 @@ export class VoiceLine {
     // that note is all the tremolo holds. It was reported where it opened, or
     // at the barline that cut the tremolo off.
     if (builder.tuplets.tremoloOpenedBy(marker.element)) {
-      builder.tuplets.convertUnclosedTremolo(path, line)
+      builder.tuplets.convertUnclosedTremolo(context.path, line)
       return
     }
     const pending = builder.tuplets.closeTremolo()
@@ -285,11 +282,10 @@ export class VoiceLine {
     // Both ends count the beams joining the pair, and there is one pair to
     // draw.
     if (marks !== pending.marks) {
-      warnings.add(
+      context.report(
         'inconsistent:tremolo',
         'The two ends of a tremolo count different beams. The count where it starts ' +
           'is the one converted.',
-        context,
         marker.element,
       )
     }
@@ -299,13 +295,16 @@ export class VoiceLine {
     if (events.length !== 2 || content.length !== 2) {
       throw new MusicXMLError(
         'A tremolo written across two notes holds something other than two notes.',
-        { path, line },
+        { path: context.path, line },
       )
     }
 
     const [first, second] = pending.durations
     if (!first || !second || compareFractions(first, second) !== 0) {
-      throw new MusicXMLError('The two notes of a tremolo last different times.', { path, line })
+      throw new MusicXMLError('The two notes of a tremolo last different times.', {
+        path: context.path,
+        line,
+      })
     }
 
     // The time the tremolo occupies, stated one unit per note as MNX has it:
@@ -316,7 +315,7 @@ export class VoiceLine {
     if (!unit) {
       throw new MusicXMLError(
         `A note of a tremolo lasts ${describeLength(first)}, which no note value can write.`,
-        { path, line },
+        { path: context.path, line },
       )
     }
 
@@ -332,19 +331,13 @@ export class VoiceLine {
    * Converts the tremolo open in this line as the plain notes it holds, where
    * a note that does not stop it follows its first note.
    */
-  convertUnstoppedTremolo(
-    warnings: WarningCollector,
-    context: ReportContext,
-    path: DocumentPath,
-    line: number,
-  ): void {
-    const unclosed = this.#layer.tuplets.convertUnclosedTremolo(path, line)
+  convertUnstoppedTremolo(context: ReadingContext, line: number): void {
+    const unclosed = this.#layer.tuplets.convertUnclosedTremolo(context.path, line)
     if (!unclosed) return
-    warnings.add(
+    context.report(
       'unclosed:tremolo',
       'A two-note tremolo is not stopped by the note after it. Its note is converted as ' +
         'a plain note, half the value it is written as.',
-      context,
       unclosed,
     )
   }
@@ -362,15 +355,9 @@ export class VoiceLine {
    * its start marker stated, or nothing where no tuplet is open. `stop` is
    * the <tuplet> marker closing it.
    */
-  closeTuplet(
-    warnings: WarningCollector,
-    context: ReportContext,
-    path: DocumentPath,
-    line: number,
-    stop: XmlElement,
-  ): string | undefined {
+  closeTuplet(context: ReadingContext, line: number, stop: XmlElement): string | undefined {
     const builder = this.#layer
-    return builder.tuplets.closeTuplet(builder.end, warnings, context, path, line, stop)
+    return builder.tuplets.closeTuplet(builder.end, context, line, stop)
   }
   /**
    * Marks the rest just added as one that could be this line's measure rest,

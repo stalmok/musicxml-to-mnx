@@ -8,9 +8,9 @@
 
 import type { XmlElement } from '../xml/parse.js'
 import type { Enclosure, Notehead, NoteheadShape, NoteValueBase } from '../model/score.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import type { ElementReader } from './element.js'
 import { attribute, peekAttribute, trimmedText } from '../xml/tree.js'
+import type { ReadingContext } from './readingContext.js'
 
 type NoteheadValue =
   | 'slash'
@@ -115,8 +115,7 @@ export interface DrawnHead {
 export function readNotehead(
   note: ElementReader,
   drawnAs: NoteValueBase | undefined,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): DrawnHead {
   // MusicXML allows one <notehead> on a note.
   const notehead = note.child('notehead')
@@ -124,7 +123,7 @@ export function readNotehead(
 
   // MNX encloses a note whatever head it draws, so the pair is read apart from
   // the head.
-  const enclosure = readParentheses(notehead, warnings, context)
+  const enclosure = readParentheses(notehead, context)
   // A name of only spaces names no glyph.
   const glyph = attribute(notehead, 'smufl')?.trim() || undefined
   const value = trimmedText(notehead)
@@ -138,20 +137,18 @@ export function readNotehead(
         : undefined
 
   if (!defined) {
-    warnings.addUndefinedText(
+    context.reportUndefinedText(
       notehead,
       drawn
         ? 'and the note is drawn with the SMuFL glyph it names.'
         : 'and the note is drawn with a plain head.',
-      context,
       { whole: drawn === undefined },
     )
   } else if (drawn === undefined) {
-    warnings.addWhole(
+    context.reportWhole(
       'unrepresentable:notehead',
       `A notehead drawn as "${value}" cannot be expressed in MNX, which has no shape for it. ` +
         'The note is drawn with the head its note value calls for.',
-      context,
       notehead,
     )
   }
@@ -164,15 +161,11 @@ export function readNotehead(
   return { ...(drawn ? { notehead: drawn } : {}), ...(enclosure ? { enclosure } : {}) }
 }
 
-function readParentheses(
-  notehead: XmlElement,
-  warnings: WarningCollector,
-  context: ReportContext,
-): Enclosure | undefined {
+function readParentheses(notehead: XmlElement, context: ReadingContext): Enclosure | undefined {
   const written = attribute(notehead, 'parentheses')
   if (written === 'yes') return 'parentheses'
   if (written !== undefined && written !== 'no') {
-    warnings.addUndefinedAttribute(notehead, 'parentheses', 'and is not converted.', context)
+    context.reportUndefinedAttribute(notehead, 'parentheses', 'and is not converted.')
   }
   return undefined
 }
@@ -183,17 +176,15 @@ function readParentheses(
  */
 export function readRestEnclosure(
   rest: ElementReader,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): Enclosure | undefined {
   // MusicXML allows one <notehead> on a note.
   const notehead = rest.child('notehead')
   if (!notehead) return undefined
-  const enclosure = readParentheses(notehead, warnings, context)
-  warnings.addWhole(
+  const enclosure = readParentheses(notehead, context)
+  context.reportWhole(
     'unrepresentable:notehead',
     'A rest drawn with a <notehead> cannot be expressed in MNX, whose rests have no notehead.',
-    context,
     notehead,
   )
   return enclosure

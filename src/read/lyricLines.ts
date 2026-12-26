@@ -5,6 +5,7 @@ import type { LyricLineMetadata } from '../model/score.js'
 import type { ReportContext, WarningCollector, WrittenAt } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, peekAttribute } from '../xml/tree.js'
+import type { ReadingContext } from './readingContext.js'
 
 /** The languages the words of a line state, each where it is first stated. */
 interface LineWords {
@@ -38,23 +39,17 @@ export class LyricLines {
   }
 
   /** Takes the label a <lyric> of the line states. */
-  takeLabel(
-    line: string,
-    lyric: XmlElement,
-    warnings: WarningCollector,
-    context: ReportContext,
-  ): void {
+  takeLabel(line: string, lyric: XmlElement, context: ReadingContext): void {
     const label = attribute(lyric, 'name')?.trim()
     if (!label) return
     const labels = this.#labels.get(line) ?? new Set()
     this.#labels.set(line, labels)
     const [first] = labels
     if (first !== undefined && !labels.has(label)) {
-      warnings.add(
+      context.report(
         'unrepresentable:attribute',
         `The lyrics of line ${line} state a name of "${first}" and one of "${label}", and MNX ` +
           'states one for the line over the whole score. The first is the one converted.',
-        context,
         lyric,
         'name',
       )

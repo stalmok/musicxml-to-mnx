@@ -7,11 +7,11 @@ import type { BowDirectionMarking, MarkingKind } from '../model/score.js'
 import type { WarningCode } from '../warnings.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, children, peeking, trimmedText } from '../xml/tree.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import { isPresentationAttribute } from './element.js'
 import type { ElementReader } from './element.js'
 import { parseWholeNumber } from './numbers.js'
 import { entriesOf } from './tables.js'
+import type { ReadingContext } from './readingContext.js'
 
 /**
  * One notation a note writes on its event. `block` is the reader that
@@ -149,29 +149,26 @@ export function reportSecondMark(
   kind: MarkingKind,
   found: XmlElement,
   earlier: Set<XmlElement>,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): void {
   if (earlier.has(found)) return
   earlier.add(found)
   if (found.name === 'detached-legato') {
-    warnings.addWhole(
+    context.reportWhole(
       'unrepresentable:marking',
       'An event carries a <detached-legato> and a tenuto or a staccato beside it, and MNX ' +
         'states one of each kind. The first is the one converted.',
-      context,
       found,
     )
     return
   }
-  warnings.addWhole(
+  context.reportWhole(
     'unrepresentable:marking',
     kind === 'bowDirection'
       ? 'An event carries more than one bow mark, and MNX states one direction. ' +
           'The first is the one converted.'
       : `An event carries more than one <${found.name}>, and MNX states one of each ` +
           'kind. The first is the one converted.',
-    context,
     found,
   )
 }
@@ -293,8 +290,7 @@ const DISAGREEMENTS: Record<
 export function reconcile(
   chord: readonly EventNotation[],
   member: readonly EventNotation[],
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): readonly XmlElement[] {
   const own: XmlElement[] = []
   const extraFermatas: EventNotation[] = []
@@ -319,12 +315,12 @@ export function reconcile(
       notation.block.read(found)
       if (reported.has(found)) continue
       reported.add(found)
-      reportDisagreement(kind, found, peer !== undefined, warnings, context)
+      reportDisagreement(kind, found, peer !== undefined, context)
     } else if (kind === 'fermata') {
       extraFermatas.push(notation)
     } else if (kind !== 'multiNoteTremolo') {
       notation.block.read(found)
-      reportSecondMark(kind, found, reported, warnings, context)
+      reportSecondMark(kind, found, reported, context)
     }
     // A second two-note tremolo marker stays unread, as it does on the
     // chord's own note.
@@ -335,13 +331,12 @@ export function reconcile(
   const [extra] = extraFermatas
   if (extra) {
     for (const { found, block } of extraFermatas) block.readWhole(found)
-    warnings.add(
+    context.report(
       'unrepresentable:fermata',
       'A note of a chord carries more than one fermata, and MNX states one on the event. ' +
         (writtenFor(chord, 'fermata').length > 0
           ? "The first fermata of the chord's own note is the one converted."
           : "The chord's own note carries no fermata, so none is converted."),
-      context,
       extra.found,
     )
   }
@@ -352,18 +347,16 @@ function reportDisagreement(
   kind: EventNotation['kind'],
   found: XmlElement,
   chordWritesOne: boolean,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): void {
   const reported =
     kind === 'fermata' || kind === 'multiNoteTremolo' || kind === 'tuplet' ? kind : 'marking'
   const { code, ending } = DISAGREEMENTS[reported]
-  warnings.addWhole(
+  context.reportWhole(
     code,
     (chordWritesOne
       ? `A note of a chord carries a <${found.name}> another way than the note it joins. `
       : `A note of a chord carries a <${found.name}> the note it joins does not. `) + ending,
-    context,
     found,
   )
 }

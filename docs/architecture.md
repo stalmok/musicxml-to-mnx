@@ -175,12 +175,30 @@ The reader modules are:
 | `color.ts`                    | Read MusicXML colors into MNX color strings.                                                                                                                                                                                                                                                                                                                                                                                       |
 | `tables.ts`                   | Provide typed helpers for tables keyed by model unions.                                                                                                                                                                                                                                                                                                                                                                            |
 | `collector.ts`                | Collect warnings, and sort them by the offset of their element in the source file.                                                                                                                                                                                                                                                                                                                                                 |
+| `readingContext.ts`           | Say where the reader is, in the score, a part or a measure, and report a loss found there.                                                                                                                                                                                                                                                                                                                                         |
 | `wording.ts`                  | Define dynamic wording. Hold wording until the mark it qualifies, and make text of wording that qualifies no mark.                                                                                                                                                                                                                                                                                                                 |
 | `element.ts`                  | Track consumed XML content and report unhandled content.                                                                                                                                                                                                                                                                                                                                                                           |
 | `unrepresentable.ts`          | Record notation that the pinned MNX schema cannot express.                                                                                                                                                                                                                                                                                                                                                                         |
 | `state.ts`                    | Hold state shared across measures in a part.                                                                                                                                                                                                                                                                                                                                                                                       |
 | `partCollector.ts`            | Define what a part gathers across its measures and settles once it is read.                                                                                                                                                                                                                                                                                                                                                        |
 | `draft.ts`                    | Give a model shape without readonly, for a builder to fill.                                                                                                                                                                                                                                                                                                                                                                        |
+
+### Reading context
+
+Most functions of the reader take a `ReadingContext`. It holds the warnings and
+the place being read: the location a warning gives, and the path a refusal
+gives. A `MeasureContext` also holds the index of the measure in its part.
+
+- The score, each part and each measure have a context of their own. A
+  `PartContext` is made from the score's and the part id. A `MeasureContext` is
+  made from the part's, the measure index and the measure's label. Both forms of
+  the place come from these.
+- A context never changes. What changes as the reader goes on is in `PartState`
+  and the measure builder.
+- A context holds only the place and the warnings. A function takes the context
+  and, as parameters of their own, the other things it needs.
+- A mark settled later keeps a `WrittenAt`, the location and the element. The
+  code that settles it takes the warnings.
 
 ### Note assembly order
 

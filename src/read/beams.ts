@@ -14,11 +14,12 @@ import type { Fraction } from '../fraction.js'
 import type { Beam, NoteValueBase } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, trimmedText } from '../xml/tree.js'
-import type { ReportContext, WarningCollector, WrittenAt } from './collector.js'
+import type { WarningCollector, WrittenAt } from './collector.js'
 import type { ElementReader } from './element.js'
 import { parseWholeNumber } from './numbers.js'
 import { attributeLoss } from './unrepresentable.js'
 import { entriesOf, recogniser } from './tables.js'
+import type { ReadingContext } from './readingContext.js'
 
 /** MusicXML's beam-value: what the beam at a level does at a note. */
 export type BeamValue = 'begin' | 'continue' | 'end' | 'forward hook' | 'backward hook'
@@ -443,8 +444,7 @@ function beamRuns(
  */
 export function beamMarkers(
   element: ElementReader,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): ReadonlyMap<number, BeamMarker> {
   const markers = new Map<number, BeamMarker>()
   for (const beam of element.children('beam')) {
@@ -456,14 +456,14 @@ export function beamMarkers(
     // does there, as "begin" or "end". A level MusicXML does not define draws
     // no beam, and the measure adds up without it, so the marker is dropped
     // and reported, not refused.
-    const level = beamLevel(beam, warnings, context)
+    const level = beamLevel(beam, context)
     if (level === undefined) continue
     if (isBeamValue(kind)) {
-      reportFan(beam, fan, warnings, context)
-      markers.set(level, { kind, written: { context, element: beam } })
+      reportFan(beam, fan, context)
+      markers.set(level, { kind, written: context.writtenAt(beam) })
     } else {
-      warnings.addUndefinedText(beam, 'and the beam at its level stops before this note.', context)
-      markers.set(level, { kind: undefined, written: { context, element: beam } })
+      context.reportUndefinedText(beam, 'and the beam at its level stops before this note.')
+      markers.set(level, { kind: undefined, written: context.writtenAt(beam) })
     }
   }
   return markers
@@ -474,23 +474,17 @@ export function beamMarkers(
  * Reading the fan keeps the unread-attribute sweep from reporting it, so it is
  * reported here.
  */
-function reportFan(
-  beam: XmlElement,
-  fan: string | undefined,
-  warnings: WarningCollector,
-  context: ReportContext,
-): void {
+function reportFan(beam: XmlElement, fan: string | undefined, context: ReadingContext): void {
   if (fan === 'accel' || fan === 'rit') {
     const { code, ending } = attributeLoss('beam', 'fan')
-    warnings.add(
+    context.report(
       code,
       `A <beam> fanned as "${fan}" is drawn as a plain beam. Its fan ${ending}`,
-      context,
       beam,
       'fan',
     )
   } else if (fan !== undefined && fan !== 'none') {
-    warnings.addUndefinedAttribute(beam, 'fan', 'and is not carried over.', context)
+    context.reportUndefinedAttribute(beam, 'fan', 'and is not carried over.')
   }
 }
 
@@ -498,21 +492,16 @@ function reportFan(
  * The level a <beam> states, or 1 where it states none. A level outside the
  * eight a stem can carry is reported, and gives nothing.
  */
-function beamLevel(
-  beam: XmlElement,
-  warnings: WarningCollector,
-  context: ReportContext,
-): number | undefined {
+function beamLevel(beam: XmlElement, context: ReadingContext): number | undefined {
   const stated = attribute(beam, 'number')
   if (stated === undefined) return 1
   const level = parseWholeNumber(stated)
   if (level !== undefined && level >= 1 && level <= MOST_BEAM_LEVELS) return level
-  warnings.add(
+  context.report(
     'unresolved:attribute-value',
     `The "number" of a <beam> is "${stated}", which is not one of the eight beam ` +
       'levels. The marker is dropped, and the beams beside it are drawn as if it ' +
       'had never been written.',
-    context,
     beam,
     'number',
   )

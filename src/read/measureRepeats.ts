@@ -1,8 +1,8 @@
 // Settling a part's measure repeat signs once the whole part is read.
 
 import type { MeasureRepeatReading } from './attributes.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
+import type { PartContext } from './readingContext.js'
 
 /**
  * The measure repeat edges of a part. Once the part is read, each sign is
@@ -17,19 +17,14 @@ import type { PartCollector, PartMeasure } from './partCollector.js'
  * that cuts or overrides another staff's running sign is reported.
  */
 export class MeasureRepeats implements PartCollector {
-  readonly #partId: string
   // The edges of each measure stating any, keyed by its index in the part.
   readonly #edges = new Map<number, readonly MeasureRepeatReading[]>()
-
-  constructor(partId: string) {
-    this.#partId = partId
-  }
 
   add(at: number, edges: readonly MeasureRepeatReading[]): void {
     if (edges.length > 0) this.#edges.set(at, edges)
   }
 
-  finish(measures: readonly PartMeasure[], warnings: WarningCollector): void {
+  finish(measures: readonly PartMeasure[], part: PartContext): void {
     // The pattern each staff's sign states, keyed by staff. An edge written
     // without a staff was read as one edge per staff, so the keys are always
     // concrete.
@@ -37,7 +32,7 @@ export class MeasureRepeats implements PartCollector {
     let pattern: number | undefined
     let offset = 0
     measures.forEach((reading, index) => {
-      const context: ReportContext = { part: this.#partId, measure: index + 1 }
+      const context = part.measureAt(index)
       const edges = this.#edges.get(index) ?? []
       const stops = edges.filter((edge) => edge.edge === 'stop')
       const starts = edges.filter(
@@ -51,7 +46,7 @@ export class MeasureRepeats implements PartCollector {
       const firstClosed = closed[0]
       if (firstClosed !== undefined) {
         if (open.size > 0) {
-          warnings.add(
+          part.warnings.add(
             'unrepresentable:measure-repeat',
             "This measure stops a measure repeat sign for one staff while another staff's " +
               'sign runs on, and MNX states one sign for the part. The sign ends here for ' +
@@ -71,7 +66,7 @@ export class MeasureRepeats implements PartCollector {
         // the disagreement reported.
         const differing = starts.find((start) => start.measures !== first.measures)
         if (differing !== undefined) {
-          warnings.add(
+          part.warnings.add(
             'unrepresentable:measure-repeat',
             'This measure starts measure repeats of different patterns, and MNX states ' +
               'one for the measure. The first is the one converted.',
@@ -85,7 +80,7 @@ export class MeasureRepeats implements PartCollector {
         const restated = new Set(starts.map((start) => start.staff))
         const cut = [...open.keys()].filter((staff) => !restated.has(staff))
         if (cut.length > 0) {
-          warnings.add(
+          part.warnings.add(
             'unrepresentable:measure-repeat',
             "This measure starts a measure repeat sign while another staff's sign is " +
               'still running, and MNX states one sign for the part. The new sign ' +

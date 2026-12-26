@@ -1,11 +1,11 @@
 // Reading the beam count of a tremolo, and a tremolo written across two notes.
 
-import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, trimmedText } from '../xml/tree.js'
 import { writtenFor } from './eventNotations.js'
 import type { EventNotation } from './eventNotations.js'
 import { parseWholeNumber } from './numbers.js'
+import type { ReadingContext } from './readingContext.js'
 
 /**
  * The beam count a `<tremolo>` states in its text: three where it states none,
@@ -40,8 +40,7 @@ export interface TremoloMarker {
 
 export function multiNoteTremoloOf(
   written: readonly EventNotation[],
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): TremoloMarker | undefined {
   // A note is one end of one pair, so a second marker stays unread.
   const [first] = writtenFor(written, 'multiNoteTremolo')
@@ -53,11 +52,10 @@ export function multiNoteTremoloOf(
   // MNX has nowhere on a two-note tremolo to say which side it is drawn on;
   // the single-note kind carries that, this kind does not.
   if (attribute(tremolo, 'placement') !== undefined) {
-    warnings.add(
+    context.report(
       'unrepresentable:element',
       'A tremolo written across two notes says which side it is drawn on, and MNX ' +
         'has nowhere to put that.',
-      context,
       tremolo,
     )
   }
@@ -67,14 +65,13 @@ export function multiNoteTremoloOf(
   const text = trimmedText(tremolo)
   let marks = tremoloBeamCount(text)
   if (marks === undefined) {
-    warnings.addUndefinedText(tremolo, 'and the tremolo is drawn with three beams.', context)
+    context.reportUndefinedText(tremolo, 'and the tremolo is drawn with three beams.')
     marks = 3
   } else if (marks < TREMOLO_MARKS.fewest) {
-    warnings.add(
+    context.report(
       'unrepresentable:element',
       `A tremolo drawn with ${text} beams cannot be stated in MNX, which counts ` +
         'from one to eight. Three beams are drawn instead.',
-      context,
       tremolo,
     )
     marks = 3

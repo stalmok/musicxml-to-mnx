@@ -4,8 +4,8 @@
 
 import { addFractions, compareFractions, fraction } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
+import type { ReadingContext } from './readingContext.js'
 
 export class MeasureCursor {
   #at: Fraction = fraction(0)
@@ -19,7 +19,7 @@ export class MeasureCursor {
    * The <backup> that carried the cursor before the measure start, held until
    * something is written out there or a <forward> brings the cursor back.
    */
-  #reached: { warnings: WarningCollector; context: ReportContext; backup: XmlElement } | undefined
+  #reached: { context: ReadingContext; backup: XmlElement } | undefined
 
   /** Where the cursor stands, before the measure start where a <backup> took it there. */
   at(): Fraction {
@@ -57,13 +57,13 @@ export class MeasureCursor {
    * a <forward> cancels is not reported and a reach several
    * <forward>s cancel is reported once.
    */
-  shift(by: Fraction, warnings: WarningCollector, context: ReportContext, moved: XmlElement): void {
+  shift(by: Fraction, context: ReadingContext, moved: XmlElement): void {
     this.advance(by)
     if (compareFractions(this.#at, fraction(0)) >= 0) {
       this.#reached = undefined
       return
     }
-    this.#reached ??= { warnings, context, backup: moved }
+    this.#reached ??= { context, backup: moved }
   }
 
   /**
@@ -78,11 +78,10 @@ export class MeasureCursor {
     const reached = this.#reached
     /* v8 ignore next -- only shift() takes the cursor before the start, and it records the reach. */
     if (reached) {
-      reached.warnings.add(
+      reached.context.report(
         'inconsistent:backup',
         'A <backup> reaches back further than the measure has run, and the music written ' +
           'out there is written at the start of the measure instead.',
-        reached.context,
         reached.backup,
       )
     }

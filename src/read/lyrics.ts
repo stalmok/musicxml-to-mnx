@@ -17,13 +17,13 @@
 // verse in its voice at most.
 
 import type { Lyric, LyricExtender, Part, SequenceItem } from '../model/score.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import type { Draft } from './draft.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, text, trimmedText } from '../xml/tree.js'
 import type { ElementReader } from './element.js'
 import type { LyricLines } from './lyricLines.js'
 import { reportHidden } from './unrepresentable.js'
+import type { ReadingContext } from './readingContext.js'
 
 // MusicXML's syllabic values, in MNX's spelling. A syllable standing on its
 // own carries no type in MNX, so "single", and no syllabic, map to
@@ -75,8 +75,7 @@ export function readLyrics(
   voice: string | undefined,
   event: string,
   { lyricExtenders: open, lyricLines }: LyricState,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
   chord?: ReadonlyMap<string, Lyric>,
 ): { lyrics: Map<string, Lyric>; endsLine: boolean } {
   const lyrics = new Map(chord)
@@ -90,11 +89,10 @@ export function readLyrics(
     type: string | undefined,
   ) => {
     if (!reached || (reached.stopped && reached.line.target !== event)) {
-      warnings.add(
+      context.report(
         'unclosed:spanner',
         `A lyric extends a melisma line of line ${line} under this note, and no syllable ` +
           'before it in its voice starts one. The line is not converted.',
-        context,
         extend,
       )
       return
@@ -109,12 +107,12 @@ export function readLyrics(
     const key = JSON.stringify([voice, line])
     // A <lyric> holds one <extend> at most, so child() is correct.
     const extend = lyric.child('extend')
-    const extendType = extend && readExtendType(extend, warnings, context)
-    lyricLines.takeLabel(line, lyric.element, warnings, context)
+    const extendType = extend && readExtendType(extend, context)
+    lyricLines.takeLabel(line, lyric.element, context)
     for (const words of lyric.children('text')) {
-      lyricLines.takeWords(line, words, context)
+      lyricLines.takeWords(line, words, context.location)
     }
-    const verse = readVerse(lyric, line, warnings, context)
+    const verse = readVerse(lyric, line, context)
 
     if (!verse) {
       if (!extend) continue
@@ -140,11 +138,10 @@ export function readLyrics(
     // and the second is reported, and only the first starts or ends a line.
     const stated = lyrics.get(verse.line)
     if (stated && (stated.text !== verse.lyric.text || stated.type !== verse.lyric.type)) {
-      warnings.add(
+      context.report(
         'unrepresentable:lyric-line',
         `${chord ? 'A chord' : 'A note'} sings line ${verse.line} twice, as "${stated.text}" and as "${verse.lyric.text}", ` +
           'and MNX states one lyric per line on an event. The first is the one converted.',
-        context,
         lyric.element,
       )
       continue
@@ -210,30 +207,20 @@ function withLine(lyric: Lyric, key: string, open: OpenExtenders): Lyric {
  * The type of an <extend>, or nothing where it states none. A type MusicXML
  * does not define is reported, and read as none.
  */
-function readExtendType(
-  extend: XmlElement,
-  warnings: WarningCollector,
-  context: ReportContext,
-): string | undefined {
+function readExtendType(extend: XmlElement, context: ReadingContext): string | undefined {
   const type = attribute(extend, 'type')
   if (type === undefined || EXTEND_TYPES.has(type)) return type
-  warnings.add(
+  context.report(
     'unresolved:attribute-value',
     `An <extend> of type "${type}" is not one MusicXML defines, so it is read as stating ` +
       'no type.',
-    context,
     extend,
     'type',
   )
   return undefined
 }
 
-function readVerse(
-  lyric: ElementReader,
-  line: string,
-  warnings: WarningCollector,
-  context: ReportContext,
-): Verse | undefined {
+function readVerse(lyric: ElementReader, line: string, context: ReadingContext): Verse | undefined {
   const text = joinSyllables(lyric)
 
   // A <lyric> can carry no words: one holding only an <extend> continues a
@@ -250,7 +237,7 @@ function readVerse(
 
   // MNX's event lyric states a text and a type, and nothing about
   // visibility, so a hidden lyric is drawn and the hiding reported.
-  reportHidden(lyric.element, warnings, context)
+  reportHidden(lyric.element, context)
 
   const [first, ...rest] = lyric.children('syllabic')
   const [extra] = rest
@@ -260,11 +247,10 @@ function readVerse(
     // because it says how the syllable joins the one before it. One warning
     // covers the rest.
     for (const found of rest) lyric.readWhole(found)
-    warnings.add(
+    context.report(
       'unrepresentable:lyric-syllabic',
       'A lyric states how each of its elided syllables joins its word, and MNX states ' +
         'one for the event. The first is the one converted.',
-      context,
       extra,
     )
   }
@@ -274,11 +260,10 @@ function readVerse(
 
   const spelling = trimmedText(first)
   if (!LYRIC_TYPES.has(spelling)) {
-    warnings.add(
+    context.report(
       'unresolved:element-value',
       `A <syllabic> of "${spelling}" is not one MusicXML defines, so the syllable is ` +
         'converted with no type.',
-      context,
       first,
     )
   }

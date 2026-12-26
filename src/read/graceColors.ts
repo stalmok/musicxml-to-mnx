@@ -7,6 +7,7 @@ import type { ReportContext, WarningCollector } from './collector.js'
 import { readColor } from './color.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
 import { attributeLoss } from './unrepresentable.js'
+import type { PartContext, ReadingContext } from './readingContext.js'
 
 interface NoteColor {
   readonly color: string | undefined
@@ -20,19 +21,14 @@ export class GraceColors implements PartCollector {
   readonly #byEvent = new Map<string, NoteColor[]>()
 
   /** Records the color of a note of the grace event `event`, or that it states none. */
-  take(
-    event: string,
-    element: XmlElement,
-    warnings: WarningCollector,
-    context: ReportContext,
-  ): void {
-    const color = readColor(element, warnings, context)?.toLowerCase()
+  take(event: string, element: XmlElement, context: ReadingContext): void {
+    const color = readColor(element, context)?.toLowerCase()
     const notes = this.#byEvent.get(event) ?? []
-    notes.push({ color, context, element })
+    notes.push({ color, context: context.location, element })
     this.#byEvent.set(event, notes)
   }
 
-  finish(measures: readonly PartMeasure[], warnings: WarningCollector): void {
+  finish(measures: readonly PartMeasure[], { warnings }: PartContext): void {
     if (this.#byEvent.size === 0) return
     for (const { measure } of measures) {
       for (const { content } of measure.sequences) this.#settle(content, warnings)

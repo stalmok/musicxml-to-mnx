@@ -7,7 +7,6 @@ import type { DocumentPath } from '../errors.js'
 import { compareFractions, divideFractions, fraction, multiplyFractions } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { NoteValue, NoteValueQuantity, TupletDisplay } from '../model/score.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, child, children, readWholeElement, requireChild } from '../xml/tree.js'
 import { lengthOf } from './duration.js'
@@ -24,6 +23,7 @@ import type { TupletDisplaySettings } from './tuplets.js'
 import type { MeasureBuilder } from './voices.js'
 import type { PlacedEvent, VoiceLine } from './voiceLine.js'
 import { readWrittenValue } from './writtenValues.js'
+import type { ReadingContext } from './readingContext.js'
 
 /** The tuplet markers and the tremolo a note carries, which close once it is placed. */
 export interface OpenedAround {
@@ -38,9 +38,7 @@ export interface OpenedAround {
 export function openTupletsAndTremolo(
   note: VoicedNote,
   builder: MeasureBuilder,
-  warnings: WarningCollector,
-  context: ReportContext,
-  path: DocumentPath,
+  context: ReadingContext,
 ): OpenedAround {
   const {
     element,
@@ -56,7 +54,7 @@ export function openTupletsAndTremolo(
   // A tremolo written across two notes gives each of them the value of the
   // pair while the pair lasts only one of them. The pair is gathered into
   // one item, which is how MNX states it.
-  const tremolo = multiNoteTremoloOf(eventNotations, warnings, context)
+  const tremolo = multiNoteTremoloOf(eventNotations, context)
 
   // The note after a tremolo's first note is its second, and stops it. One
   // that does not leaves the tremolo with one end, and is read outside it. A
@@ -66,7 +64,7 @@ export function openTupletsAndTremolo(
   // carrying the stop is the end the barline cut off too.
   const cut = (!graceElement || tremolo?.type === 'stop') && builder.takesCarriedTremolo(voice)
   if (!graceElement && tremolo?.type !== 'stop') {
-    voice.convertUnstoppedTremolo(warnings, context, path, element.line)
+    voice.convertUnstoppedTremolo(context, element.line)
   }
 
   // A stop where no tremolo is open is the only end its tremolo has. Its note
@@ -75,11 +73,10 @@ export function openTupletsAndTremolo(
   // placed. A grace note takes none of the pair's time, so one opens nothing.
   const unpaired = tremolo?.type === 'stop' && !voice.insideTremolo()
   if (unpaired && !cut) {
-    warnings.add(
+    context.report(
       'unclosed:tremolo',
       'A two-note tremolo stops where none is open. Its note is converted as a plain ' +
         'note, half the value it is written as.',
-      context,
       tremolo.element,
     )
   }
@@ -88,11 +85,10 @@ export function openTupletsAndTremolo(
   const startsTremolo = tremolo?.type === 'start'
   const opensTremolo = !graceElement && (startsTremolo || unpaired)
   if (graceElement && startsTremolo) {
-    warnings.add(
+    context.report(
       'inconsistent:tremolo',
       "A two-note tremolo starts on a grace note, which takes none of the measure's time, " +
         'so it cannot be one of the pair. The marker is not converted.',
-      context,
       tremolo.element,
     )
   }
@@ -114,7 +110,7 @@ export function openTupletsAndTremolo(
   if (ratio && markers.length === 0 && !insideDrawnBracket && !tremolo && graceElement) {
     throw new MusicXMLError(
       'A grace note carries a tuplet ratio but no <tuplet> bracket marks where the tuplet runs.',
-      { path, line: element.line },
+      { path: context.path, line: element.line },
     )
   }
 
@@ -155,21 +151,19 @@ export function openTupletsAndTremolo(
   const stated = !mayReadRatio
     ? undefined
     : passesOver
-      ? readCountedRatio(ratio, element, path)
-      : tremolo && ratioCountedValue(ratio, element, path) === undefined
+      ? readCountedRatio(ratio, element, context.path)
+      : tremolo && ratioCountedValue(ratio, element, context.path) === undefined
         ? undefined
-        : readTupletRatio(ratio, element, path)
+        : readTupletRatio(ratio, element, context.path)
   if (passesOver && !stated) {
-    warnings.add(
+    context.report(
       'missing:normal-type',
       'A <time-modification> counts no note value: it states no <normal-type>, and the ' +
         'note states no <type>. The ratio is not converted, and the note is read without it.',
-      context,
       ratio,
     )
   }
-  const rated =
-    ratio && stated && tremolo ? tupletShareOfRatio(stated, ratio, warnings, context) : stated
+  const rated = ratio && stated && tremolo ? tupletShareOfRatio(stated, ratio, context) : stated
   // A start marker reads the ratio below. Elsewhere the drawn bracket or the
   // two-note tremolo the note stands in states it, so it is accounted for
   // whole, as is a ratio passed over above.
@@ -185,19 +179,18 @@ export function openTupletsAndTremolo(
     const tremoloed = opensTremolo || voice.insideTremolo()
     const tuplets = tupletRatios.reduce(multiplyFractions, fraction(1))
     const around = tremoloed ? multiplyFractions(tuplets, fraction(1, 2)) : tuplets
-    const own = ratioShare(ratio, path)
+    const own = ratioShare(ratio, context.path)
     if (compareFractions(own, around) !== 0) {
       const by = !tremoloed
         ? 'tuplet'
         : tupletRatios.length > 0
           ? 'tuplet and two-note tremolo'
           : 'two-note tremolo'
-      warnings.add(
+      context.report(
         'inconsistent:tuplet',
         `A note's <time-modification> gives it ${describeShare(own)} of its written value. ` +
           `Inside the ${by} around it, it lasts ${describeShare(around)}. ` +
           `The ${by} is the one converted.`,
-        context,
         ratio,
       )
     }
@@ -214,7 +207,7 @@ export function openTupletsAndTremolo(
   const endsRun = graceElement
     ? builder.impliedTupletFull(voice)
     : builder.impliedTupletEndsBefore(voice, rated)
-  if (endsRun) builder.closeImpliedTuplet(voice, warnings, context, path, element.line)
+  if (endsRun) builder.closeImpliedTuplet(voice, context, element.line)
 
   // A ratio is read only where no bracket the source drew is open, and the
   // close above ends any run this note does not belong in, so what is open
@@ -234,11 +227,11 @@ export function openTupletsAndTremolo(
       throw new MusicXMLError(
         'A tuplet starts on a note with no <time-modification>, and the note does not ' +
           'say how long it lasts against how it is written.',
-        { path, line: element.line },
+        { path: context.path, line: element.line },
       )
     }
 
-    const stated = ratio ? readTupletRatio(ratio, element, path) : derived
+    const stated = ratio ? readTupletRatio(ratio, element, context.path) : derived
     /* v8 ignore next -- one of the two is set, or the throw above ran. */
     if (!stated) throw new Error('A tuplet opened with no ratio.')
     // MusicXML counts a tuplet and a two-note tremolo together, so a note
@@ -248,11 +241,11 @@ export function openTupletsAndTremolo(
       ? stated
       : ratio
         ? // A grace note's marker is reported above, and opens no pair.
-          pairTupletRatio(stated, ratio, graceElement ? undefined : warnings, context)
+          pairTupletRatio(stated, ratio, graceElement ? undefined : context)
         : withoutTremoloShare(stated)
     const opening = starts.map((marker) => ({
       display: tupletDisplayOf(marker, hiddenTuplets.has(marker)),
-      stated: statedTupletRatio(marker, quantities, path),
+      stated: statedTupletRatio(marker, quantities, context.path),
       // A marker that states no number is tuplet 1, as the spec has it.
       number: attribute(marker, 'number') ?? '1',
       element: marker,
@@ -265,11 +258,11 @@ export function openTupletsAndTremolo(
       throw new MusicXMLError(
         'More than one tuplet starts on a note with no <time-modification>, and the ' +
           'markers do not state how the ratio divides between them.',
-        { path, line: element.line },
+        { path: context.path, line: element.line },
       )
     }
     if (derived) {
-      warnings.add(
+      context.report(
         'missing:time-modification',
         `A tuplet starts with no <time-modification>. The note lasts ${describeRatio(derived)} ` +
           'of what it is written as, ' +
@@ -277,7 +270,6 @@ export function openTupletsAndTremolo(
             ? 'so that is the ratio converted.'
             : `and the two-note tremolo on it takes half of that, so the bracket is ` +
               `converted as ${describeRatio(quantities)}.`),
-        context,
         firstStart,
       )
     }
@@ -292,12 +284,11 @@ export function openTupletsAndTremolo(
     const inTremolo = opensTremolo || voice.insideTremolo()
     const opened = opening.filter((start) => {
       if (!inTremolo || !scalesNothing(start.stated ?? quantities)) return true
-      warnings.add(
+      context.report(
         'unsupported:element',
         'A <tuplet> holds one note of a two-note tremolo, which MNX states as one item ' +
           'holding both notes. The bracket is one in the time of one, so it scales nothing ' +
           'and is not converted.',
-        context,
         start.element,
       )
       voice.dropTupletStart(start.number)
@@ -310,7 +301,7 @@ export function openTupletsAndTremolo(
         quantities.inner,
         quantities.outer,
         opened,
-        path,
+        context.path,
         element.line,
         derived !== undefined,
       )
@@ -335,25 +326,21 @@ export function closeTremoloAndTuplets(
   placed: PlacedEvent,
   builder: MeasureBuilder,
   voice: VoiceLine,
-  warnings: WarningCollector,
-  context: ReportContext,
-  path: DocumentPath,
+  context: ReadingContext,
   line: number,
 ): void {
   const grace = placed.duration === undefined
   if (!grace && tremolo?.type === 'stop') {
-    voice.closeTremolo(tremolo, warnings, context, path, line)
+    voice.closeTremolo(tremolo, context, line)
   }
-  closeTuplets(builder, voice, markers, warnings, context, path, line)
+  closeTuplets(builder, voice, markers, context, line)
 }
 
 export function closeTuplets(
   builder: MeasureBuilder,
   voice: VoiceLine,
   markers: readonly XmlElement[],
-  warnings: WarningCollector,
-  context: ReportContext,
-  path: DocumentPath,
+  context: ReadingContext,
   line: number,
 ): void {
   // Which stop is written first inside <notations> is not constrained, so
@@ -390,11 +377,10 @@ export function closeTuplets(
     // does not, the marker states a grouping the ratio contradicts.
     if (voice.insideImpliedTuplet()) {
       if (!voice.impliedTupletFilled()) {
-        warnings.add(
+        context.report(
           'inconsistent:tuplet',
           'A <tuplet> stops where no tuplet the source opened is running, and short of ' +
             "what its ratio counts. The ratio's count is the one converted.",
-          context,
           marker,
         )
       }
@@ -402,7 +388,7 @@ export function closeTuplets(
     }
     // A stop with no bracket to close is reported where it is met and takes
     // no part in the crossing test below: it names no tuplet that ended here.
-    const ended = voice.closeTuplet(warnings, context, path, line, marker)
+    const ended = voice.closeTuplet(context, line, marker)
     if (ended === undefined) continue
     stated.push(number)
     closed.push(ended)
@@ -412,11 +398,10 @@ export function closeTuplets(
   // names.
   const crossing = stops.find((_, index) => stated[index] !== closed[index])
   if (crossing && String([...stated].sort()) !== String([...closed].sort())) {
-    warnings.add(
+    context.report(
       'unrepresentable:tuplet-crossing',
       "The source's tuplets cross: a stop names a tuplet other than one ending here. " +
         "MNX's tuplets nest, so each stop is matched to the innermost open tuplet.",
-      context,
       crossing,
     )
   }
@@ -599,17 +584,15 @@ export function holdsTremoloShare(played: number): boolean {
 function pairTupletRatio(
   quantities: { inner: NoteValueQuantity; outer: NoteValueQuantity },
   ratio: XmlElement,
-  warnings: WarningCollector | undefined,
-  context: ReportContext,
+  context: ReadingContext | undefined,
 ): { inner: NoteValueQuantity; outer: NoteValueQuantity } {
   const { inner, outer } = quantities
   if (holdsTremoloShare(inner.multiple)) return withoutTremoloShare(quantities)
-  warnings?.add(
+  context?.report(
     'inconsistent:tremolo',
     'A note of a two-note tremolo states a <time-modification> of ' +
       `${String(inner.multiple)} in the time of ${String(outer.multiple)}, which holds no 2:1 ` +
       'for the tremolo. No share of the ratio is taken for the tremolo.',
-    context,
     ratio,
   )
   return quantities
@@ -623,10 +606,9 @@ function pairTupletRatio(
 function tupletShareOfRatio(
   quantities: { inner: NoteValueQuantity; outer: NoteValueQuantity },
   ratio: XmlElement,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): { inner: NoteValueQuantity; outer: NoteValueQuantity } | undefined {
-  const left = pairTupletRatio(quantities, ratio, warnings, context)
+  const left = pairTupletRatio(quantities, ratio, context)
   return left.inner.multiple === left.outer.multiple ? undefined : left
 }
 
@@ -702,18 +684,15 @@ export function readCountedRatio(
 export function reportChordMemberRatio(
   member: XmlElement | undefined,
   chord: Fraction | undefined,
-  warnings: WarningCollector,
-  context: ReportContext,
-  path: DocumentPath,
+  context: ReadingContext,
 ): void {
   if (!member) return
-  const own = ratioShare(member, path)
+  const own = ratioShare(member, context.path)
   if (!chord || compareFractions(own, chord) === 0) return
-  warnings.add(
+  context.report(
     'inconsistent:tuplet',
     `A chord note's <time-modification> gives it ${describeShare(own)} of its written value. ` +
       `The note it joins lasts ${describeShare(chord)}. The note it joins is the one converted.`,
-    context,
     member,
   )
 }

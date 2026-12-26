@@ -3,13 +3,14 @@
 
 import { addFractions } from '../fraction.js'
 import type { CurveSide, LineType, TieTarget } from '../model/score.js'
-import type { ReportContext, WarningCollector, WrittenAt } from './collector.js'
+import type { WrittenAt } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, readWholeElement } from '../xml/tree.js'
 import type { ElementReader } from './element.js'
 import type { PartState } from './state.js'
 import { recogniser } from './tables.js'
 import type { PlacedEvent } from './voiceLine.js'
+import type { MeasureContext, ReadingContext } from './readingContext.js'
 
 /**
  * A <tie> says a tie begins or ends on this note. A note in the middle of a
@@ -20,28 +21,26 @@ export function readTies(
   note: TieTarget,
   pairedBy: string,
   voice: string | undefined,
-  measureIndex: number,
   { start: at, duration }: PlacedEvent,
   grace: boolean,
   state: PartState,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: MeasureContext,
   tieds: readonly XmlElement[],
 ): void {
-  state.ties.sounding(pairedBy, voice, measureIndex, at, grace)
+  state.ties.sounding(pairedBy, voice, context.measureIndex, at, grace)
   const ties = element.children('tie')
   const side = tiedSide(tieds, ['start', 'continue'])?.side
 
   // A tie is reported once the part is whole, so the element each edge is
   // written with is recorded with the edge.
-  const edges = tieEdges(ties, tieds, warnings, context)
+  const edges = tieEdges(ties, tieds, context)
   // A "continue" on a note that starts no tie can only be about the one it ends.
   const startsTie = edges.some((edge) => edge.kind === 'start')
   const stopSide = tiedSide(tieds, startsTie ? ['stop'] : ['stop', 'continue'])
   const statedSide = stopSide && {
     side: stopSide.side,
     attribute: stopSide.attribute,
-    where: { context, element: stopSide.element },
+    where: context.writtenAt(stopSide.element),
   }
   for (const edge of edges) {
     const where = edge.where
@@ -52,7 +51,7 @@ export function readTies(
         voice,
         statedSide,
         edge.drawn,
-        measureIndex,
+        context.measureIndex,
         at,
         grace,
         where,
@@ -64,7 +63,7 @@ export function readTies(
         voice,
         side,
         edge.drawn,
-        measureIndex,
+        context.measureIndex,
         at,
         duration ? addFractions(at, duration) : at,
         grace,
@@ -98,17 +97,16 @@ export function readTies(
 function tieEdges(
   ties: readonly XmlElement[],
   tieds: readonly XmlElement[],
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): { kind: 'start' | 'stop'; where: WrittenAt; drawn: boolean }[] {
   const starts: WrittenAt[] = []
   const stops: WrittenAt[] = []
   for (const tie of ties) {
     const type = attribute(tie, 'type')
-    if (type === 'stop') stops.push({ context, element: tie })
-    else if (type === 'start') starts.push({ context, element: tie })
+    if (type === 'stop') stops.push(context.writtenAt(tie))
+    else if (type === 'start') starts.push(context.writtenAt(tie))
     else if (type !== 'let-ring') {
-      warnings.addUndefinedAttribute(tie, 'type', 'and is not carried over.', context)
+      context.reportUndefinedAttribute(tie, 'type', 'and is not carried over.')
     }
   }
 
@@ -124,13 +122,13 @@ function tieEdges(
       // A "continue" is the middle of a chain, which <tie> writes as a stop
       // and a start on the one note.
       if (type === 'continue') {
-        const where = { context, element: tied }
+        const where = context.writtenAt(tied)
         starts.push(where)
         stops.push(where)
-      } else if (type === 'stop') stops.push({ context, element: tied })
-      else if (type === 'start') starts.push({ context, element: tied })
+      } else if (type === 'stop') stops.push(context.writtenAt(tied))
+      else if (type === 'start') starts.push(context.writtenAt(tied))
       else if (type !== 'let-ring') {
-        warnings.addUndefinedAttribute(tied, 'type', 'and is not carried over.', context)
+        context.reportUndefinedAttribute(tied, 'type', 'and is not carried over.')
       }
     }
   }
@@ -180,17 +178,15 @@ export function readSlurs(
   notations: readonly ElementReader[],
   { event, start: at }: PlacedEvent,
   voice: string | undefined,
-  measureIndex: number,
   state: PartState,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: MeasureContext,
   grace: boolean,
   joining?: string,
 ): void {
   const slurs = notations.flatMap((block) => block.children('slur'))
   if (slurs.length === 0) return
   for (const slur of stopsFirst(slurs)) {
-    const where = { context, element: slur }
+    const where = context.writtenAt(slur)
     const type = attribute(slur, 'type')
     const number = attribute(slur, 'number') ?? '1'
     // Every edge is read for its side, so the attributes are accounted for
@@ -202,18 +198,27 @@ export function readSlurs(
       readWholeElement(slur)
       const lineType = type === 'start' ? slurLineType(slur) : undefined
       if (differs(side, drawn.side) || differs(lineType, drawn.lineType)) {
-        warnings.add(
+        context.report(
           'inconsistent:marking',
           'A note of a chord draws a slur another way than the chord does. ' +
             "The chord's own is the one converted.",
-          where.context,
-          where.element,
+          slur,
         )
       }
       continue
     }
     if (type === 'stop') {
-      state.slurs.stopSlur(event, joining, number, side, voice, measureIndex, at, grace, where)
+      state.slurs.stopSlur(
+        event,
+        joining,
+        number,
+        side,
+        voice,
+        context.measureIndex,
+        at,
+        grace,
+        where,
+      )
     } else if (type === 'start') {
       state.slurs.startSlur(
         event,
@@ -222,7 +227,7 @@ export function readSlurs(
         side,
         slurLineType(slur),
         voice,
-        measureIndex,
+        context.measureIndex,
         at,
         grace,
         where,
@@ -231,7 +236,7 @@ export function readSlurs(
       // "continue" marks a note partway along a slur. MNX states only where a
       // slur begins and ends, so there is nothing for it to carry, and
       // nothing is lost by passing over it.
-      warnings.addUndefinedAttribute(slur, 'type', 'and is not carried over.', context)
+      context.reportUndefinedAttribute(slur, 'type', 'and is not carried over.')
     }
   }
 }

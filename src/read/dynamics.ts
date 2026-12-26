@@ -9,12 +9,12 @@ import type {
   DynamicValue,
   RelativeDynamicValue,
 } from '../model/score.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, peekAttribute, text, trimmedText } from '../xml/tree.js'
 import type { ElementReader } from './element.js'
 import { recogniser } from './tables.js'
 import type { PendingWording } from './wording.js'
+import type { ReadingContext } from './readingContext.js'
 
 // The plain dynamic marks MNX states as a value.
 const isDynamicValue = recogniser<DynamicValue>({
@@ -170,12 +170,7 @@ function namedMark(name: string): Mark | undefined {
  * MusicXML has no element for, or draws as a SMuFL glyph alone. A glyph the
  * source names is the mark's own.
  */
-function writtenMark(
-  mark: XmlElement,
-  written: string,
-  warnings: WarningCollector,
-  context: ReportContext,
-): Mark | undefined {
+function writtenMark(mark: XmlElement, written: string, context: ReadingContext): Mark | undefined {
   const glyph = attribute(mark, 'smufl')
   const drawn = glyph === undefined ? undefined : GLYPH_LETTERS.get(glyph)
   const letters = written === '' ? drawn : written
@@ -192,11 +187,10 @@ function writtenMark(
   // A glyph drawing other letters than the text would draw another mark.
   const contradicts = drawn !== undefined && drawn !== letters
   if (contradicts) {
-    warnings.add(
+    context.report(
       'inconsistent:dynamic-glyph',
       `A dynamic is written "${letters}" and names the glyph "${glyph}", which draws ` +
         `"${drawn}". The text is the mark converted, and the glyph is not.`,
-      context,
       mark,
       'smufl',
     )
@@ -210,8 +204,7 @@ export function readDynamics(
   staff: number | undefined,
   placement: 'above' | 'below' | undefined,
   wording: PendingWording,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): Dynamic[] {
   const dynamics: Dynamic[] = []
 
@@ -230,11 +223,11 @@ export function readDynamics(
       for (const piece of marks.slice(index, joinedTo)) attribute(piece, 'smufl')
     } else if (mark.name === 'other-dynamics') {
       const written = trimmedText(mark)
-      found = writtenMark(mark, written, warnings, context)
+      found = writtenMark(mark, written, context)
       if (found === undefined) {
         // The glyph is reported before the text is read: an element naming a
         // glyph and holding no text still says something the output cannot.
-        reportWordingGlyph(mark, written, warnings, context)
+        reportWordingGlyph(mark, written, context)
         if (written !== '') wording.push(mark)
         continue
       }
@@ -270,20 +263,18 @@ export function readDynamics(
         ...(placement !== undefined ? { placement } : {}),
       })
     } else {
-      warnings.addWhole(
+      context.reportWhole(
         'unsupported:element',
         `A dynamic of "${mark.name}" is not converted yet.`,
-        context,
         mark,
       )
       // The wording opened this mark, so it goes with it.
       const orphaned = wording.take()
       if (orphaned)
-        warnings.add(
+        context.report(
           'unsupported:element',
           `A dynamic wording of "${orphaned.text}" is not converted yet, because the ` +
             `"${mark.name}" it qualifies is not.`,
-          context,
           orphaned.element,
         )
     }
@@ -351,29 +342,22 @@ function splitMark(
  * words that also convert has no home, because the schema nowhere states how
  * the wording is drawn: a format limit.
  */
-function reportWordingGlyph(
-  element: XmlElement,
-  wording: string,
-  warnings: WarningCollector,
-  context: ReportContext,
-): void {
+function reportWordingGlyph(element: XmlElement, wording: string, context: ReadingContext): void {
   const glyph = attribute(element, 'smufl')
   if (glyph === undefined) return
   if (wording === '') {
-    warnings.add(
+    context.report(
       'unsupported:element',
       `A dynamic drawn only as the glyph "${glyph}" is not converted yet, because the ` +
         'glyph draws no mark the converter reads.',
-      context,
       element,
       'smufl',
     )
   } else {
-    warnings.add(
+    context.report(
       'unrepresentable:wording-glyph',
       `The glyph named for the dynamic wording "${wording}" is drawn as text instead, ` +
         'because MNX states a glyph for the dynamic mark, not for its wording.',
-      context,
       element,
       'smufl',
     )

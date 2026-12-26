@@ -7,10 +7,10 @@ import type { DocumentPath } from '../errors.js'
 import type { NoteValue } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, child, children, peeking, trimmedText } from '../xml/tree.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import { describeValue } from './duration.js'
 import { parseWholeNumber } from './numbers.js'
 import { writtenValueOf } from './writtenValues.js'
+import type { ReadingContext } from './readingContext.js'
 
 /** Whether a note joins the chord of the note before it. */
 export function joinsChord(note: XmlElement): boolean {
@@ -102,16 +102,13 @@ function beamLevelOf(beam: XmlElement): number | string {
 export function reportChordDisagreements(
   member: XmlElement,
   chord: XmlElement,
-  warnings: WarningCollector,
-  context: ReportContext,
-  path: DocumentPath,
+  context: ReadingContext,
 ): void {
   const report = (states: string, what: string, found: XmlElement, named?: string): void => {
-    warnings.add(
+    context.report(
       'inconsistent:chord',
       `A note of a chord ${states}. MNX states the ${what} once for the chord, and the first ` +
         'stated is the one used.',
-      context,
       found,
       named,
     )
@@ -154,8 +151,8 @@ export function reportChordDisagreements(
   // A grace note that joins a full note, or a full note that joins a grace
   // note, is reported for that, and takes the value of the chord.
   if (isGrace(member) !== isGrace(chord)) return
-  const value = valueOf(chord, undefined, path)
-  const own = valueOf(member, value, path)
+  const value = valueOf(chord, undefined, context.path)
+  const own = valueOf(member, value, context.path)
   const found = child(member, 'type') ?? child(member, 'dot')
   if (value && own && found && (own.base !== value.base || own.dots !== value.dots)) {
     report(

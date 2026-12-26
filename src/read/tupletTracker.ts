@@ -17,7 +17,6 @@ import {
 } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { XmlElement } from '../xml/parse.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import {
   quantityLength,
   ratioOf,
@@ -38,6 +37,7 @@ import type {
 } from '../model/score.js'
 import { describeValue, lengthOf, noteValueOf } from './duration.js'
 import type { Draft } from './draft.js'
+import type { ReadingContext } from './readingContext.js'
 
 /**
  * The most tuplets open at once. Brackets nest by number, not by element, so
@@ -224,17 +224,12 @@ function acceptInsideRun(opening: Opening, open: readonly Fraction[]): void {
   opening.disagreeing = tupletLevels(open, opening.inner, opening.outer, opening.starts).disagreeing
 }
 
-function reportDisagreeing(
-  opening: Opening,
-  warnings: WarningCollector,
-  context: ReportContext,
-): void {
+function reportDisagreeing(opening: Opening, context: ReadingContext): void {
   if (!opening.disagreeing) return
-  warnings.add(
+  context.report(
     'inconsistent:tuplet',
     "A tuplet's start marker states a ratio that disagrees with the notes' " +
       '<time-modification>. The ratio the notes state is the one converted.',
-    context,
     opening.disagreeing,
   )
 }
@@ -331,19 +326,13 @@ export class TupletTracker {
    * starting on that note. A bracket that closed over grace notes alone, or
    * moved away with them, leaves the run open.
    */
-  closeImpliedBeneath(
-    end: Fraction,
-    warnings: WarningCollector,
-    context: ReportContext,
-    path: DocumentPath,
-    line: number,
-  ): void {
+  closeImpliedBeneath(end: Fraction, context: ReadingContext, line: number): void {
     const [run, ...above] = this.#open
     const [first] = above
     if (run?.opened !== 'tuplet' || !run.unbracketed || first?.opened !== 'tuplet') return
     this.#open.length = 1
     removeLastFrom(run.list, first.tuplet)
-    this.#close(run, end, warnings, context, path, line, false)
+    this.#close(run, end, context, line, false)
     first.within = this.#list()
     first.within.push(first.tuplet)
     this.#open.push(...above)
@@ -808,9 +797,7 @@ export class TupletTracker {
    */
   closeTuplet(
     end: Fraction,
-    warnings: WarningCollector,
-    context: ReportContext,
-    path: DocumentPath,
+    context: ReadingContext,
     line: number,
     stop: XmlElement,
   ): string | undefined {
@@ -821,28 +808,21 @@ export class TupletTracker {
     // where nothing of its can end. It takes none of the measure's time, so
     // the measure still adds up without it.
     if (!closed) {
-      warnings.add(
+      context.report(
         'inconsistent:tuplet',
         'A <tuplet> stops where no tuplet is open, and names no bracket this measure ' +
           'dropped or carried in. The marker is passed over.',
-        context,
         stop,
       )
       return undefined
     }
-    return this.#close(closed, end, warnings, context, path, line, false, stop)
+    return this.#close(closed, end, context, line, false, stop)
   }
 
   /** Closes the run the ratio alone opened, where one is open. */
-  closeImplied(
-    end: Fraction,
-    warnings: WarningCollector,
-    context: ReportContext,
-    path: DocumentPath,
-    line: number,
-  ): void {
+  closeImplied(end: Fraction, context: ReadingContext, line: number): void {
     const open = this.#implied()
-    if (open) this.#close(open, end, warnings, context, path, line, false)
+    if (open) this.#close(open, end, context, line, false)
   }
 
   /**
@@ -854,25 +834,18 @@ export class TupletTracker {
    * states a tuplet inside one measure's sequence, so a bracket still open
    * here is closed at the barline and the loss reported.
    */
-  closeAtBarline(
-    end: Fraction,
-    warnings: WarningCollector,
-    context: ReportContext,
-    path: DocumentPath,
-    line: number,
-  ): string[] {
+  closeAtBarline(end: Fraction, context: ReadingContext, line: number): string[] {
     const numbers: string[] = []
     // Every frame left is a bracket: a tremolo left open is converted first.
     for (let open = this.#open.at(-1); open?.opened === 'tuplet'; open = this.#open.at(-1)) {
-      warnings.add(
+      context.report(
         'unrepresentable:tuplet-span',
         'A tuplet bracket runs past the end of the measure, and MNX states a tuplet ' +
           'inside one measure. It is drawn as far as the barline, over the notes of ' +
           'it that this measure holds.',
-        context,
         open.element,
       )
-      numbers.push(this.#close(open, end, warnings, context, path, line, true))
+      numbers.push(this.#close(open, end, context, line, true))
     }
     return numbers
   }
@@ -881,14 +854,10 @@ export class TupletTracker {
    * Settles every bracket this sequence closed, the measure being whole, and
    * hands back where the sequence runs to. See settleClaims.
    */
-  settle(
-    voice: Omit<VoiceTail, 'content'>,
-    warnings: WarningCollector,
-    context: ReportContext,
-  ): Fraction {
-    for (const { opening } of this.#held) reportDisagreeing(opening, warnings, context)
+  settle(voice: Omit<VoiceTail, 'content'>, context: ReadingContext): Fraction {
+    for (const { opening } of this.#held) reportDisagreeing(opening, context)
     this.#held.length = 0
-    const end = settleClaims(this.#claims, { ...voice, content: this.#content }, warnings, context)
+    const end = settleClaims(this.#claims, { ...voice, content: this.#content }, context)
     this.#claims.length = 0
     return end
   }
@@ -902,9 +871,7 @@ export class TupletTracker {
   #close(
     closed: OpenBracket,
     end: Fraction,
-    warnings: WarningCollector,
-    context: ReportContext,
-    path: DocumentPath,
+    context: ReadingContext,
     line: number,
     cut: boolean,
     stop?: XmlElement,
@@ -913,11 +880,14 @@ export class TupletTracker {
     // the tremolo's frame here would lose the notes it holds, so a bracket
     // closing across an open tremolo refuses instead.
     if (closed.opened === 'tremolo') {
-      throw new MusicXMLError('A tuplet closes inside a two-note tremolo.', { path, line })
+      throw new MusicXMLError('A tuplet closes inside a two-note tremolo.', {
+        path: context.path,
+        line,
+      })
     }
     this.#open.pop()
     const { tuplet } = closed
-    this.#closeOpening(closed, warnings, context)
+    this.#closeOpening(closed, context)
     // A run with no bracket has no stop, so it is reported where it opened,
     // and so is a bracket the barline closes.
     const at = stop ?? closed.element
@@ -935,13 +905,12 @@ export class TupletTracker {
     // grace note gives neither, so there is no tuplet to write.
     if (holdsNoTime(closed)) {
       unwrapTuplet(closed.within, tuplet)
-      warnings.add(
+      context.report(
         'unrepresentable:tuplet-untimed',
         "A tuplet bracket holds nothing that takes any of the measure's time, as a bracket " +
           'over grace notes alone does. MNX states a tuplet as a written length against the ' +
           'time it is played in, so the bracket is not converted and what it holds is ' +
           'written as it stands.',
-        context,
         at,
       )
       return closed.number
@@ -983,7 +952,7 @@ export class TupletTracker {
    * grace notes alone, the report waits for the measure to be whole, because
    * the group holding the note can still move to another line.
    */
-  #closeOpening(closed: OpenTuplet, warnings: WarningCollector, context: ReportContext): void {
+  #closeOpening(closed: OpenTuplet, context: ReadingContext): void {
     const { opening } = closed
     if (!opening || opening.frames.some((frame) => this.#open.includes(frame))) return
     // The last bracket to close holds the others. Where it holds nothing that
@@ -996,7 +965,7 @@ export class TupletTracker {
       )
       this.#held.push({ opening, group })
     } else {
-      reportDisagreeing(opening, warnings, context)
+      reportDisagreeing(opening, context)
     }
   }
 

@@ -5,7 +5,6 @@
 import { readNoteMarkings, readTablature, reportPitchedOnly } from './marks.js'
 import { readNotehead } from './noteheads.js'
 import { MusicXMLError } from '../errors.js'
-import type { DocumentPath } from '../errors.js'
 import type {
   AccidentalDisplay,
   Enclosure,
@@ -15,7 +14,6 @@ import type {
   Pitch,
   PitchedClefSign,
 } from '../model/score.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, child, requireChild, trimmedText } from '../xml/tree.js'
 import type { ElementReader } from './element.js'
@@ -23,6 +21,7 @@ import { parseWholeNumber, readIntegerInRange } from './numbers.js'
 import type { ClefInForce, PartState } from './state.js'
 import type { PitchHeight } from './arpeggios.js'
 import { diatonicIndex, isStep, parseSemitones } from './steps.js'
+import type { ReadingContext } from './readingContext.js'
 
 // The diatonic index of the pitch each clef sign places on its line: G4 for a
 // G clef, F3 for an F clef, C4 for a C clef.
@@ -95,8 +94,7 @@ export function restStaffPosition(
   hidden: boolean,
   staff: number | undefined,
   state: PartState,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): number | undefined {
   // A rest stating neither is drawn at its default height, which is not a loss.
   const stated = child(restElement, 'display-step') ?? child(restElement, 'display-octave')
@@ -104,11 +102,10 @@ export function restStaffPosition(
 
   const position = displayStaffPosition(restElement, staff, state)
   if (position === undefined && !hidden) {
-    warnings.add(
+    context.report(
       'unsupported:element',
       "A rest's staff position, given by <display-step> and <display-octave>, needs " +
         'both and a clef in force to place, which this measure does not give.',
-      context,
       stated,
     )
   }
@@ -132,8 +129,7 @@ function kitComponent(
   unpitchedElement: XmlElement,
   staff: number | undefined,
   state: PartState,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): string {
   // MusicXML lets a note name more than one instrument, for a note played on
   // several at once. MNX strikes one component per kit note, so the first is
@@ -141,11 +137,10 @@ function kitComponent(
   const instruments = element.children('instrument')
   const [named, extra] = instruments
   if (extra) {
-    warnings.add(
+    context.report(
       'unrepresentable:element',
       `A note is struck on ${String(instruments.length)} instruments at once, and MNX ` +
         'states one for each note of a kit. The first is the one converted.',
-      context,
       extra,
     )
   }
@@ -163,11 +158,10 @@ function kitComponent(
   if (existing !== undefined) return existing
 
   if (position === undefined) {
-    warnings.add(
+    context.report(
       'missing:display-step',
       'An unpitched note gives no usable <display-step> and <display-octave> to place it by, or ' +
         'no clef is in force to read them against. It is written on the middle line.',
-      context,
       unpitchedElement,
     )
   }
@@ -176,12 +170,11 @@ function kitComponent(
   // the component names.
   const resolved = id !== undefined ? state.sounds.get(id) : undefined
   if (named && resolved === undefined) {
-    warnings.add(
+    context.report(
       'unresolved:instrument-id',
       id === undefined
         ? 'A note names an <instrument> with no id, so it names no <score-instrument>.'
         : `The part list has no <score-instrument> with id ${id}.`,
-      context,
       named,
     )
   }
@@ -201,16 +194,14 @@ export function readNoteAt(
   pitchElement: XmlElement,
   notations: readonly ElementReader[],
   state: PartState,
-  path: DocumentPath,
   staff: number | undefined,
   drawnAs: NoteValueBase | undefined,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): Note {
   // MusicXML writes the pitch the player reads, MNX the pitch the instrument
   // sounds. They differ only for a transposing part, which states the
   // interval between them.
-  const written = readPitch(pitchElement, path, warnings, context)
+  const written = readPitch(pitchElement, context)
   // Only the first of several instruments a note names can be its part's, so
   // the sweep reports the others. The one instrument a part sets up plays
   // every note of it, named or not.
@@ -220,7 +211,7 @@ export function readNoteAt(
     element.readWhole(instrument)
     const alone =
       state.sounds.size === 1 && instrumentId !== undefined && state.sounds.has(instrumentId)
-    if (!alone) state.instruments.hold(instrument, context)
+    if (!alone) state.instruments.hold(instrument, context.location)
   }
   const id = state.ids.nextNote()
   state.instruments.play(
@@ -229,17 +220,17 @@ export function readNoteAt(
     instrumentId,
     instrumentId === undefined ? undefined : state.sounds.get(instrumentId)?.name,
     element.element,
-    context,
+    context.location,
   )
-  const slides = readNoteMarkings(notations, warnings, context)
-  const tablature = readTablature(notations, warnings, context)
-  const { notehead, enclosure } = readNotehead(element, drawnAs, warnings, context)
+  const slides = readNoteMarkings(notations, context)
+  const tablature = readTablature(notations, context)
+  const { notehead, enclosure } = readNotehead(element, drawnAs, context)
 
   return {
     id,
     pitch: state.transposition.sounding(written),
     ties: [],
-    accidentalDisplay: readAccidentalDisplay(element, pitchElement, warnings, context),
+    accidentalDisplay: readAccidentalDisplay(element, pitchElement, context),
     staff,
     ...(enclosure || slides
       ? { markings: { ...(enclosure ? { enclosure } : {}), ...slides } }
@@ -258,14 +249,13 @@ export function readKitNoteAt(
   staff: number | undefined,
   drawnAs: NoteValueBase | undefined,
   state: PartState,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): KitNote {
-  reportPitchedOnly(notations, 'kit note', warnings, context)
-  const component = kitComponent(element, unpitchedElement, onStaff, state, warnings, context)
-  const head = readNotehead(element, drawnAs, warnings, context)
+  reportPitchedOnly(notations, 'kit note', context)
+  const component = kitComponent(element, unpitchedElement, onStaff, state, context)
+  const head = readNotehead(element, drawnAs, context)
   const id = state.ids.nextNote()
-  state.instruments.strike(id, element.element, context)
+  state.instruments.strike(id, element.element, context.location)
   return {
     id,
     component,
@@ -275,24 +265,27 @@ export function readKitNoteAt(
   }
 }
 
-function readPitch(
-  element: XmlElement,
-  path: DocumentPath,
-  warnings: WarningCollector,
-  context: ReportContext,
-): Pitch {
-  const step = trimmedText(requireChild(element, 'step', path))
+function readPitch(element: XmlElement, context: ReadingContext): Pitch {
+  const step = trimmedText(requireChild(element, 'step', context.path))
   if (!isStep(step)) {
-    throw new MusicXMLError(`Unknown pitch step "${step}".`, { path, line: element.line })
+    throw new MusicXMLError(`Unknown pitch step "${step}".`, {
+      path: context.path,
+      line: element.line,
+    })
   }
 
-  const octave = readIntegerInRange(requireChild(element, 'octave', path), path, 0, 9)
+  const octave = readIntegerInRange(
+    requireChild(element, 'octave', context.path),
+    context.path,
+    0,
+    9,
+  )
   const alterElement = child(element, 'alter')
 
   return {
     step,
     octave,
-    alter: alterElement ? readAlter(alterElement, path, warnings, context) : 0,
+    alter: alterElement ? readAlter(alterElement, context) : 0,
   }
 }
 
@@ -303,27 +296,21 @@ function readPitch(
  * MNX has no fraction of one, so a note altered by a microtone takes the
  * nearest whole alteration and the microtone is reported.
  */
-function readAlter(
-  element: XmlElement,
-  path: DocumentPath,
-  warnings: WarningCollector,
-  context: ReportContext,
-): number {
+function readAlter(element: XmlElement, context: ReadingContext): number {
   const written = trimmedText(element)
   const alter = parseSemitones(written)
   if (alter === undefined) {
     throw new MusicXMLError(`<alter> is not a number of semitones: "${written}".`, {
-      path,
+      path: context.path,
       line: element.line,
     })
   }
   if (alter.whole) return alter.nearest
 
-  warnings.add(
+  context.report(
     'unrepresentable:microtone',
     `A note is altered by ${written} semitones, which MNX cannot state: its alter is a ` +
       `whole number of them. The note is converted altered by ${String(alter.nearest)}.`,
-    context,
     element,
   )
   return alter.nearest
@@ -404,8 +391,7 @@ const GLYPH_OF_ALTER = new Map<number, AccidentalGlyph>([
 function readAccidentalDisplay(
   element: ElementReader,
   pitch: XmlElement,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): AccidentalDisplay | undefined {
   const accidental = element.child('accidental')
   if (!accidental) return undefined
@@ -417,22 +403,20 @@ function readAccidentalDisplay(
   const glyph = trimmedText(accidental)
   const drawn = GLYPH_OF_ALTER.get(alter)
   if (!DEFINED_GLYPHS.has(glyph)) {
-    warnings.addUndefinedText(
+    context.reportUndefinedText(
       accidental,
       'and the accidental the alter calls for is drawn instead.',
-      context,
     )
   } else if (Number.isInteger(alter) && glyph !== drawn) {
     // A SMuFL name states the glyph more closely, and goes with it.
     const smufl = attribute(accidental, 'smufl')
     const named =
       glyph === 'other' && smufl !== undefined ? `the SMuFL glyph "${smufl}"` : `"${glyph}"`
-    warnings.add(
+    context.report(
       'unrepresentable:accidental',
       `An accidental drawn as ${named} cannot be expressed in MNX, which draws the one ` +
         `the note's alter of ${String(alter)} calls for` +
         (drawn !== undefined ? `, "${drawn}".` : '.'),
-      context,
       accidental,
     )
   }

@@ -5,7 +5,6 @@
 // partway through, so what they declare is folded into the measure in the
 // order they are met.
 
-import type { ReportContext } from './collector.js'
 import { MusicXMLError } from '../errors.js'
 import type { DocumentPath } from '../errors.js'
 import type { Fraction } from '../fraction.js'
@@ -45,6 +44,7 @@ import type { PartState } from './state.js'
 import { readStrings } from './stringTunings.js'
 import { recogniser } from './tables.js'
 import { elementLoss, reportHidden } from './unrepresentable.js'
+import { ReadingContext } from './readingContext.js'
 
 // A recogniser narrows the value it accepts to the model's type, so a
 // validated value reaches the writer without a cast. Each list and the model's
@@ -150,27 +150,25 @@ export function readAttributes(
   // Where the measure's cursor has reached, which is where a clef declared
   // here is drawn: a clef can change partway through a measure.
   position: Fraction,
-  warnings: WarningCollector,
-  context: ReportContext,
-  path: DocumentPath,
+  context: ReadingContext,
 ): AttributesReading {
   const divisionsElement = element.child('divisions')
   if (divisionsElement) {
-    state.divisions = readDivisions(divisionsElement, path)
+    state.divisions = readDivisions(divisionsElement, context.path)
     state.divisionsAssumed = false
   }
 
   const stavesElement = element.child('staves')
   if (stavesElement) {
     const had = state.staves
-    state.staves = readIntegerInRange(stavesElement, path, 1, MOST_STAVES)
+    state.staves = readIntegerInRange(stavesElement, context.path, 1, MOST_STAVES)
     state.mostStaves = Math.max(state.mostStaves, state.staves)
     // MNX states one count for the part, and a system layout leaves out the
     // staves dropped there.
     const [fewer, more] = [Math.min(had, state.staves), Math.max(had, state.staves)]
     for (let staff = fewer + 1; staff <= more; staff += 1) {
       const dropped = staff > state.staves
-      state.hiddenStaves.take(staff, dropped, 'staves', position, stavesElement, context)
+      state.hiddenStaves.take(staff, dropped, 'staves', position, stavesElement, context.location)
     }
     // A staff the part gains takes the signatures its first staff has in
     // force, also where it is one the part dropped before. Its clef and line
@@ -190,7 +188,7 @@ export function readAttributes(
     element.readWhole(instruments)
     // A part is played by one instrument unless it states otherwise.
     if (parseWholeNumber(trimmedText(instruments)) !== 1) {
-      state.instruments.hold(instruments, context)
+      state.instruments.hold(instruments, context.location)
     }
   }
 
@@ -205,7 +203,13 @@ export function readAttributes(
     // Not bounded to the part's staves: MusicXML numbers a staff with any
     // positive integer. A line count for a staff past the part's staves is
     // reported below.
-    const named = readAttributeInRange(details.element, 'number', path, 1, Number.MAX_SAFE_INTEGER)
+    const named = readAttributeInRange(
+      details.element,
+      'number',
+      context.path,
+      1,
+      Number.MAX_SAFE_INTEGER,
+    )
     const drawn = attribute(details.element, 'print-object')
     if (drawn !== undefined) {
       state.hiddenStaves.take(
@@ -214,7 +218,7 @@ export function readAttributes(
         'staff-details',
         position,
         details.element,
-        context,
+        context.location,
       )
     }
     if (drawn !== 'no' || peekAttribute(details.element, 'print-spacing') !== 'yes') {
@@ -225,17 +229,16 @@ export function readAttributes(
     // count is carried only where it changes.
     const lines = details.child('staff-lines')
     if (lines) {
-      const count = readIntegerInRange(lines, path, 0, Number.MAX_SAFE_INTEGER)
+      const count = readIntegerInRange(lines, context.path, 0, Number.MAX_SAFE_INTEGER)
       const staff = named ?? 1
       if (staff > state.staves) {
         // Reported, not refused. If it were carried over with no staff
         // number, a count for staff 7 of a one-staff part would redraw its
         // only staff.
-        warnings.add(
+        context.report(
           'inconsistent:staff',
           `A staff line count is stated for staff ${String(staff)}, and this part is ` +
             `written on ${String(state.staves)}. It is not carried over.`,
-          context,
           lines,
         )
       } else if (staffLinesOf(state, staff) !== count) {
@@ -244,11 +247,10 @@ export function readAttributes(
         // so the notes keep their heights. Restating the clef here would move
         // them, and is not built.
         if (state.clefs.has(staff)) {
-          warnings.add(
+          context.report(
             'unsupported:element',
             'A staff changes how many lines it is drawn with, and no clef is restated ' +
               'on it. The notes on it keep the heights the clef in force gives them.',
-            context,
             lines,
           )
         }
@@ -267,13 +269,12 @@ export function readAttributes(
     // MusicXML allows one <staff-tuning> per line of the staff.
     const staff = named ?? 1
     const stated = lines && parseWholeNumber(trimmedText(lines))
-    const tuning = readStrings(details, stated ?? state.staffLines.get(staff), warnings, context)
+    const tuning = readStrings(details, stated ?? state.staffLines.get(staff), context)
     if (tuning && staff > state.staves) {
-      warnings.add(
+      context.report(
         'inconsistent:staff',
         `A string tuning is stated for staff ${String(staff)}, and this part is written on ` +
           `${String(state.staves)}. It is not carried over.`,
-        context,
         tuning.element,
       )
     } else if (tuning) {
@@ -285,19 +286,22 @@ export function readAttributes(
     const size = details.child('staff-size')
     if (size && !DEFAULT_STAFF_SIZE.test(trimmedText(size))) {
       const loss = elementLoss('staff-size')
-      warnings.add(loss.code, `<staff-size> ${loss.ending}`, context, size)
+      context.report(loss.code, `<staff-size> ${loss.ending}`, size)
     }
   }
 
   // Read ahead of the measure, which moves each note by its place in time.
   // Read here for the values the source has wrong and for the sweep.
-  for (const { element: transpose, unspelled } of readTransposes(element, state.staves, path)) {
+  for (const { element: transpose, unspelled } of readTransposes(
+    element,
+    state.staves,
+    context.path,
+  )) {
     if (!unspelled) continue
-    warnings.add(
+    context.report(
       'missing:diatonic',
       'A <transpose> by a tritone states no <diatonic>, so whether it moves a note by a fourth ' +
         'or by a fifth is not known. It is converted as a fourth.',
-      context,
       transpose,
     )
   }
@@ -308,11 +312,11 @@ export function readAttributes(
   //
   // Read as blocks, so the sweep reports what these readers skip inside a
   // <key>, <time> or <clef>.
-  const keys = statedPerStaff(element.blocks('key'), state, path, (found) =>
-    readKey(found, warnings, context, path),
+  const keys = statedPerStaff(element.blocks('key'), state, context.path, (found) =>
+    readKey(found, context),
   )
-  const times = statedPerStaff(element.blocks('time'), state, path, (found) =>
-    readTime(found, warnings, context, path),
+  const times = statedPerStaff(element.blocks('time'), state, context.path, (found) =>
+    readTime(found, context),
   )
   const metered = times
     .map((stated) => stated.value)
@@ -325,7 +329,7 @@ export function readAttributes(
     clefs: element
       .blocks('clef')
       .map((found) => {
-        const clef = readClef(found, state, position, warnings, context, path)
+        const clef = readClef(found, state, position, context)
         return clef && { value: clef, element: found.element }
       })
       .filter((clef) => clef !== undefined),
@@ -333,7 +337,7 @@ export function readAttributes(
     // MusicXML allows one <measure-style> per staff, so every block is read.
     ...element
       .blocks('measure-style')
-      .map((found) => readMeasureStyle(found, state, warnings, context, path))
+      .map((found) => readMeasureStyle(found, state, context))
       .reduce(
         (all, reading) => ({
           multimeasureRests: [...all.multimeasureRests, ...reading.multimeasureRests],
@@ -388,15 +392,13 @@ export const LONGEST_MNX_REPEAT = 4
 function readMeasureStyle(
   element: ElementReader,
   state: PartState,
-  warnings: WarningCollector,
-  context: ReportContext,
-  path: DocumentPath,
+  context: ReadingContext,
 ): MeasureStyleReading {
   const reading: MeasureStyleReading = { multimeasureRests: [], measureRepeats: [] }
 
   // The staff this block speaks for, or every staff of the part without a
   // number. Bounded like a clef's.
-  const named = readAttributeInRange(element.element, 'number', path, 1, state.staves)
+  const named = readAttributeInRange(element.element, 'number', context.path, 1, state.staves)
   const staves =
     named !== undefined ? [named] : Array.from({ length: state.staves }, (_, i) => i + 1)
 
@@ -406,11 +408,10 @@ function readMeasureStyle(
     // use-symbols="yes" asks for the stacked rest symbols rather than the
     // single bar. MNX has no way to state the drawing, so the choice is lost.
     if (attribute(rest, 'use-symbols') === 'yes') {
-      warnings.add(
+      context.report(
         'unrepresentable:multiple-rest-symbols',
         'A multi-measure rest is drawn with the stacked rest symbols, which MNX cannot ' +
           'ask for. The rest is converted and drawn the default way.',
-        context,
         rest,
       )
     }
@@ -418,7 +419,7 @@ function readMeasureStyle(
     // MusicXML states a positive integer. The upper bound rejects a corrupt
     // file.
     reading.multimeasureRests.push({
-      value: readIntegerInRange(rest, path, 1, 100_000),
+      value: readIntegerInRange(rest, context.path, 1, 100_000),
       element: rest,
     })
   }
@@ -428,7 +429,7 @@ function readMeasureStyle(
     const edge = attribute(repeat, 'type')
     if (edge !== 'start' && edge !== 'stop') {
       throw new MusicXMLError('A <measure-repeat> must say whether it starts or stops the sign.', {
-        path,
+        path: context.path,
         line: repeat.line,
       })
     }
@@ -441,7 +442,8 @@ function readMeasureStyle(
     } else {
       // The content is a positive integer or empty, and an empty sign is the
       // one-measure sign. The upper bound rejects a corrupt file.
-      const measures = trimmedText(repeat) === '' ? 1 : readIntegerInRange(repeat, path, 1, 1000)
+      const measures =
+        trimmedText(repeat) === '' ? 1 : readIntegerInRange(repeat, context.path, 1, 1000)
 
       // The slash count changes the glyph, which MNX has no way to ask for.
       // Read before the pattern is judged, so a sign dropped whole takes the
@@ -449,11 +451,10 @@ function readMeasureStyle(
       const slashes = attribute(repeat, 'slashes')
 
       if (measures > LONGEST_MNX_REPEAT) {
-        warnings.add(
+        context.report(
           'unrepresentable:measure-repeat',
           `A measure repeat sign repeats ${String(measures)} measures, and MNX states a ` +
             'pattern of at most four. The sign is not carried over.',
-          context,
           repeat,
         )
         // The source drew a new sign on these staves, so whatever they were
@@ -465,11 +466,10 @@ function readMeasureStyle(
       }
 
       if (slashes !== undefined && slashes !== '1') {
-        warnings.add(
+        context.report(
           'unrepresentable:measure-repeat-slashes',
           `A measure repeat sign is drawn with ${slashes} slashes, which MNX cannot ` +
             'ask for. The repeat is converted and drawn the default way.',
-          context,
           repeat,
         )
       }
@@ -483,13 +483,8 @@ function readMeasureStyle(
   return reading
 }
 
-function readKey(
-  element: ElementReader,
-  warnings: WarningCollector,
-  context: ReportContext,
-  path: DocumentPath,
-): Key | undefined {
-  reportHidden(element.element, warnings, context)
+function readKey(element: ElementReader, context: ReadingContext): Key | undefined {
+  reportHidden(element.element, context)
 
   // A key without <fifths> is non-traditional, spelled as individual altered
   // steps, which MNX has no way to state. The notes still sound right,
@@ -499,11 +494,10 @@ function readKey(
     // The spelling elements are what the one warning below is about, so they
     // are accounted for here rather than reported one by one on top of it.
     element.skip('key-step', 'key-alter', 'key-accidental')
-    warnings.add(
+    context.report(
       'unrepresentable:non-traditional-key',
       'A key signature written as individual altered steps cannot be stated in MNX, ' +
         'which counts fifths. The signature is not converted; the notes still sound right.',
-      context,
       element.element,
     )
     return undefined
@@ -515,9 +509,9 @@ function readKey(
 
   // Beyond eleven fifths a key signature cannot be written, so a larger
   // value is a corrupt file.
-  const color = readColor(element.element, warnings, context)?.toLowerCase()
+  const color = readColor(element.element, context)?.toLowerCase()
   return {
-    fifths: readIntegerInRange(fifths, path, -11, 11),
+    fifths: readIntegerInRange(fifths, context.path, -11, 11),
     ...(color !== undefined ? { color } : {}),
   }
 }
@@ -528,19 +522,14 @@ function readKey(
  * first metered one is the one in force, as where the part is read.
  */
 export function firstTimeStated(block: XmlElement): TimeSignature | undefined {
-  const unreported = new WarningCollector()
+  const unreported = new ReadingContext(new WarningCollector(), {}, [])
   return children(block, 'time')
-    .map((time) => readTime(new ElementReader(time), unreported, {}, []))
+    .map((time) => readTime(new ElementReader(time), unreported))
     .find((read) => read !== undefined)
 }
 
-function readTime(
-  element: ElementReader,
-  warnings: WarningCollector,
-  context: ReportContext,
-  path: DocumentPath,
-): TimeSignature | undefined {
-  reportHidden(element.element, warnings, context)
+function readTime(element: ElementReader, context: ReadingContext): TimeSignature | undefined {
+  reportHidden(element.element, context)
 
   // <senza-misura> writes unmetered music, which MNX cannot state, so it
   // reads as a statement with no value. The measure reports it, because the
@@ -560,25 +549,26 @@ function readTime(
     throw new MusicXMLError(
       'A composite time signature, written as several beats-and-beat-type pairs, ' +
         'cannot be stated in MNX, which states one count and unit.',
-      { path, line: element.line },
+      { path: context.path, line: element.line },
     )
   }
 
-  const beatsElement = beatsElements[0] ?? requireChild(element.element, 'beats', path)
-  const count = readInteger(beatsElement, path)
+  const beatsElement = beatsElements[0] ?? requireChild(element.element, 'beats', context.path)
+  const count = readInteger(beatsElement, context.path)
   if (count <= 0) {
     throw new MusicXMLError(`A time signature has ${String(count)} beats.`, {
-      path,
+      path: context.path,
       line: element.line,
     })
   }
 
-  const unitElement = element.child('beat-type') ?? requireChild(element.element, 'beat-type', path)
-  const unit = readInteger(unitElement, path)
+  const unitElement =
+    element.child('beat-type') ?? requireChild(element.element, 'beat-type', context.path)
+  const unit = readInteger(unitElement, context.path)
   if (!isTimeUnit(unit)) {
     throw new MusicXMLError(
       `A time signature's unit of ${String(unit)} cannot be written as a note value.`,
-      { path, line: unitElement.line },
+      { path: context.path, line: unitElement.line },
     )
   }
 
@@ -587,16 +577,15 @@ function readTime(
   const interchangeable = element.child('interchangeable')
   if (interchangeable) {
     element.readWhole(interchangeable)
-    warnings.add(
+    context.report(
       'unrepresentable:interchangeable-time',
       'A time signature states a second, interchangeable meter, and MNX states one ' +
         'count and unit. The primary meter is converted; the alternative is not.',
-      context,
       element.element,
     )
   }
 
-  const display = readTimeDisplay(element.element, warnings, context)
+  const display = readTimeDisplay(element.element, context)
   const hidden = attribute(element.element, 'print-object') === 'no'
   return hidden ? { count, unit, display, hidden } : { count, unit, display }
 }
@@ -606,8 +595,7 @@ function readTime(
 // meter a way it has no equivalent for, so each is reported.
 function readTimeDisplay(
   element: XmlElement,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): 'common' | 'cut' | undefined {
   const symbol = attribute(element, 'symbol')
   if (symbol === undefined) return undefined
@@ -615,11 +603,10 @@ function readTimeDisplay(
   if (symbol === 'cut') return 'cut'
   // "normal" is the numbers, which is MNX's default: stating it loses nothing.
   if (symbol === 'normal') return undefined
-  warnings.add(
+  context.report(
     'unrepresentable:time-symbol',
     `A <time> is drawn with the "${symbol}" symbol, and MNX draws a time signature ` +
       'as a common or cut sign or its numbers. The numbers are the ones drawn.',
-    context,
     element,
   )
   return undefined
@@ -635,12 +622,12 @@ function readClef(
   element: ElementReader,
   state: PartState,
   position: Fraction,
-  warnings: WarningCollector,
-  context: ReportContext,
-  path: DocumentPath,
+  context: ReadingContext,
 ): Clef | undefined {
   const hidden = attribute(element.element, 'print-object') === 'no'
-  const written = trimmedText(element.child('sign') ?? requireChild(element.element, 'sign', path))
+  const written = trimmedText(
+    element.child('sign') ?? requireChild(element.element, 'sign', context.path),
+  )
   // MusicXML 4.0 deprecates "none" for print-object="no", and reads the staff
   // as treble, so it is a hidden treble clef on the treble line whatever line
   // it names.
@@ -650,13 +637,13 @@ function readClef(
   const pitched = isPitchedClefSign(sign)
   if (!pitched && !UNPITCHED_CLEF_SIGNS.has(sign)) {
     throw new MusicXMLError(`The "${sign}" clef cannot be represented in MNX.`, {
-      path,
+      path: context.path,
       line: element.line,
     })
   }
 
   const lineElement = element.child('line')
-  const color = readColor(element.element, warnings, context)?.toLowerCase()
+  const color = readColor(element.element, context)?.toLowerCase()
   const colored = color !== undefined ? { color } : {}
 
   if (!pitched) {
@@ -664,7 +651,7 @@ function readClef(
     // still placed, at the height the treble clef gives it. MusicXML reads a
     // height on a percussion staff as if in treble clef with G4 on the second
     // line, whatever line the clef below is drawn on.
-    const named = readAttributeInRange(element.element, 'number', path, 1, state.staves)
+    const named = readAttributeInRange(element.element, 'number', context.path, 1, state.staves)
     state.clefs.set(named ?? 1, {
       sign: 'G',
       staffPosition: staffPositionOfLine(DEFAULT_CLEF_LINES.G, staffLinesOf(state, named)),
@@ -684,11 +671,11 @@ function readClef(
       return {
         sign: 'P',
         staffPosition: lineElement
-          ? staffPositionOfLine(readInteger(lineElement, path), staffLinesOf(state, named))
+          ? staffPositionOfLine(readInteger(lineElement, context.path), staffLinesOf(state, named))
           : 0,
         staff: state.staves > 1 ? named : undefined,
         position,
-        octave: readClefOctave(element, warnings, context, path),
+        octave: readClefOctave(element, context),
         hide,
         ...colored,
       }
@@ -696,11 +683,10 @@ function readClef(
 
     // The warning covers the clef whole, its line and octave change included.
     element.skip('line', 'clef-octave-change')
-    warnings.add(
+    context.report(
       'unrepresentable:clef-sign',
       `A "${sign}" clef heads a staff, and MNX has no such clef. The staff ` +
         'is converted without a clef.',
-      context,
       element.element,
     )
     return undefined
@@ -709,20 +695,20 @@ function readClef(
   // Read with no range: MusicXML draws a clef outside the lines of its staff
   // by the same value, such as a C clef in the middle of a grand staff, and a
   // staff may be drawn on other than five lines.
-  const stated = lineElement ? readInteger(lineElement, path) : undefined
+  const stated = lineElement ? readInteger(lineElement, context.path) : undefined
   const line = stated !== undefined && !none ? stated : DEFAULT_CLEF_LINES[sign]
 
   // Bounded to the part's staves, because a clef on a staff the part does not
   // have belongs nowhere. The staff is stated only where the part has more
   // than one.
-  const named = readAttributeInRange(element.element, 'number', path, 1, state.staves)
+  const named = readAttributeInRange(element.element, 'number', context.path, 1, state.staves)
   const staff = state.staves > 1 ? named : undefined
 
   // MusicXML counts staff lines from 1 at the bottom; MNX counts staff steps
   // from 0 at the middle of the staff, which moves with the line count.
   const staffPosition = staffPositionOfLine(line, staffLinesOf(state, named))
 
-  const octave = readClefOctave(element, warnings, context, path)
+  const octave = readClefOctave(element, context)
 
   // Kept in force on its staff so a later rest placed by <display-step> reads
   // its height against the right clef. A single-staff part names no staff, so
@@ -738,21 +724,15 @@ function readClef(
  * either way, on any sign. A larger change is valid MusicXML with no home in
  * MNX, so the clef is drawn at pitch and the loss is reported.
  */
-function readClefOctave(
-  element: ElementReader,
-  warnings: WarningCollector,
-  context: ReportContext,
-  path: DocumentPath,
-): Clef['octave'] {
+function readClefOctave(element: ElementReader, context: ReadingContext): Clef['octave'] {
   const octaveElement = element.child('clef-octave-change')
-  const change = octaveElement ? readInteger(octaveElement, path) : 0
+  const change = octaveElement ? readInteger(octaveElement, context.path) : 0
   const amount = CLEF_OCTAVES.find((octave) => octave === change)
   if (amount === undefined && change !== 0) {
-    warnings.add(
+    context.report(
       'unrepresentable:clef-octave',
       `A clef is transposed by ${String(change)} octaves, and MNX states an ottava of ` +
         'at most three. The clef is converted at pitch, without the transposition.',
-      context,
       element.element,
     )
   }

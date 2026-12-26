@@ -9,6 +9,7 @@ import type { WarningCollector, WrittenAt } from './collector.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
 import { inTimeOrder, pairSpans, voiceKey } from './spanPairing.js'
 import type { DroppedStopEnd, SpanEnd, StopEnd } from './spanPairing.js'
+import type { PartContext } from './readingContext.js'
 
 /** A slur that has begun, waiting to learn which event ends it. */
 interface OpenSlur {
@@ -401,7 +402,7 @@ export class SlurResolver implements PartCollector {
   }
 
   /** Joins every slur in the part, and reports what stays unpaired. */
-  finish(_measures: readonly PartMeasure[], warnings: WarningCollector): void {
+  finish(_measures: readonly PartMeasure[], { warnings }: PartContext): void {
     this.#resolveSlurs(warnings)
   }
 }

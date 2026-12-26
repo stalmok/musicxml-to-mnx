@@ -22,7 +22,6 @@ import {
 import type { Fraction } from '../fraction.js'
 import { lengthOf, noteValueOf } from './duration.js'
 import type { XmlElement } from '../xml/parse.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import type {
   NoteValue,
   NoteValueQuantity,
@@ -32,6 +31,7 @@ import type {
   TupletDisplay,
 } from '../model/score.js'
 import type { Draft } from './draft.js'
+import type { ReadingContext } from './readingContext.js'
 
 /**
  * A tuplet stop the measure that meets it does not close anything with: the
@@ -372,13 +372,12 @@ export interface VoiceTail {
 export function settleClaims(
   claims: readonly TupletClaim[],
   voice: VoiceTail,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): Fraction {
   for (const [index, claim] of claims.entries()) {
     // A bracket an earlier one took in whole is no longer there to settle.
     if (!claim.within.includes(claim.tuplet as SequenceItem)) continue
-    settleClaim(claim, undefined, voice, claims[index + 1], warnings, context)
+    settleClaim(claim, undefined, voice, claims[index + 1], context)
   }
   return voice.end
 }
@@ -399,12 +398,11 @@ function settleClaim(
   rate: Fraction | undefined,
   voice: VoiceTail | undefined,
   next: TupletClaim | undefined,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): void {
   const inside = frameOf(claim)
   for (const child of claim.children) {
-    settleClaim(child, inside, undefined, undefined, warnings, context)
+    settleClaim(child, inside, undefined, undefined, context)
   }
   // A skip stands for the measure time the cursor passed over, whatever the
   // frame. Written in the settled frame, it goes on standing for that time.
@@ -424,8 +422,8 @@ function settleClaim(
   const mistimed = compareFractions(sounded, quantityLength(claim.tuplet.outer))
   if (!claim.derived && misfits === 0 && mistimed === 0) return
 
-  if (voice && complete(claim, held, sounded, voice, next, warnings, context)) return
-  rewrite(claim, held, misfits, mistimed, sounded, warnings, context)
+  if (voice && complete(claim, held, sounded, voice, next, context)) return
+  rewrite(claim, held, misfits, mistimed, sounded, context)
 }
 
 /**
@@ -478,8 +476,7 @@ function rewrite(
   misfits: number,
   mistimed: number,
   sounded: Fraction,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): void {
   const { tuplet, element } = claim
   const drawn = tuplet.inner.value
@@ -508,7 +505,7 @@ function rewrite(
     // A bracket no pair of note values counts cannot be drawn: what it
     // holds takes its place, written as it stands.
     if (!counts) unwrapTuplet(claim.within, tuplet)
-    warnings.add(
+    context.report(
       'unrepresentable:tuplet-ratio',
       `A tuplet parts from the ratio the source states for it: ${parts}. No pair of ` +
         'note values states the ratio between the notes written and the time they take. ' +
@@ -517,7 +514,6 @@ function rewrite(
             'it, which is not the time the source gives its notes.'
           : 'No pair of them counts what it holds against that ratio either, so the ' +
             'tuplet is not converted and its notes are written as they stand.'),
-      context,
       element,
     )
   } else if (claim.stated && !claim.cut) {
@@ -527,11 +523,10 @@ function rewrite(
     // is reported where it is read, one the converter divided out of a
     // cumulative ratio says nothing about what the source drew, and one the
     // barline cut holds less because the converter cut it.
-    warnings.add(
+    context.report(
       'inconsistent:tuplet',
       `A tuplet parts from the ratio the source states for it: ${parts}. The ratio is ` +
         'rewritten over the notes the bracket holds and the time they take.',
-      context,
       element,
     )
   }
@@ -563,8 +558,7 @@ function complete(
   sounded: Fraction,
   voice: VoiceTail,
   next: TupletClaim | undefined,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): boolean {
   const { stated, tuplet } = claim
   if (!stated || claim.derived || claim.cut) return false
@@ -613,13 +607,12 @@ function complete(
   adopt(claim, voice, adopted, taken.moved)
   // Whatever the bracket takes in was drawn outside it in the source.
   if (adopted && taken.moved > 0) {
-    warnings.add(
+    context.report(
       'inconsistent:tuplet',
       'A tuplet holds less than its ratio counts, and what stands after it sounds at that ' +
         `ratio. ${adopted.run ? 'Those notes are' : 'That rest is'} drawn inside the ` +
         'bracket, where the source draws ' +
         `${adopted.run ? 'them' : 'it'} outside.`,
-      context,
       claim.element,
     )
   }
@@ -627,12 +620,11 @@ function complete(
   // the one it counts them in. The first counting is the one the source
   // states, so anything past it is narrower.
   if (taken.narrower > 0) {
-    warnings.add(
+    context.report(
       'inconsistent:tuplet',
       'A tuplet holds less than its ratio counts, and the silence around it is less than ' +
         'that ratio needs in the note value it counts. The same counts are stated in a ' +
         'narrower note value, which is as wide as the bracket can be here.',
-      context,
       claim.element,
     )
   }

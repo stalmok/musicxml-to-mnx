@@ -5,7 +5,6 @@
 // calls, for a child accounted for elsewhere, and each one says why.
 
 import { articleFor } from './collector.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import {
   attribute,
@@ -19,6 +18,7 @@ import {
   wasRead,
 } from '../xml/tree.js'
 import { attributeLoss, elementLoss } from './unrepresentable.js'
+import type { ReadingContext } from './readingContext.js'
 
 // Attributes that state where or how something is drawn rather than what it
 // is: positions, alignment, curve geometry, fonts, spacing, identity, and the
@@ -78,19 +78,14 @@ export function isPresentationAttribute(name: string): boolean {
  * Reading one through the tree accessor accounts for it. An attribute is a
  * converter gap unless NO_HOME_ATTRIBUTES lists it.
  */
-export function reportUnreadAttributes(
-  element: XmlElement,
-  warnings: WarningCollector,
-  context: ReportContext,
-): void {
+export function reportUnreadAttributes(element: XmlElement, context: ReadingContext): void {
   const read = readAttributeNames(element)
   for (const name of Object.keys(element.attributes)) {
     if (read?.has(name) || isPresentationAttribute(name)) continue
     const loss = attributeLoss(element.name, name)
-    warnings.add(
+    context.report(
       loss.code,
       `The "${name}" attribute of ${articleFor(element).toLowerCase()} <${element.name}> ${loss.ending}`,
-      context,
       element,
       name,
     )
@@ -190,62 +185,49 @@ export class ElementReader {
   }
 
   /** Everything this reader never looked at, reported as a loss. */
-  reportUnread(warnings: WarningCollector, context: ReportContext): void {
-    reportUnreadAttributes(this.element, warnings, context)
-    reportUnreadText(this.element, warnings, context)
+  reportUnread(context: ReadingContext): void {
+    reportUnreadAttributes(this.element, context)
+    reportUnreadText(this.element, context)
 
     // A block wraps its own reader, which sweeps it below; a plain-read
     // child has no reader of its own, so it is swept here. An unread child is
     // reported wholesale, and naming what it holds on top would report the
     // same loss twice.
     for (const found of this.element.children) {
-      if (!this.#read.has(found)) reportUnreadElement(found, warnings, context)
+      if (!this.#read.has(found)) reportUnreadElement(found, context)
       else if (!this.#blocks.has(found) && !this.#skipped.has(found)) {
-        reportUnreadBelow(found, warnings, context)
+        reportUnreadBelow(found, context)
       }
     }
-    for (const block of this.#blocks.values()) block.reportUnread(warnings, context)
+    for (const block of this.#blocks.values()) block.reportUnread(context)
   }
 }
 
-function reportUnreadElement(
-  element: XmlElement,
-  warnings: WarningCollector,
-  context: ReportContext,
-): void {
+function reportUnreadElement(element: XmlElement, context: ReadingContext): void {
   const loss = elementLoss(element.name)
-  warnings.add(loss.code, `<${element.name}> ${loss.ending}`, context, element)
+  context.report(loss.code, `<${element.name}> ${loss.ending}`, element)
 }
 
 /** Report the text written directly in this element that nothing read. */
-export function reportUnreadText(
-  element: XmlElement,
-  warnings: WarningCollector,
-  context: ReportContext,
-): void {
+export function reportUnreadText(element: XmlElement, context: ReadingContext): void {
   const written = unreadText(element)
   if (written === undefined) return
   const loss = elementLoss(element.name)
-  warnings.add(
+  context.report(
     loss.code,
     `The text "${written}" of ${articleFor(element).toLowerCase()} <${element.name}> ${loss.ending}`,
-    context,
     element,
   )
 }
 
 // A child read plainly is read with the tree accessors, which record what
 // they read at every depth.
-function reportUnreadBelow(
-  element: XmlElement,
-  warnings: WarningCollector,
-  context: ReportContext,
-): void {
-  reportUnreadAttributes(element, warnings, context)
-  reportUnreadText(element, warnings, context)
+function reportUnreadBelow(element: XmlElement, context: ReadingContext): void {
+  reportUnreadAttributes(element, context)
+  reportUnreadText(element, context)
   for (const found of element.children) {
-    if (wasRead(found)) reportUnreadBelow(found, warnings, context)
-    else reportUnreadElement(found, warnings, context)
+    if (wasRead(found)) reportUnreadBelow(found, context)
+    else reportUnreadElement(found, context)
   }
 }
 

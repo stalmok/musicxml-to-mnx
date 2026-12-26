@@ -3,10 +3,10 @@
 // systems; most of the rest of the element is spacing and numbering with no
 // home there.
 
-import type { ReportContext, WarningCollector } from './collector.js'
 import { attribute } from '../xml/tree.js'
 import type { ElementReader } from './element.js'
 import { NO_HOME_ATTRIBUTES } from './unrepresentable.js'
+import type { ReadingContext } from './readingContext.js'
 
 export interface PrintReading {
   systemBreak: boolean
@@ -24,19 +24,14 @@ const UNCARRIED_PRINT_ATTRIBUTES = [...NO_HOME_ATTRIBUTES]
  * nameChanges.ts). Its other children (system and page layout, measure
  * numbering) are left to the unread-child sweep, which reports each by name.
  */
-export function readPrint(
-  element: ElementReader,
-  warnings: WarningCollector,
-  context: ReportContext,
-): PrintReading {
+export function readPrint(element: ElementReader, context: ReadingContext): PrintReading {
   for (const name of UNCARRIED_PRINT_ATTRIBUTES) {
     const value = attribute(element.element, name)
     if (value !== undefined) {
-      warnings.add(
+      context.report(
         'unrepresentable:print-detail',
         `A <print> states a ${name} of "${value}", which MNX's pages and systems ` +
           'cannot state.',
-        context,
         element.element,
         name,
       )

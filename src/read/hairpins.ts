@@ -1,7 +1,6 @@
 // Reading a <wedge>: one edge of a hairpin.
 
 import type { WedgeType } from '../model/score.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute } from '../xml/tree.js'
 import type { PartPosition } from './measureMarks.js'
@@ -9,6 +8,7 @@ import { nienteOutOfPlace } from './spanners.js'
 import type { OpenHairpin, WedgeStop } from './spanners.js'
 import type { PartState } from './state.js'
 import { entriesOf } from './tables.js'
+import type { ReadingContext } from './readingContext.js'
 
 // MusicXML's wedge types, in MNX's. A hairpin opening to the right gets
 // louder; one closing gets softer.
@@ -47,15 +47,14 @@ export function readWedge(
   staff: number | undefined,
   placement: 'above' | 'below' | undefined,
   state: PartState,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): WedgeReading | undefined {
   const type = attribute(found, 'type')
   const number = attribute(found, 'number') ?? '1'
   // A hairpin is reported long after this, when the part is whole and the
   // pairing finds an edge with nothing to join it to, so the <wedge> is
   // recorded with the edge.
-  const where = { context, element: found }
+  const where = context.writtenAt(found)
 
   if (type === 'stop') {
     // Grace notes written before the stop are drawn under the hairpin. Which
@@ -71,7 +70,7 @@ export function readWedge(
     )
     // What a niente here means depends on the hairpin it closes, which the
     // pairing settles.
-    if (readNiente(found, warnings, context)) stop.niente = true
+    if (readNiente(found, context)) stop.niente = true
     return { edge: 'stop', stop }
   }
 
@@ -80,11 +79,10 @@ export function readWedge(
     // "continue" marks a point partway along a hairpin, which MNX has no need
     // of, since it states only where one begins and ends.
     if (type === 'continue') {
-      if (readNiente(found, warnings, context)) {
-        warnings.add(
+      if (readNiente(found, context)) {
+        context.report(
           'unresolved:attribute-value',
           nienteOutOfPlace('partway along a hairpin'),
-          context,
           found,
           'niente',
         )
@@ -92,12 +90,7 @@ export function readWedge(
     } else {
       // Not carried over with the rest of the hairpin, which is reported whole.
       attribute(found, 'niente')
-      warnings.addUndefinedAttribute(
-        found,
-        'type',
-        'so the whole hairpin is not carried over.',
-        context,
-      )
+      context.reportUndefinedAttribute(found, 'type', 'so the whole hairpin is not carried over.')
       // The stop the source wrote for this hairpin goes with it, unreported: a
       // stop states its type as the word "stop", handled above, so an unknown
       // type can only be meant as a start.
@@ -108,7 +101,7 @@ export function readWedge(
 
   // A hairpin states no value of its own: what it grows from and to is said
   // by the plain marks around it. A crescendo from niente is the exception.
-  const niente = readNiente(found, warnings, context)
+  const niente = readNiente(found, context)
   const hairpin: OpenHairpin = {
     measure,
     position,
@@ -127,19 +120,10 @@ export function readWedge(
  * Whether a <wedge> draws the circle of niente at its point. A crescendo's
  * point is where it starts, and a diminuendo's is where it ends.
  */
-function readNiente(
-  found: XmlElement,
-  warnings: WarningCollector,
-  context: ReportContext,
-): boolean {
+function readNiente(found: XmlElement, context: ReadingContext): boolean {
   const niente = attribute(found, 'niente')
   if (niente === undefined || niente === 'no') return false
   if (niente === 'yes') return true
-  warnings.addUndefinedAttribute(
-    found,
-    'niente',
-    'so the hairpin is drawn without the circle.',
-    context,
-  )
+  context.reportUndefinedAttribute(found, 'niente', 'so the hairpin is drawn without the circle.')
   return false
 }

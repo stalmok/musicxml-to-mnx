@@ -2,13 +2,13 @@
 // sounds.
 
 import type { OttavaAmount } from '../model/score.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute } from '../xml/tree.js'
 import { parseWholeNumber } from './numbers.js'
 import type { PartPosition } from './measureMarks.js'
 import type { OpenOttava, PlacedStop } from './spanners.js'
 import type { PartState } from './state.js'
+import type { ReadingContext } from './readingContext.js'
 
 // How far MusicXML's octave-shift sizes move the music, in octaves, each way
 // the shift can go. The numbers are the ones written on the page: 8va is one
@@ -31,26 +31,24 @@ function startingShift(
   found: XmlElement,
   type: string | undefined,
   size: string | undefined,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): OttavaAmount | undefined {
   const ending = 'so the whole shift is not carried over.'
   if (type !== 'up' && type !== 'down') {
-    warnings.addUndefinedAttribute(found, 'type', ending, context)
+    context.reportUndefinedAttribute(found, 'type', ending)
     return undefined
   }
   const stated = size === undefined ? 8 : parseWholeNumber(size.trim())
   if (stated === undefined || stated < 1) {
-    warnings.addUndefinedAttribute(found, 'size', ending, context)
+    context.reportUndefinedAttribute(found, 'size', ending)
     return undefined
   }
   const shift = SHIFT_SIZES.get(stated)
   if (!shift) {
-    warnings.add(
+    context.report(
       'unrepresentable:octave-shift-size',
       `An <octave-shift> of size ${String(stated)} cannot be expressed in MNX, which ` +
         `shifts by one to three octaves, ${ending}`,
-      context,
       found,
       'size',
     )
@@ -85,8 +83,7 @@ export function readOctaveShift(
   placement: 'above' | 'below' | undefined,
   voice: string | undefined,
   state: PartState,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): OctaveShiftReading | undefined {
   // An offset moves the sign on the page, not the music the shift covers. An end
   // carried into another measure stays at the cursor for that reason.
@@ -98,7 +95,7 @@ export function readOctaveShift(
   const size = attribute(found, 'size')
   // Recorded with the edge for the same reason a hairpin's is: the shift is
   // reported once the part is whole.
-  const where = { context, element: found }
+  const where = context.writtenAt(found)
 
   if (type === 'stop') {
     // Which event the shift ends on is settled once the measure is whole,
@@ -119,7 +116,7 @@ export function readOctaveShift(
   // "continue" marks a point partway along one, which MNX has no need of.
   if (type === 'continue') return undefined
 
-  const value = startingShift(found, type, size, warnings, context)
+  const value = startingShift(found, type, size, context)
   if (value === undefined) {
     // The stop the source wrote for this shift goes with it, unreported: only
     // "stop" and "continue" are handled above, so an unknown type can only be

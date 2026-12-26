@@ -29,7 +29,7 @@ import type {
   TimeSignature,
 } from '../model/score.js'
 import { joinsChord, reportChordDisagreements, withChordStatements } from './chordNotes.js'
-import type { ReportContext, WarningCollector } from './collector.js'
+import type { WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, children, descendants, peekAttribute, requireAttribute } from '../xml/tree.js'
 import { readAttributes } from './attributes.js'
@@ -95,6 +95,8 @@ import { measureLength, newPartState } from './state.js'
 import { attributeLoss, elementLoss } from './unrepresentable.js'
 import type { PartState } from './state.js'
 import { MeasureBuilder } from './voices.js'
+import { MeasureContext, PartContext, ScoreContext } from './readingContext.js'
+import type { ReadingContext } from './readingContext.js'
 
 interface PartReading {
   part: Part
@@ -171,7 +173,7 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
     throw new MusicXMLError(message, { path: [], line: root.line })
   }
 
-  const path: DocumentPath = ['score-partwise']
+  const context = new ScoreContext(warnings)
   const reader = new ElementReader(root)
   // The parts themselves are read below, one at a time, each with a reader of
   // its own. Everything else the document holds is read here or reported.
@@ -191,28 +193,28 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
     reader.readWhole(defaults)
     for (const font of children(defaults, 'music-font')) {
       musicFont ??= attribute(font, 'font-family')
-      reportUnreadAttributes(font, warnings, {})
-      reportUnreadText(font, warnings, {})
+      reportUnreadAttributes(font, context)
+      reportUnreadText(font, context)
     }
     const languages = new Set(
       children(defaults, 'lyric-language').filter((found) => lyricLines.takeDefault(found)),
     )
     for (const language of languages) {
-      reportUnreadAttributes(language, warnings, {})
-      reportUnreadText(language, warnings, {})
+      reportUnreadAttributes(language, context)
+      reportUnreadText(language, context)
     }
     for (const concert of children(defaults, 'concert-score')) {
       concertPitch = true
-      reportUnreadAttributes(concert, warnings, {})
-      reportUnreadText(concert, warnings, {})
+      reportUnreadAttributes(concert, context)
+      reportUnreadText(concert, context)
     }
     const isRead = (found: XmlElement) =>
       found.name === 'music-font' || found.name === 'concert-score' || languages.has(found)
     if (!defaults.children.every(isRead)) {
       const loss = elementLoss('defaults')
-      warnings.add(loss.code, `<defaults> ${loss.ending}`, {}, defaults)
+      context.report(loss.code, `<defaults> ${loss.ending}`, defaults)
     } else {
-      reportUnreadText(defaults, warnings, {})
+      reportUnreadText(defaults, context)
     }
   }
 
@@ -245,21 +247,21 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
     }
     if (rest) {
       const loss = elementLoss('identification')
-      warnings.add(loss.code, `<identification> ${loss.ending}`, {}, identification)
+      context.report(loss.code, `<identification> ${loss.ending}`, identification)
     } else {
       // Only <encoding> and its whole declarations are left, so text is all
       // that can be lost in them.
       for (const found of [identification, ...descendants(identification)]) {
-        reportUnreadText(found, warnings, {})
+        reportUnreadText(found, context)
       }
     }
   }
 
-  const partList = readPartList(reader, warnings)
-  reader.reportUnread(warnings, {})
+  const partList = readPartList(reader, context)
+  reader.reportUnread(context)
 
   const partElements = children(root, 'part')
-  requireEqualMeasureCounts(partElements, path)
+  requireEqualMeasureCounts(partElements, context.path)
   const ids = new IdGenerator()
   const partTimes = timesInForce(partElements)
   const scoreTimes = scoreTimesInForce(partTimes.map((times) => times.map(({ stated }) => stated)))
@@ -283,8 +285,7 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
       pickupsOnce,
       endings,
       systems,
-      warnings,
-      path,
+      context,
     ),
   )
 
@@ -336,7 +337,7 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
     merged,
     readings.map((reading) => reading.undrawn),
     warnings,
-    path,
+    context.path,
   )
 
   for (const reading of readings) {
@@ -570,25 +571,24 @@ function readPart(
   pickups: () => ReadonlyMap<number, Fraction>,
   endings: ReadonlyMap<number, number>,
   systems: ReadonlySet<number>,
-  warnings: WarningCollector,
-  path: DocumentPath,
+  score: ScoreContext,
 ): PartReading {
   // Required by MusicXML, and what ties a part to its name and to every
   // warning reported against it.
-  const id = requireAttribute(element, 'id', path)
-  const partPath: DocumentPath = [...path, `part ${id}`]
+  const id = requireAttribute(element, 'id', score.path)
+  const context = new PartContext(score, id)
+  const { warnings } = context
 
   if (partList.listed.size > 0 && !partList.listed.has(id)) {
-    warnings.add(
+    context.report(
       'unresolved:part-id',
       `The part list has no entry for part "${id}".`,
-      { part: id },
       element,
       'id',
     )
   }
 
-  reportUnreadText(element, warnings, { part: id })
+  reportUnreadText(element, context)
 
   const names = { name: partList.names.get(id), shortName: partList.shortNames.get(id) }
   const state = newPartState(
@@ -606,9 +606,9 @@ function readPart(
     partList.soundsByInstrument.get(id),
   )
   const collectors: MeasureCollectors = {
-    endings: new Endings(id),
-    repeatsAcrossEdges: new RepeatsAcrossEdges(id),
-    measureRepeats: new MeasureRepeats(id),
+    endings: new Endings(),
+    repeatsAcrossEdges: new RepeatsAcrossEdges(),
+    measureRepeats: new MeasureRepeats(),
     directionVoices: new DirectionVoices(),
   }
   const placed = placeAttributes(element, times)
@@ -618,13 +618,11 @@ function readPart(
       measureElement,
       index,
       { previous: index > 0, next: index < all.length - 1 },
-      id,
       state,
       collectors,
       times[index],
       scoreTimes[index],
-      warnings,
-      partPath,
+      context,
     )
   })
   const transposition = state.transposition.finish(warnings)
@@ -645,9 +643,9 @@ function readPart(
     state.graceColors,
     ...Object.values(collectors),
     new RestatedMarks(),
-    new MultimeasureRests(id),
+    new MultimeasureRests(),
   ]
-  for (const collector of settling) collector.finish(readings, warnings)
+  for (const collector of settling) collector.finish(readings, context)
 
   const measures = readings.map((reading) => reading.measure)
   const splitBy = (played: PlayedInstruments | undefined) => played && splitAt(measures, played)
@@ -748,24 +746,21 @@ function readMeasure(
   element: XmlElement,
   index: number,
   neighbors: Neighbors,
-  partId: string,
   state: PartState,
   collectors: MeasureCollectors,
   opensWith: TimeSignature | undefined,
   scoreTime: TimeSignature | undefined,
-  warnings: WarningCollector,
-  path: DocumentPath,
+  part: PartContext,
 ): MeasureReading {
-  const position = index + 1
-  const context: ReportContext = { part: partId, measure: position }
-  const label = readMeasureLabel(element, warnings, context)
-  const measurePath: DocumentPath = [...path, `measure ${String(label ?? position)}`]
+  const label = measureLabel(element)
+  const context = new MeasureContext(part, index, label)
+  if (label === undefined) reportMeasureLabel(element, context)
   // The measure element is walked child by child below rather than through
   // one reader, so its own attributes and text are swept here: the label
   // above read the number, and anything else (implicit, non-controlling) is a
   // loss.
-  reportUnreadAttributes(element, warnings, context)
-  reportUnreadText(element, warnings, context)
+  reportUnreadAttributes(element, context)
+  reportUnreadText(element, context)
   // A time signature stated at the start after a <backup> stands where the
   // measure begins, so the notes written before it are measured against it.
   // A part stating no time signature, or one stating it is unmetered, runs to
@@ -774,7 +769,7 @@ function readMeasure(
 
   const clefs: Stated<Clef>[] = []
   const staffConfigs: Stated<StaffConfig>[] = []
-  const signatures = new MeasureSignatures(state, warnings, context, measurePath)
+  const signatures = new MeasureSignatures(state, context)
   const { dynamics, texts, tempos, soundTempos } = state.marks.of(index)
   const undrawn: Stated<UndrawnSign>[] = []
   const segnos: Stated<Segno>[] = []
@@ -830,14 +825,7 @@ function readMeasure(
 
     switch (found.name) {
       case 'attributes': {
-        const reading = readAttributes(
-          reader,
-          state,
-          builder.position(),
-          warnings,
-          context,
-          measurePath,
-        )
+        const reading = readAttributes(reader, state, builder.position(), context)
         const place: GracedMark = {}
         graceMarks.addBeforeNext([place], undefined)
         signatures.add(reading, builder.position(), place)
@@ -858,12 +846,12 @@ function readMeasure(
           state.transposition.moveTo(noteStart, written)
           chordStart = found
         } else if (chordStart) {
-          reportChordDisagreements(found, chordStart, warnings, context, measurePath)
+          reportChordDisagreements(found, chordStart, context)
         }
         state.instruments.reach(state.transposition.inForce)
-        readNote(reader, state, index, builder, warnings, context, measurePath)
+        readNote(reader, state, builder, context)
         state.instruments.sound(noteStart, builder.position())
-        const reading = readNoteDynamics(reader, noteStart, state, warnings, context, measurePath)
+        const reading = readNoteDynamics(reader, noteStart, state, context)
         graceMarks.add(found, [...reading.dynamics, ...reading.texts])
         takeMarks(reading, index)
         break
@@ -874,11 +862,8 @@ function readMeasure(
           reader,
           builder.position(),
           (at, staff) => builder.hasGraceNotesAt(at, staff),
-          index,
           state,
-          warnings,
           context,
-          measurePath,
         )
         graceMarks.addBeforeNext(reading.atCursor, reading.staff)
         for (const stop of reading.wedgeStops) stop.graceNotesBefore = graceMarks.written
@@ -895,17 +880,16 @@ function readMeasure(
       }
 
       case 'barline': {
-        const reading = readBarline(reader, builder.position(), neighbors, warnings, context)
+        const reading = readBarline(reader, builder.position(), neighbors, context)
         collectors.repeatsAcrossEdges.add(index, reading.acrossEdge)
         // readBarline only returns a style for the closing edge, so two styles
         // here are two claims about the same line, not a left and right pair.
         // A restatement of the same style is not a disagreement.
         if (barline && reading.barline && reading.barline.value !== barline.value) {
-          warnings.add(
+          context.report(
             'inconsistent:barline',
             'Two barlines close this measure with different styles. The first is the ' +
               'one converted.',
-            context,
             found,
           )
         }
@@ -918,11 +902,10 @@ function readMeasure(
           same: (a: T, b: T) => boolean,
         ): void => {
           if (first === undefined || second === undefined || same(first, second)) return
-          warnings.add(
+          context.report(
             'inconsistent:barline',
             `Two barlines of this measure state different ${name}s. The first is the one ` +
               'converted.',
-            context,
             second.element,
           )
         }
@@ -943,8 +926,8 @@ function readMeasure(
       }
 
       case 'print': {
-        const reading = readPrint(reader, warnings, context)
-        state.names.read(reader, index, context)
+        const reading = readPrint(reader, context)
+        state.names.read(reader, index, context.location)
         systemBreak ||= reading.systemBreak
         pageBreak ||= reading.pageBreak
         break
@@ -956,7 +939,7 @@ function readMeasure(
       // after the <sound> or by another part.
       case 'sound': {
         const position = builder.position()
-        const reading = readSound(reader, position, state.instruments, warnings, context)
+        const reading = readSound(reader, position, state.instruments, context)
         if (reading.fine) fines.push({ value: reading.fine, element: found })
         jumps.push(...reading.jumps.map((jump) => ({ value: jump, element: found })))
         if (reading.tempo) soundTempos.push(reading.tempo)
@@ -970,31 +953,30 @@ function readMeasure(
       case 'backup':
       case 'forward': {
         reader.skip('voice', 'staff')
-        const by = requireDuration(reader, state, warnings, context, measurePath)
+        const by = requireDuration(reader, state, context)
         graceMarks.move()
-        builder.shift(found.name === 'backup' ? negate(by) : by, warnings, context, found)
+        builder.shift(found.name === 'backup' ? negate(by) : by, context, found)
         break
       }
 
       default: {
         const loss = elementLoss(found.name)
-        warnings.add(loss.code, `<${found.name}> ${loss.ending}`, context, found)
+        context.report(loss.code, `<${found.name}> ${loss.ending}`, found)
         continue
       }
     }
 
-    reader.reportUnread(warnings, context)
+    reader.reportUnread(context)
   }
 
-  state.transposition.settleMeasure(warnings, context)
+  state.transposition.settleMeasure(context)
   state.hiddenStaves.endMeasure(index, builder.furthest())
-  state.instruments.endMeasure(state.transposition.inForce, element, context)
+  state.instruments.endMeasure(state.transposition.inForce, element, context.location)
   const { key, lateKeys, time } = signatures.settle(builder.furthest())
   const jump = onePerMeasure(
     jumps,
     'jump',
     (found) => found.sound,
-    warnings,
     context,
     (first, other) => first.sound !== other.sound,
   )
@@ -1025,9 +1007,7 @@ function readMeasure(
       state.marks.endMeasure(length)
     },
     state.kit,
-    warnings,
     context,
-    measurePath,
     element.line,
   )
   state.carriedTupletStops = finished.carriedTupletStops
@@ -1036,12 +1016,12 @@ function readMeasure(
 
   return {
     measure: {
-      clefs: dedupeClefs(clefs, warnings, context),
-      staffConfigs: dedupeStaffConfigs(staffConfigs, warnings, context),
-      stringConfigs: state.tunings.settleMeasure(state.transposition, warnings, context),
+      clefs: dedupeClefs(clefs, context),
+      staffConfigs: dedupeStaffConfigs(staffConfigs, context),
+      stringConfigs: state.tunings.settleMeasure(state.transposition, context),
       // Beams are stated over the measure in MNX rather than on the notes,
       // and each voice is beamed on its own.
-      beams: state.openBeams.measure(finished.beamedRuns, warnings),
+      beams: state.openBeams.measure(finished.beamedRuns, context.warnings),
       dynamics,
       arpeggios: finished.arpeggios,
       // Filled in once the whole part has been read.
@@ -1057,7 +1037,7 @@ function readMeasure(
       key,
       time,
       tempos,
-      number: label !== undefined && label !== position ? { value: label, element } : undefined,
+      number: label !== undefined && label !== index + 1 ? { value: label, element } : undefined,
       // A light-heavy beside a backward repeat is how the closing sign is
       // drawn, and repeatEnd already draws it, so final is not stated too.
       // Settled here, not per <barline>, because a source can split the style
@@ -1069,39 +1049,24 @@ function readMeasure(
       // Filled in by the part, once the ending's other end has been met.
       ending: undefined,
       fermata,
-      segno: onePerMeasure(
-        signs('segno', segnos),
-        'segno',
-        undefined,
-        warnings,
-        context,
-        drawnDifferently,
-      ),
-      coda: onePerMeasure(
-        signs('coda', codas),
-        'coda',
-        undefined,
-        warnings,
-        context,
-        drawnDifferently,
-      ),
+      segno: onePerMeasure(signs('segno', segnos), 'segno', undefined, context, drawnDifferently),
+      coda: onePerMeasure(signs('coda', codas), 'coda', undefined, context, drawnDifferently),
       fine: onePerMeasure(
         fines,
         'fine',
         'fine',
-        warnings,
         context,
         // A second statement with no color says nothing against the first's.
         (first, other) => !restatesColor(first, other),
       ),
       jump,
-      multimeasureRest: oneMultimeasureRest(multimeasureRests, warnings, context),
+      multimeasureRest: oneMultimeasureRest(multimeasureRests, context),
       systemBreak,
       pageBreak,
     },
     soundTempos,
     undrawn,
-    path: measurePath,
+    path: context.path,
     line: element.line,
   }
 }
@@ -1117,8 +1082,7 @@ function onePerMeasure<T extends { location: Fraction }>(
   name: string,
   // The attribute that states the mark. Undefined where the element states it.
   attribute: string | ((mark: T) => string) | undefined,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
   differs?: (first: T, other: T) => boolean,
 ): Stated<T> | undefined {
   const first = marks[0]
@@ -1126,11 +1090,10 @@ function onePerMeasure<T extends { location: Fraction }>(
   const kept = first.value
   for (const { value: other, element } of marks.slice(1)) {
     if (compareFractions(other.location, kept.location) === 0 && !differs?.(kept, other)) continue
-    warnings.add(
+    context.report(
       'unrepresentable:element',
       `A measure carries more than one ${name}, and MNX states one per measure. ` +
         'The first is the one converted.',
-      context,
       element,
       typeof attribute === 'function' ? attribute(other) : attribute,
     )
@@ -1154,18 +1117,16 @@ function drawnDifferently(a: Segno, b: Segno): boolean {
  */
 function oneMultimeasureRest(
   counts: readonly Stated<number>[],
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): Stated<number> | undefined {
   const first = counts[0]
   if (first === undefined) return undefined
   const differing = counts.find((count) => count.value !== first.value)
   if (differing !== undefined) {
-    warnings.add(
+    context.report(
       'unrepresentable:multimeasure-rest',
       'This measure states multi-measure rests of different spans, and MNX states ' +
         'one for the score. The first is the one converted.',
-      context,
       differing.element,
     )
   }
@@ -1190,11 +1151,7 @@ function atSamePoint(one: Clef | StaffConfig, other: Clef | StaffConfig): boolea
  * barline. A clef for grace notes is at another point than one for their note. MNX draws one clef at a point, so the one the following notes
  * obey, which is the last declared, is the one converted.
  */
-function dedupeClefs(
-  clefs: readonly Stated<Clef>[],
-  warnings: WarningCollector,
-  context: ReportContext,
-): Clef[] {
+function dedupeClefs(clefs: readonly Stated<Clef>[], context: ReadingContext): Clef[] {
   const values = clefs.map((clef) => clef.value)
   // A voice with no grace notes writes the clef again that another writes among its own.
   for (const plain of values.filter(({ graceIndex }) => graceIndex === undefined)) {
@@ -1210,11 +1167,10 @@ function dedupeClefs(
       // Exporters restate the clef a staff already has, which loses nothing.
       // Only a clef the next one replaces is a loss.
       if (replacing && !sameClef(replacing, clef)) {
-        warnings.add(
+        context.report(
           'unrepresentable:clef',
           'Two clefs are written at the same point on the same staff, and MNX draws ' +
             'one there. The last is the one converted.',
-          context,
           element,
         )
       }
@@ -1238,8 +1194,7 @@ function dedupeClefs(
  */
 function dedupeStaffConfigs(
   configs: readonly Stated<StaffConfig>[],
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): StaffConfig[] {
   return configs
     .filter(({ value: config, element }, index) => {
@@ -1247,11 +1202,10 @@ function dedupeStaffConfigs(
         ({ value: later }, at) => at > index && atSamePoint(later, config),
       )
       if (replacing) {
-        warnings.add(
+        context.report(
           'unrepresentable:staff-config',
           'Two staff line counts are written at the same point on the same staff, and ' +
             'MNX draws one there. The last is the one converted.',
-          context,
           element,
         )
       }
@@ -1281,24 +1235,21 @@ function sameClef(a: Clef, b: Clef): boolean {
  * The number the score gives the measure, when it is one. Scores label split
  * measures "3a" and pickups "0"; the former has no home in MNX.
  */
-function readMeasureLabel(
-  element: XmlElement,
-  warnings: WarningCollector,
-  context: ReportContext,
-): number | undefined {
+function measureLabel(element: XmlElement): number | undefined {
   const written = attribute(element, 'number')
-  if (written === undefined) return undefined
-
+  if (written === undefined || !/^\d+$/.test(written)) return undefined
   const value = Number(written)
-  if (!/^\d+$/.test(written) || !Number.isSafeInteger(value)) {
-    warnings.add(
-      'unrepresentable:measure-label',
-      `The measure label "${written}" is not a whole number of zero or more, which is ` +
-        'how MNX numbers a measure, so it is not carried over.',
-      context,
-      element,
-    )
-    return undefined
-  }
-  return value
+  return Number.isSafeInteger(value) ? value : undefined
+}
+
+/** Reports a label measureLabel cannot read. A measure stating none loses nothing. */
+function reportMeasureLabel(element: XmlElement, context: ReadingContext): void {
+  const written = attribute(element, 'number')
+  if (written === undefined) return
+  context.report(
+    'unrepresentable:measure-label',
+    `The measure label "${written}" is not a whole number of zero or more, which is ` +
+      'how MNX numbers a measure, so it is not carried over.',
+    element,
+  )
 }

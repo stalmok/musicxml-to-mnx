@@ -28,6 +28,7 @@ import type { Stated } from './element.js'
 import { MOST_INSTRUMENTS } from './instrumentChanges.js'
 import { readAttributeInRange, readInteger, readIntegerInRange } from './numbers.js'
 import { concertFifths, sameTransposition, soundingPitch, writtenFifths } from './transposition.js'
+import type { ReadingContext } from './readingContext.js'
 
 /** The most staves a part is written on. */
 export const MOST_STAVES = 16
@@ -255,7 +256,7 @@ export class PartTransposition {
    * <transpose> of the measure is kept for reportChanges, even where a later
    * one changes back.
    */
-  settleMeasure(warnings: WarningCollector, context: ReportContext): void {
+  settleMeasure(context: ReadingContext): void {
     const first = this.#firstPitched
     const fixedHere = !this.#fixed && first !== undefined
     this.#unfixedKeys.push(
@@ -264,11 +265,11 @@ export class PartTransposition {
         .sort((a, b) => a.passage - b.passage),
     )
     this.#keysInMeasure = []
-    if (fixedHere) this.#fix(warnings, this.#passage(first).inForce)
+    if (fixedHere) this.#fix(context.warnings, this.#passage(first).inForce)
     this.#current = this.#passages.length - 1
 
     const change = this.#changeAfter(fixedHere ? first : 0)
-    if (change !== undefined) this.#changes.push({ context, element: change })
+    if (change !== undefined) this.#changes.push(context.writtenAt(change))
 
     const at = this.#stated[0] ?? change
     if (at === undefined) return
@@ -278,11 +279,10 @@ export class PartTransposition {
     )
     if (differing === -1) return
     const named = given[differing]?.element
-    warnings.add(
+    context.report(
       'unrepresentable:per-staff-transposition',
       'The staves of this part are transposed by different intervals, and MNX states one ' +
         'for the part. The notes follow the first staff that is given one.',
-      context,
       named !== undefined && this.#stated.includes(named) ? named : at,
     )
   }

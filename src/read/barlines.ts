@@ -12,7 +12,6 @@
 
 import type { Fraction } from '../fraction.js'
 import type { BarlineType, Coda, Fermata, RepeatEnd, Segno } from '../model/score.js'
-import type { ReportContext, WarningCollector } from './collector.js'
 import { restatesColor, sameNumbers, sameRepeatEnd } from './globalMeasures.js'
 import type { ReadGlobalMeasure } from './globalMeasures.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
@@ -25,6 +24,7 @@ import { entriesOf } from './tables.js'
 import { reportHidden } from './unrepresentable.js'
 import { readFermataAt } from './marks.js'
 import { parseWholeNumber } from './numbers.js'
+import type { PartContext, ReadingContext } from './readingContext.js'
 
 // MusicXML's bar styles, in MNX's spelling. MusicXML names the two strokes
 // and MNX names the result.
@@ -114,8 +114,7 @@ export function readBarline(
   element: ElementReader,
   position: Fraction,
   neighbors: Neighbors,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): BarlineReading {
   // Where on the measure it sits. MusicXML's default is the right edge, and
   // it also allows one partway through, which is neither edge.
@@ -123,11 +122,10 @@ export function readBarline(
   const atStart = location === 'left'
 
   if (location !== 'left' && location !== 'right') {
-    warnings.add(
+    context.report(
       'unrepresentable:barline',
       `A <barline> at "${location}" is drawn partway through the measure, and MNX ` +
         'states the barline that closes one.',
-      context,
       element.element,
     )
     // The one warning accounts for the barline's own marks and attributes, so
@@ -140,20 +138,20 @@ export function readBarline(
 
   // The repeat is read first, because a bar style at the opening edge is
   // usually how a repeat start is drawn.
-  const repeat = readRepeat(element, atStart, neighbors, warnings, context)
+  const repeat = readRepeat(element, atStart, neighbors, context)
   const fermatas = element.children('fermata')
   const fermata = fermatas[0]
 
   return {
     ...NOTHING,
     ...repeat,
-    barline: stated(readBarStyle(element, atStart, repeat, warnings, context), element.element),
-    ...readEnding(element, atStart, neighbors, warnings, context),
+    barline: stated(readBarStyle(element, atStart, repeat, context), element.element),
+    ...readEnding(element, atStart, neighbors, context),
     fermata: atStart
-      ? reportOpeningFermata(element, warnings, context)
-      : fermata && stated(readFermataAt(fermatas, warnings, context), fermata),
-    segno: readSegno(element, position, warnings, context),
-    coda: readCoda(element, position, warnings, context),
+      ? reportOpeningFermata(element, context)
+      : fermata && stated(readFermataAt(fermatas, context), fermata),
+    segno: readSegno(element, position, context),
+    coda: readCoda(element, position, context),
   }
 }
 
@@ -168,8 +166,7 @@ export function readBarline(
 function readSegno(
   element: ElementReader,
   position: Fraction,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): Stated<Segno> | undefined {
   const segno = element.child('segno')
   if (!segno) return undefined
@@ -178,7 +175,7 @@ function readSegno(
     value: {
       location: position,
       glyph: attribute(segno, 'smufl'),
-      color: readColor(segno, warnings, context),
+      color: readColor(segno, context),
     },
     element: segno,
   }
@@ -192,8 +189,7 @@ function readSegno(
 function readCoda(
   element: ElementReader,
   position: Fraction,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): Stated<Coda> | undefined {
   const coda = element.child('coda')
   if (!coda) return undefined
@@ -201,7 +197,7 @@ function readCoda(
     value: {
       location: position,
       glyph: attribute(coda, 'smufl'),
-      color: readColor(coda, warnings, context),
+      color: readColor(coda, context),
     },
     element: coda,
   }
@@ -212,17 +208,12 @@ function readCoda(
  * that closes the measure before, which is where MNX would state it. Moving it
  * there is a guess about which measure the source meant, so it is reported.
  */
-function reportOpeningFermata(
-  element: ElementReader,
-  warnings: WarningCollector,
-  context: ReportContext,
-): undefined {
+function reportOpeningFermata(element: ElementReader, context: ReadingContext): undefined {
   for (const found of element.children('fermata')) {
-    warnings.addWhole(
+    context.reportWhole(
       'unrepresentable:barline',
       'A fermata is written at the start of a measure, and MNX states one over the ' +
         'barline that closes a measure.',
-      context,
       found,
     )
   }
@@ -241,8 +232,7 @@ function readBarStyle(
   element: ElementReader,
   atStart: boolean,
   { repeatStart, acrossEdge }: RepeatReading,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): BarlineType | undefined {
   const style = element.child('bar-style')
   if (!style) return undefined
@@ -250,7 +240,7 @@ function readBarStyle(
   const written = trimmedText(style)
   const type = BAR_STYLES.get(written)
   if (!type) {
-    warnings.addUndefinedText(style, 'and is not carried over.', context)
+    context.reportUndefinedText(style, 'and is not carried over.')
     return undefined
   }
 
@@ -266,11 +256,10 @@ function readBarStyle(
   if (!atStart && acrossEdge && type === 'heavyLight') return undefined
 
   if (atStart) {
-    warnings.add(
+    context.report(
       'unrepresentable:barline',
       `A <bar-style> of "${written}" is drawn at the start of the measure, and MNX ` +
         'states the barline that closes one.',
-      context,
       style,
     )
     return undefined
@@ -287,8 +276,7 @@ function readRepeat(
   element: ElementReader,
   atStart: boolean,
   neighbors: Neighbors,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): RepeatReading {
   const repeat = element.child('repeat')
   if (!repeat) return NO_REPEAT
@@ -297,21 +285,19 @@ function readRepeat(
 
   const direction = attribute(repeat, 'direction')
   if (direction === 'forward' && !atStart && !neighbors.next) {
-    warnings.addWhole(
+    context.reportWhole(
       'unrepresentable:barline',
       'A forward repeat is written at the end of the last measure. MNX states a repeat ' +
         'start on the measure it opens, and no measure follows.',
-      context,
       repeat,
     )
     return NO_REPEAT
   }
   if (direction === 'backward' && atStart && !neighbors.previous) {
-    warnings.addWhole(
+    context.reportWhole(
       'unrepresentable:barline',
       'A backward repeat is written at the start of the first measure. MNX states a repeat ' +
         'end on the measure it closes, and no measure comes before.',
-      context,
       repeat,
     )
     return NO_REPEAT
@@ -324,13 +310,13 @@ function readRepeat(
   }
 
   if (direction === 'backward') {
-    const repeatEnd = { value: { times: readTimes(repeat, warnings, context) }, element: repeat }
+    const repeatEnd = { value: { times: readTimes(repeat, context) }, element: repeat }
     return atStart
       ? { ...NO_REPEAT, acrossEdge: { kind: 'endsPrevious', repeatEnd } }
       : { ...NO_REPEAT, repeatEnd }
   }
 
-  warnings.addUndefinedAttribute(repeat, 'direction', 'and is not carried over.', context)
+  context.reportUndefinedAttribute(repeat, 'direction', 'and is not carried over.')
   return NO_REPEAT
 }
 
@@ -339,13 +325,8 @@ function readRepeat(
  * are written on, moved there once the part is read.
  */
 export class RepeatsAcrossEdges implements PartCollector {
-  readonly #partId: string
   // Keyed by the index of the measure after the edge.
   readonly #byEdge = new Map<number, RepeatAcrossEdge[]>()
-
-  constructor(partId: string) {
-    this.#partId = partId
-  }
 
   add(at: number, repeat: RepeatAcrossEdge | undefined): void {
     if (!repeat) return
@@ -353,12 +334,12 @@ export class RepeatsAcrossEdges implements PartCollector {
     this.#byEdge.set(edge, [...(this.#byEdge.get(edge) ?? []), repeat])
   }
 
-  finish(measures: readonly PartMeasure[], warnings: WarningCollector): void {
+  finish(measures: readonly PartMeasure[], part: PartContext): void {
     let before: ReadGlobalMeasure | undefined
     measures.forEach(({ global: after }, at) => {
       if (before) {
         for (const repeat of this.#byEdge.get(at) ?? []) {
-          this.#move(repeat, before, after, at, warnings)
+          this.#move(repeat, before, after, at, part)
         }
       }
       before = after
@@ -370,7 +351,7 @@ export class RepeatsAcrossEdges implements PartCollector {
     before: ReadGlobalMeasure,
     after: ReadGlobalMeasure,
     at: number,
-    warnings: WarningCollector,
+    part: PartContext,
   ): void {
     if (repeat.kind === 'startsNext') {
       after.repeatStart = true
@@ -381,11 +362,11 @@ export class RepeatsAcrossEdges implements PartCollector {
     // A light-heavy is how the sign is drawn, and repeatEnd draws it.
     if (before.barline?.value === 'final') before.barline = undefined
     if (before.repeatEnd && !sameRepeatEnd(before.repeatEnd.value, repeat.repeatEnd.value)) {
-      warnings.add(
+      part.warnings.add(
         'inconsistent:barline',
         'A barline states a different repeat from the one that closes the measure before. ' +
           'The first is the one converted.',
-        { part: this.#partId, measure: at + 1 },
+        part.measureAt(at),
         repeat.repeatEnd.element,
       )
     }
@@ -404,11 +385,7 @@ const UNSIGNED_DIGITS = /^\+?\d+$/
  * MusicXML allows any whole number from 0. MNX plays a repeat at least twice,
  * so a lower count is reported and not carried over.
  */
-function readTimes(
-  repeat: XmlElement,
-  warnings: WarningCollector,
-  context: ReportContext,
-): number | undefined {
+function readTimes(repeat: XmlElement, context: ReadingContext): number | undefined {
   const written = attribute(repeat, 'times')
   if (written === undefined) return undefined
 
@@ -416,32 +393,29 @@ function readTimes(
   const stated = written.trim()
   const times = parseWholeNumber(stated)
   if (times === undefined && UNSIGNED_DIGITS.test(stated)) {
-    warnings.add(
+    context.report(
       'unsupported:element',
       `A <repeat> is played "${written}" times, a count too large to read exactly, ` +
         'and the count is not carried over.',
-      context,
       repeat,
     )
     return undefined
   }
   if (times === undefined || times < 0) {
-    warnings.add(
+    context.report(
       'unresolved:attribute-value',
       `A <repeat> is played "${written}" times, which is not a count from 0, ` +
         'and the count is not carried over.',
-      context,
       repeat,
       'times',
     )
     return undefined
   }
   if (times < FEWEST_REPEAT_TIMES) {
-    warnings.add(
+    context.report(
       'unrepresentable:repeat-times',
       `A <repeat> states a count of ${String(times)}, and MNX plays a repeat at least ` +
         `${String(FEWEST_REPEAT_TIMES)} times, so the count is not carried over.`,
-      context,
       repeat,
       'times',
     )
@@ -454,8 +428,7 @@ function readEnding(
   element: ElementReader,
   atStart: boolean,
   neighbors: Neighbors,
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): {
   endingStart: EndingStart | undefined
   endingStop: EndingStop | undefined
@@ -463,7 +436,7 @@ function readEnding(
   const ending = element.child('ending')
   if (!ending) return { endingStart: undefined, endingStop: undefined }
 
-  reportHidden(ending, warnings, context)
+  reportHidden(ending, context)
 
   // Which times the bracket covers, and the text it prints. Only the start's
   // reach MNX. A stop's numbers are compared with the start's once the part is
@@ -471,12 +444,12 @@ function readEnding(
   // here once for every branch.
   attribute(ending, 'number')
   text(ending)
-  const color = readColor(ending, warnings, context)?.toLowerCase()
+  const color = readColor(ending, context)?.toLowerCase()
 
   const type = attribute(ending, 'type')
   if (type === 'start') {
-    const numbers = endingNumbers(ending, warnings, context)
-    reportEndingText(ending, numbers, warnings, context)
+    const numbers = endingNumbers(ending, context)
+    reportEndingText(ending, numbers, context)
     return {
       endingStart: {
         numbers,
@@ -501,7 +474,7 @@ function readEnding(
     }
   }
 
-  warnings.addUndefinedAttribute(ending, 'type', 'and is not carried over.', context)
+  context.reportUndefinedAttribute(ending, 'type', 'and is not carried over.')
   return { endingStart: undefined, endingStop: undefined }
 }
 
@@ -509,11 +482,7 @@ function readEnding(
  * The times an ending covers, which MusicXML writes as a comma-separated list
  * on the element and MNX states as a list of integers.
  */
-function endingNumbers(
-  ending: XmlElement,
-  warnings: WarningCollector,
-  context: ReportContext,
-): readonly number[] {
+function endingNumbers(ending: XmlElement, context: ReadingContext): readonly number[] {
   const written = attribute(ending, 'number') ?? ''
   const numbers: number[] = []
 
@@ -523,20 +492,18 @@ function endingNumbers(
     // Both formats count the times from 1, so a zero states no time. Such a
     // list is reported, not guessed at.
     if (!/^\d+$/.test(trimmed) || Number(trimmed) < 1) {
-      warnings.add(
+      context.report(
         'unresolved:attribute-value',
         `An <ending> is numbered "${written}", which is not a list of times counted from 1.`,
-        context,
         ending,
         'number',
       )
       return []
     }
     if (!Number.isSafeInteger(Number(trimmed))) {
-      warnings.add(
+      context.report(
         'unsupported:element',
         `An <ending> is numbered "${written}", a time too large to read exactly.`,
-        context,
         ending,
       )
       return []
@@ -556,8 +523,7 @@ function endingNumbers(
 function reportEndingText(
   ending: XmlElement,
   numbers: readonly number[],
-  warnings: WarningCollector,
-  context: ReportContext,
+  context: ReadingContext,
 ): void {
   const text = trimmedText(ending)
   if (text === '') return
@@ -567,10 +533,9 @@ function reportEndingText(
   const printed = printedNumbers(text, numbers.length)
   if (printed && printed.join() === numbers.join()) return
 
-  warnings.add(
+  context.report(
     'unrepresentable:ending-text',
     `An ending is printed as "${text}", and MNX prints an ending's numbers only.`,
-    context,
     ending,
   )
 }
@@ -647,14 +612,9 @@ function addTo<T>(map: Map<number, T[]>, at: number, found: T): void {
  * whatever it is numbered. A stop numbered otherwise than its start is reported.
  */
 export class Endings implements PartCollector {
-  readonly #partId: string
   // The starts and the stops, keyed by the index of the measure each belongs to.
   readonly #starts = new Map<number, Placed<EndingStart>[]>()
   readonly #stops = new Map<number, Placed<EndingStop>[]>()
-
-  constructor(partId: string) {
-    this.#partId = partId
-  }
 
   add(at: number, start: EndingStart | undefined, stop: EndingStop | undefined): void {
     const written = { writtenIn: at }
@@ -662,7 +622,7 @@ export class Endings implements PartCollector {
     if (stop) addTo(this.#stops, stop.acrossEdge ? at - 1 : at, { ...stop, ...written })
   }
 
-  finish(measures: readonly PartMeasure[], warnings: WarningCollector): void {
+  finish(measures: readonly PartMeasure[], part: PartContext): void {
     let open: { at: number; measure: PartMeasure; start: EndingStart } | undefined
 
     measures.forEach((measure, at) => {
@@ -683,21 +643,21 @@ export class Endings implements PartCollector {
         ],
       ] as const) {
         for (const { element, writtenIn } of differing) {
-          warnings.add(
+          part.warnings.add(
             'inconsistent:barline',
             `Two barlines of this measure state different ending ${name}s. The first is the one ` +
               'converted.',
-            { part: this.#partId, measure: writtenIn + 1 },
+            part.measureAt(writtenIn),
             element,
           )
         }
       }
       if (start) {
         if (open) {
-          warnings.add(
+          part.warnings.add(
             'unclosed:ending',
             'An ending starts where one is already open, and the first is not carried over.',
-            { part: this.#partId, measure: open.at + 1 },
+            part.measureAt(open.at),
             open.start.element,
           )
         }
@@ -706,10 +666,10 @@ export class Endings implements PartCollector {
 
       if (!stop) return
       if (!open) {
-        warnings.add(
+        part.warnings.add(
           'unclosed:ending',
           'An ending stops where none had started, and is not carried over.',
-          { part: this.#partId, measure: at + 1 },
+          part.measureAt(at),
           stop.element,
         )
         return
@@ -718,21 +678,21 @@ export class Endings implements PartCollector {
       const { numbers, color, element: opening } = open.start
       if (numbered && !restatesNumbers(opening, numbered.element)) {
         const written = (ending: XmlElement): string => peekAttribute(ending, 'number') ?? ''
-        warnings.add(
+        part.warnings.add(
           'inconsistent:barline',
           `An ending is numbered "${written(opening)}" where it starts and ` +
             `"${written(numbered.element)}" where it stops. The first is the one converted.`,
-          { part: this.#partId, measure: numbered.writtenIn + 1 },
+          part.measureAt(numbered.writtenIn),
           numbered.element,
           'number',
         )
       }
       if (stop.color !== undefined && stop.color !== color) {
-        warnings.add(
+        part.warnings.add(
           'unrepresentable:attribute',
           'The end of an ending is drawn in another color than its start, and MNX states one ' +
             'for the whole bracket. The color of the start is the one converted.',
-          { part: this.#partId, measure: at + 1 },
+          part.measureAt(at),
           stop.element,
           'color',
         )
@@ -752,10 +712,10 @@ export class Endings implements PartCollector {
     })
 
     if (open) {
-      warnings.add(
+      part.warnings.add(
         'unclosed:ending',
         'An ending starts where nothing ends it, and is not carried over.',
-        { part: this.#partId, measure: open.at + 1 },
+        part.measureAt(open.at),
         open.start.element,
       )
     }

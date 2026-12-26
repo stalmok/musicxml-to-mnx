@@ -9,30 +9,24 @@
 // because it has event-markings, wedge-type, ottava, barline, ending,
 // arpeggio and fermata for them.
 
-import type { ReportContext, WarningCollector } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute } from '../xml/tree.js'
+import type { ReadingContext } from './readingContext.js'
 
 /**
  * Report an element the source hides with print-object="no", which is drawn
  * anyway. Elements with a home for their invisibility, such as a part name or
  * a clef, honour it and do not call this.
  */
-export function reportHidden(
-  element: XmlElement,
-  warnings: WarningCollector,
-  context: ReportContext,
-  holds?: string,
-): void {
+export function reportHidden(element: XmlElement, context: ReadingContext, holds?: string): void {
   if (attribute(element, 'print-object') !== 'no') return
-  warnings.add(
+  context.report(
     attributeLoss(element.name, 'print-object').code,
     `A <${element.name}> hidden with print-object="no" is drawn anyway, because MNX cannot ` +
       'mark it invisible.' +
       // Named so a consumer can tell what kind of notation the hiding
       // covers without reading the source.
       (holds !== undefined ? ` The block holds <${holds}>.` : ''),
-    context,
     element,
     'print-object',
   )
