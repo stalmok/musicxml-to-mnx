@@ -87,9 +87,10 @@ function isDirectory(path: string): boolean {
 
 /**
  * Writes text to path through a new temporary file beside it, then renames it
- * into place. A write that fails part way leaves no temporary file behind. The
- * temporary file must not exist yet, so the write never replaces or follows
- * another file. The rename replaces a link at path and does not follow it.
+ * into place. A write that fails part way removes the temporary file and throws
+ * the first failure. The temporary file must not exist yet, so the write never
+ * replaces or follows another file. The rename replaces a link at path and does
+ * not follow it.
  * The temporary name has a fixed length of 21 characters, so a long output
  * name does not make it too long for the file system.
  */
@@ -102,13 +103,25 @@ function writeSafely(path: string, text: string): void {
   try {
     try {
       writeFileSync(fd, text)
-    } finally {
-      closeSync(fd)
+    } catch (error) {
+      cleanUp(() => closeSync(fd))
+      throw error
     }
+    // Some file systems report a failed write only here.
+    closeSync(fd)
     renameSync(partial, path)
   } catch (error) {
-    rmSync(partial, { force: true })
+    cleanUp(() => rmSync(partial, { force: true }))
     throw error
+  }
+}
+
+/** Runs a step after a failure. Its own failure must not hide the first. */
+function cleanUp(step: () => void): void {
+  try {
+    step()
+  } catch {
+    // The caller throws the first failure.
   }
 }
 

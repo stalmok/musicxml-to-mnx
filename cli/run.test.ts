@@ -23,6 +23,10 @@ import { run } from './run.js'
 const fixedBytes = vi.hoisted(() => ({ value: undefined as Buffer | undefined }))
 // Set by a test to make a write of the temporary file fail part way.
 const failWrite = vi.hoisted(() => ({ value: false }))
+// Set by a test to make the close of the temporary file fail with this code.
+const failClose = vi.hoisted(() => ({ code: undefined as string | undefined }))
+// Set by a test to make the removal of the temporary file fail with this code.
+const failRemove = vi.hoisted(() => ({ code: undefined as string | undefined }))
 // Set by a test to make a rename fail with this code.
 const failRename = vi.hoisted(() => ({ code: undefined as string | undefined }))
 // Set by a test to make a stat of one path fail.
@@ -51,6 +55,20 @@ vi.mock('node:fs', async (original) => {
       if (failWrite.value && typeof args[0] === 'number') {
         throw Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' })
       }
+    },
+    closeSync: (fd: number) => {
+      fs.closeSync(fd)
+      if (failClose.code !== undefined) {
+        throw Object.assign(new Error(`${failClose.code}: close failed`), { code: failClose.code })
+      }
+    },
+    rmSync: (...args: Parameters<typeof fs.rmSync>) => {
+      if (failRemove.code !== undefined) {
+        throw Object.assign(new Error(`${failRemove.code}: remove failed`), {
+          code: failRemove.code,
+        })
+      }
+      fs.rmSync(...args)
     },
     renameSync: (...args: Parameters<typeof fs.renameSync>) => {
       if (failRename.code !== undefined) {
@@ -99,6 +117,8 @@ afterEach(() => {
   failWrite.value = false
   failStat.path = undefined
   failRename.code = undefined
+  failClose.code = undefined
+  failRemove.code = undefined
   ignoreCase.value = false
   rmSync(dir, { recursive: true, force: true })
 })
@@ -664,6 +684,41 @@ describe('the temporary file a write goes through', () => {
     expect(code).toBe(1)
     expect(lines[0]).toMatch(/could not write .*ENOSPC/)
     expect(readdirSync(dir)).toEqual(['song.xml'])
+  })
+
+  test('is removed, and nothing is written, when the close fails', async () => {
+    failClose.code = 'EIO'
+    const file = input('song.xml', LOSSLESS)
+
+    expect(await run([file], io)).toBe(1)
+    expect(lines[0]).toMatch(/could not write .*EIO: close failed/)
+    expect(readdirSync(dir)).toEqual(['song.xml'])
+  })
+
+  test('reports the write that failed, not the close after it', async () => {
+    failWrite.value = true
+    failClose.code = 'EIO'
+    const file = input('song.xml', LOSSLESS)
+
+    expect(await run([file], io)).toBe(1)
+    expect(lines[0]).toMatch(/could not write .*ENOSPC/)
+    expect(readdirSync(dir)).toEqual(['song.xml'])
+  })
+
+  test('reports the write that failed, not the removal after it', async () => {
+    failWrite.value = true
+    failRemove.code = 'EACCES'
+
+    expect(await run([input('song.xml', LOSSLESS)], io)).toBe(1)
+    expect(lines[0]).toMatch(/could not write .*ENOSPC/)
+  })
+
+  test('reports the rename that failed, not the removal after it', async () => {
+    failRename.code = 'EBUSY'
+    failRemove.code = 'EPERM'
+
+    expect(await run([input('song.xml', LOSSLESS)], io)).toBe(1)
+    expect(lines[0]).toMatch(/could not write .*EBUSY/)
   })
 
   test('reports why it could not be made', async () => {
