@@ -262,6 +262,8 @@ export const WARNING_CODES = Object.freeze([
   'unrepresentable:microtone',
   // An attribute with no schema definition to hold it, such as the side an
   // augmentation dot is drawn on, named with the element it sits on.
+  // Also the side a tie's stop states where its start states another: MNX
+  // states one side for a tie.
   'unrepresentable:attribute',
 
   // --- The source disagreeing with itself, or omitting what reading it

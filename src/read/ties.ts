@@ -45,8 +45,17 @@ interface OpenTie {
 /** Where a tie ends. */
 interface TieStopAt {
   note: TieTarget
+  /** The side the stop states, where it states one. */
+  side: TieStopSide | undefined
   /** Whether the stop states the tie in <tied>, not in <tie> alone. */
   drawn: boolean
+}
+
+/** The side a <tied> stop states, with the attribute and the element that state it. */
+interface TieStopSide {
+  side: CurveSide
+  attribute: string
+  where: WrittenAt
 }
 
 /**
@@ -519,6 +528,7 @@ export class TieResolver implements PartCollector {
     note: TieTarget,
     pairedBy: string,
     voice: string | undefined,
+    side: TieStopSide | undefined,
     drawn: boolean,
     measure: number,
     position: Fraction,
@@ -535,7 +545,7 @@ export class TieResolver implements PartCollector {
       grace,
       covers: position,
       where,
-      stop: { note, drawn },
+      stop: { note, side, drawn },
       ...this.#soundedIn(voice),
     })
   }
@@ -617,6 +627,19 @@ export class TieResolver implements PartCollector {
         return
       }
 
+      const stated = stop.stop.side
+      const side = open.side ?? stated?.side
+      if (stated && stated.side !== side) {
+        reportAt(
+          stated.where,
+          'unrepresentable:attribute',
+          'A tie ends on another side than it starts on. MNX states one side for a tie, so ' +
+            "the start's is the one converted.",
+          warnings,
+          stated.attribute,
+        )
+      }
+
       const tie: Draft<TargetTie> = {
         kind: 'target',
         target: stop.stop.note.id,
@@ -625,7 +648,7 @@ export class TieResolver implements PartCollector {
         // sequence of its own, with a name of its own.
         crossVoice: start.line?.voice !== stop.line?.voice,
         ...(this.#jumps(start, stop) ? { crossJump: true as const } : {}),
-        ...(open.side !== undefined ? { side: open.side } : {}),
+        ...(side !== undefined ? { side } : {}),
       }
       open.note.ties = [...open.note.ties, tie]
       if (start.line && stop.line && !tie.crossVoice && !tie.crossJump) {
