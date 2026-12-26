@@ -102,14 +102,14 @@ export class MeasureSignatures {
 
   /**
    * Takes what one <attributes> block states, which stands at `at` in the
-   * measure and is read with the cursor at `cursor`. `place` says where it
-   * stands among grace notes there, once they are read.
+   * measure. `place` says where it stands among grace notes there, once they
+   * are read.
    */
-  add(reading: AttributesReading, at: Fraction, cursor: Fraction, place: GracedMark): void {
+  add(reading: AttributesReading, at: Fraction, place: GracedMark): void {
     const atStart = compareFractions(at, fraction(0)) === 0
     const [firstKey] = reading.keys
     if (firstKey) {
-      this.#addKeys(reading.keys, at, cursor, place, firstKey.element)
+      this.#addKeys(reading.keys, at, place, firstKey.element)
     }
     for (const stated of reading.times) {
       if (stated.value === undefined) {
@@ -142,7 +142,6 @@ export class MeasureSignatures {
   #addKeys(
     written: readonly StaffSignature<Key>[],
     at: Fraction,
-    cursor: Fraction,
     place: GracedMark,
     first: XmlElement,
   ): void {
@@ -153,7 +152,7 @@ export class MeasureSignatures {
             ...stated,
             value: {
               ...stated.value,
-              fifths: transposition.concertFifths(stated.value.fifths, cursor, first),
+              fifths: transposition.concertFifths(stated.value.fifths, at, first),
             },
           }
         : stated,
@@ -162,7 +161,7 @@ export class MeasureSignatures {
     group.statements.push(...keys)
     const key = keys.map((stated) => stated.value).find((stated) => stated !== undefined)
     if (key) {
-      transposition.keyConverted(cursor, first, this.#context.location, statingOf(keys, first))
+      transposition.keyConverted(at, first, this.#context.location, statingOf(keys, first))
     }
     const stated = { value: key, at, element: statingOf(keys, first) }
     if (compareFractions(at, fraction(0)) === 0) {
