@@ -22,13 +22,13 @@ import { ASSUMED_DIVISIONS, lengthOfDuration, readDivisions } from './part/divis
 import { noteLength } from './shared/duration.js'
 import { endsTwoNoteTremolo } from './notation/eventNotations.js'
 import { voiceNamed } from './shared/voiceName.js'
-import { holdsTremoloShare, impliedTupletRatio } from './noteTuplets.js'
+import { holdsTremoloShare, impliedTupletRatio } from './notes/noteTuplets.js'
 import { parseExactDecimal } from './shared/numbers.js'
 import { lengthOfTime } from './part/partSignatures.js'
 import type { PlacedAttributes } from './part/partTransposition.js'
 import { RepeatedRests } from './measure/repeatedRests.js'
 import { ratioOf } from './notation/tuplets.js'
-import { writtenValueOf } from './writtenValues.js'
+import { writtenValueOf } from './notes/writtenValues.js'
 
 /**
  * Walks the children of a measure that opens in `divisions`, and gives the

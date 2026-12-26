@@ -3,11 +3,11 @@
 // rest.staffPosition, staff steps from the middle line, the same count the
 // clef itself is placed by.
 
-import { readFailure, readValid } from '../../tests/support/read.js'
+import { readFailure, readValid } from '../../../tests/support/read.js'
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
-import { WarningCollector } from './shared/collector.js'
-import { convertMusicXML } from '../index.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { WarningCollector } from '../shared/collector.js'
+import { convertMusicXML } from '../../index.js'
 
 const TREBLE = '<clef><sign>G</sign><line>2</line></clef>'
 

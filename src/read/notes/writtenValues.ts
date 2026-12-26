@@ -1,20 +1,20 @@
 // Reading the value a note is written as, recovering one from its duration
 // where it states none, and reporting where the two disagree.
 
-import { MusicXMLError } from '../errors.js'
-import type { DocumentPath } from '../errors.js'
-import { compareFractions, divideFractions, multiplyFractions } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import type { NoteValue } from '../model/score.js'
-import type { XmlElement } from '../xml/parse.js'
-import { attribute, trimmedText } from '../xml/tree.js'
-import { MOST_BEAM_LEVELS, valueForBeamCount } from './notation/beams.js'
-import { describeLength, describeValue, lengthOf, noteValueOf } from './shared/duration.js'
-import type { ElementReader } from './shared/element.js'
-import { noteValueBaseOf } from './shared/noteValues.js'
-import { parseWholeNumber } from './shared/numbers.js'
-import type { PartState } from './part/state.js'
-import type { ReadingContext } from './shared/readingContext.js'
+import { MusicXMLError } from '../../errors.js'
+import type { DocumentPath } from '../../errors.js'
+import { compareFractions, divideFractions, multiplyFractions } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import type { NoteValue } from '../../model/score.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { attribute, trimmedText } from '../../xml/tree.js'
+import { MOST_BEAM_LEVELS, valueForBeamCount } from '../notation/beams.js'
+import { describeLength, describeValue, lengthOf, noteValueOf } from '../shared/duration.js'
+import type { ElementReader } from '../shared/element.js'
+import { noteValueBaseOf } from '../shared/noteValues.js'
+import { parseWholeNumber } from '../shared/numbers.js'
+import type { PartState } from '../part/state.js'
+import type { ReadingContext } from '../shared/readingContext.js'
 
 /** The value as written: `<type>` plus however many `<dot>`s follow it. */
 export function readWrittenValue(

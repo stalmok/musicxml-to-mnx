@@ -3,11 +3,11 @@
 // earlier note. MNX also marks only the notes whose accidental shows. The
 // support block is tested in tests/support-block.test.ts.
 
-import { convertValid } from '../../tests/support/convert.js'
-import { notesOf, readValid } from '../../tests/support/read.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { notesOf, readValid } from '../../../tests/support/read.js'
 import { describe, expect, test } from 'vitest'
-import { WarningCollector } from './shared/collector.js'
-import type { Note } from '../model/score.js'
+import { WarningCollector } from '../shared/collector.js'
+import type { Note } from '../../model/score.js'
 
 function note(step: string, alter: string, body: string): string {
   const alterElement = alter === '' ? '' : `<alter>${alter}</alter>`

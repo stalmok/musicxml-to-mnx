@@ -29,7 +29,7 @@ import type {
   Tempo,
   TimeSignature,
 } from '../model/score.js'
-import { joinsChord, reportChordDisagreements, withChordStatements } from './chordNotes.js'
+import { joinsChord, reportChordDisagreements, withChordStatements } from './notes/chordNotes.js'
 import type { WarningCollector } from './shared/collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, children, peekAttribute, requireAttribute } from '../xml/tree.js'
@@ -55,7 +55,7 @@ import type { Stated } from './shared/element.js'
 import { writtenGrouping } from './part-groups.js'
 import { compareFractions, fraction, negate } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
-import { readNote } from './notes.js'
+import { readNote } from './notes/notes.js'
 import { readPartList } from './partList.js'
 import { readDefaults, readIdentification } from './scoreHeader.js'
 import {

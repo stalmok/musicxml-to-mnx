@@ -5,9 +5,9 @@
 // Both are settled first, because what follows applies only to a note that
 // stands in the cursor's path.
 
-import { MusicXMLError } from '../errors.js'
-import { compareFractions, fraction } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
+import { MusicXMLError } from '../../errors.js'
+import { compareFractions, fraction } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
 import type {
   Enclosure,
   EventNotes,
@@ -18,25 +18,25 @@ import type {
   Note,
   NoteValue,
   NoteValueBase,
-} from '../model/score.js'
-import type { ReadEvent } from './shared/unfinished.js'
-import type { XmlElement } from '../xml/parse.js'
-import { attribute, child, requireChild, trimmedText } from '../xml/tree.js'
-import { beamCountForValue, beamMarkers } from './notation/beams.js'
-import { readArpeggio } from './notation/arpeggios.js'
-import type { BeamedEvent } from './notation/beams.js'
-import { readDuration } from './part/divisions.js'
-import { describeLength, describeValue, lengthOf, noteLength } from './shared/duration.js'
-import type { ElementReader } from './shared/element.js'
-import { readEventNotations, reconcile, writtenFor } from './notation/eventNotations.js'
-import { reportHidden } from './shared/unrepresentable.js'
+} from '../../model/score.js'
+import type { ReadEvent } from '../shared/unfinished.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { attribute, child, requireChild, trimmedText } from '../../xml/tree.js'
+import { beamCountForValue, beamMarkers } from '../notation/beams.js'
+import { readArpeggio } from '../notation/arpeggios.js'
+import type { BeamedEvent } from '../notation/beams.js'
+import { readDuration } from '../part/divisions.js'
+import { describeLength, describeValue, lengthOf, noteLength } from '../shared/duration.js'
+import type { ElementReader } from '../shared/element.js'
+import { readEventNotations, reconcile, writtenFor } from '../notation/eventNotations.js'
+import { reportHidden } from '../shared/unrepresentable.js'
 import {
   readFermata,
   readMarkings,
   readStemDirection,
   reportPitchedOnly,
-} from './notation/marks.js'
-import { readLyrics } from './notation/lyrics.js'
+} from '../notation/marks.js'
+import { readLyrics } from '../notation/lyrics.js'
 import {
   dropRedundantRest,
   readRest,
@@ -47,7 +47,7 @@ import {
   silentLength,
 } from './rests.js'
 import type { FillsMeasure, MeasureRestCandidate } from './rests.js'
-import { voiceNamed } from './shared/voiceName.js'
+import { voiceNamed } from '../shared/voiceName.js'
 import type { NoteStatement, VoicedNote } from './noteStatement.js'
 import {
   closeTremoloAndTuplets,
@@ -55,9 +55,9 @@ import {
   openTupletsAndTremolo,
   reportChordMemberRatio,
 } from './noteTuplets.js'
-import { readIntegerInRange } from './shared/numbers.js'
-import { measureLength } from './part/state.js'
-import type { PartState } from './part/state.js'
+import { readIntegerInRange } from '../shared/numbers.js'
+import { measureLength } from '../part/state.js'
+import type { PartState } from '../part/state.js'
 import {
   drawnGraceValue,
   measuredValue,
@@ -66,12 +66,12 @@ import {
 } from './writtenValues.js'
 import type { NoteScale } from './writtenValues.js'
 import { pitchHeights, readKitNoteAt, readNoteAt, restStaffPosition } from './pitches.js'
-import { readRestEnclosure } from './notation/noteheads.js'
-import { entriesOf } from './shared/tables.js'
+import { readRestEnclosure } from '../notation/noteheads.js'
+import { entriesOf } from '../shared/tables.js'
 import { readSlurs, readTies, statesSlurEnd } from './tiesAndSlurs.js'
-import type { MeasureBuilder, PlacedGraceNote } from './measure/voices.js'
-import type { JoinedEvent, PlacedEvent, VoiceLine } from './measure/voiceLine.js'
-import type { MeasureContext, ReadingContext } from './shared/readingContext.js'
+import type { MeasureBuilder, PlacedGraceNote } from '../measure/voices.js'
+import type { JoinedEvent, PlacedEvent, VoiceLine } from '../measure/voiceLine.js'
+import type { MeasureContext, ReadingContext } from '../shared/readingContext.js'
 
 export function readNote(
   element: ElementReader,

@@ -13,29 +13,29 @@ import {
   fraction,
   isZero,
   multiplyFractions,
-} from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import type { NoteValue } from '../model/score.js'
-import type { XmlElement } from '../xml/parse.js'
-import type { ElementReader } from './shared/element.js'
-import { attribute, children, descendants, readWholeElement } from '../xml/tree.js'
+} from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import type { NoteValue } from '../../model/score.js'
+import type { XmlElement } from '../../xml/parse.js'
+import type { ElementReader } from '../shared/element.js'
+import { attribute, children, descendants, readWholeElement } from '../../xml/tree.js'
 import {
   describeLength,
   describeValue,
   lengthOf,
   noteLength,
   noteValueOf,
-} from './shared/duration.js'
-import { readFermata, statesNoStem, writtenMarks } from './notation/marks.js'
+} from '../shared/duration.js'
+import { readFermata, statesNoStem, writtenMarks } from '../notation/marks.js'
 import type { NoteStatement, RestNote, VoicedNote } from './noteStatement.js'
 import { readCountedRatio } from './noteTuplets.js'
-import { measureLength } from './part/state.js'
-import type { PartState } from './part/state.js'
+import { measureLength } from '../part/state.js'
+import type { PartState } from '../part/state.js'
 import { statesSlurEnd, stopsFirst } from './tiesAndSlurs.js'
-import type { MeasureBuilder } from './measure/voices.js'
+import type { MeasureBuilder } from '../measure/voices.js'
 import { measuredValue, reportDurationMismatch } from './writtenValues.js'
 import type { NoteScale } from './writtenValues.js'
-import type { MeasureContext, ReadingContext } from './shared/readingContext.js'
+import type { MeasureContext, ReadingContext } from '../shared/readingContext.js'
 
 /**
  * How a <note> stands against its voice's measure.

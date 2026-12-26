@@ -1,18 +1,18 @@
 // Reading the tie and slur starts and stops a note carries. Each goes to the
 // part's tie or slur resolver, which pairs them once the whole part is read.
 
-import { addFractions } from '../fraction.js'
-import type { CurveSide, KitNote, LineType, Note } from '../model/score.js'
-import type { WrittenAt } from './shared/collector.js'
-import type { XmlElement } from '../xml/parse.js'
-import { attribute, readWholeElement } from '../xml/tree.js'
-import type { ElementReader } from './shared/element.js'
+import { addFractions } from '../../fraction.js'
+import type { CurveSide, KitNote, LineType, Note } from '../../model/score.js'
+import type { WrittenAt } from '../shared/collector.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { attribute, readWholeElement } from '../../xml/tree.js'
+import type { ElementReader } from '../shared/element.js'
 import type { NoteStatement } from './noteStatement.js'
-import type { PartState } from './part/state.js'
-import { recogniser } from './shared/tables.js'
-import { tiePairing } from './part/ties.js'
-import type { PlacedEvent } from './measure/voiceLine.js'
-import type { MeasureContext, ReadingContext } from './shared/readingContext.js'
+import type { PartState } from '../part/state.js'
+import { recogniser } from '../shared/tables.js'
+import { tiePairing } from '../part/ties.js'
+import type { PlacedEvent } from '../measure/voiceLine.js'
+import type { MeasureContext, ReadingContext } from '../shared/readingContext.js'
 
 /**
  * A <tie> says a tie begins or ends on this note. A note in the middle of a

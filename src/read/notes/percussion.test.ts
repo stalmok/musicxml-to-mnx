@@ -2,10 +2,10 @@
 // instrument struck at it. MNX names each instrument once, on the part's kit,
 // and every note of the part names the component it strikes.
 
-import { kitNotesOf, notesOf, readValid } from '../../tests/support/read.js'
+import { kitNotesOf, notesOf, readValid } from '../../../tests/support/read.js'
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
-import { WarningCollector } from './shared/collector.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { WarningCollector } from '../shared/collector.js'
 
 const DRUM_KIT =
   '<score-instrument id="P1-I39"><instrument-name>Acoustic Snare</instrument-name>' +

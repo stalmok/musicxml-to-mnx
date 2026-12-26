@@ -2,9 +2,9 @@
 // the kit component an unpitched note strikes. Also where on the staff a rest
 // or an unpitched note is written.
 
-import { readNoteMarkings, readTablature, reportPitchedOnly } from './notation/marks.js'
-import { readNotehead } from './notation/noteheads.js'
-import { MusicXMLError } from '../errors.js'
+import { readNoteMarkings, readTablature, reportPitchedOnly } from '../notation/marks.js'
+import { readNotehead } from '../notation/noteheads.js'
+import { MusicXMLError } from '../../errors.js'
 import type {
   AccidentalDisplay,
   Enclosure,
@@ -13,16 +13,16 @@ import type {
   NoteValueBase,
   Pitch,
   PitchedClefSign,
-} from '../model/score.js'
-import type { XmlElement } from '../xml/parse.js'
-import { attribute, child, requireChild, trimmedText } from '../xml/tree.js'
-import type { ElementReader } from './shared/element.js'
-import { parseWholeNumber, readIntegerInRange } from './shared/numbers.js'
+} from '../../model/score.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { attribute, child, requireChild, trimmedText } from '../../xml/tree.js'
+import type { ElementReader } from '../shared/element.js'
+import { parseWholeNumber, readIntegerInRange } from '../shared/numbers.js'
 import type { NoteStatement } from './noteStatement.js'
-import type { ClefInForce, PartState } from './part/state.js'
-import type { PitchHeight } from './notation/arpeggios.js'
-import { diatonicIndex, isStep, parseSemitones } from './shared/steps.js'
-import type { ReadingContext } from './shared/readingContext.js'
+import type { ClefInForce, PartState } from '../part/state.js'
+import type { PitchHeight } from '../notation/arpeggios.js'
+import { diatonicIndex, isStep, parseSemitones } from '../shared/steps.js'
+import type { ReadingContext } from '../shared/readingContext.js'
 
 // The diatonic index of the pitch each clef sign places on its line: G4 for a
 // G clef, F3 for an F clef, C4 for a C clef.

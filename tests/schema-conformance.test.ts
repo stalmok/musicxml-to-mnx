@@ -1636,13 +1636,13 @@ const CALL_SITE_LIMITS: Readonly<
         has('system', 'layout'),
     },
   ],
-  'src/read/pitches.ts': [
+  'src/read/notes/pitches.ts': [
     {
       says: 'a kit note strikes one component',
       holds: () => propertiesOf('kit-note').every((property) => !isList('kit-note', property)),
     },
   ],
-  'src/read/rests.ts': [
+  'src/read/notes/rests.ts': [
     {
       says: 'a measure rest carries no mark but an enclosure, and a space carries none',
       holds: () =>

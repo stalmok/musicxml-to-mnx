@@ -3,11 +3,11 @@
 // so a source may state one on a later note only, or state two that differ.
 
 import { describe, expect, test } from 'vitest'
-import { notesOf, readFailure, readValid } from '../../tests/support/read.js'
-import type { Event, GraceGroup } from '../model/score.js'
-import { parseXmlRoot } from '../xml/parse.js'
+import { notesOf, readFailure, readValid } from '../../../tests/support/read.js'
+import type { Event, GraceGroup } from '../../model/score.js'
+import { parseXmlRoot } from '../../xml/parse.js'
 import { withChordStatements } from './chordNotes.js'
-import { WarningCollector } from './shared/collector.js'
+import { WarningCollector } from '../shared/collector.js'
 
 /** What a test note states besides its pitch. */
 interface Written {

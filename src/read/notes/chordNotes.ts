@@ -3,14 +3,14 @@
 // event or on its grace group. MusicXML states them on each note, and a source
 // may leave one off the chord's first note.
 
-import type { DocumentPath } from '../errors.js'
-import type { NoteValue } from '../model/score.js'
-import type { XmlElement } from '../xml/parse.js'
-import { attribute, child, children, peeking, trimmedText } from '../xml/tree.js'
-import { describeValue } from './shared/duration.js'
-import { parseWholeNumber } from './shared/numbers.js'
+import type { DocumentPath } from '../../errors.js'
+import type { NoteValue } from '../../model/score.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { attribute, child, children, peeking, trimmedText } from '../../xml/tree.js'
+import { describeValue } from '../shared/duration.js'
+import { parseWholeNumber } from '../shared/numbers.js'
 import { writtenValueOf } from './writtenValues.js'
-import type { ReadingContext } from './shared/readingContext.js'
+import type { ReadingContext } from '../shared/readingContext.js'
 
 /** Whether a note joins the chord of the note before it. */
 export function joinsChord(note: XmlElement): boolean {
