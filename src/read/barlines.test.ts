@@ -508,7 +508,7 @@ describe('the text printed over an ending', () => {
     const { warnings } = read(
       left('<ending type="start">Pour finir</ending>') +
         NOTE +
-        right('<ending number="1" type="stop"/>'),
+        right('<ending number="" type="stop"/>'),
     )
 
     expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:ending-text'])
@@ -607,7 +607,7 @@ describe('first and second time endings', () => {
   test('is reported in the measure that writes a start moved beside another', () => {
     const { warnings } = read(
       NOTE + right('<ending number="2" type="start"/>'),
-      left('<ending number="1" type="start"/>') + NOTE + right('<ending number="1" type="stop"/>'),
+      left('<ending number="1" type="start"/>') + NOTE + right('<ending number="2" type="stop"/>'),
     )
 
     expect(warnings.map((w) => [w.code, w.context.measure])).toEqual([['inconsistent:barline', 2]])
@@ -719,6 +719,94 @@ describe('first and second time endings', () => {
 
     expect(globals[0]?.ending?.color).toBe('#ff0000')
     expect(warnings.map((w) => w.code)).toEqual(['inconsistent:barline'])
+  })
+
+  test.each([
+    ['1', '2', 'stop'],
+    ['1', '2', 'discontinue'],
+    ['1, 2', '1', 'stop'],
+    ['1', '1, 2', 'stop'],
+    ['1, 2', '12', 'stop'],
+    ['1', '10', 'stop'],
+    ['', '1', 'stop'],
+    ['1', 'first', 'stop'],
+  ])('keeps the start numbered "%s" and reports the end numbered "%s"', (start, end, type) => {
+    const { globals, warnings } = read(
+      left(`<ending number="${start}" type="start"/>`) + NOTE,
+      NOTE + right(`<ending number="${end}" type="${type}"/>`),
+    )
+
+    expect(globals[0]?.ending).toEqual({
+      duration: 2,
+      numbers: start === '' ? [] : start.split(',').map(Number),
+      open: type === 'discontinue',
+    })
+    expect(warnings).toEqual([
+      {
+        code: 'inconsistent:barline',
+        message:
+          `An ending is numbered "${start}" where it starts and "${end}" where it stops. ` +
+          'The first is the one converted.',
+        element: 'ending',
+        attribute: 'number',
+        context: { part: 'P1', measure: 2, line: 3 },
+      },
+    ])
+  })
+
+  // MusicXML writes an empty number where the times are not known.
+  test.each([
+    ['1,2', 'number="1, 2"'],
+    ['1, 2', 'number=" 1,2 "'],
+    ['1', 'number="01"'],
+    ['1', 'number=""'],
+    ['1', 'number=" "'],
+    ['1', ''],
+  ])('says nothing where the start is numbered "%s" and the stop states %s', (start, stop) => {
+    const { globals, warnings } = read(
+      left(`<ending number="${start}" type="start"/>`) +
+        NOTE +
+        right(`<ending ${stop} type="stop"/>`),
+    )
+
+    expect(globals[0]?.ending?.numbers).toEqual(start.split(',').map(Number))
+    expect(warnings).toEqual([])
+  })
+
+  test('names a start that states no number as an empty one', () => {
+    const { warnings } = read(
+      left('<ending type="start"/>') + NOTE + right('<ending number="1" type="stop"/>'),
+    )
+
+    expect(warnings.map((w) => w.message)).toEqual([
+      'An ending is numbered "" where it starts and "1" where it stops. ' +
+        'The first is the one converted.',
+    ])
+  })
+
+  test('reports the number of a stop in the measure that writes it, in document order', () => {
+    const { warnings } = read(
+      left('<ending number="1" type="start"/>') + NOTE,
+      left('<ending number="2" type="stop"/>') + NOTE + right('<bar-style>wibble</bar-style>'),
+    )
+
+    expect(warnings.map((w) => [w.element, w.context.measure])).toEqual([
+      ['ending', 2],
+      ['bar-style', 2],
+    ])
+  })
+
+  test('reports a second stop at one edge that gives another number', () => {
+    const { warnings } = read(
+      left('<ending number="1" type="start"/>') +
+        NOTE +
+        right('<ending number="1" type="stop"/>') +
+        right('<ending number="2" type="stop"/>'),
+    )
+
+    expect(warnings.map((w) => [w.code, w.attribute])).toEqual([
+      ['inconsistent:barline', undefined],
+    ])
   })
 
   // The stop restates the text the start prints.

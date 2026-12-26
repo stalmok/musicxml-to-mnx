@@ -466,8 +466,9 @@ function readEnding(
   reportHidden(ending, warnings, context)
 
   // Which times the bracket covers, and the text it prints. Only the start's
-  // reach MNX: a stop restates the bracket it closes, and an unknown type is
-  // not carried over, so both are accounted for here once for every branch.
+  // reach MNX. A stop's numbers are compared with the start's once the part is
+  // read, and an unknown type is not carried over, so both are accounted for
+  // here once for every branch.
   attribute(ending, 'number')
   text(ending)
   const color = readColor(ending, warnings, context)?.toLowerCase()
@@ -608,7 +609,30 @@ export function restatesStart(first: EndingStart, second: EndingStart): boolean 
 
 /** The same, for a stop. */
 export function restatesStop(first: EndingStop, second: EndingStop): boolean {
-  return first.open === second.open && restatesColor(first, second)
+  return (
+    first.open === second.open &&
+    restatesColor(first, second) &&
+    restatesNumbers(first.element, second.element)
+  )
+}
+
+/**
+ * Whether a later <ending> gives the numbers of an earlier one. MusicXML
+ * writes an empty number where the times are not known, so that says nothing
+ * against the earlier one. A list that cannot be read is compared as written.
+ */
+function restatesNumbers(first: XmlElement, second: XmlElement): boolean {
+  const times = writtenTimes(second)
+  return times === '' || times === writtenTimes(first)
+}
+
+/** The times an <ending> is numbered with, without spaces or leading zeros. */
+function writtenTimes(ending: XmlElement): string {
+  return (peekAttribute(ending, 'number') ?? '')
+    .split(',')
+    .map((time) => time.trim().replace(/^0+(?=\d)/, ''))
+    .filter((time) => time !== '')
+    .join()
 }
 
 /** An ending's start or stop, the measure that writes it, and the place its warning takes. */
@@ -623,9 +647,8 @@ function addTo<T>(map: Map<number, T[]>, at: number, found: T): void {
  * states an ending on the measure where it begins, as the number of measures
  * it covers, so how far it runs is only known once its stop has been met.
  *
- * Endings do not nest, and a stop restates the numbers of the bracket it
- * closes, so one bracket is open at a time and a stop closes it whatever it
- * is numbered.
+ * Endings do not nest, so one bracket is open at a time and a stop closes it
+ * whatever it is numbered. A stop numbered otherwise than its start is reported.
  */
 export class Endings implements PartCollector {
   readonly #partId: string
@@ -692,7 +715,19 @@ export class Endings implements PartCollector {
         return
       }
 
-      const { numbers, color } = open.start
+      const { numbers, color, element: opening } = open.start
+      if (!restatesNumbers(opening, stop.element)) {
+        const written = (ending: XmlElement): string => peekAttribute(ending, 'number') ?? ''
+        warnings.addAt(
+          stop.place,
+          'inconsistent:barline',
+          `An ending is numbered "${written(opening)}" where it starts and ` +
+            `"${written(stop.element)}" where it stops. The first is the one converted.`,
+          { part: this.#partId, measure: stop.writtenIn + 1 },
+          stop.element,
+          'number',
+        )
+      }
       if (stop.color !== undefined && stop.color !== color) {
         warnings.add(
           'unrepresentable:attribute',

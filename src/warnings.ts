@@ -340,6 +340,8 @@ export const WARNING_CODES = Object.freeze([
   'inconsistent:backup',
   // Two barlines of one measure state different closing styles, repeats,
   // ending starts, ending stops or fermatas. The first is the one converted.
+  // Also an ending numbered otherwise where it stops than where it starts,
+  // where the numbers of the start are the ones converted.
   'inconsistent:barline',
   // A measure states two different key signatures, or two different time
   // signatures, at its start for the same staves. The later one is not
