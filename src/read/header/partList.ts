@@ -1,9 +1,9 @@
 // Reading the part list: each part's names and instrument setup, and the part
 // group edges.
 
-import { GENERATED_ID_KINDS, GENERATED_ID_PATTERN, MNX_ID_PATTERN, renamedId } from '../ids.js'
-import type { GroupingItem, InstrumentSound } from '../model/score.js'
-import type { XmlElement } from '../xml/parse.js'
+import { GENERATED_ID_KINDS, GENERATED_ID_PATTERN, MNX_ID_PATTERN, renamedId } from '../../ids.js'
+import type { GroupingItem, InstrumentSound } from '../../model/score.js'
+import type { XmlElement } from '../../xml/parse.js'
 import {
   attribute,
   child,
@@ -11,13 +11,13 @@ import {
   peekAttribute,
   requireAttribute,
   trimmedText,
-} from '../xml/tree.js'
-import { drawnName, ElementReader } from './shared/element.js'
+} from '../../xml/tree.js'
+import { drawnName, ElementReader } from '../shared/element.js'
 import { GroupingBuilder } from './part-groups.js'
-import { parseWholeNumber } from './shared/numbers.js'
-import type { ResolvedSound } from './part/state.js'
-import { ReadingContext } from './shared/readingContext.js'
-import type { ScoreContext } from './shared/readingContext.js'
+import { parseWholeNumber } from '../shared/numbers.js'
+import type { ResolvedSound } from '../part/state.js'
+import { ReadingContext } from '../shared/readingContext.js'
+import type { ScoreContext } from '../shared/readingContext.js'
 
 /**
  * The part list, read once. `names` holds only the names drawn, while

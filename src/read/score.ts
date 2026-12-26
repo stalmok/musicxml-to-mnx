@@ -52,12 +52,12 @@ import { respellPastFlip } from './shared/transposition.js'
 import { describeLength, lengthOf } from './shared/duration.js'
 import { ElementReader, reportUnreadAttributes, reportUnreadText } from './shared/element.js'
 import type { Stated } from './shared/element.js'
-import { writtenGrouping } from './part-groups.js'
+import { writtenGrouping } from './header/part-groups.js'
 import { compareFractions, fraction, negate } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import { readNote } from './notes/notes.js'
-import { readPartList } from './partList.js'
-import { readDefaults, readIdentification } from './scoreHeader.js'
+import { readPartList } from './header/partList.js'
+import { readDefaults, readIdentification } from './header/scoreHeader.js'
 import {
   hasSeveralStaves,
   brokenSystems,
@@ -65,7 +65,7 @@ import {
   soundingVoices,
   voiceNames,
 } from './shared/readAhead.js'
-import type { PartList } from './partList.js'
+import type { PartList } from './header/partList.js'
 import { hiddenBySystem } from './part/hiddenStaves.js'
 import type { HiddenStaves } from './part/hiddenStaves.js'
 import type { LyricLines } from './notation/lyricLines.js'

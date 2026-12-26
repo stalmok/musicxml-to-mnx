@@ -3,13 +3,13 @@
 // document order. Two edges pair by number, like other paired markers, and
 // groups nest by where their edges fall between the score-parts.
 
-import { MusicXMLError } from '../errors.js'
-import type { GroupingItem, PartGroup } from '../model/score.js'
-import type { XmlElement } from '../xml/parse.js'
-import { attribute, requireAttribute, trimmedText } from '../xml/tree.js'
-import type { ElementReader } from './shared/element.js'
-import { drawnName } from './shared/element.js'
-import type { ReadingContext } from './shared/readingContext.js'
+import { MusicXMLError } from '../../errors.js'
+import type { GroupingItem, PartGroup } from '../../model/score.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { attribute, requireAttribute, trimmedText } from '../../xml/tree.js'
+import type { ElementReader } from '../shared/element.js'
+import { drawnName } from '../shared/element.js'
+import type { ReadingContext } from '../shared/readingContext.js'
 
 /**
  * The most part groups open at once. Groups nest by number, not by element,

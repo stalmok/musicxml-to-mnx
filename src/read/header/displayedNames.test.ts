@@ -2,8 +2,8 @@
 // a <...-display> beside it where the drawn one differs.
 
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
-import { NOTE, score } from '../../tests/support/musicxml.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { NOTE, score } from '../../../tests/support/musicxml.js'
 
 const PART = `<part id="P1"><measure number="1">${NOTE}</measure></part>`
 

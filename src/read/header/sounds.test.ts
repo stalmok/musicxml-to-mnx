@@ -6,7 +6,7 @@
 // no home. <midi-unpitched> is that pitch and is tested in percussion.test.ts.
 
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
+import { convertValid } from '../../../tests/support/convert.js'
 
 const MEASURES =
   '<measure number="1"><attributes><divisions>1</divisions></attributes>' +

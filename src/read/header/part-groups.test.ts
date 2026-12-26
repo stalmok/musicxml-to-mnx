@@ -4,9 +4,9 @@
 // naming the part it draws.
 
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
-import { MusicXMLError } from '../errors.js'
-import { convertMusicXML } from '../index.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { MusicXMLError } from '../../errors.js'
+import { convertMusicXML } from '../../index.js'
 
 const NOTE = '<note><pitch><step>C</step><octave>4</octave></pitch><type>whole</type></note>'
 
