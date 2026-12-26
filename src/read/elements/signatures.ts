@@ -603,6 +603,22 @@ export interface MeasureTimes {
   opening: ReadonlySet<XmlElement>
 }
 
+/** The time signatures of one measure of a part, and what the part carries to the next. */
+interface MeasureReading {
+  readonly times: MeasureTimes
+  readonly next: CarriedTimes
+  /** Whether a time signature of the measure stands where it does because of the score's. */
+  readonly turnsOnScore: boolean
+  /** How far the measure's notes run, without its rests. */
+  readonly sounding: Fraction
+  /**
+   * Set where a time signature opens the measure after a rest that lasted
+   * nothing: how long it lets the measure be, and the reading where it does not
+   * open the measure.
+   */
+  readonly otherwise?: { within: Fraction; reading: MeasureReading }
+}
+
 /** The time signatures a part carries from one measure to the next. */
 interface CarriedTimes {
   readonly inForce: TimeSignature | undefined
@@ -649,10 +665,16 @@ export function timesInForce(parts: readonly XmlElement[]): MeasureTimes[][] {
         reached.map(({ alone }) => (alone.turnsOnScore ? undefined : alone.times.stated)),
         inScore,
       )
-      for (const { reading, measure, alone } of reached) {
-        const { times, next } = alone.turnsOnScore
-          ? readMeasureTimes(measure, reading.carried, others)
-          : alone
+      const settled = reached.map(({ reading, measure, alone }) => ({
+        reading,
+        found: alone.turnsOnScore ? readMeasureTimes(measure, reading.carried, others) : alone,
+      }))
+      for (const { reading, found } of settled) {
+        const { otherwise } = found
+        const isOverrun =
+          otherwise &&
+          settled.some(({ found: other }) => compareFractions(other.sounding, otherwise.within) > 0)
+        const { times, next } = isOverrun ? otherwise.reading : found
         reading.times.push(times)
         reading.carried = next
       }
@@ -665,11 +687,19 @@ export function timesInForce(parts: readonly XmlElement[]): MeasureTimes[][] {
   })
 }
 
+// What a measure states once at its start.
+const STATED_ONCE = ['key', 'clef', 'transpose', 'staff-details'] as const
+
+/** Whether two groups of <attributes> state one thing, which would be two at one point. */
+function stateSame(some: Iterable<XmlElement>, others: Iterable<XmlElement>): boolean {
+  const states = (blocks: Iterable<XmlElement>, name: string) =>
+    [...blocks].some((block) => child(block, name) !== undefined)
+  return STATED_ONCE.some((name) => states(some, name) && states(others, name))
+}
+
 /**
- * The time signatures of one measure of a part, and what the part carries to
- * the next. `inScore` is the one the other parts state. `turnsOnScore` says
- * whether a time signature of the measure stands where it does because of it.
- * `opened` is given where the measure is walked a second time, with the time
+ * Reads one measure of a part. `inScore` is the time signature the other parts
+ * state. `opened` is given where the measure is walked a second time, with the time
  * signature its first walk found after a rest that lasted nothing.
  */
 function readMeasureTimes(
@@ -677,7 +707,7 @@ function readMeasureTimes(
   carried: CarriedTimes,
   inScore: TimeSignature | undefined,
   opened?: { blocks: ReadonlySet<XmlElement>; time: TimeSignature },
-): { times: MeasureTimes; next: CarriedTimes; turnsOnScore: boolean } {
+): MeasureReading {
   let { inForce } = carried
   let opens = opened?.time ?? inForce
   let settled = false
@@ -688,6 +718,8 @@ function readMeasureTimes(
   const opening = new Set<XmlElement>()
   // The <attributes> after the rest, which open the measure with a time signature after them.
   const beforeTime: XmlElement[] = []
+  const beforeRest: XmlElement[] = []
+  let sounding = fraction(0)
   let restsUnmeasured = false
   let moved = false
   // A rest marked as the measure's lasts the time signature in force where
@@ -701,8 +733,12 @@ function readMeasureTimes(
   }
   const divisions = walkMeasure(measure, carried.divisions, measureLasts, (found, at, to) => {
     moved ||= compareFractions(at, to) !== 0
+    if (found.name === 'note' && !child(found, 'rest') && compareFractions(to, sounding) > 0) {
+      sounding = to
+    }
     if (found.name !== 'attributes') return
-    if (restsUnmeasured && !moved) beforeTime.push(found)
+    if (!restsUnmeasured) beforeRest.push(found)
+    else if (!moved) beforeTime.push(found)
     if (!child(found, 'time')) return
     turnsOnScore ||= measuredByScore
     const time = unlessRefused(() => firstTimeStated(found))
@@ -719,21 +755,21 @@ function readMeasureTimes(
       if (!lastLate) inForce = time
     }
   })
-  // The rest lasts the measure once a time signature opens it, which moves the
-  // cursor for whatever follows.
-  if (opening.size > 0 && opens) {
-    const again = readMeasureTimes(measure, carried, inScore, { blocks: opening, time: opens })
-    return { ...again, turnsOnScore }
-  }
   const stated = settled ? atStart : carried.held
   const converted = stated ?? carried.converted
   const changed = lastLate?.time
   const held = changed && !TIME.same(changed, converted) ? changed : undefined
-  return {
-    times: { inForce: opens, stated, opening: opened?.blocks ?? opening },
+  const reading: MeasureReading = {
+    times: { inForce: opens, stated, opening: opened?.blocks ?? (opens ? new Set() : opening) },
     next: { inForce, converted, held, divisions },
     turnsOnScore,
+    sounding,
   }
+  if (opening.size === 0 || !opens || stateSame(beforeRest, opening)) return reading
+  // The rest lasts the measure once a time signature opens it, which moves the
+  // cursor for whatever follows.
+  const again = readMeasureTimes(measure, carried, inScore, { blocks: opening, time: opens })
+  return { ...again, turnsOnScore, otherwise: { within: lengthOfTime(opens), reading } }
 }
 
 /** A measure as far as its key goes. */

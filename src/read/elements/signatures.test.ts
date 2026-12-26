@@ -2173,6 +2173,37 @@ describe('the time signature worked out ahead of a part', () => {
       expect(warnings).toEqual([])
     })
 
+    test('opens the next measure where another key stands at the start of this one', () => {
+      const key = (fifths: number) =>
+        `<attributes><key><fifths>${String(fifths)}</fifths></key></attributes>`
+      const { mnx, warnings } = convertValid(parts([key(0) + REST + key(3) + time(4), REST, REST]))
+
+      expect(mnx.global.measures).toEqual([
+        { key: { fifths: 0 } },
+        { key: { fifths: 3 }, time: { count: 4, unit: 4 } },
+        {},
+      ])
+      expect(warnings).toEqual([])
+    })
+
+    test.each([
+      [
+        'another part',
+        [
+          [voice(16), voice(12)],
+          [REST + time(3), REST],
+        ],
+      ],
+      ['its own', [[REST + time(3) + voice(4), voice(12)]]],
+    ])('opens the next measure where the notes of %s run past it', (_, written) => {
+      const { mnx } = convertValid(parts(...written))
+
+      expect(mnx.global.measures.map((measure) => measure.time)).toEqual([
+        undefined,
+        { count: 3, unit: 4 },
+      ])
+    })
+
     test('leaves a clef written after it at the end of the measure', () => {
       const clef = '<attributes><clef><sign>F</sign><line>4</line></clef></attributes>'
       const { mnx } = convertValid(parts([REST + time(3) + clef, REST]))
