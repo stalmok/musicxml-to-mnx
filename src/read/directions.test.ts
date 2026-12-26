@@ -136,6 +136,57 @@ describe('dynamics', () => {
     expect(warnings).toEqual([])
   })
 
+  test.each([
+    ['a Fine', 'Fine', 'fine="yes"'],
+    ['a jump', 'D.C. al Fine', 'dacapo="yes"'],
+  ])('reports the words of %s placed below the staff', (_, words, sound) => {
+    const placed = (side: string) =>
+      read(
+        inMeasure(
+          note('C') +
+            `<direction placement="${side}"><direction-type><words>${words}</words>` +
+            `</direction-type><sound ${sound}/></direction>`,
+        ),
+      ).warnings.filter((w) => w.attribute === 'placement')
+
+    expect(placed('above')).toEqual([])
+    expect(placed('below')).toEqual([
+      {
+        code: 'unrepresentable:attribute',
+        message:
+          'This <direction> places the words of a jump or a Fine below the staff, and MNX ' +
+          'states no side for either. The mark is converted without its placement.',
+        element: 'direction',
+        attribute: 'placement',
+        context: { part: 'P1', measure: 1, line: 1 },
+      },
+    ])
+  })
+
+  test('reports one lost side where a segno and the words of a jump are placed below', () => {
+    const { warnings } = read(
+      inMeasure(
+        '<direction placement="below"><direction-type><segno/></direction-type>' +
+          '<direction-type><words>D.C.</words></direction-type><sound dacapo="yes"/></direction>' +
+          note('C'),
+      ),
+    )
+
+    expect(warnings.filter((w) => w.attribute === 'placement')).toHaveLength(1)
+  })
+
+  test('says nothing of the side of a Fine that draws no words', () => {
+    const { warnings } = read(
+      inMeasure(
+        note('C') +
+          '<direction placement="below"><direction-type><dynamics><p/></dynamics>' +
+          '</direction-type><sound fine="yes"/></direction>',
+      ),
+    )
+
+    expect(warnings.filter((w) => w.attribute === 'placement')).toEqual([])
+  })
+
   const tempo = '<metronome><beat-unit>quarter</beat-unit><per-minute>60</per-minute></metronome>'
   test.each([
     ['segno', 'a dynamic', '<segno/>', '<dynamics><p/></dynamics>'],

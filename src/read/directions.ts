@@ -398,6 +398,17 @@ export function readDirection(
       context,
       drawn.element,
     )
+    // The report of a segno, a coda or a tempo names this placement already.
+    if (placement === 'below' && sideless === 0) {
+      warnings.add(
+        'unrepresentable:attribute',
+        'This <direction> places the words of a jump or a Fine below the staff, and MNX ' +
+          'states no side for either. The mark is converted without its placement.',
+        context,
+        element.element,
+        'placement',
+      )
+    }
   } else {
     texts.push(drawn)
   }

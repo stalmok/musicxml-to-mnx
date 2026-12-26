@@ -1545,6 +1545,10 @@ const CALL_SITE_LIMITS: Readonly<
       holds: () => ['segno', 'coda', 'tempo'].every((mark) => !has(mark, 'placement')),
     },
     {
+      says: 'a jump or a Fine states no side',
+      holds: () => ['jump', 'fine'].every((mark) => !has(mark, 'placement')),
+    },
+    {
       says: 'a text states no enclosure, so a rehearsal mark loses its square',
       holds: () =>
         propertiesOf('positioned-text').join() === 'placement,position,staff,text,type,voice' &&

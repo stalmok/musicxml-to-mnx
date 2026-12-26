@@ -10,10 +10,6 @@ import type { AcceptedSilence } from './support/silentContent.js'
 const ACCEPTED: readonly AcceptedSilence[] = [
   // === Losses the converter does not report yet ===
   {
-    reason: 'The words of a Fine or a jump placed below the staff lose their side.',
-    kinds: ['measure/direction(sound@fine words)@placement=below'],
-  },
-  {
     reason: 'Notes beamed at an inner level only, with no primary beam, lose the beam.',
     kinds: ['note/beam=*', 'note/beam@number=2'],
     song: '23f-Tuplets-DurationButNoBracket',
