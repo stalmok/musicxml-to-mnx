@@ -26,6 +26,8 @@ import { diatonicIndex } from './steps.js'
  */
 export type PitchHeight = (pitch: Pitch, staff: number) => number | undefined
 
+type BracketEnd = 'bottom' | 'top'
+
 /** A chord marked as rolled or struck, held until its notes are all in. */
 interface MarkedArpeggio {
   event: Event
@@ -35,6 +37,11 @@ interface MarkedArpeggio {
    * sits on is what the roll spans, because that is what is drawn.
    */
   notes: Note[]
+  /**
+   * The notes that carried this mark, kit notes too, each with the end of a
+   * bracket it states.
+   */
+  marks: { note: TieTarget; end: BracketEnd | undefined }[]
   position: Fraction
   /**
    * The number the source gives it, if any. Two chords
@@ -107,6 +114,37 @@ function soundOf(event: Event): { notes: readonly Note[]; kitNotes: readonly Kit
   return event.body.kind === 'notes' ? event.body : { notes: [], kitNotes: [] }
 }
 
+/**
+ * The two notes a bracket runs between, among the notes it can cover from the
+ * lowest to the highest. One number over two chords is one bracket over both,
+ * from the lower end of one to the upper end of the other. An end a chord does
+ * not state is where the chord ends.
+ */
+function bracketEnds(
+  chords: readonly {
+    notes: readonly TieTarget[]
+    kitNotes: readonly TieTarget[]
+    marked: MarkedArpeggio
+  }[],
+  ordered: readonly TieTarget[],
+): { lowest: TieTarget | undefined; highest: TieTarget | undefined } {
+  const place = new Map(ordered.map((note, at) => [note.id, at]))
+  const placesOf = (notes: readonly TieTarget[]) =>
+    notes.map((note) => place.get(note.id)).filter((at) => at !== undefined)
+  const lows: number[] = []
+  const highs: number[] = []
+  for (const { notes, kitNotes, marked } of chords) {
+    const chord = placesOf([...notes, ...kitNotes])
+    const stated = marked.marks.filter(({ end }) => end !== undefined)
+    const ends = placesOf(stated.map(({ note }) => note))
+    const states = (wanted: BracketEnd) =>
+      stated.some(({ note, end }) => end === wanted && place.has(note.id))
+    lows.push(...(states('bottom') ? ends : chord))
+    highs.push(...(states('top') ? ends : chord))
+  }
+  return { lowest: ordered[Math.min(...lows)], highest: ordered[Math.max(...highs)] }
+}
+
 /** The marked chords of one measure, held until its notes are all in. */
 export class Arpeggios {
   readonly #marked: MarkedArpeggio[] = []
@@ -119,9 +157,11 @@ export class Arpeggios {
   mark(
     { event, start: position }: { event: Event; start: Fraction },
     /** The note the mark was written on, or nothing where a rest carried it. */
-    note: Note | undefined,
+    note: Note | KitNote | undefined,
     number: string | undefined,
     struck: boolean,
+    /** The end of a bracket the mark states. */
+    end: BracketEnd | undefined,
     direction: 'up' | 'down' | undefined,
     arrow: boolean,
     /** The element the mark is written with, for the report that comes later. */
@@ -139,8 +179,11 @@ export class Arpeggios {
         found.event === event &&
         (found.number === undefined || number === undefined || found.number === number),
     )
+    const notes = note && 'pitch' in note ? [note] : []
+    const marks = note ? [{ note, end }] : []
     if (existing) {
-      if (note) existing.notes.push(note)
+      existing.notes.push(...notes)
+      existing.marks.push(...marks)
       // A stated number claims a join with another chord's mark, so it stands
       // where the mark it joins stated none.
       existing.number ??= number
@@ -162,7 +205,8 @@ export class Arpeggios {
 
     this.#marked.push({
       event,
-      notes: note ? [note] : [],
+      notes,
+      marks,
       position,
       number,
       struck,
@@ -287,7 +331,12 @@ export class Arpeggios {
       // A struck bracket runs between its bottom and top ends, each written
       // on its own note. A lone marker with one note under it is half a
       // bracket: written out, it would span the note to itself.
-      if (first.struck && ordered.length === 1) {
+      const { lowest, highest } = first.struck
+        ? bracketEnds(chords, ordered)
+        : { lowest: ordered[0], highest: ordered.at(-1) }
+      /* v8 ignore next -- the list is not empty, so it has both ends. */
+      if (!lowest || !highest) continue
+      if (first.struck && lowest === highest) {
         warnings.add(
           'unclosed:spanner',
           'A bracket marking notes as struck together has only one note under it, ' +
@@ -304,12 +353,27 @@ export class Arpeggios {
       // lies between its ends, so a kit note left out of the span is left out
       // of the mark. Reported here rather than above, where the mark may
       // still turn out not to be carried.
-      if (kitNotes.length > 0 && drawn === undefined) {
+      const unplaced = kitNotes.length > 0 && drawn === undefined
+      if (unplaced) {
         warnings.add(
           'unsupported:element',
           `A chord ${first.struck ? 'bracketed as struck together' : 'rolled'} across a ` +
             'pitched staff and a percussion kit is carried over its pitched notes only, ' +
             'which is not the whole chord.',
+          context,
+          first.element,
+        )
+      }
+
+      // An end no note states is taken from the chord. A kit note left out is
+      // reported above, and can be the note that states the end.
+      const carries = (note: TieTarget): boolean =>
+        group.some(({ marks }) => marks.some((mark) => mark.note.id === note.id))
+      if (first.struck && !unplaced && !(carries(lowest) && carries(highest))) {
+        warnings.add(
+          'unclosed:spanner',
+          'A bracket marking notes as struck together states only one of its two ends. ' +
+            'It is converted as running to the end of the chord.',
           context,
           first.element,
         )
@@ -354,11 +418,6 @@ export class Arpeggios {
         )
       }
 
-      const lowest = ordered[0]
-      const highest = ordered.at(-1)
-      /* v8 ignore next -- the list is not empty, so it has both ends. */
-      if (!lowest || !highest) continue
-
       // MusicXML rolls from the lowest note up unless it says otherwise.
       const direction = first.direction ?? 'up'
       const span =
@@ -386,8 +445,10 @@ export function readArpeggio(
   placed: { event: Event; start: Fraction },
   arpeggios: Arpeggios,
   /** The note carrying these notations, or nothing where a rest carries them. */
-  note: Note | undefined,
+  note: Note | KitNote | undefined,
   heights: () => PitchHeight,
+  warnings: WarningCollector,
+  context: ReportContext,
 ): void {
   for (const block of notations) {
     for (const rolled of block.children('arpeggiate')) {
@@ -402,6 +463,7 @@ export function readArpeggio(
         note,
         attribute(rolled, 'number'),
         false,
+        undefined,
         direction,
         direction !== undefined,
         rolled,
@@ -409,16 +471,24 @@ export function readArpeggio(
       )
     }
     // <non-arpeggiate> says the opposite: a bracket meaning the notes are
-    // struck together. Its type names which end of the bracket this note is,
-    // which MNX has no use for, since the span already says where it runs;
-    // it is read here only so the sweep knows it is accounted for.
+    // struck together. Its type names which end of the bracket this note is.
     for (const struck of block.children('non-arpeggiate')) {
-      attribute(struck, 'type')
+      const type = attribute(struck, 'type')
+      const end = type === 'bottom' || type === 'top' ? type : undefined
+      if (end === undefined) {
+        warnings.addUndefinedAttribute(
+          struck,
+          'type',
+          'so which end of the bracket its note is at is not known.',
+          context,
+        )
+      }
       arpeggios.mark(
         placed,
         note,
         attribute(struck, 'number'),
         true,
+        end,
         undefined,
         false,
         struck,

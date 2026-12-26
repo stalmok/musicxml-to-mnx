@@ -939,6 +939,38 @@ describe('the MNX a percussion part converts to', () => {
       ])
       expect(warnings.list()).toEqual([])
     })
+
+    test('brackets the part of a kit chord between its bottom and its top', () => {
+      const mark = (type: string) => `<notations><non-arpeggiate type="${type}"/></notations>`
+      const chord =
+        kitNote('F', '4').replace('<chord/>', '') +
+        kitNote('C', '5', mark('bottom')) +
+        kitNote('G', '5', mark('top'))
+      const warnings = new WarningCollector()
+      const part = readValid(source(chord, DRUM_KIT), warnings).parts[0]
+      const ids = kitNotesOf(firstEvent(part)).map((note) => note.id)
+
+      expect(part?.measures[0]?.arpeggios.map((one) => one.span)).toEqual([
+        { start: ids[1], end: ids[2] },
+      ])
+      expect(warnings.list()).toEqual([])
+    })
+
+    // The kit note cannot be placed, so the bracket keeps to the pitched
+    // notes. That is the one report about it.
+    test('reports once a bracket that ends on a kit note it cannot place', () => {
+      const chord =
+        pitched('C', '5', '<notations><non-arpeggiate type="bottom"/></notations>') +
+        pitched('E', '5', '', '<chord/>') +
+        kitNote('G', '5', '<notations><non-arpeggiate type="top"/></notations>')
+      const { span, notes, warnings } = readWith(
+        chord,
+        '<attributes><divisions>1</divisions></attributes>',
+      )
+
+      expect(span).toEqual({ start: notes[0], end: notes[1] })
+      expect(warnings.map((w) => w.code)).toEqual(['missing:display-step', 'unsupported:element'])
+    })
   })
 
   // A mark is written on a note and a kit note carries none, so a kit chord

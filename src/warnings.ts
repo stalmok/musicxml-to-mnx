@@ -372,6 +372,9 @@ export const WARNING_CODES = Object.freeze([
   // its two ends, so there is nothing to join it to. Real scores contain these, so it is
   // reported rather than refused. A hairpin or octave shift with no end is
   // not carried over, because MNX requires one to state where it stops.
+  // Also a bracket over a chord struck together that states only its bottom
+  // or its top. It is converted as running to the end of the chord, or not at
+  // all where only one note is under it.
   'unclosed:spanner',
   // A first or second time bracket with only one of its two ends.
   'unclosed:ending',

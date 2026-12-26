@@ -261,6 +261,124 @@ describe('a struck bracket with only one note under it', () => {
   })
 })
 
+// The bottom and the top name the two notes the bracket runs between, which
+// need not be the outer notes of the chord.
+describe('a bracket over part of a chord', () => {
+  const BOTTOM = '<non-arpeggiate type="bottom"/>'
+  const TOP = '<non-arpeggiate type="top"/>'
+  const HALF = ['unclosed:spanner', 'non-arpeggiate']
+
+  test.each([
+    ['the upper two notes', ['', BOTTOM, TOP], ['note2', 'note3']],
+    ['the lower two notes', [BOTTOM, TOP, ''], ['note1', 'note2']],
+    ['the outer notes', [BOTTOM, '', TOP], ['note1', 'note3']],
+    ['two notes whose ends are the other way up', ['', TOP, BOTTOM], ['note2', 'note3']],
+  ])('spans %s', (_name, [c, e, g], [start, end]) => {
+    const { measure, warnings } = read(head(c) + member('E', e) + member('G', g))
+
+    expect(measure?.arpeggios).toEqual([
+      { kind: 'struck', position: { num: 0, den: 1 }, span: { start, end } },
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  test('writes the span onto schema-valid MNX', () => {
+    const { mnx, warnings } = convertValid(
+      '<score-partwise><part id="P1"><measure number="1">' +
+        '<attributes><divisions>4</divisions></attributes>' +
+        `${head()}${member('E', BOTTOM)}${member('G', TOP)}</measure></part></score-partwise>`,
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.nonArpeggios?.map((one) => one.span)).toEqual([
+      { start: 'note2', end: 'note3' },
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  // An end no note states is where the chord ends.
+  test.each([
+    ['only its bottom', ['', BOTTOM, ''], ['note2', 'note3']],
+    ['only its top', ['', TOP, ''], ['note1', 'note2']],
+  ])('reports a bracket that states %s', (_name, [c, e, g], [start, end]) => {
+    const { measure, warnings } = read(head(c) + member('E', e) + member('G', g))
+
+    expect(measure?.arpeggios.map((one) => one.span)).toEqual([{ start, end }])
+    expect(warnings.map((w) => [w.code, w.element])).toEqual([HALF])
+  })
+
+  test('drops a bracket whose two ends are on one note of a chord', () => {
+    const { measure, warnings } = read(head() + member('E', BOTTOM + TOP) + member('G'))
+
+    expect(measure?.arpeggios).toEqual([])
+    expect(warnings.map((w) => [w.code, w.element])).toEqual([HALF])
+  })
+
+  test.each([
+    ['no type', '<non-arpeggiate/>', 'missing:attribute'],
+    [
+      'a type MusicXML does not define',
+      '<non-arpeggiate type="up"/>',
+      'unresolved:attribute-value',
+    ],
+  ])('reports an end of %s', (_name, mark, code) => {
+    const { measure, warnings } = read(head(BOTTOM) + member('E') + member('G', mark))
+
+    expect(measure?.arpeggios.map((one) => one.span)).toEqual([{ start: 'note1', end: 'note3' }])
+    expect(warnings.map((w) => [w.code, w.element])).toEqual([[code, 'non-arpeggiate']])
+  })
+})
+
+// One number over two chords sounding together is one bracket over both.
+describe('a bracket over two chords', () => {
+  const at = (step: string, octave: number, type = '', chord = '') =>
+    `<note>${chord}<pitch><step>${step}</step><octave>${String(octave)}</octave></pitch>` +
+    `<duration>4</duration><voice>${String(octave)}</voice><type>quarter</type>` +
+    (type ? `<notations><non-arpeggiate number="1" type="${type}"/></notations>` : '') +
+    '</note>'
+  const BACK = '<backup><duration>4</duration></backup>'
+  const chord = (octave: number, ...[c, e, g]: string[]) =>
+    at('C', octave, c) + at('E', octave, e, '<chord/>') + at('G', octave, g, '<chord/>')
+
+  test.each([
+    [
+      'from the bottom of one to the top of the other',
+      chord(3, '', 'bottom', '') + BACK + chord(5, '', 'top', ''),
+      ['note2', 'note5'],
+      [],
+    ],
+    [
+      'over both where each states its two ends',
+      chord(5, 'bottom', 'top', '') + BACK + chord(3, '', 'bottom', 'top'),
+      ['note5', 'note2'],
+      [],
+    ],
+    // MuseScore writes the bracket of a chord of one note as a top.
+    [
+      'from a chord of one note that states only a top',
+      chord(5, 'bottom', '', 'top') + BACK + at('C', 3, 'top'),
+      ['note4', 'note3'],
+      [],
+    ],
+    [
+      'from the lowest note of a chord that states only its top',
+      chord(5, 'bottom', '', 'top') + BACK + chord(3, '', '', 'top'),
+      ['note4', 'note3'],
+      ['unclosed:spanner'],
+    ],
+    [
+      'to the highest note of a chord that states only its bottom',
+      chord(5, 'bottom', '', '') + BACK + chord(3, 'bottom', '', 'top'),
+      ['note4', 'note3'],
+      ['unclosed:spanner'],
+    ],
+  ])('runs %s', (_name, body, [start, end], codes) => {
+    const { measure, warnings } = read(body)
+
+    expect(measure?.arpeggios.map((one) => one.span)).toEqual([{ start, end }])
+    expect(warnings.map((w) => w.code)).toEqual(codes)
+  })
+})
+
 // A roll differs from the bracket: its squiggle is drawn beside whatever
 // carries it, one notehead included, so a lone rolled note keeps its mark.
 describe('a roll marked on a single note', () => {
