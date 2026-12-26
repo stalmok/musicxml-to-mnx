@@ -721,6 +721,22 @@ describe('first and second time endings', () => {
     expect(warnings.map((w) => w.code)).toEqual(['inconsistent:barline'])
   })
 
+  // An empty number says the times are not known.
+  test.each([
+    ['1', []],
+    ['2', ['number']],
+  ])('compares the number "%s" of a stop written after one with none', (number, lost) => {
+    const { globals, warnings } = read(
+      left('<ending number="1" type="start"/>') +
+        NOTE +
+        right('<ending number="" type="stop"/>') +
+        right(`<ending number="${number}" type="stop"/>`),
+    )
+
+    expect(globals[0]?.ending?.numbers).toEqual([1])
+    expect(warnings.map((w) => w.attribute)).toEqual(lost)
+  })
+
   test.each([
     ['1', '2', 'stop'],
     ['1', '2', 'discontinue'],

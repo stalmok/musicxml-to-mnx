@@ -612,7 +612,7 @@ export function restatesStop(first: EndingStop, second: EndingStop): boolean {
   return (
     first.open === second.open &&
     restatesColor(first, second) &&
-    restatesNumbers(first.element, second.element)
+    (writtenTimes(first.element) === '' || restatesNumbers(first.element, second.element))
   )
 }
 
@@ -716,15 +716,16 @@ export class Endings implements PartCollector {
       }
 
       const { numbers, color, element: opening } = open.start
-      if (!restatesNumbers(opening, stop.element)) {
+      const numbered = [stop, ...laterStops].find(({ element }) => writtenTimes(element) !== '')
+      if (numbered && !restatesNumbers(opening, numbered.element)) {
         const written = (ending: XmlElement): string => peekAttribute(ending, 'number') ?? ''
         warnings.addAt(
-          stop.place,
+          numbered.place,
           'inconsistent:barline',
           `An ending is numbered "${written(opening)}" where it starts and ` +
-            `"${written(stop.element)}" where it stops. The first is the one converted.`,
-          { part: this.#partId, measure: stop.writtenIn + 1 },
-          stop.element,
+            `"${written(numbered.element)}" where it stops. The first is the one converted.`,
+          { part: this.#partId, measure: numbered.writtenIn + 1 },
+          numbered.element,
           'number',
         )
       }
