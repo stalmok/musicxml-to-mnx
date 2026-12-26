@@ -456,14 +456,17 @@ test.each([
   ])
 })
 
-test('the walk stands where the measure builder does in tuplets that nest and cross at random', () => {
-  const [first, ...others] = randomTuplets(1, 1_000)
-  const measures = [`${DIVISIONS}${first!}`, ...others].map(
-    (notes, index) => `<measure number="${String(index + 1)}">${notes}</measure>`,
-  )
-  const source = score(`<part id="P1">${measures.join('')}</part>`)
-  const { built } = recordingPositions(() => readValid(source))
+// One test for each score, so that each stays inside the time limit of a test.
+test.each(Array.from({ length: 20 }, (_, index) => index + 1))(
+  'the walk stands where the measure builder does in tuplets that nest and cross at random, seed %i',
+  (seed) => {
+    const measures = randomTuplets(seed, 50).map(
+      (notes, index) => `<measure number="${String(index + 1)}">${DIVISIONS}${notes}</measure>`,
+    )
+    const source = score(`<part id="P1">${measures.join('')}</part>`)
+    const { built } = recordingPositions(() => readValid(source))
 
-  expect(built).toHaveLength(1_000)
-  expect(walkDisagreements(parseXmlRoot(source), built)).toEqual([])
-}, 30_000)
+    expect(built).toHaveLength(50)
+    expect(walkDisagreements(parseXmlRoot(source), built)).toEqual([])
+  },
+)
