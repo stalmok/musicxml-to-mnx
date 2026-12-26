@@ -326,6 +326,15 @@ describe('a bracket over part of a chord', () => {
     expect(measure?.arpeggios.map((one) => one.span)).toEqual([{ start: 'note1', end: 'note3' }])
     expect(warnings.map((w) => [w.code, w.element])).toEqual([[code, 'non-arpeggiate']])
   })
+
+  test('keeps to the ends it states where a mark outside them states none', () => {
+    const { measure, warnings } = read(
+      head(TOP, 'G') + member('C', '<non-arpeggiate/>') + member('E', BOTTOM),
+    )
+
+    expect(measure?.arpeggios.map((one) => one.span)).toEqual([{ start: 'note3', end: 'note1' }])
+    expect(warnings.map((w) => w.code)).toEqual(['missing:attribute'])
+  })
 })
 
 // One number over two chords sounding together is one bracket over both.
