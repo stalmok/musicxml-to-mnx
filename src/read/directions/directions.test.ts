@@ -4698,6 +4698,24 @@ describe('hairpins', () => {
       })
     })
 
+    // The start left open is not stretched to a stop the newer hairpin needs.
+    test.each([
+      ['is never stopped', [inVoice('crescendo', 1) + rest(1, 4)]],
+      [
+        'is stopped once for the two voices that start it',
+        [inVoice('crescendo', 1) + inVoice('crescendo', 2) + rest(1, 4) + inVoice('stop', 1)],
+      ],
+    ])('stop the newer one where the older one %s', (_, before) => {
+      const { dynamics } = readMeasures(
+        ...before,
+        rest(1, 4),
+        inVoice('diminuendo', before[0]!.includes('stop') ? 1 : 2) + rest(1, 4),
+        rest(1, 4) + inVoice('stop', before[0]!.includes('stop') ? 2 : 1),
+      )
+
+      expect(hairpins(dynamics[2])).toMatchObject([{ wedge: 'decreasing', end: { measure: 3 } }])
+    })
+
     test('each take the side a point partway along states in their own voice', () => {
       expect(
         ends(

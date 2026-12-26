@@ -468,6 +468,7 @@ export class SpannerResolver implements PartCollector {
         overGraceNotes,
         claim: {
           prefers: inOneVoice,
+          inVoice: inOneVoice,
           owns: openedIn,
           reaches: () => true,
         },

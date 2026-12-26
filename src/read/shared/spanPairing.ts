@@ -130,9 +130,14 @@ export type SamePoint = 'stop-first' | 'as-written'
  * pairSpans do not fit. A stop takes the most recently opened start it
  * `owns` and `prefers`, then the most recently opened one it owns, and where
  * it owns none, the most recently opened one it `reaches`.
+ *
+ * Where `inVoice` is given, a stop takes a start it prefers over a newer one
+ * only where the newer one has a stop ahead that is of its voice. Otherwise a
+ * start that nothing stops would take the stop of a later span.
  */
 interface Claim<P extends EndPlace> {
   prefers: (start: P, stop: P) => boolean
+  inVoice?: (end: P, start: P) => boolean
   owns: (start: P, stop: P) => boolean
   reaches: (start: P, stop: P) => boolean
 }
@@ -223,7 +228,7 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
     }
 
     const waiting = open.get(end.number) ?? []
-    const own = findOwn(waiting, end, claim)
+    const own = findOwn(ordered, index, waiting, end, claim)
     // No start open on the stop's staff, and every one open names another
     // staff: none of them can be the stop's own.
     const elsewhere = waiting.every((start) => start.staff !== undefined && end.staff !== undefined)
@@ -302,16 +307,23 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
   }
 }
 
-/** The open start of its own a stop closes, if there is one. */
+/** The open start of its own that the stop at `index` closes, if there is one. */
 function findOwn<Start extends P, P extends EndPlace>(
+  ordered: readonly (P & { kind: 'start' | 'stop' })[],
+  index: number,
   waiting: readonly Start[],
   stop: P,
-  { prefers, owns }: Claim<P>,
+  { prefers, inVoice, owns }: Claim<P>,
 ): Start | undefined {
-  return (
-    findLastOpened(waiting, (start) => prefers(start, stop) && owns(start, stop)) ??
-    findLastOpened(waiting, (start) => owns(start, stop))
-  )
+  const newest = findLastOpened(waiting, (start) => owns(start, stop))
+  if (!newest || prefers(newest, stop)) return newest
+  if (inVoice) {
+    const next = ordered
+      .slice(index + 1)
+      .find((end) => end.number === newest.number && owns(newest, end) && inVoice(end, newest))
+    if (next?.kind !== 'stop') return newest
+  }
+  return findLastOpened(waiting, (start) => prefers(start, stop) && owns(start, stop)) ?? newest
 }
 
 /**
@@ -331,7 +343,7 @@ function pairOnOwnStaff<T, S, P extends EndPlace>(
       if (!partners.has(end)) open.set(end.number, [...waiting, end])
       continue
     }
-    const own = findOwn(waiting, end, claim)
+    const own = findOwn(ordered, index, waiting, end, claim)
     const start = own ?? (joinsNoLength ? startAtInstant(ordered, index, end, partners) : undefined)
     if (!start || (!own && closedAhead(ordered, ordered.indexOf(start), start))) continue
     if (own) waiting.splice(waiting.indexOf(own), 1)
