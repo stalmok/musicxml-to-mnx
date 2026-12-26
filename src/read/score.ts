@@ -50,7 +50,12 @@ import { splitAt, splitParts } from './score/splitParts.js'
 import { Stretches } from './score/stretches.js'
 import { respellPastFlip } from './shared/transposition.js'
 import { describeLength, lengthOf } from './shared/duration.js'
-import { ElementReader, reportUnreadAttributes, reportUnreadText } from './shared/element.js'
+import {
+  ElementReader,
+  reportUnreadAttributes,
+  reportUnreadText,
+  stated,
+} from './shared/element.js'
 import type { Stated } from './shared/element.js'
 import { writtenGrouping } from './header/part-groups.js'
 import { compareFractions, fraction, negate } from '../fraction.js'
@@ -1111,13 +1116,11 @@ function readMeasure(
       sequences: finished.sequences,
     },
     lateKeys,
-    // Only worth carrying when it differs from where the measure sits;
-    // otherwise MNX's implicit numbering already says it.
     global: {
       key,
       time,
       tempos,
-      number: label !== undefined && label !== index + 1 ? { value: label, element } : undefined,
+      number: stated(label, element),
       // A light-heavy beside a backward repeat is how the closing sign is
       // drawn, and repeatEnd already draws it, so final is not stated too.
       // Settled here, not per <barline>, because a source can split the style

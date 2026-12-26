@@ -138,7 +138,8 @@ export function settleJumps(
           ...tempo,
           ...settleGraceIndex(graceIndex),
         })),
-        number: number?.value,
+        // MNX numbers a measure by its position where it states no number.
+        number: number?.value === index + 1 ? undefined : number?.value,
         barline: barline?.value,
         repeatEnd: repeatEnd?.value,
         ending: ending?.value,

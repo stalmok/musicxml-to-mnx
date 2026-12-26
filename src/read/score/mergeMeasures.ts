@@ -146,8 +146,7 @@ export function mergeGlobalMeasures(
     }
     // The number is the label the score writes over the measure, so parts
     // labelling the same measure differently is the source disagreeing with
-    // itself. The comparison runs only where both carry one, which is only
-    // where the label differs from the measure's position.
+    // itself. A part that gives none disagrees with nothing.
     if (
       existing?.number !== undefined &&
       measure.number !== undefined &&
