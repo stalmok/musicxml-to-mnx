@@ -1747,7 +1747,7 @@ describe('the time signature worked out ahead of a part', () => {
       named((inForce = measure.time ?? inForce)),
     )
     const part = parseXmlRoot(source).children.find((found) => found.name === 'part')
-    return { readAhead: timesInForce(part!).map(({ inForce }) => named(inForce)), output }
+    return { readAhead: timesInForce([part!])[0]!.map(({ inForce }) => named(inForce)), output }
   }
 
   test.each([
@@ -1841,6 +1841,7 @@ describe('the time signature worked out ahead of a part', () => {
   const time = (beats: number, attributes = '') =>
     `<attributes><time${attributes}><beats>${String(beats)}</beats>` +
     '<beat-type>4</beat-type></time></attributes>'
+  const DIVISIONS = '<attributes><divisions>4</divisions></attributes>'
   const senzaMisura = '<attributes><time><senza-misura/></time></attributes>'
 
   test.each([
@@ -1895,7 +1896,7 @@ describe('the time signature worked out ahead of a part', () => {
     const named = (found: { count: number; unit: number } | undefined) =>
       found ? `${String(found.count)}/${String(found.unit)}` : 'none'
     const part = parseXmlRoot(source).children.find((found) => found.name === 'part')
-    const readAhead = timesInForce(part!).map((times) => named(times.stated))
+    const readAhead = timesInForce([part!])[0]!.map((times) => named(times.stated))
 
     expect(readAhead).toEqual(stated)
     expect(readAhead).toEqual(
@@ -1924,11 +1925,122 @@ describe('the time signature worked out ahead of a part', () => {
       found ? `${String(found.count)}/${String(found.unit)}` : 'none'
     const part = parseXmlRoot(source).children.find((found) => found.name === 'part')
 
-    expect(timesInForce(part!).map(({ inForce }) => named(inForce))).toEqual(['4/4', '3/4'])
+    expect(timesInForce([part!])[0]!.map(({ inForce }) => named(inForce))).toEqual(['4/4', '3/4'])
     expect(read(source).score.globalMeasures.map((measure) => named(measure.time))).toEqual([
       '4/4',
       '3/4',
     ])
+  })
+
+  // A part that states no time signature runs to the barline the other parts
+  // state, so a measure rest with no <duration> lasts as long as that, and a
+  // statement after it opens the next measure.
+  describe('a time signature after a measure rest that states no <duration>', () => {
+    const REST = '<note><rest measure="yes"/></note>'
+    const lasting = (units: number) =>
+      `<note><rest measure="yes"/><duration>${String(units)}</duration></note>`
+    const named = (found: { count: number; unit: number } | undefined) =>
+      found ? `${String(found.count)}/${String(found.unit)}` : 'none'
+
+    test.each([
+      [
+        'of a later part',
+        [
+          [time(4) + REST, REST, REST],
+          [REST + time(3), REST, REST],
+        ],
+        '4/4 3/4 none',
+      ],
+      [
+        'of an earlier part',
+        [
+          [REST + time(3), REST, REST],
+          [time(4) + REST, REST, REST],
+        ],
+        '4/4 3/4 none',
+      ],
+      [
+        'after the score has changed its time signature',
+        [
+          [time(2) + REST, time(4) + REST, REST],
+          [REST, REST + backup(8) + time(3), REST],
+        ],
+        '2/4 4/4 3/4',
+      ],
+      [
+        'after a measure in the time signature before',
+        [
+          [time(2) + REST, REST, REST],
+          [REST, REST + time(3), REST],
+        ],
+        '2/4 none 3/4',
+      ],
+      [
+        'of two parts that state none before',
+        [
+          [REST + time(3), REST, REST],
+          [REST + time(3), REST, REST],
+          [time(4) + REST, REST, REST],
+        ],
+        '4/4 3/4 none',
+      ],
+      [
+        'where another part states one after a <backup> over a rest that states its own',
+        [
+          [lasting(16) + backup(16) + time(4), REST, REST],
+          [REST + time(3), REST, REST],
+        ],
+        '4/4 3/4 none',
+      ],
+      [
+        'of an unmetered part, in a score that has changed since',
+        [
+          [time(2) + REST, time(4) + REST, REST],
+          [time(2) + REST, senzaMisura + REST + backup(8) + time(3), REST],
+        ],
+        '2/4 4/4 3/4',
+      ],
+    ])('stands where the measure builder places it, %s', (_, written, stated) => {
+      const source = score(
+        written
+          .map(
+            (measures, part) =>
+              `<part id="P${String(part + 1)}">` +
+              measures
+                .map((body, index) => {
+                  const divisions = index === 0 ? DIVISIONS : ''
+                  return `<measure number="${String(index + 1)}">${divisions}${body}</measure>`
+                })
+                .join('') +
+              '</part>',
+          )
+          .join(''),
+      )
+      const parts = timesInForce(parseXmlRoot(source).children)
+      const converted = readValid(source).globalMeasures.map((measure) => measure.time)
+
+      const readAhead = parts[0]!.map((_time, index) =>
+        parts.map((times) => times[index]?.stated).find((found) => found !== undefined),
+      )
+      expect(readAhead.map(named).join(' ')).toBe(stated)
+      expect(converted.map(named).join(' ')).toBe(stated)
+    })
+
+    test('leaves what stands before it where the score’s time signature puts it', () => {
+      const dynamic =
+        '<direction><direction-type><dynamics><p/></dynamics></direction-type></direction>'
+      const { mnx } = convertValid(
+        score(
+          `<part id="P1"><measure number="1">${DIVISIONS}${time(4)}${REST}</measure></part>` +
+            `<part id="P2"><measure number="1">${DIVISIONS}${REST}${backup(4)}${dynamic}` +
+            `<forward><duration>4</duration></forward>${time(3)}</measure></part>`,
+        ),
+      )
+
+      expect(mnx.parts[1]?.measures[0]?.dynamics).toMatchObject([
+        { position: { fraction: [3, 4] } },
+      ])
+    })
   })
 
   // A <forward> of -4 divisions would take the cursor back to the start, and
@@ -1948,7 +2060,7 @@ describe('the time signature worked out ahead of a part', () => {
       found ? `${String(found.count)}/${String(found.unit)}` : 'none'
     const part = parseXmlRoot(source).children.find((found) => found.name === 'part')
 
-    expect(timesInForce(part!).map(({ inForce }) => named(inForce))).toEqual(['2/4', '2/4'])
+    expect(timesInForce([part!])[0]!.map(({ inForce }) => named(inForce))).toEqual(['2/4', '2/4'])
     expect(readFailure(source).detail).toMatch(/^<duration> is -4, outside the range/)
   })
 })

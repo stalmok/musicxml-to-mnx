@@ -36,7 +36,7 @@ import { writtenValueOf } from './writtenValues.js'
  * before and after it, and how far the measure has run. A chord member moves no
  * cursor and is passed over.
  * `measureLasts` gives how long a rest marked as the measure's lasts, asked
- * where such a rest is reached.
+ * where such a rest is reached that states no <duration>.
  */
 export function walkMeasure(
   measure: XmlElement,
@@ -70,7 +70,7 @@ export function walkMeasure(
     if (child(note, 'grace')) return { lasts: fraction(0), repeats }
     const length = noteLength(
       duration,
-      rest && attribute(rest, 'measure') === 'yes' ? measureLasts() : undefined,
+      !duration && rest && attribute(rest, 'measure') === 'yes' ? measureLasts() : undefined,
       written,
       ratio,
     )

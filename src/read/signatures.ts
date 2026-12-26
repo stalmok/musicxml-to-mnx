@@ -585,9 +585,19 @@ export function scoreTimesInForce(
   return Array.from(
     { length: longest },
     (_, index) =>
-      (inForce =
-        perPart.map((times) => times[index]).find((time) => time !== undefined) ?? inForce),
+      (inForce = scoreTime(
+        perPart.map((times) => times[index]),
+        inForce,
+      )),
   )
+}
+
+/** The time signature the first part to state one gives the score, or else the one before. */
+function scoreTime(
+  stated: readonly (TimeSignature | undefined)[],
+  before: TimeSignature | undefined,
+): TimeSignature | undefined {
+  return stated.find((time) => time !== undefined) ?? before
 }
 
 /** The time signatures a part has at the start of a measure. */
@@ -602,57 +612,117 @@ export interface MeasureTimes {
   stated: TimeSignature | undefined
 }
 
+/** The time signatures a part carries from one measure to the next. */
+interface CarriedTimes {
+  readonly inForce: TimeSignature | undefined
+  /** The last one the part states, which an unmetered statement does not clear. */
+  readonly converted: TimeSignature | undefined
+  /** One stated after the start of the measure before, which opens this one. */
+  readonly held: TimeSignature | undefined
+  readonly divisions: Fraction
+}
+
 /**
- * The time signatures each measure of a part opens with, read ahead of the
- * part itself: a statement at the start can follow notes written before a
+ * The time signatures each measure of each part opens with, read ahead of the
+ * parts: a statement at the start can follow notes written before a
  * <backup>, and those are measured against it, and a part that states none
  * of its own runs to the barline the other parts state, and those may be read
  * after it. The first statement at the start stands, and the last one after it
  * opens the next measure.
  */
-export function timesInForce(part: XmlElement): MeasureTimes[] {
-  return peeking(() => readTimesInForce(part))
+export function timesInForce(parts: readonly XmlElement[]): MeasureTimes[][] {
+  return peeking(() => {
+    const readings = parts.map((part) => {
+      const carried: CarriedTimes = {
+        inForce: undefined,
+        converted: undefined,
+        held: undefined,
+        divisions: ASSUMED_DIVISIONS,
+      }
+      const times: MeasureTimes[] = []
+      return { measures: children(part, 'measure'), carried, times }
+    })
+    const longest = Math.max(0, ...readings.map(({ measures }) => measures.length))
+    let inScore: TimeSignature | undefined
+    for (let index = 0; index < longest; index += 1) {
+      // The parts are read side by side, because where a part places its time
+      // signature can turn on the one the others state for the same measure.
+      const reached = readings.flatMap((reading) =>
+        reading.measures.slice(index, index + 1).map((measure) => ({
+          reading,
+          measure,
+          alone: readMeasureTimes(measure, reading.carried, undefined),
+        })),
+      )
+      const others = scoreTime(
+        reached.map(({ alone }) => (alone.turnsOnScore ? undefined : alone.times.stated)),
+        inScore,
+      )
+      for (const { reading, measure, alone } of reached) {
+        const { times, next } = alone.turnsOnScore
+          ? readMeasureTimes(measure, reading.carried, others)
+          : alone
+        reading.times.push(times)
+        reading.carried = next
+      }
+      inScore = scoreTime(
+        reached.map(({ reading }) => reading.times[index]?.stated),
+        inScore,
+      )
+    }
+    return readings.map(({ times }) => times)
+  })
 }
 
-function readTimesInForce(part: XmlElement): MeasureTimes[] {
-  let inForce: TimeSignature | undefined
-  // The last one the part states, which an unmetered statement does not clear.
-  let converted: TimeSignature | undefined
-  let held: TimeSignature | undefined
-  let divisions = ASSUMED_DIVISIONS
-  return children(part, 'measure').map((measure) => {
-    let opens = inForce
-    let settled = false
-    let atStart: TimeSignature | undefined
-    let late = false
-    let lastLate: TimeSignature | undefined
-    // A rest marked as the measure's lasts the time signature in force where
-    // it is reached, since its length is what places a later statement. In an
-    // unmetered measure that is the one the part stated before, which the
-    // score keeps in force.
-    const measureLasts = () => {
-      const measured = opens ?? converted
-      return measured && lengthOfTime(measured)
+/**
+ * The time signatures of one measure of a part, and what the part carries to
+ * the next. `inScore` is the one the other parts state. `turnsOnScore` says
+ * whether a time signature of the measure stands where it does because of it.
+ */
+function readMeasureTimes(
+  measure: XmlElement,
+  carried: CarriedTimes,
+  inScore: TimeSignature | undefined,
+): { times: MeasureTimes; next: CarriedTimes; turnsOnScore: boolean } {
+  let { inForce } = carried
+  let opens = inForce
+  let settled = false
+  let atStart: TimeSignature | undefined
+  let late = false
+  let lastLate: TimeSignature | undefined
+  let measuredByScore = false
+  let turnsOnScore = false
+  // A rest marked as the measure's lasts the time signature in force where
+  // it is reached, since its length is what places a later statement. A part
+  // that states none, or states it is unmetered, takes the score's.
+  const measureLasts = () => {
+    measuredByScore ||= opens === undefined
+    const measured = opens ?? inScore
+    return measured && lengthOfTime(measured)
+  }
+  const divisions = walkMeasure(measure, carried.divisions, measureLasts, (found, at) => {
+    if (found.name !== 'attributes' || !child(found, 'time')) return
+    turnsOnScore ||= measuredByScore
+    const time = unlessRefused(() => firstTimeStated(found))
+    if (compareFractions(at, fraction(0)) > 0) {
+      late = true
+      lastLate = time
+      inForce = time
+    } else if (!settled) {
+      settled = true
+      atStart = time
+      opens = time
+      if (!late) inForce = time
     }
-    divisions = walkMeasure(measure, divisions, measureLasts, (found, at) => {
-      if (found.name !== 'attributes' || !child(found, 'time')) return
-      const time = unlessRefused(() => firstTimeStated(found))
-      if (compareFractions(at, fraction(0)) > 0) {
-        late = true
-        lastLate = time
-        inForce = time
-      } else if (!settled) {
-        settled = true
-        atStart = time
-        opens = time
-        if (!late) inForce = time
-      }
-    })
-    const stated = settled ? atStart : held
-    converted = stated ?? converted
-    held = lastLate && !TIME.same(lastLate, converted) ? lastLate : undefined
-    return { inForce: opens, stated }
   })
+  const stated = settled ? atStart : carried.held
+  const converted = stated ?? carried.converted
+  const held = lastLate && !TIME.same(lastLate, converted) ? lastLate : undefined
+  return {
+    times: { inForce: opens, stated },
+    next: { inForce, converted, held, divisions },
+    turnsOnScore,
+  }
 }
 
 /** A measure as far as its key goes. */

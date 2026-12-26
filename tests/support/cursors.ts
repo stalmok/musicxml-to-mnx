@@ -62,12 +62,13 @@ const inMeasure = (at: Fraction): Fraction =>
 /** The positions the walk ahead of the reader gives, in the same order. */
 function walkedPositions(root: XmlElement): (MeasurePositions & { name: string })[] {
   const start = fraction(0)
-  const parts = children(root, 'part').map((part) => ({ part, times: timesInForce(part) }))
-  const scoreTimes = scoreTimesInForce(parts.map(({ times }) => times.map(({ stated }) => stated)))
-  return parts.flatMap(({ part, times }) => {
+  const parts = children(root, 'part')
+  const partTimes = timesInForce(parts)
+  const scoreTimes = scoreTimesInForce(partTimes.map((times) => times.map(({ stated }) => stated)))
+  return parts.flatMap((part, position) => {
     let divisions = ASSUMED_DIVISIONS
     return children(part, 'measure').map((measure, index) => {
-      const time = times[index]?.inForce ?? scoreTimes[index]
+      const time = partTimes[position]?.[index]?.inForce ?? scoreTimes[index]
       const at: Fraction[] = []
       let end = start
       let furthest = start
