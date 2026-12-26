@@ -11,6 +11,7 @@ import type {
   KeysAcrossParts,
   ReadGlobalMeasure,
   ReadJump,
+  StatedSign,
   TimeDifference,
 } from '../part/globalMeasures.js'
 import { takeGraceIndex } from '../part/graceMarks.js'
@@ -132,18 +133,6 @@ export function mergeGlobalMeasures(
         measure.barline.element,
       )
     }
-    // A segno is restated in each part the same way a barline is. Parts
-    // stating different signs, at different points or drawn differently,
-    // disagree about the one segno MNX can state, so that is reported.
-    if (existing?.segno && measure.segno && !sameSign(existing.segno.value, measure.segno.value)) {
-      warnings.add(
-        'unrepresentable:cross-part-segno',
-        'The parts of this score state different segnos on this measure, and MNX ' +
-          'states one for the score. The first stated is the one converted.',
-        context,
-        measure.segno.element,
-      )
-    }
     // The number is the label the score writes over the measure, so parts
     // labelling the same measure differently is the source disagreeing with
     // itself. A part that gives none disagrees with nothing.
@@ -189,7 +178,6 @@ export function mergeGlobalMeasures(
       sameFermata,
       context,
     )
-    reportDifferingMark('coda', undefined, existing?.coda, measure.coda, sameSign, context)
     reportDifferingMark('fine', 'fine', existing?.fine, measure.fine, sameFine, context)
     reportDifferingMark(
       'jump',
@@ -216,8 +204,8 @@ export function mergeGlobalMeasures(
       // A segno, a coda, a Fine and a jump are the score's navigation marks,
       // restated in each part like the barline, so the first part to state
       // one wins.
-      segno: existing?.segno ?? measure.segno,
-      coda: existing?.coda ?? measure.coda,
+      segno: mergeSigns(existing?.segno, measure.segno),
+      coda: mergeSigns(existing?.coda, measure.coda),
       fine: existing?.fine ?? measure.fine,
       jump: existing?.jump ?? measure.jump,
       // Settled over every part once all are merged.
@@ -228,6 +216,19 @@ export function mergeGlobalMeasures(
       pageBreak: (existing?.pageBreak ?? false) || measure.pageBreak,
     }
   })
+}
+
+/**
+ * The first sign stated, with a later part's added to the others where it sits at
+ * another point or is drawn differently.
+ */
+function mergeSigns(
+  first: StatedSign | undefined,
+  second: StatedSign | undefined,
+): StatedSign | undefined {
+  if (!first || !second) return first ?? second
+  if (sameSign(first.value, second.value)) return first
+  return { ...first, others: [...first.others, second] }
 }
 
 // The written sign: where it sits, its glyph and its color.

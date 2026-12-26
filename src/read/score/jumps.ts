@@ -8,7 +8,12 @@ import type { Fraction } from '../../fraction.js'
 import type { GlobalMeasure, JumpType, Segno } from '../../model/score.js'
 import type { WarningCollector } from '../shared/collector.js'
 import type { Stated } from '../shared/element.js'
-import type { ReadGlobalMeasure, ReadJump, UndrawnSign } from '../part/globalMeasures.js'
+import type {
+  ReadGlobalMeasure,
+  ReadJump,
+  StatedSign,
+  UndrawnSign,
+} from '../part/globalMeasures.js'
 import { settleGraceIndex } from '../shared/places.js'
 
 /** A point in the score: a measure index and a location in that measure. */
@@ -114,6 +119,13 @@ export function settleJumps(
     return undefined
   }
 
+  const settledSign = (kind: UndrawnSign['kind'], index: number, type: JumpType | undefined) => {
+    const sign = written(kind, index, type)
+    const others = measures[index]?.[kind]?.others ?? []
+    for (const other of others) reportOtherSign(kind, other, sign !== undefined, warnings)
+    return sign
+  }
+
   return measures.map(
     (
       {
@@ -144,8 +156,8 @@ export function settleJumps(
         repeatEnd: repeatEnd?.value,
         ending: ending?.value,
         fermata: fermata?.value,
-        segno: written('segno', index, type),
-        coda: written('coda', index, type),
+        segno: settledSign('segno', index, type),
+        coda: settledSign('coda', index, type),
         fine: fine?.value,
         jump: jump && type && { location: jump.value.location, type },
         multimeasureRest: multimeasureRest?.value,
@@ -254,6 +266,26 @@ function refusal(message: string, { jump, index, label }: PlacedJump, path: Docu
     path: [...path, `measure ${String(label ?? index + 1)}`],
     line: jump.element.line,
   })
+}
+
+/** Reports a sign that differs from the one an earlier part states on the measure. */
+function reportOtherSign(
+  kind: UndrawnSign['kind'],
+  { element, context }: StatedSign,
+  firstConverted: boolean,
+  warnings: WarningCollector,
+): void {
+  const differ = `The parts of this score state different ${kind}s on this measure`
+  const states = kind === 'segno' ? 'states one for the score' : 'states one there'
+  warnings.add(
+    kind === 'segno' ? 'unrepresentable:cross-part-segno' : 'unrepresentable:cross-part-mark',
+    firstConverted
+      ? `${differ}, and MNX ${states}. The first stated is the one converted.`
+      : `${differ}. The first stated is at the point of a jump and is not converted, so ` +
+          'neither is this one.',
+    context,
+    element,
+  )
 }
 
 function reportUndrawn(

@@ -1072,11 +1072,13 @@ function readMeasure(
   // A segno beside a D.S. and a coda beside a to-coda jump draw the jump,
   // and go with it. Where the measure has no other sign, the kept jump's
   // drawing stays, for the score to settle once its jumps are known.
-  const signs = <T extends Segno>(kind: UndrawnSign['kind'], found: readonly Stated<T>[]) => {
-    const draws = (jumped: ReadJump | undefined, sign: T) =>
+  const oneSign = (kind: UndrawnSign['kind'], found: readonly Stated<Segno & Coda>[]) => {
+    const draws = (jumped: ReadJump | undefined, sign: Segno) =>
       jumped !== undefined && drawingOf(jumped, kind, sign) === 'jump'
     const own = found.filter(({ value }) => !jumps.some((each) => draws(each.value, value)))
-    return own.length > 0 ? own : found.filter(({ value }) => draws(jump?.value, value))
+    const kept = own.length > 0 ? own : found.filter(({ value }) => draws(jump?.value, value))
+    const sign = onePerMeasure(kept, kind, undefined, context, drawnDifferently)
+    return sign && { ...sign, context: context.location, others: [] }
   }
 
   // Measured against the time signature the measure opens with, since one
@@ -1135,8 +1137,8 @@ function readMeasure(
       // Filled in by the part, once the ending's other end has been met.
       ending: undefined,
       fermata,
-      segno: onePerMeasure(signs('segno', segnos), 'segno', undefined, context, drawnDifferently),
-      coda: onePerMeasure(signs('coda', codas), 'coda', undefined, context, drawnDifferently),
+      segno: oneSign('segno', segnos),
+      coda: oneSign('coda', codas),
       fine: onePerMeasure(
         fines,
         'fine',

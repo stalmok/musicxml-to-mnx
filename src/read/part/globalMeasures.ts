@@ -3,6 +3,7 @@
 
 import type { Fraction } from '../../fraction.js'
 import type { Coda, Fermata, GlobalMeasure, RepeatEnd, Segno } from '../../model/score.js'
+import type { ReportContext } from '../shared/collector.js'
 import type { Stated } from '../shared/element.js'
 import type { StatedTempo } from './measureMarks.js'
 
@@ -25,6 +26,16 @@ export interface ReadJump {
   readonly location: Fraction
 }
 
+/** A segno or a coda, and where it is written. */
+export interface StatedSign extends Stated<Segno & Coda> {
+  readonly context: ReportContext
+  /**
+   * The signs of later parts on the measure that differ from this one. They are
+   * reported once the jumps are settled, which says whether this one is converted.
+   */
+  readonly others: readonly StatedSign[]
+}
+
 /** The marks one part states on the score's measure. */
 interface ReadMarks {
   // Stated here where it is the measure's position too, which the model leaves out.
@@ -36,8 +47,6 @@ interface ReadMarks {
   // Filled in once the part has met the ending's stop.
   ending: NonNullable<GlobalMeasure['ending']>
   readonly fermata: NonNullable<GlobalMeasure['fermata']>
-  readonly segno: Segno
-  readonly coda: Coda
   readonly fine: NonNullable<GlobalMeasure['fine']>
   readonly jump: ReadJump
   // Dropped once the part is read where its own measures contradict it.
@@ -49,9 +58,14 @@ interface ReadMarks {
  * mark keeps the element that states it, for the warnings about parts that
  * disagree.
  */
-export type ReadGlobalMeasure = Omit<GlobalMeasure, keyof ReadMarks | 'tempos' | 'repeatStart'> & {
+export type ReadGlobalMeasure = Omit<
+  GlobalMeasure,
+  keyof ReadMarks | UndrawnSign['kind'] | 'tempos' | 'repeatStart'
+> & {
   [K in keyof ReadMarks]: Stated<ReadMarks[K]> | undefined
 } & {
+  readonly segno: StatedSign | undefined
+  readonly coda: StatedSign | undefined
   readonly tempos: readonly StatedTempo[]
   // Set once the part is read where the measure before states the sign.
   repeatStart: boolean
