@@ -376,6 +376,7 @@ function reportAcrossStaves<T>(
       first === undefined ? value !== undefined : !kind.agrees(first, value),
     )
   ) {
+    reportStaffSymbols(kind, statements, values, context, opening)
     return
   }
   // Which of them is converted is left to the reports that settle each
@@ -392,6 +393,34 @@ function reportAcrossStaves<T>(
     `unrepresentable:per-staff-${kind.element}`,
     `${disagreement} The one converted stands for every staff.`,
     opening,
+  )
+}
+
+/**
+ * Reports staves in one time signature that draw it with different symbols.
+ * `values` is what each staff has in force, and the first of `statements` MNX
+ * can state is the one converted. A staff given another symbol a second time is
+ * a point contradicting itself, which reportSecondAtStart reports.
+ */
+function reportStaffSymbols<T>(
+  kind: SignatureKind<T>,
+  statements: readonly StaffSignature<T>[],
+  values: readonly (T | undefined)[],
+  context: ReadingContext,
+  opening: XmlElement,
+): void {
+  const converted = statements.find(({ value }) => value !== undefined)?.value
+  if (converted === undefined) return
+  const differs = (value: T | undefined) =>
+    value !== undefined && kind.drawsAnother(converted, value)
+  const alike = values.every((value) => value !== undefined && kind.same(value, values[0]))
+  if (alike || !values.some(differs)) return
+  context.report(
+    'unrepresentable:attribute',
+    `The staves of this part draw the ${kind.name} with different symbols, and MNX states ` +
+      'one for the score. The first stated is the one converted.',
+    statements.find(({ value }) => differs(value))?.element ?? opening,
+    'symbol',
   )
 }
 
