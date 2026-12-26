@@ -296,6 +296,35 @@ export function quantityLength(quantity: NoteValueQuantity): Fraction {
 }
 
 /**
+ * The tuplets whose start marker opened nothing in a voice, by number. The
+ * stop matching one is dropped with it, rather than closing the tuplet around
+ * it. The measure builder and the walk ahead of it both ask here.
+ */
+export class DroppedStarts {
+  readonly #numbers: string[] = []
+
+  drop(number: string): void {
+    this.#numbers.push(number)
+  }
+
+  /**
+   * Whether a stop under this number matches a start dropped under it,
+   * consuming the record where it does, so a second stop stating the number
+   * closes an open bracket as any other stop does. A bracket the source drew
+   * under the number and still open, one of `drawn`, is what the stop closes
+   * instead: the source numbers every tuplet 1 unless it nests them, so a
+   * dropped start and an open bracket often share a number.
+   */
+  takes(number: string, drawn: readonly { readonly number: string }[]): boolean {
+    if (drawn.some((open) => open.number === number)) return false
+    const at = this.#numbers.lastIndexOf(number)
+    if (at < 0) return false
+    this.#numbers.splice(at, 1)
+    return true
+  }
+}
+
+/**
  * A bracket the read has closed, and what the read saw of it.
  *
  * What the bracket writes is settled once the measure is whole, so every

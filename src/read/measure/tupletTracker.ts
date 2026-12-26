@@ -18,6 +18,7 @@ import {
 import type { Fraction } from '../../fraction.js'
 import type { XmlElement } from '../../xml/parse.js'
 import {
+  DroppedStarts,
   quantityLength,
   ratioOf,
   sameCounts,
@@ -240,12 +241,8 @@ export class TupletTracker {
    * opens inside a tremolo, so a tremolo is always the innermost.
    */
   readonly #open: OpenBracket[] = []
-  /**
-   * The numbers of tuplets whose start marker was read but never opened,
-   * because it was written where no bracket can begin. The stop matching one
-   * is dropped with it, rather than closing the bracket around it.
-   */
-  readonly #dropped: string[] = []
+  /** The tuplets whose start marker is where no bracket can begin. */
+  readonly #dropped = new DroppedStarts()
   /**
    * The brackets this sequence has closed, outermost first in the order the
    * source closed them. Each waits for the measure to be whole. See
@@ -737,23 +734,15 @@ export class TupletTracker {
    * marker stated, so the stop that matches it can be dropped with it.
    */
   dropStart(number: string): void {
-    this.#dropped.push(number)
+    this.#dropped.drop(number)
   }
 
-  /**
-   * Whether a stop under this number matches a start dropped under it,
-   * consuming the record where it does, so a second stop stating the number
-   * closes an open bracket as any other stop does. A bracket the source drew
-   * under the number and still open is what the stop closes instead: the
-   * source numbers every tuplet 1 unless it nests them, so a dropped start
-   * and an open bracket often share a number.
-   */
+  /** Whether a stop under this number matches a dropped start. See DroppedStarts.takes. */
   takesDroppedStart(number: string): boolean {
-    if (this.#tuplets().some((open) => !open.unbracketed && open.number === number)) return false
-    const at = this.#dropped.lastIndexOf(number)
-    if (at < 0) return false
-    this.#dropped.splice(at, 1)
-    return true
+    return this.#dropped.takes(
+      number,
+      this.#tuplets().filter((open) => !open.unbracketed),
+    )
   }
 
   /**

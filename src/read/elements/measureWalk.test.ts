@@ -45,6 +45,12 @@ test.each([
   expect(positions(notes + TRANSPOSE)).toEqual([position])
 })
 
+test('a note marked as a chord with no note before it moves nothing', () => {
+  const alone = '<note><chord/><notations><tuplet type="stop"/></notations></note>'
+
+  expect(positions(alone + quarter() + TRANSPOSE)).toEqual(['1/4'])
+})
+
 const tremolo = (type: string) => `<ornaments><tremolo type="${type}">3</tremolo></ornaments>`
 const back = (duration: number) => `<backup><duration>${String(duration)}</duration></backup>`
 const SIX_IN_TWO = RATIO.replace('>3<', '>6<')
@@ -72,6 +78,12 @@ const NINE_IN_EIGHT = RATIO.replace('>3<', '>9<').replace('>2<', '>8<')
 /** The same as threeInTwo, for a tuplet of three in four. */
 const fourths = (number: number, value: string) =>
   threeInTwo(number, value).replace('>2</tuplet-number', '>4</tuplet-number')
+/** A quarter note of a chord with the note before it. */
+const joining = (notations: string) =>
+  `<note><chord/><pitch><step>E</step><octave>4</octave></pitch><voice>1</voice>` +
+  `<type>quarter</type><notations>${notations}</notations></note>`
+const sounding = (note: string) =>
+  note.replaceAll('<rest/>', '<pitch><step>C</step><octave>4</octave></pitch>')
 const QUARTERS_AROUND = threeInTwo(1, 'quarter') + threeInTwo(2, 'eighth')
 /** Three eighths, then two quarters, with a tuplet over all and one over the eighths. */
 const nested = (first: string) => first + eighth() + eighth(stop(2)) + quarter() + quarter(stop(1))
@@ -101,6 +113,42 @@ test.each([
     '1/2',
   ],
   ['a note after a tuplet', TRIPLET + quarter(), '3/4'],
+  [
+    'a tuplet that a later note of a chord stops',
+    sounding(quarter(tuplet('start'), RATIO) + quarter() + quarter()) +
+      joining(tuplet('stop')) +
+      quarter(),
+    '3/4',
+  ],
+  [
+    'nested tuplets whose stops are on two notes of a chord',
+    sounding(
+      quarter(threeInTwo(1), RATIO) + quarter(threeInTwo(2), NINE_IN_FOUR) + quarter(stop(2)),
+    ) +
+      joining(stop(1)) +
+      quarter(),
+    '23/36',
+  ],
+  [
+    'a tuplet inside another, whose stop each note of a chord states',
+    sounding(
+      quarter(threeInTwo(1), RATIO) + quarter(threeInTwo(2), NINE_IN_FOUR) + quarter(stop(2)),
+    ) +
+      joining(stop(2)) +
+      quarter() +
+      quarter(stop(1)),
+    '13/18',
+  ],
+  [
+    'a tuplet around one that starts on a later note of a chord',
+    sounding(quarter(tuplet('start'), RATIO)) +
+      joining(threeInTwo(2)) +
+      quarter(stop(2)) +
+      quarter() +
+      quarter(tuplet('stop')) +
+      quarter(),
+    '11/12',
+  ],
   [
     'a tuplet that plays an even count',
     quarter(tuplet('start'), SIX_IN_FOUR) + quarter().repeat(4) + quarter(tuplet('stop')),

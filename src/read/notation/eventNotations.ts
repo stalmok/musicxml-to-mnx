@@ -245,7 +245,7 @@ function restates(one: EventNotation, other: EventNotation): boolean {
 }
 
 /** Whether two tuplet markers name the same bracket: the same type and number. */
-function sameBracket(one: XmlElement, other: XmlElement): boolean {
+export function sameBracket(one: XmlElement, other: XmlElement): boolean {
   return (
     statedAttribute(one, 'type') === statedAttribute(other, 'type') &&
     statedAttribute(one, 'number') === statedAttribute(other, 'number')
