@@ -741,13 +741,17 @@ function readMeasures(
 ): MeasureReading[] {
   const placed = placeAttributes(element, times)
   return children(element, 'measure').map((measure, index, all) => {
-    state.transposition.startMeasure(placed[index] ?? [])
+    const own = ownTimes[index] as MeasureTimes
+    state.transposition.startMeasure(
+      (placed[index] ?? []).map((block) =>
+        own.opening.has(block.element) ? { ...block, position: fraction(0) } : block,
+      ),
+    )
     // A time signature stated at the start after a <backup> stands where the
     // measure begins, so the notes written before it are measured against it.
     // A part stating no time signature, or one stating it is unmetered, runs to
     // the barline the score states.
     state.time = times[index]
-    const own = ownTimes[index] as MeasureTimes
     state.ownTime = own.inForce
     state.opening = own.opening
     const neighbors = { previous: index > 0, next: index < all.length - 1 }
@@ -967,13 +971,12 @@ function readMeasure(
 
     switch (found.name) {
       case 'attributes': {
-        const cursor = builder.position()
-        const stands = state.opening.has(found) ? fraction(0) : cursor
-        const reading = readAttributes(reader, state, stands, context)
+        const at = state.opening.has(found) ? fraction(0) : builder.position()
+        const reading = readAttributes(reader, state, at, context)
         const place: GracedMark = {}
         // MNX states a string tuning for every staff of the part.
         graceMarks.addBeforeNext([place, ...reading.tunings], undefined)
-        signatures.add(reading, stands, cursor, place)
+        signatures.add(reading, at, place)
         for (const { value: placed } of [...reading.clefs, ...reading.staffConfigs]) {
           graceMarks.addBeforeNext([placed], placed.staff ?? 1)
         }

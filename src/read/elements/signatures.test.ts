@@ -2163,6 +2163,19 @@ describe('the time signature worked out ahead of a part', () => {
       expect(warnings).toEqual([])
     })
 
+    test('takes the transposition beside it to the start, for another voice', () => {
+      const block = time(3).replace(
+        '</attributes>',
+        '<transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose></attributes>',
+      )
+      const { parts: read } = readValid(parts([REST + block + backup(12) + voice(12), REST]))
+
+      // A written C sounds as B flat.
+      expect(read[0]?.measures[0]?.sequences[1]?.content).toMatchObject([
+        { body: { notes: [{ pitch: { step: 'B', octave: 3, alter: -1 } }] } },
+      ])
+    })
+
     // A rest that states its value lasts it, so the time signature follows it.
     test('opens the next measure after a rest that states its value', () => {
       const typed = '<note><rest measure="yes"/><type>whole</type></note>'
