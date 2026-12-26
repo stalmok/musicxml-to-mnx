@@ -3,9 +3,12 @@
 
 import { compareFractions } from '../../fraction.js'
 import type { Fraction } from '../../fraction.js'
-import type { Coda, Fermata, GlobalMeasure, RepeatEnd, Segno } from '../../model/score.js'
+import type { Fermata, GlobalMeasure, RepeatEnd } from '../../model/score.js'
 import type { ReportContext } from '../shared/collector.js'
 import type { Stated } from '../shared/element.js'
+import { canShareNote, compareGraceIndexes, graceIndexOf } from '../shared/places.js'
+import type { PlaceInMeasure } from '../shared/places.js'
+import type { GracedMark, ReadFine, ReadSign } from '../shared/unfinished.js'
 import type { StatedTempo } from './measureMarks.js'
 
 /**
@@ -17,18 +20,21 @@ export interface UndrawnSign {
   readonly kind: 'segno' | 'coda'
 }
 
+/** A segno, a coda, a Fine or a jump, by where in its measure it stands. */
+export interface NavigationMark extends GracedMark {
+  readonly location: Fraction
+}
+
 /**
  * A jump, named by the <sound> attribute that states it. Whether a D.C. or a
  * D.S. is al Fine or al Coda waits until the whole score is known.
  */
-export interface ReadJump {
+export interface ReadJump extends NavigationMark {
   readonly sound: 'dacapo' | 'dalsegno' | 'tocoda'
-  /** Where in the measure it is taken, counting from the start. */
-  readonly location: Fraction
 }
 
 /** A segno or a coda, and where it is written. */
-export interface StatedSign extends Stated<Segno & Coda> {
+export interface StatedSign extends Stated<ReadSign> {
   readonly context: ReportContext
   /**
    * The signs of later parts on the measure that differ from this one. They are
@@ -48,7 +54,7 @@ interface ReadMarks {
   // Filled in once the part has met the ending's stop.
   ending: NonNullable<GlobalMeasure['ending']>
   readonly fermata: NonNullable<GlobalMeasure['fermata']>
-  readonly fine: NonNullable<GlobalMeasure['fine']>
+  readonly fine: ReadFine
   readonly jump: ReadJump
   // Dropped once the part is read where its own measures contradict it.
   multimeasureRest: NonNullable<GlobalMeasure['multimeasureRest']>
@@ -96,11 +102,22 @@ export function sameFermata(a: Fermata, b: Fermata): boolean {
   return a.symbol === b.symbol && a.pointing === b.pointing && a.placement === b.placement
 }
 
+/**
+ * The order in time of two marks of a measure. It is 0 where they can be on the same
+ * note, as canShareNote says.
+ */
+export function compareMarks(a: NavigationMark, b: NavigationMark): number {
+  const place = (mark: NavigationMark): PlaceInMeasure => ({
+    position: mark.location,
+    ...graceIndexOf(mark),
+  })
+  if (canShareNote(place(a), place(b))) return 0
+  return compareFractions(a.location, b.location) || compareGraceIndexes(a.graceIndex, b.graceIndex)
+}
+
 /** Whether two signs sit at one point with the same glyph and color. */
-export function sameSign(a: Segno, b: Segno): boolean {
-  return (
-    compareFractions(a.location, b.location) === 0 && a.glyph === b.glyph && a.color === b.color
-  )
+export function sameSign(a: ReadSign, b: ReadSign): boolean {
+  return compareMarks(a, b) === 0 && a.glyph === b.glyph && a.color === b.color
 }
 
 /** Whether a second statement of a mark says nothing against the color of the first. */

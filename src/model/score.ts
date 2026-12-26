@@ -551,6 +551,8 @@ export interface StringConfig {
   /** The pitch each open string sounds, from the top string down. */
   readonly strings: readonly [Pitch, ...Pitch[]]
   readonly position: Fraction
+  /** Which note at the position it is on, where grace notes stand there. See SpanStop. */
+  readonly graceIndex?: number
 }
 
 /**
@@ -964,6 +966,8 @@ export interface GlobalMeasure {
 export interface Segno {
   /** Where in the measure it is drawn, counting from the start. */
   readonly location: Fraction
+  /** Which note at the location it is on, where grace notes stand there. See SpanStop. */
+  readonly graceIndex?: number
   /** A specific SMuFL glyph, where the source names one. */
   readonly glyph: string | undefined
   /**
@@ -977,6 +981,8 @@ export interface Segno {
 export interface Coda {
   /** Where in the measure it is drawn, counting from the start. */
   readonly location: Fraction
+  /** Which note at the location it is on, where grace notes stand there. See SpanStop. */
+  readonly graceIndex?: number
   /** A specific SMuFL glyph, where the source names one. */
   readonly glyph: string | undefined
   /**
@@ -990,6 +996,8 @@ export interface Coda {
 export interface Fine {
   /** Where in the measure it is taken, counting from the start. */
   readonly location: Fraction
+  /** Which note at the location it is on, where grace notes stand there. See SpanStop. */
+  readonly graceIndex?: number
   /** The color it is drawn in, as six hex digits with no alpha. */
   readonly color?: string
 }
@@ -1004,6 +1012,8 @@ export type JumpType = 'dc' | 'dcAlCoda' | 'dcAlFine' | 'dsAlCoda' | 'dsAlFine' 
 export interface Jump {
   /** Where in the measure it is taken, counting from the start. */
   readonly location: Fraction
+  /** Which note at the location it is on, where grace notes stand there. See SpanStop. */
+  readonly graceIndex?: number
   readonly type: JumpType
 }
 

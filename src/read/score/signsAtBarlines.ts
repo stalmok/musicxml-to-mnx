@@ -2,10 +2,10 @@
 // the start of the next. Where the music runs on over the barline, both mark one
 // point, and MNX states one sign there.
 
-import { compareFractions, fraction, isZero } from '../../fraction.js'
+import { compareFractions, fraction } from '../../fraction.js'
 import type { Fraction } from '../../fraction.js'
-import { sameSign } from '../part/globalMeasures.js'
-import type { ReadGlobalMeasure, StatedSign } from '../part/globalMeasures.js'
+import { compareMarks, sameSign } from '../part/globalMeasures.js'
+import type { NavigationMark, ReadGlobalMeasure, StatedSign } from '../part/globalMeasures.js'
 
 /**
  * The measures with each sign that two of them share stated once, at the start of
@@ -53,11 +53,15 @@ function signOver(
   after: StatedSign | undefined,
 ): StatedSign | undefined {
   if (!before || !after) return undefined
-  const atEnd = ({ value }: StatedSign) => compareFractions(value.location, end) === 0
-  if (!atEnd(before) || !isZero(after.value.location)) return undefined
+  // After the grace notes that end the first measure, and before those that open the
+  // second.
+  const barline: NavigationMark = { location: end, graceIndex: 0 }
+  const start = { location: fraction(0), graceIndex: 'before all' } as const
+  const atEnd = ({ value }: StatedSign) => compareMarks(value, barline) === 0
+  if (!atEnd(before) || compareMarks(after.value, start) !== 0) return undefined
 
   const moved = (sign: StatedSign): StatedSign =>
-    atEnd(sign) ? { ...sign, value: { ...sign.value, location: fraction(0) } } : sign
+    atEnd(sign) ? { ...sign, value: { ...sign.value, ...start } } : sign
   const [first, second] =
     before.element.offset < after.element.offset ? [moved(before), after] : [after, moved(before)]
   const others = [second, ...before.others.map(moved), ...after.others]

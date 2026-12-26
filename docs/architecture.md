@@ -340,10 +340,11 @@ The score phase runs in this order:
 A clef, a dynamic, a text or another mark that stands before all the grace notes at its
 position has the grace index `'before all'` in the reader. MNX states no index
 there, so `settleGraceIndex` in `shared/places.ts` leaves it out. The model takes only a
-number, so the compiler rejects a mark that is not settled. A clef and a staff line
-count are settled with their measure, a tempo with the jumps, and the marks of a part
-in step 5. A hairpin cut at a change of instrument needs to know whether it stands
-before grace notes, so the marks of a part keep their reader types until then.
+number, so the compiler rejects a mark that is not settled. A clef, a staff line count
+and a string tuning are settled with their measure, a tempo, a segno, a coda and a Fine
+with the jumps, and the marks of a part in step 5. A hairpin cut at a change of
+instrument needs to know whether it stands before grace notes, so the marks of a part
+keep their reader types until then.
 
 ## Writer
 

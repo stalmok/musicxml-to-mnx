@@ -3,23 +3,24 @@
 
 import { MusicXMLError } from '../../errors.js'
 import type { DocumentPath } from '../../errors.js'
-import { compareFractions, fraction } from '../../fraction.js'
-import type { Fraction } from '../../fraction.js'
-import type { GlobalMeasure, JumpType, Segno } from '../../model/score.js'
+import { fraction } from '../../fraction.js'
+import type { GlobalMeasure, JumpType } from '../../model/score.js'
 import type { WarningCollector } from '../shared/collector.js'
 import type { Stated } from '../shared/element.js'
+import { compareMarks } from '../part/globalMeasures.js'
 import type {
+  NavigationMark,
   ReadGlobalMeasure,
   ReadJump,
   StatedSign,
   UndrawnSign,
 } from '../part/globalMeasures.js'
-import { settleGraceIndex } from '../shared/places.js'
+import { graceIndexOf, settleGraceIndex } from '../shared/places.js'
+import type { ReadSign } from '../shared/unfinished.js'
 
-/** A point in the score: a measure index and a location in that measure. */
-interface Point {
+/** A point in the score: a measure index and a place in that measure. */
+interface Point extends NavigationMark {
   readonly index: number
-  readonly location: Fraction
 }
 
 const START: Point = { index: 0, location: fraction(0) }
@@ -123,7 +124,7 @@ export function settleJumps(
     const sign = written(kind, index, type)
     const first = measures[index]?.[kind]
     if (first) reportOtherSigns(kind, first, sign !== undefined, warnings)
-    return sign
+    return sign && settledPlace(sign)
   }
 
   return measures.map(
@@ -158,12 +159,24 @@ export function settleJumps(
         fermata: fermata?.value,
         segno: settledSign('segno', index, type),
         coda: settledSign('coda', index, type),
-        fine: fine?.value,
-        jump: jump && type && { location: jump.value.location, type },
+        fine: fine && settledPlace(fine.value),
+        jump: jump &&
+          type && {
+            ...settledPlace({ location: jump.value.location, ...graceIndexOf(jump.value) }),
+            type,
+          },
         multimeasureRest: multimeasureRest?.value,
       }
     },
   )
+}
+
+/** The mark as the model states it, with no grace index before all the grace notes. */
+function settledPlace<Mark extends NavigationMark>({
+  graceIndex,
+  ...mark
+}: Mark): Omit<Mark, 'graceIndex'> & { readonly graceIndex?: number } {
+  return { ...mark, ...settleGraceIndex(graceIndex) }
 }
 
 /** The jump types that draw a sign of each kind as part of themselves. */
@@ -203,14 +216,14 @@ function firstJump(
  */
 function onlySign(
   /** The sign of the kind each measure draws, if any. */
-  signs: readonly (Stated<Segno> | undefined)[],
+  signs: readonly (Stated<ReadSign> | undefined)[],
   kind: UndrawnSign['kind'],
   marked: boolean,
   placed: PlacedJump,
   path: DocumentPath,
 ): Destination {
   const drawn = signs.flatMap((sign, index) =>
-    sign ? [{ index, location: sign.value.location }] : [],
+    sign ? [{ index, location: sign.value.location, ...graceIndexOf(sign.value) }] : [],
   )
   const [only, ...others] = drawn
   if (only !== undefined && others.length === 0) return only
@@ -233,9 +246,9 @@ function onlySign(
 export function drawingOf(
   jump: ReadJump,
   kind: UndrawnSign['kind'],
-  sign: Segno,
+  sign: ReadSign,
 ): 'jump' | 'alCoda' | undefined {
-  if (compareFractions(jump.location, sign.location) !== 0) return undefined
+  if (compareMarks(jump, sign) !== 0) return undefined
   if (kind === 'segno') return jump.sound === 'dalsegno' ? 'jump' : undefined
   return jump.sound === 'tocoda' ? 'jump' : 'alCoda'
 }
@@ -324,14 +337,14 @@ function replayEnd(
   toCodas: readonly (ReadJump | undefined)[],
   from: Point,
 ): { end: ReplayEnd } {
-  const met = (index: number, location: Fraction): boolean =>
-    index > from.index || compareFractions(location, from.location) >= 0
+  const met = (index: number, mark: NavigationMark): boolean =>
+    index > from.index || compareMarks(mark, from) >= 0
   for (const [offset, { fine: written }] of measures.slice(from.index).entries()) {
     const index = from.index + offset
-    const fine = written && met(index, written.value.location) ? written : undefined
+    const fine = written && met(index, written.value) ? written : undefined
     const jump = toCodas[index]
-    const toCoda = jump && met(index, jump.location) ? jump : undefined
-    if (fine && (!toCoda || compareFractions(fine.value.location, toCoda.location) <= 0)) {
+    const toCoda = jump && met(index, jump) ? jump : undefined
+    if (fine && (!toCoda || compareMarks(fine.value, toCoda) <= 0)) {
       return { end: 'fine' }
     }
     if (toCoda) return { end: 'toCoda' }

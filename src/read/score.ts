@@ -14,17 +14,14 @@ import type {
   Key,
   BarlineType,
   Clef,
-  Coda,
   Dynamic,
   Fermata,
   RepeatEnd,
   GlobalMeasure,
-  Fine,
   GroupingItem,
   Measure,
   Part,
   Score,
-  Segno,
   StaffConfig,
   Tempo,
   TimeSignature,
@@ -83,9 +80,10 @@ import type { TimedPart } from './elements/measureWalk.js'
 import { markNextNotes } from './score/nextNotes.js'
 import { readPrint } from './elements/print.js'
 import { IdGenerator } from './shared/idGenerator.js'
-import { sameFermata, restatesColor, sameRepeatEnd } from './part/globalMeasures.js'
+import { compareMarks, sameFermata, restatesColor, sameRepeatEnd } from './part/globalMeasures.js'
 import type {
   KeysAcrossParts,
+  NavigationMark,
   ReadGlobalMeasure,
   ReadJump,
   UndrawnSign,
@@ -114,9 +112,11 @@ import type { PartState } from './part/state.js'
 import type {
   GracedMark,
   ReadClef,
+  ReadFine,
   ReadPart,
   ReadPartMeasure,
   ReadScore,
+  ReadSign,
   ReadStaffConfig,
 } from './shared/unfinished.js'
 import { MeasureBuilder } from './measure/voices.js'
@@ -873,9 +873,9 @@ function readMeasure(
   const signatures = new MeasureSignatures(state, context)
   const { dynamics, texts, tempos, soundTempos } = state.marks.of(index)
   const undrawn: Stated<UndrawnSign>[] = []
-  const segnos: Stated<Segno>[] = []
-  const codas: Stated<Coda>[] = []
-  const fines: Stated<Fine>[] = []
+  const segnos: Stated<ReadSign>[] = []
+  const codas: Stated<ReadSign>[] = []
+  const fines: Stated<ReadFine>[] = []
   const jumps: Stated<ReadJump>[] = []
   const multimeasureRests: Stated<number>[] = []
   const measureRepeats: MeasureRepeatReading[] = []
@@ -927,7 +927,8 @@ function readMeasure(
       case 'attributes': {
         const reading = readAttributes(reader, state, builder.position(), context)
         const place: GracedMark = {}
-        graceMarks.addBeforeNext([place], undefined)
+        // MNX states a string tuning for every staff of the part.
+        graceMarks.addBeforeNext([place, ...reading.tunings], undefined)
         signatures.add(reading, builder.position(), place)
         for (const { value: placed } of [...reading.clefs, ...reading.staffConfigs]) {
           graceMarks.addBeforeNext([placed], placed.staff ?? 1)
@@ -1023,6 +1024,9 @@ function readMeasure(
         // twice over is settled in one place for both forms.
         if (reading.segno) segnos.push(reading.segno)
         if (reading.coda) codas.push(reading.coda)
+        for (const sign of [reading.segno, reading.coda]) {
+          if (sign) graceMarks.addBeforeNext([sign.value], undefined)
+        }
         break
       }
 
@@ -1041,6 +1045,10 @@ function readMeasure(
       case 'sound': {
         const position = builder.position()
         const reading = readSound(reader, position, state.instruments, context)
+        graceMarks.addBeforeNext(
+          reading.fine ? [reading.fine, ...reading.jumps] : reading.jumps,
+          undefined,
+        )
         if (reading.fine) fines.push({ value: reading.fine, element: found })
         jumps.push(...reading.jumps.map((jump) => ({ value: jump, element: found })))
         if (reading.tempo) soundTempos.push(reading.tempo)
@@ -1084,8 +1092,8 @@ function readMeasure(
   // A segno beside a D.S. and a coda beside a to-coda jump draw the jump,
   // and go with it. Where the measure has no other sign, the kept jump's
   // drawing stays, for the score to settle once its jumps are known.
-  const oneSign = (kind: UndrawnSign['kind'], found: readonly Stated<Segno & Coda>[]) => {
-    const draws = (jumped: ReadJump | undefined, sign: Segno) =>
+  const oneSign = (kind: UndrawnSign['kind'], found: readonly Stated<ReadSign>[]) => {
+    const draws = (jumped: ReadJump | undefined, sign: ReadSign) =>
       jumped !== undefined && drawingOf(jumped, kind, sign) === 'jump'
     const own = found.filter(({ value }) => !jumps.some((each) => draws(each.value, value)))
     const kept = own.length > 0 ? own : found.filter(({ value }) => draws(jump?.value, value))
@@ -1178,7 +1186,7 @@ function readMeasure(
  * kept and the rest reported; two written at the same point are the same mark
  * and lose nothing, unless `differs` says they are drawn as different marks.
  */
-function onePerMeasure<T extends { location: Fraction }>(
+function onePerMeasure<T extends NavigationMark>(
   marks: readonly Stated<T>[],
   name: string,
   // The attribute that states the mark. Undefined where the element states it.
@@ -1190,7 +1198,10 @@ function onePerMeasure<T extends { location: Fraction }>(
   if (first === undefined) return undefined
   const kept = first.value
   for (const { value: other, element } of marks.slice(1)) {
-    if (compareFractions(other.location, kept.location) === 0 && !differs?.(kept, other)) continue
+    if (compareMarks(other, kept) === 0 && !differs?.(kept, other)) {
+      takeGraceIndex(kept, other)
+      continue
+    }
     context.report(
       'unrepresentable:element',
       `A measure carries more than one ${name}, and MNX states one per measure. ` +
@@ -1207,7 +1218,7 @@ function onePerMeasure<T extends { location: Fraction }>(
  * rather than the same mark restated: drawn as different glyphs, or in
  * different colors.
  */
-function drawnDifferently(a: Segno, b: Segno): boolean {
+function drawnDifferently(a: ReadSign, b: ReadSign): boolean {
   return a.glyph !== b.glyph || a.color !== b.color
 }
 

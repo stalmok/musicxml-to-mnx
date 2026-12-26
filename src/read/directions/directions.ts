@@ -8,7 +8,7 @@
 // no home in MNX, and is reported.
 
 import type { Fraction } from '../../fraction.js'
-import type { Coda, Fine, Segno, TextChunk } from '../../model/score.js'
+import type { TextChunk } from '../../model/score.js'
 import type { ReadJump, UndrawnSign } from '../part/globalMeasures.js'
 import type { WrittenAt } from '../shared/collector.js'
 import type { XmlElement } from '../../xml/parse.js'
@@ -17,6 +17,7 @@ import { readColor } from '../shared/color.js'
 import { readDirectionPlace } from './directionPlace.js'
 import type { DirectionPlace } from './directionPlace.js'
 import { readAccords } from '../part/stringTunings.js'
+import type { TuningStatement } from '../part/stringTunings.js'
 import { stated } from '../shared/element.js'
 import type { ElementReader, Stated } from '../shared/element.js'
 import { voiceNamed } from '../shared/voiceName.js'
@@ -27,7 +28,14 @@ import type { OpenHairpin, PlacedPoint, WedgeStop } from '../part/spanners.js'
 import { placementOf } from '../notation/marks.js'
 import type { SoundTempo, StatedTempo } from '../part/measureMarks.js'
 import type { PartState } from '../part/state.js'
-import type { GracedMark, ReadDynamic, ReadOttava, ReadText } from '../shared/unfinished.js'
+import type {
+  GracedMark,
+  ReadDynamic,
+  ReadFine,
+  ReadOttava,
+  ReadSign,
+  ReadText,
+} from '../shared/unfinished.js'
 import { elementLoss } from '../shared/unrepresentable.js'
 import { PendingWording, loneWording } from '../shared/wording.js'
 import type { TextPlace, Wording } from '../shared/wording.js'
@@ -45,9 +53,9 @@ export interface DirectionReading {
   dynamics: ReadDynamic[]
   texts: ReadText[]
   tempos: StatedTempo[]
-  segnos: Stated<Segno>[]
-  codas: Stated<Coda>[]
-  fines: Stated<Fine>[]
+  segnos: Stated<ReadSign>[]
+  codas: Stated<ReadSign>[]
+  fines: Stated<ReadFine>[]
   jumps: Stated<ReadJump>[]
   /** Each <sound tempo> the direction states. */
   soundTempos: SoundTempo[]
@@ -112,8 +120,8 @@ class DirectionMarks {
    * hairpin, which takes the voice.
    */
   #marksSpan = false
-  /** Whether the direction retunes the strings, which stays in its measure. */
-  #retunes = false
+  /** The string tunings of the direction, which stay in its measure. */
+  readonly #tunings: TuningStatement[] = []
 
   constructor(
     { element }: ElementReader,
@@ -293,8 +301,9 @@ class DirectionMarks {
     const accords = readAccords(scordatura, this.#context)
     if (!accords) return
     const tuning = { kind: 'retuned', accords, element: scordatura } as const
-    this.#state.tunings.add({ staff, position: takesEffect, tuning })
-    this.#retunes = true
+    const statement: TuningStatement = { staff, position: takesEffect, tuning }
+    this.#state.tunings.add(statement)
+    this.#tunings.push(statement)
   }
 
   /**
@@ -302,7 +311,7 @@ class DirectionMarks {
    * optional smufl attribute names a specific glyph, which MNX carries as the
    * sign's glyph.
    */
-  #readSign(found: XmlElement): Stated<Segno & Coda> {
+  #readSign(found: XmlElement): Stated<ReadSign> {
     const value = {
       location: this.#place.takesEffect,
       glyph: attribute(found, 'smufl'),
@@ -378,7 +387,7 @@ class DirectionMarks {
   /** Reports an offset that draws a mark in another measure than MNX states it in. */
   reportOffsetOverBarline(): void {
     const { segnos, codas, fines, jumps } = this.#reading
-    const staysPut = this.#retunes || [segnos, codas, fines, jumps].some(({ length }) => length > 0)
+    const staysPut = [this.#tunings, segnos, codas, fines, jumps].some(({ length }) => length > 0)
     if (!this.#place.leavesMeasure || !staysPut) return
     const { written, element } = this.#place.offset
     this.#context.report(
@@ -459,7 +468,7 @@ class DirectionMarks {
 
   /** The direction as read, with the marks that stand where the cursor does. */
   finish(): DirectionReading {
-    const { dynamics, texts, tempos, wedgeStops } = this.#reading
+    const { dynamics, texts, tempos, segnos, codas, fines, jumps, wedgeStops } = this.#reading
     // An octave shift ends at the cursor whatever an <offset> says.
     this.#reading.atCursor.push(...this.#shiftStops)
     if (this.#place.staysAtCursor) {
@@ -471,6 +480,13 @@ class DirectionMarks {
         ...tempos.map(({ value }) => value),
         ...this.#starts,
         ...wedgeStops,
+      )
+    }
+    // These take effect at the cursor too where an <offset> draws them in another measure.
+    if (this.#place.staysAtCursor || this.#place.leavesMeasure) {
+      this.#reading.atCursor.push(
+        ...[...segnos, ...codas, ...fines, ...jumps].map(({ value }) => value),
+        ...this.#tunings,
       )
     }
     return this.#reading

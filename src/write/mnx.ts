@@ -294,7 +294,7 @@ function writeGlobalMeasure(measure: GlobalMeasure, id: string | undefined): MNX
 function writeSegno(segno: Segno): MNXSegno {
   return {
     // MNX requires a segno to say where it sits, even at the measure's start.
-    location: writePosition(segno.location),
+    location: writePosition(segno.location, segno.graceIndex),
     ...(segno.glyph !== undefined ? { glyph: segno.glyph } : {}),
     ...(segno.color !== undefined ? { color: segno.color } : {}),
   }
@@ -302,7 +302,7 @@ function writeSegno(segno: Segno): MNXSegno {
 
 function writeCoda(coda: Coda): MNXCoda {
   return {
-    location: writePosition(coda.location),
+    location: writePosition(coda.location, coda.graceIndex),
     ...(coda.glyph !== undefined ? { glyph: coda.glyph } : {}),
     ...(coda.color !== undefined ? { color: coda.color } : {}),
   }
@@ -310,13 +310,13 @@ function writeCoda(coda: Coda): MNXCoda {
 
 function writeFine(fine: Fine): MNXFine {
   return {
-    location: writePosition(fine.location),
+    location: writePosition(fine.location, fine.graceIndex),
     ...(fine.color !== undefined ? { color: fine.color } : {}),
   }
 }
 
 function writeJump(jump: Jump): MNXJump {
-  return { location: writePosition(jump.location), type: jump.type }
+  return { location: writePosition(jump.location, jump.graceIndex), type: jump.type }
 }
 
 function writeEnding(ending: Ending): MNXEnding {
@@ -587,7 +587,9 @@ function writeStringConfig(config: StringConfig): MNXPositionedStringConfig {
   const tuned = (pitch: Pitch) => ({ pitch: writePitch(pitch) })
   return {
     config: { strings: [tuned(top), ...rest.map(tuned)] },
-    ...(opensMeasure(config) ? {} : { position: writePosition(config.position) }),
+    ...(opensMeasure(config)
+      ? {}
+      : { position: writePosition(config.position, config.graceIndex) }),
   }
 }
 

@@ -41,6 +41,7 @@ import { MOST_STAVES, readTransposes } from '../part/partTransposition.js'
 import { staffLinesOf, staffPositionOfLine } from '../part/state.js'
 import type { PartState } from '../part/state.js'
 import { readStrings } from '../part/stringTunings.js'
+import type { TuningStatement } from '../part/stringTunings.js'
 import { recogniser } from '../shared/tables.js'
 import { elementLoss, reportHidden } from '../shared/unrepresentable.js'
 import { ReadingContext } from '../shared/readingContext.js'
@@ -94,6 +95,8 @@ export interface AttributesReading {
   clefs: Stated<ReadClef>[]
   /** The staves this block starts drawing with a line count of their own. */
   staffConfigs: Stated<ReadStaffConfig>[]
+  /** Where the block tunes the strings, once for each staff it tunes. */
+  tunings: TuningStatement[]
   /**
    * Every multi-measure rest span this block states, as a count of measures
    * starting at this one. A block may state one per staff, and the measure
@@ -198,6 +201,7 @@ export function readAttributes(
   // unless it states the default. MusicXML allows one <staff-details> per
   // staff, and one <staff-lines> in each.
   const staffConfigs: Stated<ReadStaffConfig>[] = []
+  const tunings: TuningStatement[] = []
   for (const details of element.blocks('staff-details')) {
     // Not bounded to the part's staves: MusicXML numbers a staff with any
     // positive integer. A line count for a staff past the part's staves is
@@ -277,7 +281,9 @@ export function readAttributes(
         tuning.element,
       )
     } else if (tuning) {
-      state.tunings.add({ staff, position, tuning: { kind: 'whole', ...tuning } })
+      const statement: TuningStatement = { staff, position, tuning: { kind: 'whole', ...tuning } }
+      state.tunings.add(statement)
+      tunings.push(statement)
     }
     // <staff-size> is a percentage of the default scaling, so 100 loses
     // nothing. MusicXML allows one per <staff-details>. The sweep reports its
@@ -333,6 +339,7 @@ export function readAttributes(
       })
       .filter((clef) => clef !== undefined),
     staffConfigs,
+    tunings,
     // MusicXML allows one <measure-style> per staff, so every block is read.
     ...element
       .blocks('measure-style')
