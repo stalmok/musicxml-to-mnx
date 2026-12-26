@@ -125,6 +125,21 @@ export class MeasureBuilder {
     this.#cursor.shift(by, context, moved)
   }
 
+  /** See MeasureCursor.markedAt. */
+  markedAt(offset?: Fraction): Fraction {
+    return this.#cursor.markedAt(offset)
+  }
+
+  /** See MeasureCursor.end. */
+  end(): Fraction {
+    return this.#cursor.end()
+  }
+
+  /** See MeasureCursor.endRestAt. */
+  endRestAt(barline: Fraction): void {
+    this.#cursor.endRestAt(barline)
+  }
+
   /** See MeasureCursor.followEarlyRest. */
   followEarlyRest(lasts: Fraction): void {
     this.#cursor.followEarlyRest(lasts)
@@ -609,7 +624,7 @@ export class MeasureBuilder {
       lines: this.#lines,
       carriedStops: this.#carriedStops,
       unnamedNote: this.#unnamedNote,
-      furthest: this.#cursor.furthest(),
+      furthest: this.#cursor.end(),
     }
     return finishMeasure(measure, opening, settleSpanCovers, kit, context, line)
   }
@@ -719,7 +734,7 @@ export class MeasureBuilder {
     this.#lastWritten = voice
     // Grace notes have no duration of their own, so a chord note joining one
     // has nothing to agree with.
-    const start = this.#cursor.at()
+    const start = this.#cursor.markedAt()
     builder.last = { event, notations, duration: undefined, share: undefined, start }
     this.#timeline.add(start, staff, true)
     // Recorded like any other event, so the voice's staff counts it and a
@@ -754,7 +769,7 @@ export class MeasureBuilder {
     const beams = builder.beams.graceRun()
     // Held until the note it leads into says which sequence it is in. Its
     // own entry in `placed` is the one just pushed.
-    builder.grace = { group, beams, at: start, placedFrom: builder.placed.length - 1 }
+    builder.grace = { group, beams, at: this.#cursor.at(), placedFrom: builder.placed.length - 1 }
     return { event, start, duration: undefined, beams }
   }
 

@@ -2,7 +2,7 @@
 // staff, the side of the staff it is on, and the voice it names. Every mark of
 // the direction takes these.
 
-import { addFractions, compareFractions } from '../../fraction.js'
+import { compareFractions } from '../../fraction.js'
 import type { Fraction } from '../../fraction.js'
 import type { WarningCode } from '../../warnings.js'
 import type { XmlElement } from '../../xml/parse.js'
@@ -61,15 +61,19 @@ export interface DirectionPlace {
   readonly graceAtCursor: boolean
 }
 
+/** Where a mark at the cursor stands, or one drawn `offset` from it. */
+export type MarkedAt = (offset?: Fraction) => Fraction
+
 export function readDirectionPlace(
   element: ElementReader,
-  position: Fraction,
+  markedAt: MarkedAt,
   hasGraceNotesAt: HasGraceNotesAt,
   state: PartState,
   context: MeasureContext,
 ): DirectionPlace {
+  const position = markedAt()
   const cursor = { measure: context.measureIndex, position }
-  const offset = readOffset(element, cursor, state, context)
+  const offset = readOffset(element, cursor, markedAt, state, context)
   const leavesMeasure = offset.drawn.measure !== cursor.measure
 
   // A direction says which staff it belongs under. A tempo is the score's,
@@ -118,6 +122,7 @@ interface OffsetReading {
 function readOffset(
   direction: ElementReader,
   cursor: PartPosition,
+  markedAt: MarkedAt,
   state: PartState,
   context: ReadingContext,
 ): OffsetReading {
@@ -154,7 +159,7 @@ function readOffset(
   const divisions = divisionsInForce(state, context, element)
   const drawn = state.marks.reach({
     measure: cursor.measure,
-    position: addFractions(cursor.position, wholeNotesOf(count, divisions)),
+    position: markedAt(wholeNotesOf(count, divisions)),
   })
   if (drawn === 'too far') {
     return stays(

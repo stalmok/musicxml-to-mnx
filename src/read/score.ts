@@ -30,7 +30,7 @@ import { joinsChord, reportChordDisagreements, withChordStatements } from './not
 import type { ChordNotes } from './notes/chordNotes.js'
 import type { WarningCollector } from './shared/collector.js'
 import type { XmlElement } from '../xml/parse.js'
-import { attribute, children, peekAttribute, requireAttribute } from '../xml/tree.js'
+import { attribute, child, children, peekAttribute, requireAttribute } from '../xml/tree.js'
 import { readAttributes } from './elements/attributes.js'
 import type { MeasureRepeatReading } from './elements/attributes.js'
 import { Endings, RepeatsAcrossEdges, readBarline } from './elements/barlines.js'
@@ -947,7 +947,9 @@ function readMeasure(
     new RepeatedRests(element),
   )
 
+  const scoreSignature = scoreTime && lengthOfTime(scoreTime)
   let noteStart = builder.position()
+  let markStart = noteStart
   // The notes read so far of the chord a note marked <chord> joins.
   let chord: ChordNotes | undefined
   const graceMarks = new GraceMarks()
@@ -981,7 +983,8 @@ function readMeasure(
       case 'attributes': {
         const opens = state.opening.has(found)
         const at = opens ? fraction(0) : builder.position()
-        const reading = readAttributes(reader, state, at, context)
+        const markedAt = opens ? at : builder.markedAt()
+        const reading = readAttributes(reader, state, markedAt, context)
         const place: GracedMark = {}
         // What opens the measure stands before every grace note.
         if (!opens) {
@@ -1003,6 +1006,7 @@ function readMeasure(
         // A note of a chord starts where the chord does.
         if (!joins) {
           noteStart = builder.position()
+          markStart = builder.markedAt()
           state.transposition.moveTo(noteStart, written)
           chord = [found]
         } else if (chord) {
@@ -1014,8 +1018,11 @@ function readMeasure(
         const lasts = subtractFractions(builder.position(), noteStart)
         // An early rest that no time signature measures leaves the cursor where it is.
         if (state.earlyRests.has(written) && !isZero(lasts)) builder.followEarlyRest(lasts)
+        // A rest past the score's time signature is refused unless it fills the measure.
+        const runsPast = scoreSignature && compareFractions(builder.position(), scoreSignature) > 0
+        if (runsPast && child(written, 'rest')) builder.endRestAt(scoreSignature)
         state.instruments.sound(noteStart, builder.position())
-        const reading = readNoteDynamics(reader, noteStart, state, context)
+        const reading = readNoteDynamics(reader, markStart, state, context)
         graceMarks.add(found, [...reading.dynamics, ...reading.texts])
         takeMarks(reading, index)
         break
@@ -1024,7 +1031,7 @@ function readMeasure(
       case 'direction': {
         const reading = readDirection(
           reader,
-          builder.position(),
+          (offset) => builder.markedAt(offset),
           (at, staff) => builder.hasGraceNotesAt(at, staff),
           state,
           context,
@@ -1044,7 +1051,7 @@ function readMeasure(
       }
 
       case 'barline': {
-        const reading = readBarline(reader, builder.position(), neighbors, context)
+        const reading = readBarline(reader, builder.markedAt(), neighbors, context)
         collectors.repeatsAcrossEdges.add(index, reading.acrossEdge)
         // readBarline only returns a style for the closing edge, so two styles
         // here are two claims about the same line, not a left and right pair.
@@ -1105,7 +1112,7 @@ function readMeasure(
       // it is waits until every part is read, because the mark can be written
       // after the <sound> or by another part.
       case 'sound': {
-        const position = builder.position()
+        const position = builder.markedAt()
         const reading = readSound(reader, position, state.instruments, context)
         graceMarks.addBeforeNext(
           reading.fine ? [reading.fine, ...reading.jumps] : reading.jumps,
@@ -1141,7 +1148,7 @@ function readMeasure(
   }
 
   state.transposition.settleMeasure(context)
-  state.hiddenStaves.endMeasure(index, builder.furthest())
+  state.hiddenStaves.endMeasure(index, builder.end())
   state.instruments.endMeasure(state.transposition.inForce, element, context.location)
   const { key, lateKeys, time } = signatures.settle(builder.furthest(), scoreTime)
   const jump = onePerMeasure(
@@ -1172,7 +1179,6 @@ function readMeasure(
   // stated after its start is the next measure's. The implicit attribute is
   // still a loss as a statement about the numbering, which the sweep above
   // reports.
-  const scoreSignature = scoreTime && lengthOfTime(scoreTime)
   const finished = builder.finish(
     {
       anchor: peekAttribute(element, 'implicit') === 'yes' ? 'end' : 'start',
@@ -1241,7 +1247,7 @@ function readMeasure(
     },
     soundTempos,
     undrawn,
-    end: builder.furthest(),
+    end: builder.end(),
     path: context.path,
     line: element.line,
   }

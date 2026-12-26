@@ -2820,6 +2820,8 @@ describe('a rest in a part stating no time signature', () => {
         .join('') +
       '</part>'
     const REST = '<note><rest measure="yes"/></note>'
+    const FORWARD = '<forward><duration>1</duration></forward>'
+    const BACK = (units: number) => `<backup><duration>${String(units)}</duration></backup>`
     const SENZA = '<attributes><divisions>1</divisions><time><senza-misura/></time></attributes>'
     const whole = (rest = '<rest/>', carried = '', attributes = '') =>
       `<note${attributes}>${rest}<duration>4</duration>${carried}</note>`
@@ -2910,6 +2912,129 @@ describe('a rest in a part stating no time signature', () => {
       ['where a slur starts', whole('<rest/>', '<notations><slur type="start"/></notations>')],
     ])('refuses one %s', (_, second) => {
       expect(readFailure(disagreeing(second)).detail).toContain('past the 3/4 in force')
+    })
+
+    // The rest ends at the barline, so what is written after it stands there.
+    describe('and a mark written after it', () => {
+      const direction = (type: string, offset?: number) =>
+        `<direction><direction-type>${type}</direction-type>` +
+        `${offset === undefined ? '' : `<offset>${String(offset)}</offset>`}</direction>`
+      const FORTE = '<dynamics><f/></dynamics>'
+      const BARLINE = { fraction: [3, 4] }
+      const measuresOf = (second: string, third?: string) => {
+        const source = disagreeing(second)
+        const { mnx } = convertValid(
+          third === undefined
+            ? source
+            : source
+                .replaceAll(
+                  '</measure></part>',
+                  `</measure><measure number="3">${REST}</measure></part>`,
+                )
+                .replace(new RegExp(`${REST}(</measure></part></score-partwise>)$`), `${third}$1`),
+        )
+        return { part: mnx.parts[2]!.measures, score: mnx.global.measures }
+      }
+      const dynamicsAt = (second: string, third?: string) =>
+        measuresOf(second, third).part.map(({ dynamics }) =>
+          dynamics?.map(({ position }) => position.fraction),
+        )
+
+      test.each([
+        ['at the cursor', whole() + direction(FORTE), [3, 4]],
+        ['with an offset of 0', whole() + direction(FORTE, 0), [3, 4]],
+        ['after a <forward>', whole() + FORWARD + direction(FORTE), [3, 4]],
+        // The offset counts from the end of the rest as the source draws it.
+        ['with an offset back to the start', whole() + direction(FORTE, -4), [0, 1]],
+        ['with an offset back past the barline', whole() + direction(FORTE, -1), [3, 4]],
+        ['with an offset back into the measure', whole() + direction(FORTE, -2), [1, 2]],
+        ['after a <backup> into the measure', whole() + BACK(3) + direction(FORTE), [1, 4]],
+        ['after a <backup> short of the barline', whole() + BACK(0.5) + direction(FORTE), [3, 4]],
+      ])('places a dynamic %s', (_, second, position) => {
+        expect(dynamicsAt(second)).toEqual([undefined, [position]])
+      })
+
+      test.each([
+        ['after the rest', ''],
+        ['after a <forward>', FORWARD],
+      ])('counts an offset into the next measure from the barline, %s', (_, between) => {
+        expect(dynamicsAt(whole() + between + direction(FORTE, 1), REST)).toEqual([
+          undefined,
+          undefined,
+          [[1, 4]],
+        ])
+      })
+
+      test('counts an offset back from the next measure from the barline', () => {
+        expect(dynamicsAt(whole(), direction(FORTE, -1) + REST)).toEqual([
+          undefined,
+          [[1, 2]],
+          undefined,
+        ])
+      })
+
+      test('ends a hairpin at the barline', () => {
+        const { part, score } = measuresOf(
+          direction('<wedge type="crescendo"/>') + whole() + direction('<wedge type="stop"/>'),
+        )
+
+        expect(part[1]?.dynamics).toMatchObject([
+          { position: { fraction: [0, 1] }, end: { measure: score[1]?.id, position: BARLINE } },
+        ])
+      })
+
+      test('places every other mark at the barline', () => {
+        const { part, score } = measuresOf(
+          whole() +
+            direction('<words>dolce</words>') +
+            direction(
+              '<metronome><beat-unit>quarter</beat-unit><per-minute>60</per-minute></metronome>',
+            ) +
+            '<attributes><clef><sign>F</sign><line>4</line></clef></attributes>' +
+            '<sound fine="yes"/>' +
+            '<barline location="right"><segno/></barline>',
+        )
+
+        expect(part[1]?.text).toMatchObject([{ position: BARLINE }])
+        expect(part[1]?.clefs).toMatchObject([{ position: BARLINE }])
+        expect(score[1]).toMatchObject({
+          tempos: [{ location: BARLINE }],
+          fine: { location: BARLINE },
+          segno: { location: BARLINE },
+        })
+      })
+
+      test.each([
+        ['marked as the measure’s', '<note><rest measure="yes"/><duration>4</duration></note>'],
+        [
+          'marked and drawn as a whole',
+          '<note><rest measure="yes"/><duration>4</duration><type>whole</type></note>',
+        ],
+        ['that no note value writes', '<note><rest/><duration>5</duration></note>'],
+      ])('places a dynamic after a rest %s in the part’s own time signature', (_, rest) => {
+        const { mnx } = convertValid(
+          `<score-partwise>${part('P1', time(3) + rest + direction(FORTE))}</score-partwise>`,
+        )
+
+        expect(mnx.parts[0]?.measures[0]?.dynamics?.map(({ position }) => position)).toEqual([
+          BARLINE,
+        ])
+      })
+
+      // The next measure draws the sign again, at the same barline.
+      test('joins a sign at the barline with the one that opens the next measure', () => {
+        const segno = '<barline location="LOCATION"><segno/></barline>'
+        const { score } = measuresOf(
+          whole() + segno.replace('LOCATION', 'right'),
+          segno.replace('LOCATION', 'left') + REST,
+        )
+
+        expect(score.map((measure) => measure.segno)).toEqual([
+          undefined,
+          undefined,
+          { location: { fraction: [0, 1] } },
+        ])
+      })
     })
 
     test('refuses one in a part that states its own time signature', () => {

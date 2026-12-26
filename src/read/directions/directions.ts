@@ -15,7 +15,7 @@ import type { XmlElement } from '../../xml/parse.js'
 import { attribute, children, peekAttribute, peeking, text, trimmedText } from '../../xml/tree.js'
 import { readColor } from '../shared/color.js'
 import { readDirectionPlace } from './directionPlace.js'
-import type { DirectionPlace } from './directionPlace.js'
+import type { DirectionPlace, MarkedAt } from './directionPlace.js'
 import { readAccords } from '../part/stringTunings.js'
 import type { TuningStatement } from '../part/stringTunings.js'
 import { stated } from '../shared/element.js'
@@ -72,12 +72,12 @@ export interface DirectionReading {
 
 export function readDirection(
   element: ElementReader,
-  position: Fraction,
+  markedAt: MarkedAt,
   hasGraceNotesAt: HasGraceNotesAt,
   state: PartState,
   context: MeasureContext,
 ): DirectionReading {
-  const place = readDirectionPlace(element, position, hasGraceNotesAt, state, context)
+  const place = readDirectionPlace(element, markedAt, hasGraceNotesAt, state, context)
   const direction = new DirectionMarks(element, place, state, context)
   for (const directionType of element.blocks('direction-type')) direction.readType(directionType)
   direction.reportSignsBelow()

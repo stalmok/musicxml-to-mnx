@@ -27,7 +27,7 @@ export interface ReadMeasure {
   readonly carriedStops: readonly CarriedTupletStop[]
   /** The first note naming no voice, for the report where others name one. */
   readonly unnamedNote: XmlElement | undefined
-  /** The furthest the cursor ran in the measure. */
+  /** The furthest the cursor ran in the measure. See MeasureCursor.end. */
   readonly furthest: Fraction
 }
 
