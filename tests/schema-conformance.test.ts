@@ -1563,21 +1563,6 @@ const CALL_SITE_LIMITS: Readonly<
         propertiesOf('text-chunk-text').join() === 'text,type',
     },
   ],
-  'src/read/globalMeasures.ts': [
-    {
-      says: 'the score states one key at a measure, in one color',
-      holds: () =>
-        !isList('measure-global', 'key') && !has('part-measure', 'key') && !isList('key', 'color'),
-    },
-    {
-      says: 'the score states one time signature at a measure, drawn one way',
-      holds: () =>
-        has('time', 'display') &&
-        !isList('measure-global', 'time') &&
-        !has('part-measure', 'time') &&
-        !isList('time', 'display'),
-    },
-  ],
   'src/read/jumps.ts': [
     {
       says: 'a jump names no coda, so a to-coda jump goes to the score’s one coda',
@@ -1624,6 +1609,21 @@ const CALL_SITE_LIMITS: Readonly<
     {
       says: 'tablature states a string',
       holds: () => schemaDefs['note-tablature']?.required?.join() === 'string',
+    },
+  ],
+  'src/read/mergeMeasures.ts': [
+    {
+      says: 'the score states one key at a measure, in one color',
+      holds: () =>
+        !isList('measure-global', 'key') && !has('part-measure', 'key') && !isList('key', 'color'),
+    },
+    {
+      says: 'the score states one time signature at a measure, drawn one way',
+      holds: () =>
+        has('time', 'display') &&
+        !isList('measure-global', 'time') &&
+        !has('part-measure', 'time') &&
+        !isList('time', 'display'),
     },
   ],
   'src/read/nameChanges.ts': [
