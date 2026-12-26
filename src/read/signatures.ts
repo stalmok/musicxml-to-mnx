@@ -832,7 +832,8 @@ export function timeDifferences(
     inPart = measure.time ?? inPart
     if (!existing || !(existing.time ?? measure.time) || !inScore || !inPart) return undefined
     if (!sameMeter(inScore, inPart)) return 'meter'
-    return inScore.display === inPart.display ? undefined : 'symbol'
+    // A part that hides its time signature draws no symbol.
+    return inPart.hidden || inScore.display === inPart.display ? undefined : 'symbol'
   })
 }
 

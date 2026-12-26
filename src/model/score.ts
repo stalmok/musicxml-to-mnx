@@ -911,6 +911,8 @@ export interface TimeSignature {
    * Undefined where it is drawn as numbers.
    */
   readonly display: 'common' | 'cut' | undefined
+  /** Whether the source hides it. MNX draws it all the same. */
+  readonly hidden?: true
 }
 
 /** A tempo mark: this many of the given note value per minute. */

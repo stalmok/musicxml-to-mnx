@@ -598,7 +598,9 @@ function readTime(
     )
   }
 
-  return { count, unit, display: readTimeDisplay(element.element, warnings, context) }
+  const display = readTimeDisplay(element.element, warnings, context)
+  const hidden = attribute(element.element, 'print-object') === 'no'
+  return hidden ? { count, unit, display, hidden } : { count, unit, display }
 }
 
 // The glyph a time signature is drawn with, where it is not drawn as numbers.

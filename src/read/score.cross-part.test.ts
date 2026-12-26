@@ -172,6 +172,14 @@ describe('several parts', () => {
       expect(warnings).toEqual([])
     })
 
+    // It draws no symbol, and is reported as hidden.
+    test('says nothing of the symbol of a hidden time signature', () => {
+      const hidden = time().replace('<time', '<time print-object="no"')
+      const { warnings } = read(parts([time('common')], [hidden]))
+
+      expect(warnings.map((w) => w.attribute)).toEqual(['print-object'])
+    })
+
     test('reports only the time signature where that differs too', () => {
       const { warnings } = read(parts([time('common')], [time('', 3)]))
 
