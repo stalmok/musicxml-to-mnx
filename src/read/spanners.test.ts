@@ -1808,33 +1808,71 @@ describe('let-ring and the drawn side', () => {
     expect(notes[0]?.ties[0]?.side).toBe('down')
   })
 
-  // MNX's tie states one side, on the note it starts from, so a side stated
-  // on the stop is read and dropped rather than reported as an unread
-  // attribute.
-  test('keeps the side the start states when the stop states another', () => {
-    const { notes, warnings } = read(
+  const drawnTie = (start: string, stop: string) =>
+    measures(
+      DIVISIONS +
+        note('C', `<tie type="start"/><notations><tied type="start" ${start}/></notations>`),
+      note('C', `<tie type="stop"/><notations><tied type="stop" ${stop}/></notations>`),
+    )
+
+  test.each([
+    ['orientation="over"', 'up'],
+    ['orientation="under"', 'down'],
+    ['placement="above"', 'up'],
+    ['placement="below"', 'down'],
+  ])('takes the side the stop states by %s where the start states none', (stated, side) => {
+    const { mnx, warnings } = convertValid(drawnTie('', stated))
+
+    expect(JSON.stringify(mnx)).toContain(`"side":"${side}"`)
+    expect(warnings).toEqual([])
+  })
+
+  // MNX's tie states one side.
+  test.each([
+    ['orientation="under"', 'orientation'],
+    ['orientation="under" placement="above"', 'orientation'],
+    ['placement="below"', 'placement'],
+    ['orientation="sideways" placement="below"', 'placement'],
+  ])('keeps the side of the start and reports a stop of %s', (stated, attribute) => {
+    const { notes, warnings } = read(drawnTie('orientation="over"', stated))
+
+    expect(notes[0]?.ties[0]?.side).toBe('up')
+    expect(warnings.map((w) => [w.code, w.element, w.attribute, w.context.measure])).toEqual([
+      ['unrepresentable:attribute', 'tied', attribute, 2],
+    ])
+  })
+
+  test.each(['', 'orientation="over"', 'placement="above"'])(
+    'reports nothing where the stop states no other side: %s',
+    (stated) => {
+      const { notes, warnings } = read(drawnTie('orientation="over"', stated))
+
+      expect(notes[0]?.ties[0]?.side).toBe('up')
+      expect(warnings).toEqual([])
+    },
+  )
+
+  // A "continue" starts the next tie of a chain, and its side is that tie's.
+  // Where the note starts none, the side is that of the tie it ends.
+  test.each([
+    ['<tie type="stop"/><tie type="start"/>', undefined, 'up'],
+    ['<tie type="stop"/>', 'up', undefined],
+  ])('gives the side of a <tied> continue beside %s to one tie', (ties, first, second) => {
+    const { notes } = read(
       measures(
         DIVISIONS +
-          note(
-            'C',
-            '<tie type="start"/><notations><tied type="start" orientation="over"/></notations>',
-          ) +
-          note(
-            'C',
-            '<tie type="stop"/><notations>' +
-              '<tied type="stop" orientation="under" placement="below"/></notations>',
-          ),
+          note('C', '<tie type="start"/><notations><tied type="start"/></notations>') +
+          note('C', `${ties}<notations><tied type="continue" orientation="over"/></notations>`) +
+          note('C', ties.includes('start') ? tied('stop') : ''),
       ),
     )
 
-    expect(notes[0]?.ties[0]?.side).toBe('up')
-    expect(warnings.map((w) => w.code)).not.toContain('unsupported:attribute')
+    expect([notes[0]?.ties[0]?.side, notes[1]?.ties[0]?.side]).toEqual([first, second])
   })
 
-  // A note in the middle of a chain states both edges. The side belongs to the
-  // tie the note starts, so the stop's is read and dropped even though it is
-  // written first.
-  test('takes the side from the start where the note also ends a tie', () => {
+  // A note in the middle of a chain states both edges, each with the side of
+  // its own tie.
+  test('gives each tie of a chain the side of its own edge', () => {
     const { notes, warnings } = read(
       measures(
         DIVISIONS +
@@ -1849,6 +1887,7 @@ describe('let-ring and the drawn side', () => {
       ),
     )
 
+    expect(notes[0]?.ties[0]?.side).toBe('down')
     expect(notes[1]?.ties[0]?.side).toBe('up')
     expect(warnings).toEqual([])
   })
@@ -3146,7 +3185,7 @@ describe('pairing ties by time', () => {
             drawn: true,
           },
         }
-      : { ...place, kind, stop: { note, drawn: true } }
+      : { ...place, kind, stop: { note, side: undefined, drawn: true } }
   }
   const joined = (...ends: LinedTieEnd[]): string[][] => joinedOwning(() => false, ...ends)
   const joinedOwning = (

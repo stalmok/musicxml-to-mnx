@@ -1684,6 +1684,10 @@ const CALL_SITE_LIMITS: Readonly<
       says: 'a tie is always drawn',
       holds: () => propertiesOf('tie').join() === 'lv,side,target,targetType',
     },
+    {
+      says: 'a tie states one side for its whole length',
+      holds: () => has('tie', 'side') && !isList('tie', 'side') && !has('tie', 'sideEnd'),
+    },
   ],
   'src/read/tremolos.ts': [
     {

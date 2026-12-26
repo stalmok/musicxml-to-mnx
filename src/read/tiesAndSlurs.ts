@@ -31,14 +31,33 @@ export function readTies(
 ): void {
   state.ties.sounding(pairedBy, voice, measureIndex, at, grace)
   const ties = element.children('tie')
-  const side = tiedSide(tieds, ['start', 'continue'])
+  const side = tiedSide(tieds, ['start', 'continue'])?.side
 
   // A tie is reported once the part is whole, so the element each edge is
   // written with is recorded with the edge.
-  for (const edge of tieEdges(ties, tieds, warnings, context)) {
+  const edges = tieEdges(ties, tieds, warnings, context)
+  // A "continue" on a note that starts no tie can only be about the one it ends.
+  const startsTie = edges.some((edge) => edge.kind === 'start')
+  const stopSide = tiedSide(tieds, startsTie ? ['stop'] : ['stop', 'continue'])
+  const statedSide = stopSide && {
+    side: stopSide.side,
+    attribute: stopSide.attribute,
+    where: writtenAt(stopSide.element, context, warnings),
+  }
+  for (const edge of edges) {
     const where = edge.where
     if (edge.kind === 'stop') {
-      state.ties.stopTie(note, pairedBy, voice, edge.drawn, measureIndex, at, grace, where)
+      state.ties.stopTie(
+        note,
+        pairedBy,
+        voice,
+        statedSide,
+        edge.drawn,
+        measureIndex,
+        at,
+        grace,
+        where,
+      )
     } else {
       state.ties.startTie(
         note,
@@ -63,7 +82,7 @@ export function readTies(
     ties.some((tie) => attribute(tie, 'type') === 'let-ring') ||
     tieds.some((tied) => attribute(tied, 'type') === 'let-ring')
   if (letRing) {
-    const letRingSide = tiedSide(tieds, ['let-ring'])
+    const letRingSide = tiedSide(tieds, ['let-ring'])?.side
     note.ties = [...note.ties, { kind: 'letRing', ...(letRingSide ? { side: letRingSide } : {}) }]
   }
 }
@@ -128,25 +147,24 @@ function tieEdges(
   ]
 }
 
-// The side a tie is drawn on, from its <tied> edges of the given types. MNX's
-// tie states one side, on the note it starts from, so the start's statement is
-// the tie's: a side stated on a stop is read and dropped, with the read
-// accounting for the attributes. A "continue" starts the next tie of a chain,
-// so its side is that tie's, as a start's is. A let-ring tie is its own tie,
-// with its own side.
+// The side a tie is drawn on, from the first of its <tied> edges of the given
+// types that states one, with where it is stated. MNX's tie states one side, so
+// the start's statement is the tie's, and the stop's stands in where the start
+// states none. A "continue" starts the next tie of a chain, so its side is that
+// tie's, as a start's is. A let-ring tie is its own tie, with its own side.
 function tiedSide(
   tieds: readonly XmlElement[],
-  types: readonly ('start' | 'continue' | 'let-ring')[],
-): CurveSide | undefined {
-  let side: CurveSide | undefined
-  for (const tied of tieds) {
+  types: readonly ('start' | 'stop' | 'continue' | 'let-ring')[],
+): (StatedSide & { element: XmlElement }) | undefined {
+  let found: (StatedSide & { element: XmlElement }) | undefined
+  for (const element of tieds) {
     // A tie joins notes of one pitch, so its number tells it from no other.
-    attribute(tied, 'number')
-    const stated = curveSide(tied)
-    const type = attribute(tied, 'type')
-    if (side === undefined && types.some((wanted) => wanted === type)) side = stated
+    attribute(element, 'number')
+    const stated = statedCurveSide(element)
+    const type = attribute(element, 'type')
+    if (stated && types.some((wanted) => wanted === type)) found ??= { ...stated, element }
   }
-  return side
+  return found
 }
 
 /**
@@ -244,12 +262,22 @@ export function stopsFirst<E>(edges: readonly E[], slurOf: (edge: E) => XmlEleme
 // the placement stands in where the source states no orientation. Both are
 // read off every edge either way.
 function curveSide(element: XmlElement): CurveSide | undefined {
+  return statedCurveSide(element)?.side
+}
+
+/** A side, and the attribute that states it. */
+interface StatedSide {
+  side: CurveSide
+  attribute: 'orientation' | 'placement'
+}
+
+function statedCurveSide(element: XmlElement): StatedSide | undefined {
   const orientation = attribute(element, 'orientation')
   const placement = attribute(element, 'placement')
-  if (orientation === 'over') return 'up'
-  if (orientation === 'under') return 'down'
-  if (placement === 'above') return 'up'
-  if (placement === 'below') return 'down'
+  if (orientation === 'over') return { side: 'up', attribute: 'orientation' }
+  if (orientation === 'under') return { side: 'down', attribute: 'orientation' }
+  if (placement === 'above') return { side: 'up', attribute: 'placement' }
+  if (placement === 'below') return { side: 'down', attribute: 'placement' }
   return undefined
 }
 
