@@ -18,6 +18,7 @@ import type { XmlElement } from '../xml/parse.js'
 import { attribute, child, requireChild, trimmedText } from '../xml/tree.js'
 import type { ElementReader } from './element.js'
 import { parseWholeNumber, readIntegerInRange } from './numbers.js'
+import type { NoteStatement } from './noteStatement.js'
 import type { ClefInForce, PartState } from './state.js'
 import type { PitchHeight } from './arpeggios.js'
 import { diatonicIndex, isStep, parseSemitones } from './steps.js'
@@ -189,13 +190,13 @@ function kitComponent(
   return key
 }
 
+/** A pitched note. `staff` is the staff it states where that is not its event's. */
 export function readNoteAt(
-  element: ElementReader,
+  { element, notations }: NoteStatement,
   pitchElement: XmlElement,
-  notations: readonly ElementReader[],
-  state: PartState,
   staff: number | undefined,
   drawnAs: NoteValueBase | undefined,
+  state: PartState,
   context: ReadingContext,
 ): Note {
   // MusicXML writes the pitch the player reads, MNX the pitch the instrument
@@ -242,10 +243,8 @@ export function readNoteAt(
 
 /** The same, for a note struck on a component of the part's percussion kit. */
 export function readKitNoteAt(
-  element: ElementReader,
+  { element, notations, staff: onStaff }: NoteStatement,
   unpitchedElement: XmlElement,
-  notations: readonly ElementReader[],
-  onStaff: number | undefined,
   staff: number | undefined,
   drawnAs: NoteValueBase | undefined,
   state: PartState,

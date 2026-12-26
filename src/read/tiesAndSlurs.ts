@@ -2,13 +2,15 @@
 // part's tie or slur resolver, which pairs them once the whole part is read.
 
 import { addFractions } from '../fraction.js'
-import type { CurveSide, LineType, TieTarget } from '../model/score.js'
+import type { CurveSide, KitNote, LineType, Note } from '../model/score.js'
 import type { WrittenAt } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, readWholeElement } from '../xml/tree.js'
 import type { ElementReader } from './element.js'
+import type { NoteStatement } from './noteStatement.js'
 import type { PartState } from './state.js'
 import { recogniser } from './tables.js'
+import { tiePairing } from './ties.js'
 import type { PlacedEvent } from './voiceLine.js'
 import type { MeasureContext, ReadingContext } from './readingContext.js'
 
@@ -17,16 +19,15 @@ import type { MeasureContext, ReadingContext } from './readingContext.js'
  * chain carries both, which is why every one of them is read.
  */
 export function readTies(
-  element: ElementReader,
-  note: TieTarget,
-  pairedBy: string,
+  { element, tieds }: NoteStatement,
+  note: Note | KitNote,
   voice: string | undefined,
   { start: at, duration }: PlacedEvent,
   grace: boolean,
   state: PartState,
   context: MeasureContext,
-  tieds: readonly XmlElement[],
 ): void {
+  const pairedBy = tiePairing(note)
   state.ties.sounding(pairedBy, voice, context.measureIndex, at, grace)
   const ties = element.children('tie')
   const side = tiedSide(tieds, ['start', 'continue'])?.side

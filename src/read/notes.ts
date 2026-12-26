@@ -7,7 +7,19 @@
 
 import { MusicXMLError } from '../errors.js'
 import { compareFractions, fraction } from '../fraction.js'
-import type { Event, EventNotes, EventRest, GraceType } from '../model/score.js'
+import type { Fraction } from '../fraction.js'
+import type {
+  Enclosure,
+  Event,
+  EventNotes,
+  EventRest,
+  GraceType,
+  KitNote,
+  Markings,
+  Note,
+  NoteValue,
+  NoteValueBase,
+} from '../model/score.js'
 import type { Draft } from './draft.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, child, requireChild, trimmedText } from '../xml/tree.js'
@@ -30,6 +42,7 @@ import {
   setMeasureRest,
   silentLength,
 } from './rests.js'
+import type { FillsMeasure, MeasureRestCandidate } from './rests.js'
 import { voiceNamed } from './noteStatement.js'
 import type { NoteStatement, VoicedNote } from './noteStatement.js'
 import {
@@ -47,12 +60,12 @@ import {
   readWrittenValue,
   reportDurationMismatch,
 } from './writtenValues.js'
+import type { NoteScale } from './writtenValues.js'
 import { pitchHeights, readKitNoteAt, readNoteAt, restStaffPosition } from './pitches.js'
 import { readRestEnclosure } from './noteheads.js'
 import { entriesOf } from './tables.js'
 import { readSlurs, readTies, statesSlurEnd } from './tiesAndSlurs.js'
-import { tiePairing } from './ties.js'
-import { MeasureBuilder } from './voices.js'
+import type { MeasureBuilder, PlacedGraceNote } from './voices.js'
 import type { JoinedEvent, PlacedEvent, VoiceLine } from './voiceLine.js'
 import type { MeasureContext, ReadingContext } from './readingContext.js'
 
@@ -62,14 +75,135 @@ export function readNote(
   builder: MeasureBuilder,
   context: MeasureContext,
 ): void {
-  const restElement = element.child('rest')
-  const pitchElement = element.child('pitch')
+  const { statement, voice } = readStatement(element, state, builder, context)
+
+  // A note carrying <chord> sounds with the one before it, so it joins that
+  // event rather than starting another. It is settled first because it is
+  // not an event of its own: it opens no tuplet, and the ratio it repeats
+  // belongs to the event it joins. It has no line of its own: it takes its
+  // chord's.
+  if (!voice) {
+    readChordMember(statement, state, builder, context)
+    return
+  }
+  const note: VoicedNote = {
+    ...statement,
+    voice,
+    restEnclosure: statement.rest && readRestDrawing(statement, context),
+  }
+  if (dropsRestWrittenOver(note, state, builder, context)) return
+
+  const opened = openTupletsAndTremolo(note, builder, context)
+
+  const rest = readRestToPlace(note, state, builder, context)
+  if (rest.fills && !rest.staysEvent) {
+    reportMarkersOnMeasureRest(opened.markers, context)
+    setMeasureRest(note, rest.fills, state, builder, context)
+    return
+  }
+
+  const length = readLength(note, rest, state, context)
+  const { event, endsLine } = readEvent(note, rest, length.value, state, context)
+  const undrawn = isUndrawnRest(note, event, endsLine)
+  if (note.rest && !undrawn) note.reportHidden()
+  if (rest.fills) reportRestEventValue(element, note.written, length.lasts, undrawn, context)
+
+  if (note.grace) {
+    const placed = placeGraceNote(note, note.grace, event, state, builder, context)
+    readEventSpanners(note, placed, placed.beams, state, builder, context)
+    // A bracket can stop on a grace note, and the stop is read here as it is
+    // on any other note. Left unread, the bracket would run on past the group
+    // and take in whatever sounded next.
+    closeTremoloAndTuplets(opened, placed, builder, voice, context, element.line)
+    return
+  }
+
+  const placed = placeEvent(note, rest, event, length, builder, context)
+  if (undrawn) {
+    voice.markHiddenRest(event, {
+      lasts: silentLength(note.duration, state, lengthOf(length.value)),
+      reportDrawn: note.reportHidden,
+    })
+  }
+  holdMeasureRest(note, rest, event, length, { undrawn, endsLine }, context)
+  readEventSpanners(note, placed, undefined, state, builder, context)
+  closeTremoloAndTuplets(opened, placed, builder, voice, context, element.line)
+}
+
+/**
+ * Reads what every <note> states, whichever path places it, and the line of
+ * its voice it is written in. A note of a chord has no line of its own.
+ */
+function readStatement(
+  element: ElementReader,
+  state: PartState,
+  builder: MeasureBuilder,
+  context: MeasureContext,
+): { statement: NoteStatement; voice: VoiceLine | undefined } {
+  const { rest, pitch, unpitched } = readPitchOrRest(element, context)
+
+  // A hidden rest written as a space loses nothing drawn. That is settled only
+  // once the rest is placed, so its report waits until then.
+  const hidden = attribute(element.element, 'print-object') === 'no'
+
+  const notations = element.blocks('notations')
+  const { hiddenTuplets, hiddenBlocks } = readHiddenBlocks(notations)
+  const eventNotations = readEventNotations(notations)
+  const fermata = convertedFermata(element, eventNotations)
+  const reportHiddenNote = (only?: 'fermata') => {
+    reportHidden(element.element, context)
+    reportHiddenBlocks(hiddenBlocks, fermata, only, context)
+  }
+  if (!rest) reportHiddenNote()
+  // <tied> is the visual side of a tie. Most of it repeats <tie>, but let-ring
+  // and the drawn side live only on it, so it is read rather than skipped.
+  const tieds = notations.flatMap((block) => block.children('tied'))
+
+  const namedVoice = voiceNamed(element.child('voice'))
+  const duration = readDuration(element, state, context)
+  const written = readWrittenValue(element, context.path)
+  const grace = element.child('grace')
+  const voice = beginLine(element, namedVoice, grace !== undefined, builder, context)
+  const staff = readStaff(element, state, context)
+
+  // A rest may be pinned to a height with <display-step>/<display-octave>, read
+  // against the clef in force on its staff. MNX states it as rest.staffPosition,
+  // steps from the middle line. Without both, or without a clef to read them
+  // against, the height cannot be placed and is reported rather than guessed.
+  const staffPosition = rest && restStaffPosition(rest, hidden, staff, state, context)
+
+  const statement: NoteStatement = {
+    element,
+    notations,
+    eventNotations,
+    tieds,
+    hiddenTuplets,
+    namedVoice,
+    duration,
+    written,
+    rest,
+    grace,
+    pitch,
+    unpitched,
+    staff,
+    staffPosition,
+    hidden,
+    reportHidden: reportHiddenNote,
+  }
+  return { statement, voice }
+}
+
+/** The one of <rest>, <pitch> and <unpitched> the note states. */
+function readPitchOrRest(
+  element: ElementReader,
+  context: ReadingContext,
+): Pick<NoteStatement, 'rest' | 'pitch' | 'unpitched'> {
+  const rest = element.child('rest')
+  const pitch = element.child('pitch')
   // A note struck on a percussion kit: no pitch, and a height on the staff
   // instead. What it strikes is a component of the part's kit.
-  const unpitchedElement = element.child('unpitched')
-  const sounded = [restElement, pitchElement, unpitchedElement].filter(
-    (found) => found !== undefined,
-  )
+  const unpitched = element.child('unpitched')
+  const sounded = [rest, pitch, unpitched].filter((found) => found !== undefined)
   if (sounded.length > 1) {
     throw new MusicXMLError('A <note> states more than one of <pitch>, <unpitched> and <rest>.', {
       path: context.path,
@@ -82,147 +216,143 @@ export function readNote(
       line: element.line,
     })
   }
+  return { rest, pitch, unpitched }
+}
 
-  // A hidden rest written as a space loses nothing drawn. That is settled only
-  // once the rest is placed, so its report waits until then.
-  const hidden = attribute(element.element, 'print-object') === 'no'
-
-  const notations = element.blocks('notations')
-  // A <notations> block hidden with print-object="no" still has its slur,
-  // fermata and everything else in it drawn, because MNX cannot mark them
-  // invisible. The hiding is reported, naming what the block holds. The
-  // exception is a block holding only <tuplet> markers: a hidden tuplet
-  // notation is the tuplet drawn with no bracket, number or value, which
-  // MNX's display settings state, so the hiding converts. Sources use this to
-  // number only the first tuplet of a run. A block on a rest is reported once
-  // the rest is placed, as the rest's own hiding is.
+/**
+ * The <notations> blocks hidden with print-object="no", and the tuplets hidden
+ * the same way.
+ *
+ * A hidden block still has its slur, fermata and everything else in it drawn,
+ * because MNX cannot mark them invisible. The hiding is reported, naming what
+ * the block holds. The exception is a block holding only <tuplet> markers: a
+ * hidden tuplet notation is the tuplet drawn with no bracket, number or value,
+ * which MNX's display settings state, so the hiding converts. Sources use this
+ * to number only the first tuplet of a run. A block on a rest is reported once
+ * the rest is placed, as the rest's own hiding is.
+ */
+function readHiddenBlocks(notations: readonly ElementReader[]): {
+  hiddenTuplets: ReadonlySet<XmlElement>
+  hiddenBlocks: readonly XmlElement[]
+} {
   const hiddenTuplets = new Set<XmlElement>()
   const hiddenBlocks: XmlElement[] = []
-  for (const block of notations) {
+  for (const { element: block } of notations) {
+    const hidden = attribute(block, 'print-object') === 'no'
     // An empty block hides nothing, so there is nothing to lose.
-    if (block.element.children.length === 0) {
-      attribute(block.element, 'print-object')
-      continue
-    }
-    const tupletsOnly =
-      block.element.children.length > 0 &&
-      block.element.children.every((child) => child.name === 'tuplet')
-    if (tupletsOnly && attribute(block.element, 'print-object') === 'no') {
-      for (const marker of block.element.children) hiddenTuplets.add(marker)
-      continue
-    }
-    if (attribute(block.element, 'print-object') === 'no') {
-      hiddenBlocks.push(block.element)
+    if (!hidden || block.children.length === 0) continue
+    if (block.children.every((child) => child.name === 'tuplet')) {
+      for (const marker of block.children) hiddenTuplets.add(marker)
+    } else {
+      hiddenBlocks.push(block)
     }
   }
-  // MNX states one fermata, the first written, so a hidden block holding only
-  // later ones hides nothing drawn. Their loss is reported as a fermata's. A
-  // chord's fermata is the one its own note writes, so a note joining it
-  // converts none of its own.
-  const eventNotations = readEventNotations(notations)
-  const fermata = element.child('chord')
-    ? undefined
-    : writtenFor(eventNotations, 'fermata')[0]?.found
-  const reportHiddenNote = (only?: 'fermata') => {
-    reportHidden(element.element, context)
-    for (const block of hiddenBlocks) {
-      const holdsFermata = fermata !== undefined && block.children.includes(fermata)
-      if (only !== undefined && !holdsFermata) continue
-      if (!holdsFermata && block.children.every((one) => one.name === 'fermata')) continue
-      reportHidden(block, context, only ?? block.children[0]?.name)
-    }
+  return { hiddenTuplets, hiddenBlocks }
+}
+
+/**
+ * The fermata of a note that is converted. MNX states one, the first written,
+ * so a hidden block holding only later ones hides nothing drawn. Their loss is
+ * reported as a fermata's. A chord's fermata is the one its own note writes, so
+ * a note joining it converts none of its own.
+ */
+function convertedFermata(
+  element: ElementReader,
+  eventNotations: NoteStatement['eventNotations'],
+): XmlElement | undefined {
+  return element.child('chord') ? undefined : writtenFor(eventNotations, 'fermata')[0]?.found
+}
+
+/** Reports the hidden <notations> of a note. See NoteStatement.reportHidden for `only`. */
+function reportHiddenBlocks(
+  blocks: readonly XmlElement[],
+  fermata: XmlElement | undefined,
+  only: 'fermata' | undefined,
+  context: ReadingContext,
+): void {
+  for (const block of blocks) {
+    const holdsFermata = fermata !== undefined && block.children.includes(fermata)
+    if (only !== undefined && !holdsFermata) continue
+    if (!holdsFermata && block.children.every((one) => one.name === 'fermata')) continue
+    reportHidden(block, context, only ?? block.children[0]?.name)
   }
-  if (!restElement) reportHiddenNote()
-  // <tied> is the visual side of a tie. Most of it repeats <tie>, but let-ring
-  // and the drawn side live only on it, so it is read rather than skipped.
-  const tieds = notations.flatMap((block) => block.children('tied'))
+}
 
-  const namedVoice = voiceNamed(element.child('voice'))
-  const duration = readDuration(element, state, context)
-  const written = readWrittenValue(element, context.path)
-  const graceElement = element.child('grace')
+/**
+ * Which sequence of its voice this note is written in, settled before
+ * anything asks the voice what is open around it.
+ *
+ * A chord member joins the event before it and settles nothing. Neither
+ * does a grace note: it takes none of the measure's time, so it overlaps
+ * nothing and cannot open a sequence on its own account. It is read into
+ * the sequence the voice last sounded in and carried to the one its note
+ * turns out to take.
+ */
+function beginLine(
+  element: ElementReader,
+  namedVoice: string | undefined,
+  grace: boolean,
+  builder: MeasureBuilder,
+  context: ReadingContext,
+): VoiceLine | undefined {
+  if (element.child('chord') !== undefined) return undefined
+  if (namedVoice === undefined) builder.namesNoVoice(element.element)
+  return grace
+    ? builder.graceLine(namedVoice)
+    : builder.beginNote(namedVoice, element.element, context, element.line)
+}
 
-  // Which sequence of its voice this note is written in, settled before
-  // anything asks the voice what is open around it.
-  //
-  // A chord member joins the event before it and settles nothing. Neither
-  // does a grace note: it takes none of the measure's time, so it overlaps
-  // nothing and cannot open a sequence on its own account. It is read into
-  // the sequence the voice last sounded in and carried to the one its note
-  // turns out to take.
-  const chordMember = element.child('chord') !== undefined
-  if (!chordMember && namedVoice === undefined) builder.namesNoVoice(element.element)
-  const voice = chordMember
-    ? undefined
-    : graceElement
-      ? builder.graceLine(namedVoice)
-      : builder.beginNote(namedVoice, element.element, context, element.line)
-
-  // Which staff the note names. It is range-checked even in a one-staff part,
-  // so a note naming a staff that <staves> has not declared is rejected, not
-  // placed on the first. It is stated only where the part has more than one
-  // staff, and a note naming none there is on the first.
+/**
+ * Which staff the note names. It is range-checked even in a one-staff part,
+ * so a note naming a staff that <staves> has not declared is rejected, not
+ * placed on the first. It is stated only where the part has more than one
+ * staff, and a note naming none there is on the first.
+ */
+function readStaff(
+  element: ElementReader,
+  state: PartState,
+  context: ReadingContext,
+): number | undefined {
   const staffElement = element.child('staff')
   const named = staffElement
     ? readIntegerInRange(staffElement, context.path, 1, state.staves)
     : undefined
-  const staff = state.staves > 1 ? (named ?? 1) : undefined
+  return state.staves > 1 ? (named ?? 1) : undefined
+}
 
-  // A rest may be pinned to a height with <display-step>/<display-octave>, read
-  // against the clef in force on its staff. MNX states it as rest.staffPosition,
-  // steps from the middle line. Without both, or without a clef to read them
-  // against, the height cannot be placed and is reported rather than guessed.
-  const staffPosition = restElement
-    ? restStaffPosition(restElement, hidden, staff, state, context)
-    : undefined
-
-  const statement: NoteStatement = {
-    element,
-    notations,
-    eventNotations,
-    tieds,
-    hiddenTuplets,
-    namedVoice,
-    duration,
-    written,
-    rest: restElement,
-    grace: graceElement,
-    pitch: pitchElement,
-    unpitched: unpitchedElement,
-    staff,
-    staffPosition,
-    hidden,
-    reportHidden: reportHiddenNote,
-  }
-
-  // A note carrying <chord> sounds with the one before it, so it joins that
-  // event rather than starting another. It is settled first because it is
-  // not an event of its own: it opens no tuplet, and the ratio it repeats
-  // belongs to the event it joins. It has no line of its own: it takes its
-  // chord's.
-  if (!voice) {
-    readChordMember(statement, state, builder, context)
-    return
-  }
+/** Reads how a rest is drawn, and accounts for what a rest cannot have. */
+function readRestDrawing(
+  { element, notations, hidden }: NoteStatement,
+  context: ReadingContext,
+): Enclosure | undefined {
   // MNX states a slide and tablature on a pitched note, and a rest is none.
-  // They are reported before any path below keeps or drops the rest.
-  if (restElement) reportPitchedOnly(notations, 'rest', context)
+  // They are reported before any path keeps or drops the rest.
+  reportPitchedOnly(notations, 'rest', context)
   // A hidden rest draws no notehead, so one it states loses nothing.
-  if (restElement && hidden) element.skip('notehead')
+  if (hidden) element.skip('notehead')
   // A rest sounds no instrument.
-  if (restElement) element.skip('instrument')
-  const restEnclosure = restElement && !hidden ? readRestEnclosure(element, context) : undefined
-  const enclosed = restEnclosure ? { enclosure: restEnclosure } : {}
-  const note: VoicedNote = { ...statement, voice, restEnclosure }
+  element.skip('instrument')
+  return hidden ? undefined : readRestEnclosure(element, context)
+}
+
+/**
+ * Drops a rest written over silence its voice already has, and says whether it
+ * did.
+ */
+function dropsRestWrittenOver(
+  note: VoicedNote,
+  state: PartState,
+  builder: MeasureBuilder,
+  context: MeasureContext,
+): boolean {
+  const { element, rest, grace, voice, duration, written } = note
+  if (!rest) return false
 
   // Asked first, because a rest that writes the measure a second time can be
   // marked as the measure's, and a second such rest is refused where it is placed.
-  if (
-    restElement &&
-    builder.repeatedRests.take(element.element, builder.position(), duration, written)
-  ) {
-    dropRedundantRest(note, restElement, 'rests before', state, builder, context)
-    return
+  if (builder.repeatedRests.take(element.element, builder.position(), duration, written)) {
+    dropRedundantRest(note, rest, 'rests before', state, builder, context)
+    return true
   }
 
   // Sources sometimes write an extra rest over a rest that already fills the
@@ -232,45 +362,80 @@ export function readNote(
   // its length, is refused where it is placed. One that fills it only by a
   // length no note value writes is read here before its own ratio opens, so
   // that length says nothing, and it is dropped.
-  if (restElement && !graceElement && builder.restIsRedundant(voice)) {
-    const reading = readRest(note, state, builder)
-    if (reading.kind !== 'fills' || reading.unwritableLength !== undefined) {
-      dropRedundantRest(note, restElement, 'measure rest', state, builder, context)
-      return
-    }
+  if (grace || !builder.restIsRedundant(voice)) return false
+  const reading = readRest(note, state, builder)
+  if (reading.kind === 'fills' && reading.unwritableLength === undefined) return false
+  dropRedundantRest(note, rest, 'measure rest', state, builder, context)
+  return true
+}
+
+/** How a note stands against its voice's measure as a rest, once its tuplets are open. */
+interface RestToPlace {
+  /** Set where the note is the measure's rest. */
+  fills: FillsMeasure | undefined
+  /** Set where it may be, which is settled once the voice is whole. */
+  candidate: MeasureRestCandidate | undefined
+  /** Whether a rest filling the measure is kept as an event, for what it carries. */
+  staysEvent: boolean
+  /** The markings and the stem of a rest filling the measure, where it can stay an event. */
+  markings: Markings | undefined
+  stem: Event['stemDirection']
+}
+
+/**
+ * MNX's rest filling the measure carries no marking and no stem, so a rest
+ * a note value can write stays an event to keep either, as it does for a
+ * lyric. Read once here, and the event takes what was read. Where no note
+ * value can write the rest, both stay unread and are reported as a loss.
+ */
+function readRestToPlace(
+  note: VoicedNote,
+  state: PartState,
+  builder: MeasureBuilder,
+  context: ReadingContext,
+): RestToPlace {
+  const reading = readRest(note, state, builder)
+  const fills = reading.kind === 'fills' ? reading : undefined
+  const candidate = reading.kind === 'candidate' ? reading : undefined
+  if (!fills?.canStayEvent) {
+    return { fills, candidate, staysEvent: false, markings: undefined, stem: undefined }
   }
-
-  const opened = openTupletsAndTremolo(note, builder, context)
-
-  const restReading = readRest(note, state, builder)
-
-  // MNX's rest filling the measure carries no marking and no stem, so a rest
-  // a note value can write stays an event to keep either, as it does for a
-  // lyric. Read once here, and the event takes what was read. Where no note
-  // value can write the rest, both stay unread and are reported as a loss.
-  const fills = restReading.kind === 'fills' ? restReading : undefined
-  const canStayEvent = fills?.canStayEvent ?? false
-  const restMarkings = canStayEvent ? readMarkings(eventNotations, context) : undefined
-  const restStem = canStayEvent ? readStemDirection(element, context) : undefined
-  const carriesMarking = restMarkings !== undefined && Object.keys(restMarkings).length > 0
+  const markings = readMarkings(note.eventNotations, context)
+  const stem = readStemDirection(note.element, context)
   // A hidden rest draws no stem it states.
-  const carriesStem = restStem !== undefined && !hidden
+  const carriesStem = stem !== undefined && !note.hidden
+  const staysEvent = fills.needsEvent || Object.keys(markings).length > 0 || carriesStem
+  return { fills, candidate, staysEvent, markings, stem }
+}
 
-  if (fills && !((fills.needsEvent || carriesMarking || carriesStem) && fills.canStayEvent)) {
-    reportMarkersOnMeasureRest(opened.markers, context)
-    setMeasureRest(note, fills, state, builder, context)
-    return
-  }
+/** The value a note is written as, and how long it lasts. */
+interface NoteTime {
+  value: NoteValue
+  scale: NoteScale
+  /** The measure's length, for a rest that fills it. */
+  measure: Fraction | undefined
+  /**
+   * How long the source says the note lasts. Where it states no <duration>, a
+   * rest filling the measure lasts the measure.
+   */
+  lasts: Fraction | undefined
+  /** Whether the note is a rest written as the value it lasts. */
+  lasting: boolean
+}
+
+function readLength(
+  { element, grace, voice, duration, written }: VoicedNote,
+  { fills, candidate }: RestToPlace,
+  state: PartState,
+  context: ReadingContext,
+): NoteTime {
   // What the tuplets and tremolos open around this note scale its written
   // value by. A grace note takes none of the measure's time, so none of them
   // scales the <duration> an exporter writes on one.
-  const scale = graceElement
+  const scale: NoteScale = grace
     ? { factor: fraction(1), by: undefined }
     : { factor: voice.noteFactor(), by: voice.scaledBy() }
 
-  const candidate = restReading.kind === 'candidate' ? restReading : undefined
-  // Where the source states no <duration>, a rest filling the measure lasts
-  // the measure.
   const measure = fills ? measureLength(state) : undefined
   const lasts = duration ?? measure
   // A rest that fills the measure, or may, is written as the value it lasts.
@@ -285,46 +450,26 @@ export function readNote(
     (lasting ? restEventValue(written, lasts) : written) ??
     // A grace note carries no <duration> to measure a value from, so where it
     // states no <type> the beams over it are what say how it is drawn.
-    (graceElement && duration === undefined
-      ? drawnGraceValue(element, graceElement, context)
-      : undefined) ??
+    (grace && duration === undefined ? drawnGraceValue(element, grace, context) : undefined) ??
     measuredValue(element, duration, scale, state, context.path)
-  const rest: EventRest | undefined = restElement && { kind: 'rest', staffPosition, ...enclosed }
-  // The event states this note's staff, so the note says nothing of its own.
-  // A note sounding neither a rest nor a pitch was refused above, so it
-  // strikes a kit.
-  const body: EventRest | EventNotes =
-    rest ??
-    (pitchElement
-      ? {
-          kind: 'notes',
-          notes: [
-            readNoteAt(element, pitchElement, notations, state, undefined, value.base, context),
-          ],
-          kitNotes: [],
-        }
-      : {
-          kind: 'notes',
-          notes: [],
-          kitNotes: [
-            readKitNoteAt(
-              element,
-              requireChild(element.element, 'unpitched', context.path),
-              notations,
-              staff,
-              undefined,
-              value.base,
-              state,
-              context,
-            ),
-          ],
-        })
+  return { value, scale, measure, lasts, lasting }
+}
 
+/** The event a note makes, before it is in its voice, and whether a melisma line ends at it. */
+function readEvent(
+  note: VoicedNote,
+  rest: RestToPlace,
+  value: NoteValue,
+  state: PartState,
+  context: ReadingContext,
+): { event: Draft<Event>; endsLine: boolean } {
+  const { element, eventNotations } = note
+  const body = readBody(note, value.base, state, context)
   // A draft, because a two-note tremolo found to have one end once the note
   // after it is read halves its value.
   const id = state.ids.nextEvent()
-  const { lyrics, endsLine } = readLyrics(element, voice.name, id, state, context)
-  const stem = fills ? restStem : readStemDirection(element, context)
+  const { lyrics, endsLine } = readLyrics(element, note.voice.name, id, state, context)
+  const stem = rest.fills ? rest.stem : readStemDirection(element, context)
   const event: Draft<Event> = {
     kind: 'event',
     id,
@@ -332,99 +477,134 @@ export function readNote(
     value,
     slurs: [],
     lyrics,
-    stemDirection: rest && hidden ? undefined : stem,
-    markings: restMarkings ?? readMarkings(eventNotations, context),
+    stemDirection: note.rest && note.hidden ? undefined : stem,
+    markings: rest.markings ?? readMarkings(eventNotations, context),
     fermata: readFermata(eventNotations, context),
     body,
   }
+  return { event, endsLine }
+}
 
-  // MNX states a hidden rest as a space, which holds nothing else. A grace
-  // group and a two-note tremolo hold events alone.
-  const undrawn =
-    rest !== undefined &&
-    hidden &&
-    !graceElement &&
+/** The rest or the note an event holds. */
+function readBody(
+  note: VoicedNote,
+  drawnAs: NoteValueBase,
+  state: PartState,
+  context: ReadingContext,
+): EventRest | EventNotes {
+  if (note.rest) {
+    return {
+      kind: 'rest',
+      staffPosition: note.staffPosition,
+      ...(note.restEnclosure ? { enclosure: note.restEnclosure } : {}),
+    }
+  }
+  // The event states this note's staff, so the note says nothing of its own.
+  const read = readNoteOrKitNote(note, undefined, drawnAs, state, context)
+  return 'pitch' in read
+    ? { kind: 'notes', notes: [read], kitNotes: [] }
+    : { kind: 'notes', notes: [], kitNotes: [read] }
+}
+
+/**
+ * The note that sounds. `staff` is the staff it states where that is not its
+ * event's. A note sounding neither a rest nor a pitch was refused before, so
+ * one with no pitch strikes a kit.
+ */
+function readNoteOrKitNote(
+  note: NoteStatement,
+  staff: number | undefined,
+  drawnAs: NoteValueBase,
+  state: PartState,
+  context: ReadingContext,
+): Note | KitNote {
+  if (note.pitch) return readNoteAt(note, note.pitch, staff, drawnAs, state, context)
+  const unpitched = requireChild(note.element.element, 'unpitched', context.path)
+  return readKitNoteAt(note, unpitched, staff, drawnAs, state, context)
+}
+
+/**
+ * Whether a hidden rest is converted as a space, which holds nothing else. A
+ * grace group and a two-note tremolo hold events alone.
+ */
+function isUndrawnRest(note: VoicedNote, event: Draft<Event>, endsLine: boolean): boolean {
+  const { element, voice } = note
+  return (
+    note.rest !== undefined &&
+    note.hidden &&
+    !note.grace &&
     !voice.insideTremolo() &&
     !endsLine &&
-    lyrics.size === 0 &&
+    event.lyrics.size === 0 &&
     Object.keys(event.markings).length === 0 &&
     event.fermata === undefined &&
     !statesSlurEnd(element.element) &&
     child(element.element, 'beam') === undefined
-  if (restElement && !undrawn) reportHiddenNote()
-  if (fills) reportRestEventValue(element, written, lasts, undrawn, context)
+  )
+}
 
-  // A grace note is drawn small beside the note it ornaments and takes none
-  // of the measure's time, which is why it carries no <duration>. It joins a
-  // group rather than standing in the cursor's path.
-  if (graceElement) {
-    const placed = builder.addGraceNote(
-      voice,
-      event,
-      eventNotations,
-      attribute(graceElement, 'slash') === 'yes',
-      graceSideToKeep(element, graceElement, voice, context),
-      staff,
-    )
-    state.graceColors.take(event.id, element.element, context)
-    readEventSpanners(
-      element,
-      notations,
-      placed,
-      voice,
-      builder,
-      state,
-      context,
-      tieds,
-      placed.beams,
-    )
-    // A bracket can stop on a grace note, and the stop is read here as it is
-    // on any other note. Left unread, the bracket would run on past the group
-    // and take in whatever sounded next.
-    closeTremoloAndTuplets(opened, placed, builder, voice, context, element.line)
-    return
-  }
+/**
+ * Adds a grace note to its voice. It is drawn small beside the note it
+ * ornaments and takes none of the measure's time, which is why it carries no
+ * <duration>. It joins a group rather than standing in the cursor's path.
+ */
+function placeGraceNote(
+  { element, eventNotations, voice, staff }: VoicedNote,
+  grace: XmlElement,
+  event: Draft<Event>,
+  state: PartState,
+  builder: MeasureBuilder,
+  context: ReadingContext,
+): PlacedGraceNote {
+  const placed = builder.addGraceNote(
+    voice,
+    event,
+    eventNotations,
+    attribute(grace, 'slash') === 'yes',
+    graceSideToKeep(element, grace, voice, context),
+    staff,
+  )
+  state.graceColors.take(event.id, element.element, context)
+  return placed
+}
 
-  const length = noteLength(duration, measure, value, scale.factor)
-  const placed = fills
-    ? builder.addMeasureRestEvent(
-        voice,
-        event,
-        eventNotations,
-        length,
-        context.path,
-        element.line,
-        staff,
-      )
-    : builder.addEvent(
-        voice,
-        event,
-        eventNotations,
-        scale.factor,
-        length,
-        context.path,
-        element.line,
-        staff,
-      )
-  if (undrawn) {
-    voice.markHiddenRest(event, {
-      lasts: silentLength(duration, state, lengthOf(value)),
-      reportDrawn: reportHiddenNote,
-    })
-  }
-  // Only a rest is ever a candidate. A melisma line ending at it needs its
-  // id, which the sequence's rest does not have, so it stays an event.
-  if (candidate && rest) {
-    const { written: drawn, duration: lasts } = candidate
-    const reportValue = lasting
-      ? () => reportRestEventValue(element, drawn, lasts, undrawn, context)
-      : () => reportDurationMismatch(element, drawn, lasts, scale, context)
-    if (endsLine) reportValue()
-    else voice.markMeasureRest(event, rest, drawn, { event: reportValue })
-  }
-  readEventSpanners(element, notations, placed, voice, builder, state, context, tieds, undefined)
+/** Adds an event that takes time to its voice. */
+function placeEvent(
+  { element, eventNotations, voice, duration, staff }: VoicedNote,
+  { fills }: RestToPlace,
+  event: Draft<Event>,
+  { value, scale, measure }: NoteTime,
+  builder: MeasureBuilder,
+  { path }: ReadingContext,
+): PlacedEvent {
+  const lasts = noteLength(duration, measure, value, scale.factor)
+  const { line } = element
+  return fills
+    ? builder.addMeasureRestEvent(voice, event, eventNotations, lasts, path, line, staff)
+    : builder.addEvent(voice, event, eventNotations, scale.factor, lasts, path, line, staff)
+}
 
-  closeTremoloAndTuplets(opened, placed, builder, voice, context, element.line)
+/**
+ * Holds a rest that may be the measure's until the voice is whole. A melisma
+ * line ending at it needs its id, which the sequence's rest does not have, so
+ * it stays an event.
+ */
+function holdMeasureRest(
+  { element, voice }: VoicedNote,
+  { candidate }: RestToPlace,
+  event: Draft<Event>,
+  { scale, lasting }: NoteTime,
+  { undrawn, endsLine }: { undrawn: boolean; endsLine: boolean },
+  context: ReadingContext,
+): void {
+  // Only a rest is ever a candidate.
+  if (!candidate || event.body.kind !== 'rest') return
+  const { written, duration } = candidate
+  const reportValue = lasting
+    ? () => reportRestEventValue(element, written, duration, undrawn, context)
+    : () => reportDurationMismatch(element, written, duration, scale, context)
+  if (endsLine) reportValue()
+  else voice.markMeasureRest(event, event.body, written, { event: reportValue })
 }
 
 /** A note carrying <chord>, joined to the event before it. */
@@ -438,13 +618,11 @@ function readChordMember(
     element,
     notations,
     eventNotations,
-    tieds,
     namedVoice,
     duration,
     written,
     rest: restElement,
     grace: graceElement,
-    pitch: pitchElement,
     staff,
   } = note
   if (restElement) {
@@ -516,22 +694,9 @@ function readChordMember(
   // the event's staff states one of its own.
   const reaches = staff !== undefined && staff !== chord.staff ? staff : undefined
 
-  // A chord member is a pitch or an unpitched note: a rest was refused just
-  // above, and a note sounding none of the three never reached here.
   // A member is drawn as the value of the chord it joins.
   const drawnAs = chord.last.event.value.base
-  const chordNote = pitchElement
-    ? readNoteAt(element, pitchElement, notations, state, reaches, drawnAs, context)
-    : readKitNoteAt(
-        element,
-        requireChild(element.element, 'unpitched', context.path),
-        notations,
-        staff,
-        reaches,
-        drawnAs,
-        state,
-        context,
-      )
+  const chordNote = readNoteOrKitNote(note, reaches, drawnAs, state, context)
 
   // Sibelius writes some chord members with a duration that disagrees with
   // the value every note of the chord is written as (a dotted half whose
@@ -584,17 +749,7 @@ function readChordMember(
   // every note of it. What restates the chord's own is passed over: a
   // tuplet stop read again would close a bracket nothing opened.
   const ownMarkers = reconcile(placed.notations, eventNotations, context)
-  readTies(
-    element,
-    chordNote,
-    tiePairing(chordNote),
-    chord.voice.name,
-    placed,
-    graceElement !== undefined,
-    state,
-    context,
-    tieds,
-  )
+  readTies(note, chordNote, chord.voice.name, placed, graceElement !== undefined, state, context)
   for (const marker of ownMarkers) {
     if (attribute(marker, 'type') !== 'start') continue
     // A bracket the chord's own note did not open cannot open here either:
@@ -620,17 +775,15 @@ function readChordMember(
  * that a grace note beams within its own group.
  */
 function readEventSpanners(
-  element: ElementReader,
-  notations: readonly ElementReader[],
+  statement: VoicedNote,
   placed: PlacedEvent,
-  voice: VoiceLine,
-  builder: MeasureBuilder,
-  state: PartState,
-  context: MeasureContext,
-  tieds: readonly XmlElement[],
   /** The run a grace note's group beams within; nothing for any other event. */
   graceBeams: BeamedEvent[] | undefined,
+  state: PartState,
+  builder: MeasureBuilder,
+  context: MeasureContext,
 ): void {
+  const { element, notations, voice } = statement
   const inGraceGroup = graceBeams !== undefined
   // The event's own note is the one these notations sit on: a chord member's
   // are read where the member is, against the note it added.
@@ -647,17 +800,7 @@ function readEventSpanners(
   // A rest sounds nothing, so a tie in its voice reaches across it.
   if (body.kind === 'notes') state.ties.sound(voice.name, inGraceGroup)
   for (const note of body.kind === 'notes' ? [...body.notes, ...body.kitNotes] : []) {
-    readTies(
-      element,
-      note,
-      tiePairing(note),
-      voice.name,
-      placed,
-      inGraceGroup,
-      state,
-      context,
-      tieds,
-    )
+    readTies(statement, note, voice.name, placed, inGraceGroup, state, context)
   }
   readSlurs(notations, placed, voice.name, state, context, inGraceGroup)
   builder.addBeamMarkers(

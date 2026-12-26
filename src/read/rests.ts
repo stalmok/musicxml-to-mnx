@@ -75,6 +75,7 @@ export type RestReading =
     }
 
 export type FillsMeasure = Extract<RestReading, { kind: 'fills' }>
+export type MeasureRestCandidate = Extract<RestReading, { kind: 'candidate' }>
 
 /** Reads how a <note> stands against its voice's measure, as a rest. */
 export function readRest(note: RestNote, state: PartState, builder: MeasureBuilder): RestReading {
