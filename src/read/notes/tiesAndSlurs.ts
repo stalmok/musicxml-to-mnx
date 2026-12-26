@@ -30,14 +30,15 @@ export function readTies(
   const pairedBy = tiePairing(note)
   state.ties.sounding(pairedBy, voice, context.measureIndex, at, grace)
   const ties = element.children('tie')
-  const side = tiedSide(tieds, ['start', 'continue'])?.side
+  const sides = tiedSides(tieds, context)
+  const [startSide] = sidesOf(sides, ['start', 'continue'])
 
   // A tie is reported once the part is whole, so the element each edge is
   // written with is recorded with the edge.
   const edges = tieEdges(ties, tieds, context)
   // A "continue" on a note that starts no tie can only be about the one it ends.
   const startsTie = edges.some((edge) => edge.kind === 'start')
-  const stopSide = tiedSide(tieds, startsTie ? ['stop'] : ['stop', 'continue'])
+  const [stopSide] = sidesOf(sides, startsTie ? ['stop'] : ['stop', 'continue'])
   const statedSide = stopSide && {
     side: stopSide.side,
     attribute: stopSide.attribute,
@@ -62,7 +63,7 @@ export function readTies(
         note,
         pairedBy,
         voice,
-        side,
+        startSide?.side,
         edge.drawn,
         context.measureIndex,
         at,
@@ -76,11 +77,13 @@ export function readTies(
   // A let-ring (l.v.) tie rings out with no ending note. MusicXML 4.0 states
   // it as type "let-ring" on <tied>. A <tie> of that type is read the same
   // way, though MusicXML allows only start and stop there. MNX states it as a
-  // tie's `lv`, with no target.
+  // tie's `lv`, with no target. A note can state two, each on its own side.
   const letRing =
     ties.some((tie) => attribute(tie, 'type') === 'let-ring') ||
     tieds.some((tied) => attribute(tied, 'type') === 'let-ring')
-  if (letRing) state.ties.letRing(note.id, tiedSide(tieds, ['let-ring'])?.side)
+  if (!letRing) return
+  const ringing = new Set(sidesOf(sides, ['let-ring']).map(({ side }) => side))
+  for (const side of ringing.size > 0 ? ringing : [undefined]) state.ties.letRing(note.id, side)
 }
 
 /**
@@ -141,24 +144,32 @@ function tieEdges(
   ]
 }
 
-// The side a tie is drawn on, from the first of its <tied> edges of the given
-// types that states one, with where it is stated. MNX's tie states one side, so
-// the start's statement is the tie's, and the stop's stands in where the start
-// states none. A "continue" starts the next tie of a chain, so its side is that
-// tie's, as a start's is. A let-ring tie is its own tie, with its own side.
-function tiedSide(
-  tieds: readonly XmlElement[],
-  types: readonly ('start' | 'stop' | 'continue' | 'let-ring')[],
-): (StatedSide & { element: XmlElement }) | undefined {
-  let found: (StatedSide & { element: XmlElement }) | undefined
-  for (const element of tieds) {
+/** A side a <tied> states, with where it is stated. */
+type TiedSide = StatedSide & { element: XmlElement }
+
+/** The side of each <tied> of a note that states one. */
+function tiedSides(tieds: readonly XmlElement[], context: ReadingContext): TiedSide[] {
+  return tieds.flatMap((element) => {
     // A tie joins notes of one pitch, so its number tells it from no other.
     attribute(element, 'number')
-    const stated = statedCurveSide(element)
+    const stated = statedCurveSide(element, context)
+    return stated ? [{ ...stated, element }] : []
+  })
+}
+
+// The sides stated by the <tied> edges of the given types, the first of them
+// first. MNX's tie states one side, so the start's statement is the tie's, and
+// the stop's stands in where the start states none. A "continue" starts the
+// next tie of a chain, so its side is that tie's, as a start's is. A let-ring
+// tie is its own tie, with its own side.
+function sidesOf(
+  sides: readonly TiedSide[],
+  types: readonly ('start' | 'stop' | 'continue' | 'let-ring')[],
+): TiedSide[] {
+  return sides.filter(({ element }) => {
     const type = attribute(element, 'type')
-    if (stated && types.some((wanted) => wanted === type)) found ??= { ...stated, element }
-  }
-  return found
+    return types.some((wanted) => wanted === type)
+  })
 }
 
 /**
@@ -190,7 +201,7 @@ export function readSlurs(
     // Every edge is read for its side, so the attributes are accounted for
     // wherever the source writes them. Only the start's and the stop's go
     // anywhere: a "continue" edge's side has no home in MNX and is dropped.
-    const side = curveSide(slur)
+    const side = statedCurveSide(slur, context)?.side
     const drawn = joining === undefined ? undefined : state.slurs.drawnAt(event, type, number)
     if (drawn) {
       readWholeElement(slur)
@@ -257,26 +268,35 @@ export function stopsFirst(edges: readonly XmlElement[]): XmlElement[] {
 // The side a slur or tie is drawn on. MusicXML states it two ways at once:
 // orientation (over/under) is the curve itself, placement (above/below) only
 // where the notation sits, so the orientation wins where they disagree and
-// the placement stands in where the source states no orientation. Both are
-// read off every edge either way.
-function curveSide(element: XmlElement): CurveSide | undefined {
-  return statedCurveSide(element)?.side
+// the placement stands in where the source states no orientation MusicXML
+// defines. Both are read off every edge either way.
+const CURVE_SIDES = {
+  orientation: new Map<string, CurveSide>([
+    ['over', 'up'],
+    ['under', 'down'],
+  ]),
+  placement: new Map<string, CurveSide>([
+    ['above', 'up'],
+    ['below', 'down'],
+  ]),
 }
 
 /** A side, and the attribute that states it. */
 interface StatedSide {
   side: CurveSide
-  attribute: 'orientation' | 'placement'
+  attribute: keyof typeof CURVE_SIDES
 }
 
-function statedCurveSide(element: XmlElement): StatedSide | undefined {
-  const orientation = attribute(element, 'orientation')
-  const placement = attribute(element, 'placement')
-  if (orientation === 'over') return { side: 'up', attribute: 'orientation' }
-  if (orientation === 'under') return { side: 'down', attribute: 'orientation' }
-  if (placement === 'above') return { side: 'up', attribute: 'placement' }
-  if (placement === 'below') return { side: 'down', attribute: 'placement' }
-  return undefined
+function statedCurveSide(element: XmlElement, context: ReadingContext): StatedSide | undefined {
+  const [first] = (['orientation', 'placement'] as const).flatMap((name) => {
+    const written = attribute(element, name)
+    if (written === undefined) return []
+    const side = CURVE_SIDES[name].get(written)
+    if (side) return [{ side, attribute: name }]
+    context.reportUndefinedAttribute(element, name, 'and is not carried over.')
+    return []
+  })
+  return first
 }
 
 // MusicXML's line-type values are the same words MNX states, so a known one
