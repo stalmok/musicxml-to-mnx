@@ -110,8 +110,10 @@ export type ReadHairpin = Extract<ReadDynamic, { kind: 'gradual' }>
  */
 export interface ReadPartMeasure extends Omit<
   Measure,
-  'dynamics' | 'ottavas' | 'texts' | 'measureRepeat'
+  'sequences' | 'dynamics' | 'ottavas' | 'texts' | 'measureRepeat'
 > {
+  /** Changed once the whole part is read, because a melisma line spans measures. */
+  sequences: Measure['sequences']
   /** The hairpins are added once the whole part is read, because a hairpin spans measures. */
   readonly dynamics: ReadDynamic[]
   /** Filled in once the whole part is read, because a shift spans measures. */

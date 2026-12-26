@@ -19,6 +19,7 @@ import type {
   GraceType,
   NoteValue,
   SequenceItem,
+  Space,
 } from '../../model/score.js'
 import type { ReadEvent, ReadEventNotes, ReadGraceGroup } from '../shared/unfinished.js'
 import type { ReadingContext } from '../shared/readingContext.js'
@@ -87,6 +88,12 @@ export interface HiddenRest {
   readonly lasts: Fraction
   /** Reports it drawn, where it stays an event after all. */
   readonly reportDrawn: () => void
+  /**
+   * Set where a melisma line may end at it, which is settled after the measure
+   * is. The rest stays an event until then. Takes the space it is written as
+   * where no line ends at it, and whether it is the whole of its voice.
+   */
+  readonly hold?: ((space: Space, whole: boolean) => void) | undefined
 }
 
 export interface VoiceBuilder {
