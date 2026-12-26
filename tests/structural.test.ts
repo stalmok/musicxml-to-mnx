@@ -971,6 +971,62 @@ describe('a syllable where the voice lines and the cursor differ', () => {
   })
 })
 
+// Each note of a chord can state an <extend>, and the order of the notes says
+// nothing about the lines.
+describe('a melisma line at a chord', () => {
+  const sung = (text: string, extend = '') => `<lyric><text>${text}</text>${extend}</lyric>`
+  const extend = (type: string) => `<extend type="${type}"/>`
+  const held = (type: string) => `<lyric>${extend(type)}</lyric>`
+  const note = (step: string, lyrics: string, chord = '') =>
+    `<note>${chord}<pitch><step>${step}</step><octave>4</octave></pitch>` +
+    `<duration>1</duration><voice>1</voice><type>quarter</type>${lyrics}</note>`
+  const source = (chord: readonly string[]) =>
+    '<score-partwise version="3.0"><part-list><score-part id="P1"><part-name>Music</part-name>' +
+    '</score-part></part-list><part id="P1"><measure number="1"><attributes>' +
+    '<divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time>' +
+    '<clef><sign>G</sign><line>2</line></clef></attributes>' +
+    note('C', sung('la', extend('start'))) +
+    note('D', '') +
+    chord.map((lyrics, at) => note('EGB'.charAt(at), lyrics, at === 0 ? '' : '<chord/>')).join('') +
+    note('F', held('stop')) +
+    '</measure></part></score-partwise>'
+  const at = (beat: number) => `part 1 measure 1 at 0.${String(beat * 25).padEnd(9, '0')}`
+
+  test.each([
+    [
+      'whose syllable starts a line that another note restates',
+      [sung('lo', extend('start')), held('continue')],
+      ['line 1: la with a line', `line 1: lo with a line to ${at(3)}`],
+    ],
+    [
+      'where a copy of the syllable starts the line',
+      [sung('lo'), sung('lo', extend('start')), held('continue')],
+      ['line 1: la with a line', `line 1: lo with a line to ${at(3)}`],
+    ],
+    [
+      'where another note stops the line before it',
+      [sung('lo', extend('start')), held('stop')],
+      [`line 1: la with a line to ${at(2)}`, `line 1: lo with a line to ${at(3)}`],
+    ],
+    [
+      'whose syllable starts no line',
+      [sung('lo'), held('continue')],
+      [`line 1: la with a line to ${at(2)}`, 'line 1: lo'],
+    ],
+  ])('runs where the converter runs it, %s', (_, chord, [la, lo]) => {
+    for (const notes of [chord, [...chord].reverse()]) {
+      const xml = source(notes)
+      const { mnx } = convertValid(xml)
+
+      expect(lyricPlaces(mnx).sort()).toEqual([
+        `part 1 measure 1 at 0.000000000 ${String(la)}`,
+        `${at(2)} ${String(lo)}`,
+      ])
+      expect(sourceLyricPlaces(parseXmlRoot(xml)).sort()).toEqual(lyricPlaces(mnx).sort())
+    }
+  })
+})
+
 // A grace note goes in the line its voice wrote last. It moves to another line
 // only with a note that takes that line where the grace note stands.
 describe('a syllable on a grace note', () => {
