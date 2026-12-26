@@ -908,8 +908,15 @@ describe('a sign on both sides of a barline', () => {
     )
 
     expect(segnos).toEqual([undefined, { ...START, color: '#FF0000' }])
-    expect(warnings).toMatchObject([
-      { code: 'unrepresentable:cross-part-segno', part: 'P2', measure: 2 },
+    expect(warnings).toEqual([
+      {
+        code: 'unrepresentable:cross-part-segno',
+        message:
+          'The parts of this score state different segnos at one barline, and MNX states one ' +
+          'for the score. The first stated is the one converted.',
+        part: 'P2',
+        measure: 2,
+      },
     ])
   })
 
