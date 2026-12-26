@@ -586,7 +586,8 @@ export class SpannerResolver implements PartCollector {
    *
    * Each voice numbers its own grace notes, so the stop counts those of the voice
    * it is written in. One whose voice has none there ends where the same stop
-   * in another voice does, or else after the grace notes written before it.
+   * in another voice does, on the last note where those differ, or else after the
+   * grace notes written before it.
    *
    * A stop with no grace notes before it keeps the place it was written for a
    * hairpin, and for an octave shift moves back to the last event the cursor
@@ -600,20 +601,17 @@ export class SpannerResolver implements PartCollector {
     const settleGraceNotes = (ends: readonly StopEnd<GracedMark>[]): void => {
       const indexes = ends.map((end) => {
         if (end.stop.graceIndex !== undefined) return end.stop.graceIndex
-        const inOtherVoices = new Set(
-          ends
-            .filter(
-              ({ number, staff, covers }) =>
-                number === end.number &&
-                staff === end.staff &&
-                comparePositions(covers, end.covers) === 0,
-            )
-            .map(({ stop }) => stop.graceIndex)
-            .filter((index) => index !== undefined),
-        )
-        const [index, another] = inOtherVoices
-        if (index !== undefined && another === undefined) return index
-        return end.afterGraceNotes ? 0 : undefined
+        const inOtherVoices = ends
+          .filter(
+            ({ number, staff, covers }) =>
+              number === end.number &&
+              staff === end.staff &&
+              comparePositions(covers, end.covers) === 0,
+          )
+          .map(({ stop }) => stop.graceIndex)
+          .filter((index) => index !== undefined)
+          .sort(compareGraceIndexes)
+        return inOtherVoices.at(-1) ?? (end.afterGraceNotes ? 0 : undefined)
       })
       ends.forEach((end, at) => {
         const index = indexes[at]
