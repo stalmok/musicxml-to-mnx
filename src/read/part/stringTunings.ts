@@ -15,7 +15,11 @@ import { parseWholeNumber } from '../shared/numbers.js'
 import type { PartTransposition } from './partTransposition.js'
 import { isStep, parseSemitones } from '../shared/steps.js'
 import { sameTransposition, soundingPitch } from '../shared/transposition.js'
+import { canShareNote, graceIndexOf, settleGraceIndex } from '../shared/places.js'
+import type { PlaceInMeasure } from '../shared/places.js'
 import type { ReadingContext } from '../shared/readingContext.js'
+import type { GracedMark } from '../shared/unfinished.js'
+import { takeGraceIndex } from './graceMarks.js'
 
 /** The pitch of each string, from the top one down. */
 type Strings = StringConfig['strings']
@@ -24,7 +28,7 @@ type Strings = StringConfig['strings']
 type Accords = ReadonlyMap<number, Pitch>
 
 /** What the source writes about how one staff is tuned, and where. */
-interface TuningStatement {
+export interface TuningStatement extends GracedMark {
   readonly staff: number
   readonly position: Fraction
   readonly tuning:
@@ -87,10 +91,11 @@ export class StringTunings {
     // same written one, so the tuning in force on a staff moves too: at the
     // next note, or at the next tuning, which can name only some strings.
     const stated: SoundingStatement[] = []
-    const move = (staff: number, position: Fraction, inForce: Transposition | undefined) => {
+    const move = (staff: number, at: PlaceInMeasure, inForce: Transposition | undefined) => {
       if (sameTransposition(this.#transpositions.get(staff), inForce)) return
       this.#transpositions.set(staff, inForce)
-      stated.push({ staff, position, tuning: { kind: 'moved' }, transposition: inForce })
+      const place = { position: at.position, ...graceIndexOf(at) }
+      stated.push({ ...place, staff, tuning: { kind: 'moved' }, transposition: inForce })
     }
     const inTime = [...transposition.played(), ...this.#inMeasure].sort((a, b) =>
       compareFractions(a.position, b.position),
@@ -98,18 +103,18 @@ export class StringTunings {
     for (const each of inTime) {
       if ('tuning' in each) {
         const inForce = transposition.at(each.position)
-        move(each.staff, each.position, inForce)
+        move(each.staff, each, inForce)
         stated.push({ ...each, transposition: inForce })
       } else {
-        for (const staff of this.#tuned) move(staff, each.position, each.inForce)
+        for (const staff of this.#tuned) move(staff, { position: each.position }, each.inForce)
       }
     }
     this.#inMeasure = []
 
     const configs: StringConfig[] = []
-    for (const [position, here] of byPosition(stated)) {
+    for (const [{ position, graceIndex }, here] of byPlace(stated)) {
       const strings = this.#changeAt(here, this.tunedStaff, context)
-      if (strings) configs.push({ strings, position })
+      if (strings) configs.push({ strings, position, ...settleGraceIndex(graceIndex) })
     }
     return configs
   }
@@ -220,14 +225,23 @@ function filled(accords: Accords, before: Strings | undefined): Strings | undefi
   return top === undefined || others.length < rest.length ? undefined : [top, ...others]
 }
 
-/** The tunings stated at each point, from the first point on. */
-function byPosition(tunings: readonly SoundingStatement[]): [Fraction, SoundingStatement[]][] {
-  const groups: [Fraction, SoundingStatement[]][] = []
+/**
+ * The tunings stated at each point, from the first point on. Those before, between and
+ * after the grace notes at a position are at different points.
+ */
+function byPlace(
+  tunings: readonly SoundingStatement[],
+): (readonly [PlaceInMeasure & GracedMark, SoundingStatement[]])[] {
+  const groups: (readonly [PlaceInMeasure & GracedMark, SoundingStatement[]])[] = []
   const ordered = [...tunings].sort((a, b) => compareFractions(a.position, b.position))
   for (const tuning of ordered) {
-    const [position, here] = groups.at(-1) ?? []
-    if (position && here && compareFractions(position, tuning.position) === 0) here.push(tuning)
-    else groups.push([tuning.position, [tuning]])
+    const [place, here] = groups.at(-1) ?? []
+    if (place && here && canShareNote(place, tuning)) {
+      takeGraceIndex(place, tuning)
+      here.push(tuning)
+    } else {
+      groups.push([{ position: tuning.position, ...graceIndexOf(tuning) }, [tuning]])
+    }
   }
   return groups
 }

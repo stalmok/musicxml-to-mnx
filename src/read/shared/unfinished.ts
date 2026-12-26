@@ -7,6 +7,7 @@ import type {
   Dynamic,
   Event,
   EventRest,
+  Fine,
   GraceGroup,
   GraceType,
   KitNote,
@@ -19,6 +20,7 @@ import type {
   Ottava,
   Part,
   Score,
+  Segno,
   SequenceItem,
   Space,
   StaffConfig,
@@ -98,6 +100,9 @@ type ReadMark<Mark, Open> = Mark extends unknown ? Omit<Mark, keyof Open> & Open
 
 export type ReadClef = ReadMark<Clef, GracedMark>
 export type ReadStaffConfig = ReadMark<StaffConfig, GracedMark>
+/** A segno or a coda, which have the same fields. */
+export type ReadSign = ReadMark<Segno, GracedMark>
+export type ReadFine = ReadMark<Fine, GracedMark>
 export type ReadTempo = ReadMark<Tempo, GracedMark>
 export type ReadOttava = ReadMark<Ottava, OpenVoice>
 export type ReadText = ReadMark<MeasureText, OpenVoice>

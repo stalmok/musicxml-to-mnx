@@ -930,6 +930,127 @@ describe('a sign on both sides of a barline', () => {
   })
 })
 
+// Grace notes take no time, so marks before, between and after them share a location.
+describe('marks among grace notes', () => {
+  const GRACE =
+    '<note><grace/><pitch><step>D</step><octave>4</octave></pitch><type>eighth</type></note>'
+  const convert = (source: string) => {
+    const { mnx, warnings } = convertValid(source)
+    const { measures } = mnx.global
+    return {
+      types: measures.map(({ jump }) => jump?.type),
+      segnos: measures.map(({ segno }) => segno?.location.graceIndex),
+      signs: measures.map(({ segno, coda }) => (segno ?? coda) !== undefined),
+      codes: warnings.map(({ code }) => code),
+    }
+  }
+
+  test('do not make a coda before a grace note the drawing of a jump after it', () => {
+    const body = CODA + GRACE + TO_CODA + NOTE
+
+    expect(convert(score(body, NOTE + DA_CAPO))).toMatchObject({
+      types: ['toCoda', 'dcAlCoda'],
+      signs: [true, false],
+    })
+  })
+
+  test('keep a coda and its jump after the same grace note together', () => {
+    const { types, signs } = convert(
+      score(GRACE + CODA + TO_CODA + NOTE, NOTE + DA_CAPO, CODA + NOTE),
+    )
+
+    expect(types).toEqual(['toCoda', 'dcAlCoda', undefined])
+    expect(signs).toEqual([false, false, true])
+  })
+
+  test.each([
+    ['before the segno is not met', FINE + GRACE + SEGNO + NOTE, 'segno'],
+    ['after the segno is met', SEGNO + GRACE + FINE + NOTE, 'dsAlFine'],
+    ['at the segno is met', GRACE + SEGNO + FINE + NOTE, 'dsAlFine'],
+  ])('a Fine %s', (_, body, type) => {
+    expect(convert(score(body, NOTE + DAL_SEGNO)).types).toEqual([undefined, type])
+  })
+
+  test.each([
+    ['the Fine', FINE, TO_CODA, 'dcAlFine'],
+    ['the to-coda jump', TO_CODA, FINE, 'dcAlCoda'],
+  ])('stop a replay at %s where that comes first', (_, first, second, type) => {
+    const body = GRACE + first + GRACE + second + NOTE
+
+    expect(convert(score(body, NOTE + DA_CAPO, CODA + NOTE)).types[1]).toBe(type)
+  })
+
+  const parts = (...bodies: string[]) =>
+    '<score-partwise>' +
+    bodies
+      .map(
+        (body, at) =>
+          `<part id="P${String(at + 1)}"><measure number="1">` +
+          `<attributes><divisions>4</divisions></attributes>${body}</measure></part>`,
+      )
+      .join('') +
+    '</score-partwise>'
+
+  test.each([
+    ['segno', SEGNO],
+    ['coda', CODA],
+    ['fine', FINE],
+    ['jump', DA_CAPO],
+  ] as const)('give a %s its place where a part with none restates it', (kind, mark) => {
+    for (const bodies of [
+      [GRACE + mark + NOTE, mark + NOTE],
+      [mark + NOTE, GRACE + mark + NOTE],
+    ]) {
+      const { mnx, warnings } = convertValid(parts(...bodies))
+
+      expect(mnx.global.measures[0]?.[kind]?.location).toEqual({ fraction: [0, 1], graceIndex: 0 })
+      expect(warnings).toEqual([])
+    }
+  })
+
+  test.each([
+    ['segno', SEGNO, 'unrepresentable:cross-part-segno'],
+    ['coda', CODA, 'unrepresentable:cross-part-mark'],
+    ['fine', FINE, 'unrepresentable:cross-part-mark'],
+    ['jump', DA_CAPO, 'unrepresentable:cross-part-mark'],
+  ] as const)('are two of a %s where two parts state it on others of them', (kind, mark, code) => {
+    const { mnx, warnings } = convertValid(
+      parts(GRACE + mark + GRACE + NOTE, GRACE + GRACE + mark + NOTE),
+    )
+
+    expect(mnx.global.measures[0]?.[kind]?.location).toEqual({ fraction: [0, 1], graceIndex: 1 })
+    expect(warnings.map((warning) => warning.code)).toEqual([code])
+  })
+
+  test('give a jump no place from another kind of jump', () => {
+    const { mnx } = convertValid(parts(DA_CAPO + NOTE, GRACE + TO_CODA + NOTE))
+
+    expect(mnx.global.measures[0]?.jump).toEqual({ location: { fraction: [0, 1] }, type: 'dc' })
+  })
+
+  test('keep a segno on each side of a barline apart where they stand between', () => {
+    const before = convert(score(NOTE + SEGNO + GRACE, SEGNO + NOTE))
+    const after = convert(score(NOTE + SEGNO, GRACE + SEGNO + NOTE))
+
+    expect(before.signs).toEqual([true, true])
+    expect(after.signs).toEqual([true, true])
+    expect(after.segnos).toEqual([undefined, 0])
+  })
+
+  test('leave a segno on each side of a barline one where they stand outside', () => {
+    const { signs, segnos } = convert(score(NOTE + GRACE + SEGNO, SEGNO + GRACE + NOTE))
+
+    expect(signs).toEqual([false, true])
+    expect(segnos).toEqual([undefined, undefined])
+  })
+
+  test('do not make a coda over the barline the drawing of a jump after them', () => {
+    const { signs } = convert(score(NOTE + CODA, CODA + GRACE + TO_CODA + NOTE, NOTE + DA_CAPO))
+
+    expect(signs).toEqual([false, true, false])
+  })
+})
+
 // A jump is taken once, so a replay runs on past the jump that started it.
 // MusicXML states no al Fine on the jump: a Fine ends the piece once a jump
 // has been taken, wherever it stands.

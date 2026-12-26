@@ -1,7 +1,6 @@
 // Reading a <sound>: playback, and the navigation it carries.
 
 import type { Fraction } from '../../fraction.js'
-import type { Fine } from '../../model/score.js'
 import type { ReadJump, UndrawnSign } from '../part/globalMeasures.js'
 import type { XmlElement } from '../../xml/parse.js'
 import { attribute, children } from '../../xml/tree.js'
@@ -11,10 +10,11 @@ import type { SoundTempo } from '../part/measureMarks.js'
 import { parseDecimal } from '../shared/numbers.js'
 import { attributeLoss } from '../shared/unrepresentable.js'
 import type { ReadingContext } from '../shared/readingContext.js'
+import type { ReadFine } from '../shared/unfinished.js'
 
 /** The navigation a single <sound> element carries a home for. */
 export interface SoundReading {
-  fine: Fine | undefined
+  fine: ReadFine | undefined
   /** In the order the <sound> states them. MNX states one per measure. */
   jumps: ReadJump[]
   /** The segno or coda the <sound> names, beside a sign or for playback only. */
@@ -58,7 +58,7 @@ export function readSound(
   instruments: InstrumentChanges,
   context: ReadingContext,
 ): SoundReading {
-  let fine: Fine | undefined
+  let fine: ReadFine | undefined
   const jumps: ReadJump[] = []
   const marks: UndrawnSign['kind'][] = []
   let tempo: SoundTempo | undefined

@@ -1,12 +1,12 @@
 // Merges the measures each part states into the score's measures, and reports
 // where the parts disagree.
 
-import { compareFractions } from '../../fraction.js'
-import type { Ending, Fine, Key } from '../../model/score.js'
+import type { Ending, Key } from '../../model/score.js'
 import type { XmlElement } from '../../xml/parse.js'
 import type { ReportContext, WarningCollector } from '../shared/collector.js'
 import type { Stated } from '../shared/element.js'
 import {
+  compareMarks,
   restatesColor,
   sameFermata,
   sameNumbers,
@@ -15,6 +15,7 @@ import {
 } from '../part/globalMeasures.js'
 import type {
   KeysAcrossParts,
+  NavigationMark,
   ReadGlobalMeasure,
   ReadJump,
   StatedSign,
@@ -23,7 +24,7 @@ import type {
 import { takeGraceIndex } from '../part/graceMarks.js'
 import type { StatedTempo } from '../part/measureMarks.js'
 import { canShareNote } from '../shared/places.js'
-import type { ReadTempo } from '../shared/unfinished.js'
+import type { ReadFine, ReadTempo } from '../shared/unfinished.js'
 
 /** A part's signatures settled against the score's. */
 export interface AcrossParts extends KeysAcrossParts {
@@ -212,8 +213,8 @@ export function mergeGlobalMeasures(
       // one wins.
       segno: mergeSigns(existing?.segno, measure.segno),
       coda: mergeSigns(existing?.coda, measure.coda),
-      fine: existing?.fine ?? measure.fine,
-      jump: existing?.jump ?? measure.jump,
+      fine: mergeMarks(existing?.fine, measure.fine, sameFine),
+      jump: mergeMarks(existing?.jump, measure.jump, sameJump),
       // Settled over every part once all are merged.
       multimeasureRest: undefined,
       // A break is one of those three, and is usually written into one part
@@ -232,9 +233,22 @@ function mergeSigns(
   first: StatedSign | undefined,
   second: StatedSign | undefined,
 ): StatedSign | undefined {
-  if (!first || !second) return first ?? second
-  if (sameSign(first.value, second.value)) return first
-  return { ...first, others: [...first.others, second] }
+  if (first && second && !sameSign(first.value, second.value)) {
+    return { ...first, others: [...first.others, second] }
+  }
+  return mergeMarks(first, second, sameSign)
+}
+
+/** The first mark stated, on the grace note a later part gives for the same mark. */
+function mergeMarks<Mark extends NavigationMark, Placed extends Stated<Mark>>(
+  first: Placed | undefined,
+  second: Placed | undefined,
+  same: (a: Mark, b: Mark) => boolean,
+): Placed | undefined {
+  if (first && second && same(first.value, second.value)) {
+    takeGraceIndex(first.value, second.value)
+  }
+  return first ?? second
 }
 
 function sameEnding(a: Ending, b: Ending): boolean {
@@ -246,12 +260,12 @@ function sameEnding(a: Ending, b: Ending): boolean {
   )
 }
 
-function sameFine(a: Fine, b: Fine): boolean {
-  return compareFractions(a.location, b.location) === 0 && restatesColor(a, b)
+function sameFine(a: ReadFine, b: ReadFine): boolean {
+  return compareMarks(a, b) === 0 && restatesColor(a, b)
 }
 
 function sameJump(a: ReadJump, b: ReadJump): boolean {
-  return compareFractions(a.location, b.location) === 0 && a.sound === b.sound
+  return compareMarks(a, b) === 0 && a.sound === b.sound
 }
 
 /**

@@ -493,6 +493,141 @@ describe('a clef, a line count or a tempo among grace notes', () => {
   })
 })
 
+describe('a segno, a coda, a Fine, a jump or a string tuning among grace notes', () => {
+  const tuningOf = (steps: string) =>
+    '<attributes><staff-details>' +
+    [...steps]
+      .map(
+        (step, at) =>
+          `<staff-tuning line="${String(at + 1)}"><tuning-step>${step}</tuning-step>` +
+          '<tuning-octave>3</tuning-octave></staff-tuning>',
+      )
+      .join('') +
+    '</staff-details></attributes>'
+  const accords = (steps: string) =>
+    '<scordatura>' +
+    [...steps]
+      .map(
+        (step, at) =>
+          `<accord string="${String(at + 1)}"><tuning-step>${step}</tuning-step>` +
+          '<tuning-octave>3</tuning-octave></accord>',
+      )
+      .join('') +
+    '</scordatura>'
+  const barline = (inner: string) => `<barline>${inner}</barline>`
+  const SEGNO = direction('<segno/>')
+  const CODA = direction('<coda/>')
+  const FINE = '<sound fine="yes"/>'
+  const DA_CAPO = '<sound dacapo="yes"/>'
+  const worded = (sound: string) => direction('<words>here</words>', sound)
+  const TUNING = tuningOf('EAD')
+  const read = (body: string, staves = 1) => {
+    const { mnx, lost } = convert(body, staves)
+    const { segno, coda, fine, jump } = mnx.global.measures[0] ?? {}
+    const configs = mnx.parts[0]?.measures[0]?.stringConfigs ?? []
+    return {
+      places: [
+        ...configs.map(({ position }) => position),
+        ...[segno, coda, fine, jump].flatMap((mark) => (mark ? [mark.location] : [])),
+      ],
+      lost: lost.filter(([code]) => code !== 'unrepresentable:jump-wording'),
+    }
+  }
+  const at = (num: number, den: number, graceIndex?: number) => ({
+    fraction: [num, den],
+    ...(graceIndex === undefined ? {} : { graceIndex }),
+  })
+
+  describe.each([
+    ['a segno', SEGNO],
+    ['a coda', CODA],
+    ['a Fine', FINE],
+    ['a jump', DA_CAPO],
+    ['a Fine in a direction', worded(FINE)],
+    ['a jump in a direction', worded(DA_CAPO)],
+    ['a string tuning', TUNING],
+    ['a scordatura', direction(accords('EAD'))],
+  ])('where it is %s', (_, mark) => {
+    test.each([
+      ['after them', note() + grace() + mark + note(), at(1, 4, 0)],
+      ['between them', note() + grace() + mark + grace() + note(), at(1, 4, 1)],
+      ['before them', note() + mark + grace() + note(), at(1, 4)],
+      ['after the last of the measure', note() + grace() + mark, at(1, 4, 0)],
+      ['after those that open the measure', grace() + mark + note(), at(0, 1, 0)],
+      ['on a note with none', note() + mark + note(), at(1, 4)],
+    ])('states its place %s', (_place, body, place) => {
+      expect(read(body)).toEqual({ places: [place], lost: [] })
+    })
+
+    test('takes its place from the voice with the grace notes', () => {
+      const graced = note() + grace() + mark + note()
+      const plain = note(1, 2) + mark + note(1, 2)
+
+      expect(read(graced + back(2) + plain)).toEqual({ places: [at(1, 4, 0)], lost: [] })
+      expect(read(plain + back(2) + graced)).toEqual({ places: [at(1, 4, 0)], lost: [] })
+    })
+  })
+
+  test.each([
+    ['a segno', '<segno/>'],
+    ['a coda', '<coda/>'],
+  ])('is after the last ones of the measure where %s is on the barline', (_, sign) => {
+    expect(read(note() + grace() + barline(sign)).places).toEqual([at(1, 4, 0)])
+  })
+
+  test.each([
+    ['a segno', SEGNO],
+    ['a scordatura', direction(accords('EAD'))],
+  ])('is where the cursor is where an offset draws %s in another measure', (_, mark) => {
+    const moved = mark.replace('</direction>', '<offset>-2</offset></direction>')
+    const { mnx } = convertValid(
+      '<score-partwise><part id="P1">' +
+        `<measure number="1">${attributes(1)}${note()}</measure>` +
+        `<measure number="2">${note()}${grace()}${moved}${note()}</measure></part></score-partwise>`,
+    )
+    const { segno } = mnx.global.measures[1] ?? {}
+    const [config] = mnx.parts[0]?.measures[1]?.stringConfigs ?? []
+
+    expect([segno?.location ?? config?.position]).toEqual([at(1, 4, 0)])
+  })
+
+  test('states no grace index where an offset moves it in its measure', () => {
+    const moved = direction('<segno/>', '<offset>-1</offset>')
+
+    expect(read(note() + grace() + moved + note()).places).toEqual([at(0, 1)])
+  })
+
+  test.each([
+    ['segno', SEGNO],
+    ['coda', CODA],
+    ['sound', FINE],
+    ['sound', DA_CAPO],
+  ])('is a second %s on another of the grace notes, which is reported', (element, mark) => {
+    expect(read(grace() + mark + grace() + mark + note())).toEqual({
+      places: [at(0, 1, 1)],
+      lost: [['unrepresentable:element', element]],
+    })
+  })
+
+  test('is a tuning for the grace notes and another for their note', () => {
+    expect(read(note() + TUNING + grace() + tuningOf('DAD') + note())).toEqual({
+      places: [at(1, 4), at(1, 4, 0)],
+      lost: [],
+    })
+  })
+
+  test('is a tuning replaced by another before the same grace note', () => {
+    expect(read(grace() + TUNING + tuningOf('DAD') + note())).toEqual({
+      places: [at(0, 1, 0)],
+      lost: [['unrepresentable:string-config', 'staff-tuning']],
+    })
+  })
+
+  test('is a tuning after grace notes on any staff of the part', () => {
+    expect(read(grace(2) + TUNING + note(2), 2).places).toEqual([at(0, 1, 0)])
+  })
+})
+
 const inSecond = (body: string) => body.replaceAll('<voice>1<', '<voice>2<')
 const spanOf = (body: string, staves = 1) => {
   const { mnx, lost } = convert(body, staves)
