@@ -19,7 +19,7 @@ import type {
   NoteValue,
   NoteValueBase,
 } from '../../model/score.js'
-import type { ReadEvent } from '../shared/unfinished.js'
+import type { ReadEvent, ReadLyricExtender } from '../shared/unfinished.js'
 import type { XmlElement } from '../../xml/parse.js'
 import { attribute, child, requireChild, trimmedText } from '../../xml/tree.js'
 import { beamCountForValue, beamMarkers } from '../notation/beams.js'
@@ -107,10 +107,15 @@ export function readNote(
   }
 
   const length = readLength(note, rest, state, context)
-  const { event, endsLine } = readEvent(note, rest, length.value, state, context)
-  const undrawn = isUndrawnRest(note, event, endsLine)
+  const { event, endingLines } = readEvent(note, rest, length.value, state, context)
+  const undrawn = isUndrawnRest(note, event)
+  // A later note can take the line on, so what the rest loses waits until then.
+  const held = undrawn && endingLines.length > 0
+  const reportValue = (unseen: boolean) => {
+    reportMeasureRestValue(note, rest, length, unseen, context)
+  }
   if (note.rest && !undrawn) note.reportHidden()
-  if (rest.fills) reportRestEventValue(element, note.written, length.lasts, undrawn, context)
+  if (rest.fills && !held) reportValue(undrawn)
 
   if (note.grace) {
     const placed = placeGraceNote(note, note.grace, event, state, builder, context)
@@ -124,12 +129,37 @@ export function readNote(
 
   const placed = placeEvent(note, rest, event, length, builder, context)
   if (undrawn) {
+    const written = lengthOf(length.value)
+    const reportDrawn = () => {
+      note.reportHidden()
+      if (held) reportValue(false)
+    }
     voice.markHiddenRest(event, {
-      lasts: silentLength(note.duration, state, lengthOf(length.value)),
-      reportDrawn: note.reportHidden,
+      lasts: rest.fills || rest.candidate ? silentLength(note.duration, state, written) : written,
+      reportDrawn,
+      hold: held
+        ? (space, whole) => {
+            state.melismaLines.holdRest({
+              event: event.id,
+              measureIndex: context.measureIndex,
+              lines: endingLines,
+              space,
+              reportDrawn,
+              reportUndrawn: () => {
+                if (!whole) reportValue(true)
+              },
+            })
+          }
+        : undefined,
     })
   }
-  holdMeasureRest(note, rest, event, length, { undrawn, endsLine }, context)
+  // A melisma line ending at a rest needs its id, which the sequence's rest
+  // does not have, so the rest stays an event.
+  if (endingLines.length === 0) {
+    holdMeasureRest(note, rest, event, () => {
+      reportValue(undrawn)
+    })
+  } else if (rest.candidate && !held) reportValue(false)
   readEventSpanners(note, placed, undefined, state, builder, context)
   closeTremoloAndTuplets(opened, placed, builder, voice, context, element.line)
 }
@@ -459,18 +489,18 @@ function readLength(
   return { value, scale, measure, lasts, lasting }
 }
 
-/** The event a note makes, before it is in its voice, and whether a melisma line ends at it. */
+/** The event a note makes, before it is in its voice, and the melisma lines that end at it. */
 function readEvent(
   note: VoicedNote,
   rest: RestToPlace,
   value: NoteValue,
   state: PartState,
   context: ReadingContext,
-): { event: ReadEvent; endsLine: boolean } {
+): { event: ReadEvent; endingLines: ReadLyricExtender[] } {
   const { element, eventNotations } = note
   const body = readBody(note, value.base, state, context)
   const id = state.ids.nextEvent()
-  const { lyrics, endsLine } = readLyrics(element, note.voice.name, id, state, context)
+  const { lyrics, endingLines } = readLyrics(element, note.voice.name, id, state, context)
   const stem = rest.fills ? rest.stem : readStemDirection(element, context)
   const event: ReadEvent = {
     kind: 'event',
@@ -484,7 +514,7 @@ function readEvent(
     fermata: readFermata(eventNotations, context),
     body,
   }
-  return { event, endsLine }
+  return { event, endingLines }
 }
 
 /** The rest or the note an event holds. */
@@ -527,16 +557,16 @@ function readNoteOrKitNote(
 
 /**
  * Whether a hidden rest is converted as a space, which holds nothing else. A
- * grace group and a two-note tremolo hold events alone.
+ * grace group and a two-note tremolo hold events alone. Whether a melisma line
+ * ends at the rest is asked apart, because a later note can take the line on.
  */
-function isUndrawnRest(note: VoicedNote, event: ReadEvent, endsLine: boolean): boolean {
+function isUndrawnRest(note: VoicedNote, event: ReadEvent): boolean {
   const { element, voice } = note
   return (
     note.rest !== undefined &&
     note.hidden &&
     !note.grace &&
     !voice.insideTremolo() &&
-    !endsLine &&
     event.lyrics.size === 0 &&
     Object.keys(event.markings).length === 0 &&
     event.fermata === undefined &&
@@ -586,27 +616,33 @@ function placeEvent(
     : builder.addEvent(voice, event, eventNotations, scale.factor, lasts, path, line, staff)
 }
 
-/**
- * Holds a rest that may be the measure's until the voice is whole. A melisma
- * line ending at it needs its id, which the sequence's rest does not have, so
- * it stays an event.
- */
+/** Holds a rest that may be the measure's until the voice is whole. */
 function holdMeasureRest(
-  { element, voice }: VoicedNote,
+  { voice }: VoicedNote,
   { candidate }: RestToPlace,
   event: ReadEvent,
-  { scale, lasting }: NoteTime,
-  { undrawn, endsLine }: { undrawn: boolean; endsLine: boolean },
-  context: ReadingContext,
+  reportValue: () => void,
 ): void {
   // Only a rest is ever a candidate.
   if (!candidate || event.body.kind !== 'rest') return
-  const { written, duration } = candidate
-  const reportValue = lasting
-    ? () => reportRestEventValue(element, written, duration, undrawn, context)
-    : () => reportDurationMismatch(element, written, duration, scale, context)
-  if (endsLine) reportValue()
-  else voice.markMeasureRest(event, event.body, written, { event: reportValue })
+  voice.markMeasureRest(event, event.body, candidate.written, { event: reportValue })
+}
+
+/**
+ * Reports what a rest that fills the measure, or may, loses of its value where
+ * it stays an event. A rest that is `undrawn` loses nothing drawn.
+ */
+function reportMeasureRestValue(
+  { element, written }: VoicedNote,
+  { candidate }: RestToPlace,
+  { lasts, scale, lasting }: NoteTime,
+  undrawn: boolean,
+  context: ReadingContext,
+): void {
+  if (lasting) reportRestEventValue(element, written, lasts, undrawn, context)
+  else if (candidate) {
+    reportDurationMismatch(element, candidate.written, candidate.duration, scale, context)
+  }
 }
 
 /** A note carrying <chord>, joined to the event before it. */

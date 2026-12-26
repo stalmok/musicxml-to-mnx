@@ -201,6 +201,234 @@ describe('a hidden rest', () => {
     expect(warnings).toEqual([drawnAnyway])
   })
 
+  describe('under a melisma line', () => {
+    const start = '<lyric><text>la</text><extend type="start"/></lyric>'
+    const held = (type: string, line = 1) =>
+      `<lyric number="${String(line)}"><extend type="${type}"/></lyric>`
+    const syllable = '<lyric><text>lo</text></lyric>'
+    const FIVE_FOUR = '<time><beats>5</beats><beat-type>4</beat-type></time>'
+
+    /** Every item of the part, the item each line of a syllable runs to, and the warnings. */
+    const convertLine = (bodies: readonly string[], time?: string) => {
+      const { mnx, warnings } = convertValid(measures(bodies, time))
+      const items = (mnx.parts[0]?.measures ?? []).flatMap((measure) =>
+        (measure.sequences[0]?.content ?? []).flatMap((item) =>
+          item.type === 'tuplet' ? item.content : [item],
+        ),
+      )
+      const at = new Map(items.flatMap((item, index) => ('id' in item ? [[item.id, index]] : [])))
+      const targets = items.flatMap((item) =>
+        Object.values(('lyrics' in item ? item.lyrics?.lines : undefined) ?? {}).flatMap(
+          ({ extender }) => (extender?.target === undefined ? [] : [at.get(extender.target)]),
+        ),
+      )
+      return {
+        items: items.map((item) =>
+          item.type === 'space'
+            ? item.duration.join('/')
+            : 'rest' in item
+              ? 'rest'
+              : (item.type ?? 'note'),
+        ),
+        targets,
+        warnings: warnings.map((w) => [w.code, w.element, w.attribute]),
+      }
+    }
+
+    test.each([
+      [
+        'a stop',
+        [
+          note(12, 'quarter', start) +
+            hidden(12, 'quarter', held('continue')) +
+            note(24, 'half', held('stop')),
+        ],
+      ],
+      [
+        'a continue',
+        [
+          note(12, 'quarter', start) +
+            hidden(12, 'quarter', held('continue')) +
+            note(24, 'half', held('continue')),
+        ],
+      ],
+      [
+        'a stop in the next measure',
+        [
+          note(24, 'half', start) + hidden(24, 'half', held('continue')),
+          note(48, 'whole', held('stop')),
+        ],
+      ],
+    ])('is a space where the line goes on to %s', (_, bodies) => {
+      const { items, targets, warnings } = convertLine(bodies)
+
+      expect(items).toEqual(['note', bodies.length > 1 ? '1/2' : '1/4', 'note'])
+      expect(targets).toEqual([2])
+      expect(warnings).toEqual([])
+    })
+
+    test.each([
+      ['at the next syllable', syllable],
+      ['with the part', ''],
+    ])('stays an event where the line ends %s', (_, next) => {
+      expect(
+        convertLine([
+          note(12, 'quarter', start) +
+            hidden(12, 'quarter', held('continue')) +
+            note(24, 'half', next),
+        ]),
+      ).toEqual({ items: ['note', 'rest', 'note'], targets: [1], warnings: [drawnAnyway] })
+    })
+
+    test('is a space where the line goes on to another hidden rest, which stays an event', () => {
+      expect(
+        convertLine([
+          note(12, 'quarter', start) +
+            hidden(12, 'quarter', held('continue')) +
+            hidden(24, 'half', held('stop')),
+        ]),
+      ).toEqual({ items: ['note', '1/4', 'rest'], targets: [2], warnings: [drawnAnyway] })
+    })
+
+    test('stays an event where one of two lines ends at it', () => {
+      const both = start + start.replace('<lyric>', '<lyric number="2">')
+      expect(
+        convertLine([
+          note(12, 'quarter', both) +
+            hidden(12, 'quarter', held('continue') + held('stop', 2)) +
+            note(24, 'half', held('stop')),
+        ]),
+      ).toEqual({ items: ['note', 'rest', 'note'], targets: [2, 1], warnings: [drawnAnyway] })
+    })
+
+    // The <extend> on the first note of the chord reaches the line until the
+    // second note starts one of its own.
+    test('stays an event where the chord after it restates the start of its own line', () => {
+      const member = note(24, 'half', start.replace('la', 'lo'))
+        .replace('<note>', '<note><chord/>')
+        .replace('<step>C', '<step>E')
+      expect(
+        convertLine([
+          note(12, 'quarter', start) +
+            hidden(12, 'quarter', held('continue')) +
+            note(24, 'half', held('continue')) +
+            member,
+        ]),
+      ).toEqual({ items: ['note', 'rest', 'note'], targets: [1], warnings: [drawnAnyway] })
+    })
+
+    test('stays an event where it carries a fermata', () => {
+      const fermata = '<notations><fermata/></notations>'
+      expect(
+        convertLine([
+          note(12, 'quarter', start) +
+            hidden(12, 'quarter', fermata + held('continue')) +
+            note(24, 'half', held('stop')),
+        ]),
+      ).toEqual({ items: ['note', 'rest', 'note'], targets: [2], warnings: [drawnAnyway] })
+    })
+
+    test('takes its written value inside a tuplet', () => {
+      const bracket = (type: string) => `<notations><tuplet type="${type}"/></notations>`
+      expect(
+        convertLine([
+          note(4, 'eighth', triplet(bracket('start')) + start) +
+            hidden(4, 'eighth', triplet('') + held('continue')) +
+            note(4, 'eighth', triplet(bracket('stop')) + held('stop')) +
+            note(36, 'half', '<dot/>'),
+        ]),
+      ).toEqual({ items: ['note', '1/8', 'note', 'note'], targets: [2], warnings: [] })
+    })
+
+    test.each([
+      ['marked as the measure’s', hiddenMeasure(48, held('continue')), FOUR_FOUR, 48, '1/1'],
+      [
+        'written as a whole rest in 3/4',
+        hidden(36, 'whole', held('continue')),
+        THREE_FOUR,
+        36,
+        '3/4',
+      ],
+      [
+        'whose length no note value writes',
+        hidden(60, 'whole', held('continue')),
+        FIVE_FOUR,
+        60,
+        '5/4',
+      ],
+      [
+        'that states no duration',
+        hiddenMeasure(0, `<type>whole</type>${held('continue')}`).replace(
+          '<duration>0</duration>',
+          '',
+        ),
+        FIVE_FOUR,
+        60,
+        '5/4',
+      ],
+      [
+        'that runs past the time signature',
+        hiddenMeasure(60, `<type>whole</type>${held('continue')}`),
+        FOUR_FOUR,
+        48,
+        '1/1',
+      ],
+    ])(
+      'is a space of its length where it fills the measure, %s',
+      (_, rest, time, whole, length) => {
+        const quarters = (lyrics: string) =>
+          note(12, 'quarter', lyrics) + note(12, 'quarter').repeat(whole / 12 - 1)
+        const { items, targets, warnings } = convertLine(
+          [quarters(start), rest, quarters(held('stop'))],
+          time,
+        )
+
+        expect(items[whole / 12]).toBe(length)
+        expect(targets).toEqual([whole / 12 + 1])
+        expect(warnings).toEqual([])
+      },
+    )
+
+    test('loses the value it is drawn as where it fills the measure and the line ends at it', () => {
+      const { items, targets, warnings } = convertLine(
+        [note(36, 'half', `<dot/>${start}`), hidden(36, 'whole', held('continue'))],
+        THREE_FOUR,
+      )
+
+      expect(items).toEqual(['note', 'rest'])
+      expect(targets).toEqual([1])
+      expect(warnings).toEqual([drawnAnyway, ['unrepresentable:rest-value', 'note', undefined]])
+    })
+
+    // Beside a grace note, the rest is written as its value.
+    test('reports a value that does not last its duration beside a grace note', () => {
+      const { items, warnings } = convertLine(
+        [
+          note(48, 'whole', start) + note(12, 'quarter'),
+          GRACE + hidden(60, 'whole', held('continue')),
+          note(48, 'whole', held('stop')) + note(12, 'quarter'),
+        ],
+        FIVE_FOUR,
+      )
+
+      expect(items.slice(2, 4)).toEqual(['grace', '1/1'])
+      expect(warnings).toEqual([['inconsistent:duration', 'note', undefined]])
+    })
+
+    test('stays drawn where a drawn rest is written over it', () => {
+      const { items, warnings } = convertLine([
+        note(48, 'whole', start),
+        hiddenMeasure(48, held('continue')) +
+          '<backup><duration>48</duration></backup>' +
+          hidden(48, 'whole').replace(' print-object="no"', ''),
+        note(48, 'whole', held('stop')),
+      ])
+
+      expect(items).toEqual(['note', 'rest', 'note'])
+      expect(warnings).toEqual([drawnAnyway, ['redundant:rest', 'rest', undefined]])
+    })
+  })
+
   test('stays an event under a beam', () => {
     const beam = (kind: string) => `<beam number="1">${kind}</beam>`
     const { mnx, warnings } = convertValid(

@@ -24,7 +24,7 @@ import type { LyricLines } from './lyricLines.js'
 import type { MelismaLines } from './melismaLines.js'
 import { reportHidden } from '../shared/unrepresentable.js'
 import type { ReadingContext } from '../shared/readingContext.js'
-import type { ReadPart } from '../shared/unfinished.js'
+import type { ReadLyricExtender, ReadPart } from '../shared/unfinished.js'
 
 // MusicXML's syllabic values, in MNX's spelling. A syllable standing on its
 // own carries no type in MNX, so "single", and no syllabic, map to
@@ -45,8 +45,8 @@ interface LyricState {
 const EXTEND_TYPES: ReadonlySet<string> = new Set(['start', 'stop', 'continue'])
 
 /**
- * The syllables under a note, by the verse line each is sung on, and whether
- * a melisma line ends at the note's event. `event` is the id of that event,
+ * The syllables under a note, by the verse line each is sung on, and the
+ * melisma lines that end at the note's event unless a later note takes them on. `event` is the id of that event,
  * and `voice` the voice it is in. A note of a chord adds its syllables to
  * those the chord's notes before it sing.
  */
@@ -57,7 +57,7 @@ export function readLyrics(
   { melismaLines, lyricLines }: LyricState,
   context: ReadingContext,
   chord?: ReadonlyMap<string, Lyric>,
-): { lyrics: Map<string, Lyric>; endsLine: boolean } {
+): { lyrics: Map<string, Lyric>; endingLines: ReadLyricExtender[] } {
   const lyrics = new Map(chord)
   const note = element.element
   const verses = new Set<string>()
@@ -113,8 +113,8 @@ export function readLyrics(
     const extender = extend && !stops ? melismaLines.start(key, event) : sung.extender
     lyrics.set(verse.line, extender ? { ...sung, extender } : sung)
   }
-  const endsLine = [...verses].some((verse) => melismaLines.endsAt(verse, event))
-  return { lyrics, endsLine }
+  const endingLines = [...verses].flatMap((verse) => melismaLines.endingAt(verse, event))
+  return { lyrics, endingLines }
 }
 
 /**

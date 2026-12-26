@@ -283,18 +283,27 @@ function settleCandidateRests(measure: ReadMeasure): void {
  * Writes each hidden rest that holds nothing drawn as a space. One the
  * sequence states as the measure's rest gives way to a space of the time it
  * lasts, no further than `bound`. Any other takes the time of its value, which
- * the brackets around it scale as they do the rest's.
+ * the brackets around it scale as they do the rest's. One a melisma line may
+ * end at stays an event, and is held with the space it may give way to.
  */
 function writeHiddenRests(measure: ReadMeasure, bound: Fraction | undefined): void {
   for (const builder of allBuilders(measure)) {
     const { hiddenRests, measureRest } = builder
     if (hiddenRests.size === 0) continue
+    const withinBound = (lasts: Fraction) =>
+      bound && compareFractions(lasts, bound) > 0 ? bound : lasts
     if (builder.fullMeasure && measureRest?.origin === 'candidate') {
       const { lasts } = hiddenRests.get(measureRest.event) as HiddenRest
-      const duration = bound && compareFractions(lasts, bound) > 0 ? bound : lasts
       builder.fullMeasure = undefined
-      builder.tuplets.append({ kind: 'space', duration })
+      builder.tuplets.append({ kind: 'space', duration: withinBound(lasts) })
       continue
+    }
+    const content = builder.tuplets.content()
+    for (const [rest, { lasts, hold }] of hiddenRests) {
+      if (!hold) continue
+      const whole = content.length === 1 && content[0] === rest
+      hold({ kind: 'space', duration: whole ? withinBound(lasts) : lengthOf(rest.value) }, whole)
+      hiddenRests.delete(rest)
     }
     const written = (item: SequenceItem): SequenceItem => {
       if (item.kind === 'tuplet') return { ...item, content: item.content.map(written) }

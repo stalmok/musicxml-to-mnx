@@ -6,9 +6,13 @@
 // later. So the notes of an event are settled together: each statement read
 // settles all of them again, from where the line before the event stood. What
 // they lose is reported once no note of the event can change it.
+//
+// A hidden rest is written as a space, which a line cannot end at. Whether one
+// does is known only once the part is read, so such a rest is held until then.
 
+import type { Sequence, SequenceItem, Space } from '../../model/score.js'
 import type { XmlElement } from '../../xml/parse.js'
-import type { ReadLyricExtender } from '../shared/unfinished.js'
+import type { ReadLyricExtender, ReadPartMeasure } from '../shared/unfinished.js'
 
 /** A line, and where it stood once an event was read. */
 interface LineBefore {
@@ -47,12 +51,27 @@ interface VerseEvent {
   unclosed: readonly Extension[]
 }
 
+/** A hidden rest that a line runs to, unless a later note takes the line on. */
+export interface HeldRest {
+  readonly event: string
+  readonly measureIndex: number
+  /** The lines that run to it once its own lyrics are read. */
+  readonly lines: readonly ReadLyricExtender[]
+  /** What is written for it where no line ends at it. */
+  readonly space: Space
+  /** Reports what is lost where it stays an event. */
+  readonly reportDrawn: () => void
+  /** Reports what is lost where it is a space. */
+  readonly reportUndrawn: () => void
+}
+
 /**
  * The melisma lines of a part, by voice and verse line. A line stays open once
  * a lyric stops it, so another note of the same chord can stop it again.
  */
 export class MelismaLines {
   readonly #verses = new Map<string, VerseEvent>()
+  readonly #heldRests: HeldRest[] = []
 
   /**
    * Takes the syllable a note sings in a verse. `converted` is false for one
@@ -95,15 +114,36 @@ export class MelismaLines {
     settle(sung)
   }
 
-  /** Whether a line of the verse runs to an event, as the notes read so far say. */
-  endsAt(verse: string, event: string): boolean {
+  /** The lines of the verse that run to an event, as the notes read so far say. */
+  endingAt(verse: string, event: string): ReadLyricExtender[] {
     const sung = this.#verses.get(verse)
-    return sung?.before?.line.target === event || sung?.started?.target === event
+    return [sung?.before?.line, sung?.started].flatMap((line) =>
+      line?.target === event ? [line] : [],
+    )
   }
 
-  /** Reports the last event of each verse, which no later one does. */
-  finish(): void {
+  /** Holds a hidden rest that a line runs to, until the last note the line reaches is read. */
+  holdRest(rest: HeldRest): void {
+    this.#heldRests.push(rest)
+  }
+
+  /**
+   * Reports the last event of each verse, which no later one does. Writes each
+   * held rest that no line ends at as a space.
+   */
+  finish(measures: readonly { readonly measure: ReadPartMeasure }[]): void {
     for (const sung of this.#verses.values()) reportUnclosed(sung)
+    for (const [index, { measure }] of measures.entries()) {
+      for (const rest of this.#heldRests) {
+        if (rest.measureIndex !== index) continue
+        if (rest.lines.some(({ target }) => target === rest.event)) {
+          rest.reportDrawn()
+        } else {
+          rest.reportUndrawn()
+          measure.sequences = withSpace(measure.sequences, rest)
+        }
+      }
+    }
   }
 
   /** What the notes of an event state in a verse. The event before is settled for good. */
@@ -130,6 +170,17 @@ export class MelismaLines {
     this.#verses.set(verse, sung)
     return sung
   }
+}
+
+/** The sequences with the space in place of the rest. No grace group or tremolo holds it. */
+function withSpace(sequences: readonly Sequence[], { event, space }: HeldRest): Sequence[] {
+  const change = (item: SequenceItem): SequenceItem => {
+    if (item.kind === 'tuplet') return { ...item, content: item.content.map(change) }
+    return item.kind === 'event' && item.id === event ? space : item
+  }
+  return sequences.map((sequence) =>
+    sequence.fullMeasure ? sequence : { ...sequence, content: sequence.content.map(change) },
+  )
 }
 
 function reportUnclosed({ unclosed }: VerseEvent): void {
