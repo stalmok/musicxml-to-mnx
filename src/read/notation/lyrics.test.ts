@@ -1035,6 +1035,179 @@ describe('a lyric on a note of a chord', () => {
     )
   })
 
+  // What each note of the chord states of the line, in both orders. The chord
+  // stands between a line "la" and a note that stops a line.
+  describe('gives the same lines and warnings in any order of the notes', () => {
+    const start = '<extend type="start"/>'
+    const stop = '<extend type="stop"/>'
+    const plain = (extend: string) => `<lyric number="1">${extend}</lyric>`
+    const orders = (notes: readonly string[]): string[][] =>
+      notes.length < 2
+        ? [[...notes]]
+        : notes.flatMap((first, at) =>
+            orders(notes.filter((_, index) => index !== at)).map((rest) => [first, ...rest]),
+          )
+    /** Where each line runs to, by the place of the event, and the warnings. */
+    const read = (before: string, chord: readonly string[]) => {
+      const [first = '', ...others] = chord
+      const { mnx, warnings } = convertValid(
+        measure(
+          before +
+            note('E', first) +
+            others.map((body) => member('G', body)).join('') +
+            note('F', held('stop')),
+        ),
+      )
+      const content = mnx.parts[0]?.measures[0]?.sequences[0]?.content ?? []
+      const { ids } = linesOf(mnx)
+      return {
+        lines: content.flatMap((item) => {
+          const sings = 'lyrics' in item ? item.lyrics?.lines?.['1'] : undefined
+          if (!sings) return []
+          const target = sings.extender?.target
+          const runs = target === undefined ? sings.extender && 'nowhere' : ids.indexOf(target)
+          return [[sings.text, runs]]
+        }),
+        warnings: warnings.map((w) => [w.code, w.element]),
+      }
+    }
+    const open = note('C', sung('la', start)) + note('D')
+    const stopped = note('C', sung('la', start)) + note('D', held('stop'))
+    const unclosed = ['unclosed:spanner', 'extend']
+
+    test.each([
+      [
+        'a continue restates the start of a syllable',
+        open,
+        [sung('lo', start), held('continue')],
+        [
+          ['la', 'nowhere'],
+          ['lo', 3],
+        ],
+        [],
+      ],
+      [
+        'an <extend> of no type restates it too',
+        open,
+        [sung('lo', start), plain('<extend/>')],
+        [
+          ['la', 'nowhere'],
+          ['lo', 3],
+        ],
+        [],
+      ],
+      [
+        'the line before the chord keeps the target it has',
+        note('C', sung('la', start)) + note('D', held('continue')),
+        [sung('lo', start), held('continue')],
+        [
+          ['la', 1],
+          ['lo', 3],
+        ],
+        [],
+      ],
+      [
+        'the line before the chord has stopped',
+        stopped,
+        [sung('lo', start), held('continue')],
+        [
+          ['la', 1],
+          ['lo', 3],
+        ],
+        [],
+      ],
+      [
+        'a copy of the syllable starts the line',
+        open,
+        [sung('lo'), held('continue'), sung('lo', '<extend/>')],
+        [
+          ['la', 'nowhere'],
+          ['lo', 3],
+        ],
+        [],
+      ],
+      [
+        'a stop ends the line before the chord, and a continue restates the start',
+        open,
+        [sung('lo', start), held('continue'), held('stop')],
+        [
+          ['la', 2],
+          ['lo', 3],
+        ],
+        [],
+      ],
+      [
+        'a stop after a copy of the syllable ends the line another copy starts',
+        open,
+        [sung('lo', start), sung('lo') + plain(stop)],
+        [
+          ['la', 'nowhere'],
+          ['lo', 2],
+        ],
+        [unclosed],
+      ],
+      [
+        'a copy of the syllable on the note of a continue before it starts the line',
+        open,
+        [sung('lo', start), held('continue') + sung('lo', start)],
+        [
+          ['la', 2],
+          ['lo', 3],
+        ],
+        [],
+      ],
+      [
+        'a syllable that starts no line leaves the line before the chord stopped',
+        stopped,
+        [sung('lo'), held('continue')],
+        [
+          ['la', 1],
+          ['lo', undefined],
+        ],
+        [unclosed, unclosed],
+      ],
+      ['no note sings a syllable', open, [held('continue'), held('stop')], [['la', 2]], [unclosed]],
+    ])('where %s', (_, before, chord, lines, warnings) => {
+      for (const order of orders(chord)) {
+        expect(read(before, order), order.join(' | ')).toEqual({ lines, warnings })
+      }
+    })
+  })
+
+  // The order of the lyrics on one note is the source's.
+  test('runs the line before a note on to it where a continue stands ahead of its syllable', () => {
+    const { mnx, warnings } = convertValid(
+      measure(
+        note('C', sung('la', '<extend type="start"/>')) +
+          note('D', held('continue') + sung('lo', '<extend type="start"/>')),
+      ),
+    )
+    const { lines, ids } = linesOf(mnx)
+
+    expect(lines).toStrictEqual({ '1': { text: 'la', extender: { target: ids[1] } } })
+    expect(warnings).toEqual([])
+  })
+
+  test('reads an <extend> between a syllable and its copy on one note as restating the start', () => {
+    const { mnx, warnings } = convertValid(
+      measure(note('C', sung('la', '<extend/>') + held('continue') + sung('la')) + note('D')),
+    )
+
+    expect(linesOf(mnx).lines).toStrictEqual({ '1': { text: 'la', extender: {} } })
+    expect(warnings).toEqual([])
+  })
+
+  test('reports a line that no syllable starts on the last note of a part', () => {
+    const { warnings } = convertValid(
+      measure(note('C') + note('D', held('continue')) + member('F', held('continue'))),
+    )
+
+    expect(warnings.map((w) => [w.code, w.element, w.context.measure])).toEqual([
+      ['unclosed:spanner', 'extend', 1],
+      ['unclosed:spanner', 'extend', 1],
+    ])
+  })
+
   test('states the syllable on a grace chord', () => {
     const grace = (step: string, chord = '') =>
       `<note><grace/>${chord}<pitch><step>${step}</step><octave>4</octave></pitch>` +

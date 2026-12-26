@@ -148,6 +148,7 @@ measure gathers it. Nothing in it depends on the state of a part.
 | `notation/tuplets.ts`        | Compute tuplet ratios and settle tuplet brackets when the measure is complete.                                                                                                                         |
 | `notation/lyricLines.ts`     | Collect the label and the language of each verse line over the score.                                                                                                                                  |
 | `notation/lyrics.ts`         | Read lyrics for each verse, and put the verse lines in order.                                                                                                                                          |
+| `notation/melismaLines.ts`   | Find the event each melisma line of a part runs to. Settle what the notes of a chord state of a line together, in any order. Report an `<extend>` that reaches no line.                                |
 | `notation/beams.ts`          | Read a note's beam markers. Record each line's markers in a measure, and the primary beam it carries on or leaves open. Assemble beam groups. Report an inner beam that runs past the beams around it. |
 
 `part/` holds what a part carries from one measure to the next, and what it settles once

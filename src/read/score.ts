@@ -721,6 +721,7 @@ function settleMeasures(
     state.ties,
     state.signatures,
     state.graceColors,
+    state.melismaLines,
     ...Object.values(collectors),
     new RestatedMarks(),
     new MultimeasureRests(),

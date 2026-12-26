@@ -21,9 +21,10 @@ import type { XmlElement } from '../../xml/parse.js'
 import { attribute, text, trimmedText } from '../../xml/tree.js'
 import type { ElementReader } from '../shared/element.js'
 import type { LyricLines } from './lyricLines.js'
+import type { MelismaLines } from './melismaLines.js'
 import { reportHidden } from '../shared/unrepresentable.js'
 import type { ReadingContext } from '../shared/readingContext.js'
-import type { ReadLyricExtender, ReadPart } from '../shared/unfinished.js'
+import type { ReadPart } from '../shared/unfinished.js'
 
 // MusicXML's syllabic values, in MNX's spelling. A syllable standing on its
 // own carries no type in MNX, so "single", and no syllabic, map to
@@ -35,31 +36,10 @@ const LYRIC_TYPES = new Map<string, 'start' | 'middle' | 'end' | undefined>([
   ['end', 'end'],
 ])
 
-/**
- * Where each verse of a part stands, keyed by voice and verse line: the
- * melisma line open in it, which a lyric on a later note of that voice can
- * reach, and the event of the last syllable sung. A line stays open once a
- * lyric stops it, so another note of the same chord can stop it again. The
- * line open before the last syllable is kept too, for the other notes of that
- * syllable's chord.
- */
-export type OpenExtenders = Map<string, VerseState>
-
 /** What the lyrics read before this note leave standing. */
 interface LyricState {
-  lyricExtenders: OpenExtenders
+  melismaLines: MelismaLines
   lyricLines: LyricLines
-}
-
-interface VerseState {
-  open?: OpenLine
-  sungAt?: string
-  before?: OpenLine | undefined
-}
-
-interface OpenLine {
-  line: ReadLyricExtender
-  stopped: boolean
 }
 
 const EXTEND_TYPES: ReadonlySet<string> = new Set(['start', 'stop', 'continue'])
@@ -74,40 +54,31 @@ export function readLyrics(
   element: ElementReader,
   voice: string | undefined,
   event: string,
-  { lyricExtenders: open, lyricLines }: LyricState,
+  { melismaLines, lyricLines }: LyricState,
   context: ReadingContext,
   chord?: ReadonlyMap<string, Lyric>,
 ): { lyrics: Map<string, Lyric>; endsLine: boolean } {
   const lyrics = new Map(chord)
-  let endsLine = false
-  const sungByThisNote = new Set<string>()
-
-  const endLine = (
-    reached: OpenLine | undefined,
-    line: string,
-    extend: XmlElement,
-    type: string | undefined,
-  ) => {
-    if (!reached || (reached.stopped && reached.line.target !== event)) {
-      context.report(
-        'unclosed:spanner',
-        `A lyric extends a melisma line of line ${line} under this note, and no syllable ` +
-          'before it in its voice starts one. The line is not converted.',
-        extend,
-      )
-      return
-    }
-    reached.line.target = event
-    endsLine = true
-    if (type === 'stop') reached.stopped = true
-  }
+  const note = element.element
+  const verses = new Set<string>()
 
   for (const lyric of element.blocks('lyric')) {
     const line = attribute(lyric.element, 'number') ?? '1'
     const key = JSON.stringify([voice, line])
+    verses.add(key)
     // A <lyric> holds one <extend> at most, so child() is correct.
     const extend = lyric.child('extend')
-    const extendType = extend && readExtendType(extend, context)
+    const stops = extend !== undefined && readExtendType(extend, context) === 'stop'
+    const extendLine = (found: XmlElement, ofSyllable: boolean) => {
+      melismaLines.extend(key, event, note, { stops, ofSyllable }, () => {
+        context.report(
+          'unclosed:spanner',
+          `A lyric extends a melisma line of line ${line} under this note, and no syllable ` +
+            'before it in its voice starts one. The line is not converted.',
+          found,
+        )
+      })
+    }
     lyricLines.takeLabel(line, lyric.element, context)
     for (const words of lyric.children('text')) {
       lyricLines.takeWords(line, words, context.location)
@@ -115,22 +86,9 @@ export function readLyrics(
     const verse = readVerse(lyric, line, context)
 
     if (!verse) {
-      if (!extend) continue
-      // On the syllable's own note, the order is the source's: Finale writes
-      // the stop of a line that ends on its own note after the syllable, and
-      // Dorico the stop of the line before it ahead of the syllable. An
-      // <extend> on another note of the chord reaches the line open before
-      // the chord. Except for a stop, one at an event whose syllable starts
-      // a line restates the start instead.
-      const state = open.get(key)
-      const sungHere = state?.sungAt === event
-      if (sungHere && state.open && extendType !== 'stop') continue
-      const reached = sungHere && !sungByThisNote.has(key) ? state.before : state?.open
-      endLine(reached, line, extend, extendType)
+      if (extend) extendLine(extend, false)
       continue
     }
-
-    sungByThisNote.add(key)
 
     // MNX keys an event's lyrics by line, and the model does the same. A verse
     // stated twice the same way is read once, with a melisma line where
@@ -144,25 +102,18 @@ export function readLyrics(
           'and MNX states one lyric per line on an event. The first is the one converted.',
         lyric.element,
       )
+      melismaLines.sing(key, event, note, false)
       continue
     }
+    melismaLines.sing(key, event, note, true)
     // A stop on the syllable's own lyric ends the line before it, as a stop
-    // on a lyric of its own ahead of the syllable does. Where a copy of the
-    // syllable was read before, at this event, that line is the one kept
-    // from before it.
-    if (extend && extendType === 'stop') {
-      const state = open.get(key)
-      endLine(stated ? state?.before : state?.open, line, extend, extendType)
-    }
-    const starts = extend !== undefined && extendType !== 'stop'
-    if (!stated) {
-      // A syllable ends the line before it in its verse.
-      open.set(key, { sungAt: event, before: open.get(key)?.open })
-      lyrics.set(verse.line, starts ? withLine(verse.lyric, key, open) : verse.lyric)
-    } else if (starts && !stated.extender) {
-      lyrics.set(verse.line, withLine(stated, key, open))
-    }
+    // on a lyric of its own ahead of the syllable does.
+    if (extend && stops) extendLine(extend, true)
+    const sung = stated ?? verse.lyric
+    const extender = extend && !stops ? melismaLines.start(key, event) : sung.extender
+    lyrics.set(verse.line, extender ? { ...sung, extender } : sung)
   }
+  const endsLine = [...verses].some((verse) => melismaLines.endsAt(verse, event))
   return { lyrics, endsLine }
 }
 
@@ -194,13 +145,6 @@ export function lyricLineOrder(parts: readonly ReadPart[]): string[] {
 interface Verse {
   line: string
   lyric: Lyric
-}
-
-/** The syllable with a melisma line starting at it, open under `key`. */
-function withLine(lyric: Lyric, key: string, open: OpenExtenders): Lyric {
-  const extender: ReadLyricExtender = { target: undefined }
-  open.set(key, { ...open.get(key), open: { line: extender, stopped: false } })
-  return { ...lyric, extender }
 }
 
 /**

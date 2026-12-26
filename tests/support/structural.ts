@@ -1141,6 +1141,55 @@ function drawnLength(note: XmlElement): number | undefined {
 }
 
 /**
+ * Every <text> of a lyric, joined by what the source put between them. Two
+ * syllables sung on one note are written as two <text>s. Trimmed at the ends,
+ * with any line break inside dropped, as the reader joins them: whitespace
+ * around a syllable and a line break from a pretty-printer are layout. A
+ * no-break space is not layout and stays.
+ *
+ * The pattern is a copy of the reader's, not an import, so the corpus run fails
+ * when one changes without the other.
+ */
+function sungText(lyric: XmlElement): string {
+  return lyric.children
+    .filter((c) => c.name === 'text' || c.name === 'elision')
+    .map((c) => c.rawText)
+    .join('')
+    .replace(/[ \t\r\n]*[\r\n][ \t\r\n]*/g, '')
+    .trim()
+}
+
+/**
+ * The lyrics the chord of a note states for a verse line, the first text among
+ * them, and whether a lyric with that text starts a melisma line. A note that
+ * is in no chord is read as a chord of one.
+ */
+function chordLyrics(
+  measure: XmlElement,
+  note: XmlElement,
+  line: string,
+): { lyrics: XmlElement[]; text: string | undefined; draws: boolean } {
+  const notes = measure.children.filter((c) => c.name === 'note')
+  const joins = (one: XmlElement | undefined) =>
+    one?.children.some((c) => c.name === 'chord') === true
+  let from = notes.indexOf(note)
+  while (from > 0 && joins(notes[from])) from -= 1
+  let to = from + 1
+  while (joins(notes[to])) to += 1
+  const lyrics = notes
+    .slice(from, to)
+    .flatMap((one) => one.children)
+    .filter((c) => c.name === 'lyric' && String(c.attributes.number ?? '1') === line)
+  const text = lyrics.map(sungText).find((one) => one !== '')
+  const draws = lyrics.some(
+    (lyric) =>
+      sungText(lyric) === text &&
+      lyric.children.some((c) => c.name === 'extend' && c.attributes.type !== 'stop'),
+  )
+  return { lyrics, text, draws }
+}
+
+/**
  * Every lyric syllable in the source, as the place it is sung, the verse
  * line it belongs to and its text. Follows the cursor as sourceSlurSpans and
  * sourceMeasureLengths do, by each <duration>. A note is placed after the
@@ -1154,7 +1203,8 @@ function drawnLength(note: XmlElement): number | undefined {
  * A syllable stating <extend> other than a stop draws a melisma line. The
  * line runs to the last later note of its voice whose lyric for that verse is
  * only an <extend>, before the next syllable of the verse, and a stop ends
- * it. The place it runs to follows the syllable, where the source states
+ * it. In a chord whose syllable starts a line, only a stop reaches the line
+ * before the chord, whichever note comes first. The place it runs to follows the syllable, where the source states
  * one.
  *
  * A place in a voice the converter retimes is named by its order, as
@@ -1199,16 +1249,7 @@ export function sourceLyricPlaces(root: XmlElement, retimed = NOTHING_RETIMED): 
           let at: Place = { part: partIndex, measure: measureIndex, voice: '', line: 0, at: 0 }
           // `notes` are the notes that sing it, and `before` the line open
           // in the verse before it.
-          let sung = new Map<
-            string,
-            {
-              text: string
-              index: number
-              draws: boolean
-              notes: Set<XmlElement>
-              before: number | undefined
-            }
-          >()
+          let sung = new Map<string, { notes: Set<XmlElement>; before: number | undefined }>()
 
           for (const item of measure.children) {
             const durationOf = () =>
@@ -1292,21 +1333,7 @@ export function sourceLyricPlaces(root: XmlElement, retimed = NOTHING_RETIMED): 
               const line = String(lyric.attributes.number ?? '1')
               const extend = lyric.children.find((c) => c.name === 'extend')
               const stops = extend?.attributes.type === 'stop'
-              // Every <text>, joined by what the source put between them.
-              // Two syllables sung on one note are written as two <text>s.
-              // Trimmed at the ends, with any line break inside dropped, as
-              // the reader joins them: whitespace around a syllable and a
-              // line break from a pretty-printer are layout. A no-break space
-              // is not layout and stays.
-              //
-              // The pattern is a copy of the reader's, not an import, so the
-              // corpus run fails when one changes without the other.
-              const text = lyric.children
-                .filter((c) => c.name === 'text' || c.name === 'elision')
-                .map((c) => c.rawText)
-                .join('')
-                .replace(/[ \t\r\n]*[\r\n][ \t\r\n]*/g, '')
-                .trim()
+              const text = sungText(lyric)
               const key = JSON.stringify([voice, line])
               const first = sung.get(line)
               if (text === '') {
@@ -1314,8 +1341,13 @@ export function sourceLyricPlaces(root: XmlElement, retimed = NOTHING_RETIMED): 
                 // sings the syllable reaches the line open before it.
                 const syllable = first && !first.notes.has(item) ? first.before : open.get(key)
                 // An <extend> continuing a line its own event starts restates
-                // the start.
-                const restates = !stops && first?.draws === true
+                // the start, unless its own note sings the syllable after it.
+                const chordSings = chordLyrics(measure, item, line)
+                const after = item.children.slice(item.children.indexOf(lyric) + 1)
+                const ahead = after.some(
+                  (c) => chordSings.lyrics.includes(c) && sungText(c) === chordSings.text,
+                )
+                const restates = !stops && chordSings.draws && (first?.notes.has(item) || !ahead)
                 if (extend && syllable !== undefined && !restates) {
                   ends.set(syllable, at)
                   graceEvent?.ended.push(syllable)
@@ -1323,21 +1355,12 @@ export function sourceLyricPlaces(root: XmlElement, retimed = NOTHING_RETIMED): 
                 }
                 continue
               }
-              const draws = extend !== undefined && !stops
               if (first) {
                 first.notes.add(item)
-                if (first.text === text && draws && !first.draws) {
-                  first.draws = true
-                  open.set(key, first.index)
-                  const syllable = found[first.index]
-                  if (syllable) syllable.sung += ' with a line'
-                }
                 continue
               }
+              const { draws } = chordLyrics(measure, item, line)
               sung.set(line, {
-                text,
-                index: found.length,
-                draws,
                 notes: new Set([item]),
                 before: open.get(key),
               })

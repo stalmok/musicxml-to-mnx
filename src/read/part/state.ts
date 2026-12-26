@@ -6,7 +6,7 @@ import { HiddenStaves } from './hiddenStaves.js'
 import type { MeasureMarks } from './measureMarks.js'
 import type { NameChanges } from './nameChanges.js'
 import type { LyricLines } from '../notation/lyricLines.js'
-import type { OpenExtenders } from '../notation/lyrics.js'
+import { MelismaLines } from '../notation/melismaLines.js'
 import type { PitchedClefSign, KitComponent, TimeSignature } from '../../model/score.js'
 import type { Fraction } from '../../fraction.js'
 import type { IdGenerator } from '../shared/idGenerator.js'
@@ -145,8 +145,8 @@ export interface PartState {
   slurs: SlurResolver
   /** The same for ties. */
   ties: TieResolver
-  /** The melisma lines still open, which a lyric on a later note can reach. */
-  lyricExtenders: OpenExtenders
+  /** The melisma lines of the part, which a lyric on a later note can reach. */
+  melismaLines: MelismaLines
   /** Shared across the score, whose verse lines run through every part. */
   lyricLines: LyricLines
   /** The key and time signatures the part carries from measure to measure. */
@@ -210,7 +210,7 @@ export function newPartState(
     spanners: new SpannerResolver(),
     slurs: new SlurResolver(),
     ties,
-    lyricExtenders: new Map(),
+    melismaLines: new MelismaLines(),
     signatures: new PartSignatures(),
     lines: new PartLines(voiceNames, (note) => ties.tiesOn(note)),
     kit: { components: new Map(), keys: new Map() },
