@@ -333,17 +333,42 @@ describe('several parts', () => {
     expect(warnings[0]?.message).toContain('numbered 0 by an earlier part and 5 by this one')
   })
 
-  // A part labelling the measure by its position states no label, so
-  // there is nothing for it to disagree with.
-  test('says nothing where one part labels the measure by its position', () => {
+  // MNX numbers a measure with no label by its position, so a part labelling it
+  // that way states a number like any other.
+  test.each([
+    ['the first', '2', '5', undefined],
+    ['the second', '5', '2', 5],
+  ])(
+    'reports parts numbering a measure differently where %s gives its position',
+    (_, a, b, kept) => {
+      const part = (id: string, label: string) =>
+        `<part id="${id}"><measure number="1">${NOTE}</measure>` +
+        `<measure number="${label}">${NOTE}</measure></part>`
+      const { score: result, warnings } = read(score(part('P1', a) + part('P2', b)))
+
+      expect(result.globalMeasures.map(({ number }) => number)).toEqual([undefined, kept])
+      expect(warnings).toMatchObject([
+        {
+          code: 'inconsistent:measure-number',
+          attribute: 'number',
+          context: { part: 'P2', measure: 2 },
+          message:
+            `This measure is numbered ${a} by an earlier part and ${b} by this one. ` +
+            'The first is the one converted.',
+        },
+      ])
+    },
+  )
+
+  test('takes the number of a later part where the first gives none', () => {
     const { score: result, warnings } = read(
       score(
-        `<part id="P1"><measure number="0">${NOTE}</measure></part>` +
-          `<part id="P2"><measure number="1">${NOTE}</measure></part>`,
+        `<part id="P1"><measure>${NOTE}</measure></part>` +
+          `<part id="P2"><measure number="5">${NOTE}</measure></part>`,
       ),
     )
 
-    expect(result.globalMeasures[0]?.number).toBe(0)
+    expect(result.globalMeasures[0]?.number).toBe(5)
     expect(warnings).toEqual([])
   })
 

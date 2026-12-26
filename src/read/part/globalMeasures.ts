@@ -27,6 +27,7 @@ export interface ReadJump {
 
 /** The marks one part states on the score's measure. */
 interface ReadMarks {
+  // Stated here where it is the measure's position too, which the model leaves out.
   readonly number: NonNullable<GlobalMeasure['number']>
   // Changed once the part is read where the next measure states this one's
   // repeat sign.
