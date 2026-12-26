@@ -33,9 +33,22 @@ export interface OpenOttava extends Place {
 type OttavaEnd = SpanEnd<OpenOttava, PlacedStop> & OttavaPlace
 type OttavaPlace = EndPlace & { directionVoice: string | undefined }
 
-/** A stop of a hairpin or an octave shift, and the side of the staff its direction states. */
-export interface PlacedStop extends GracedMark {
+/** A place on a hairpin or an octave shift, and the side of the staff its direction states. */
+export interface PlacedPoint {
   side?: { readonly placement: 'above' | 'below'; readonly where: WrittenAt }
+}
+
+/** A stop of a hairpin or an octave shift. */
+export interface PlacedStop extends GracedMark, PlacedPoint {}
+
+/** A point partway along a hairpin or an octave shift, which MNX does not state. */
+interface SpanPoint extends PartPosition {
+  readonly number: string
+  readonly staff: number | undefined
+  /** Where the source writes it, for a hairpin, which an <offset> can move. */
+  readonly cursor?: PartPosition
+  readonly where: WrittenAt
+  readonly point: PlacedPoint
 }
 
 /**
@@ -128,15 +141,21 @@ function sideFrom(
   return undefined
 }
 
+type SpanKind = 'A hairpin' | 'An octave shift'
+type SidedSpan = { readonly staff?: number | undefined; placement?: Side }
+
 /**
  * Takes the side of the staff a stop states for the hairpin or the octave shift
- * it closes. MNX states one for the whole of it, on the staff it starts on, so
- * a stop's counts where nothing before it states one.
+ * it closes, or a point partway along states for the one it is on. MNX states one
+ * for the whole of it, on the staff it starts on, so this side counts where
+ * nothing before it states one.
  */
 function settleSide(
-  kind: 'A hairpin' | 'An octave shift',
-  span: { readonly staff?: number | undefined; placement?: Side },
-  { stop: { side }, staff }: StopEnd<PlacedStop>,
+  kind: SpanKind,
+  span: SidedSpan,
+  { side }: PlacedPoint,
+  staff: number | undefined,
+  at: 'stop' | 'continue',
   warnings: WarningCollector,
 ): void {
   if (!side) return
@@ -145,17 +164,97 @@ function settleSide(
     span.placement = stated
     return
   }
+  const otherStaff =
+    at === 'stop'
+      ? `${kind} states its side only where it stops, on another staff than it starts on. MNX ` +
+        'states the side on the staff it starts on, so it is converted without its side.'
+      : `${kind} continues on another staff than it starts on, and states a side there. MNX ` +
+        'states the side on the staff it starts on, so this one is not carried over.'
   warnings.add(
     'unrepresentable:attribute',
     span.placement === undefined
-      ? `${kind} states its side only where it stops, on another staff than it starts on. MNX ` +
-          'states the side on the staff it starts on, so it is converted without its side.'
-      : `${kind} stops on another side of the staff than it starts on, and MNX states ` +
+      ? otherStaff
+      : `${kind} ${at}s on another side of the staff than it starts on, and MNX states ` +
           'one side for the whole of it. The first stated is the one converted.',
     side.where.context,
     side.where.element,
     'placement',
   )
+}
+
+/** A hairpin or an octave shift, and the two ends it was joined from. */
+interface Joined<Span extends SidedSpan, Stop extends PlacedStop> {
+  readonly span: Span
+  readonly start: EndPlace
+  readonly stop: StopEnd<Stop>
+}
+
+/** The order of two places in time, and in the source where they are at one point. */
+function compareWritten(one: EndPlace | SpanPoint, other: EndPlace | SpanPoint): number {
+  return (
+    comparePositions(one.cursor ?? one, other.cursor ?? other) ||
+    one.where.element.offset - other.where.element.offset
+  )
+}
+
+/** Whether two spans of one number run between the same two points of one staff. */
+function coincide(one: Joined<SidedSpan, PlacedStop>, other: Joined<SidedSpan, PlacedStop>) {
+  return (
+    one.start.staff === other.start.staff &&
+    comparePositions(one.start, other.start) === 0 &&
+    comparePositions(one.stop, other.stop) === 0
+  )
+}
+
+/**
+ * Settles the sides of the hairpins or the octave shifts of a part in time order,
+ * because the first side stated counts. A point is on the last span of its number
+ * to start before it, of its own staff where it can be, and on each span that
+ * another voice writes over that one. A span that is not carried over is reported
+ * whole, with its points.
+ */
+function settleSides(
+  kind: SpanKind,
+  joined: readonly Joined<SidedSpan, PlacedStop>[],
+  points: readonly SpanPoint[],
+  ends: readonly (EndPlace & { kind: 'start' | 'stop' })[],
+  warnings: WarningCollector,
+): void {
+  const carriedOver = new Set(joined.map(({ start }) => start))
+  for (const at of [...points].sort(compareWritten)) {
+    const startsBefore = (start: EndPlace) =>
+      start.number === at.number && compareWritten(start, at) < 0
+    const around = joined
+      .filter(
+        ({ start, stop }) =>
+          startsBefore(start) && comparePositions(at.cursor ?? at, stop.cursor ?? stop) <= 0,
+      )
+      .sort((a, b) => compareWritten(b.start, a.start))
+    const on = around.find(({ start }) => start.staff === at.staff) ?? around[0]
+    if (on) {
+      for (const each of around) {
+        if (coincide(each, on)) {
+          settleSide(kind, each.span, at.point, at.staff, 'continue', warnings)
+        }
+      }
+      continue
+    }
+    const { side } = at.point
+    const lost = ends.some(
+      (end) => end.kind === 'start' && startsBefore(end) && !carriedOver.has(end),
+    )
+    if (!side || lost) continue
+    warnings.add(
+      'unclosed:spanner',
+      `${kind} continues where none had started, and the side it states there is not carried over.`,
+      side.where.context,
+      side.where.element,
+      'placement',
+    )
+  }
+  for (const { span, stop } of joined) {
+    settleSide(kind, span, stop.stop, stop.staff, 'stop', warnings)
+  }
 }
 
 /** The report of a niente where MusicXML gives it no meaning. */
@@ -184,6 +283,7 @@ const overGraceNotes = (open: Place, stop: EndPlace): boolean =>
 export class SpannerResolver implements PartCollector {
   // Both ends of every hairpin in the part, paired once all of them are in.
   readonly #wedgeEnds: WedgeEnd[] = []
+  readonly #wedgePoints: SpanPoint[] = []
 
   /** Notes where a hairpin begins, to be paired once the part is read. */
   startWedge(open: OpenHairpin, number: string, where: WrittenAt, cursor: PartPosition): void {
@@ -232,6 +332,13 @@ export class SpannerResolver implements PartCollector {
       stop,
     })
     return stop
+  }
+
+  /** Notes a point partway along a hairpin. Hands back a handle for the side it states. */
+  continueWedge(at: Omit<SpanPoint, 'point'>): PlacedPoint {
+    const point: PlacedPoint = {}
+    this.#wedgePoints.push({ ...at, point })
+    return point
   }
 
   /**
@@ -285,12 +392,13 @@ export class SpannerResolver implements PartCollector {
       'unclosed-start': 'A hairpin starts where nothing ends it, and is not carried over.',
     }
     const closed = new Map<StopEnd<WedgeStop>, Draft<ReadHairpin>>()
+    const joined: Joined<Draft<ReadHairpin>, WedgeStop>[] = []
     const built = new Map<OpenHairpin, ReadHairpin>()
     // Each stop that closes nothing and restates one that closed a hairpin.
     const restating = new Map<StopEnd<WedgeStop>, StopEnd<WedgeStop>>()
     pairSpans<OpenHairpin, WedgeStop>(
       this.#wedgeEnds,
-      (open, stop) => {
+      (open, stop, start) => {
         const { covers } = stop
         // Over one grace note, it ends at the note after it, or it has no length.
         const overOne =
@@ -316,7 +424,7 @@ export class SpannerResolver implements PartCollector {
         if (open.value !== undefined) hairpin.value = open.value
         reportNienteEnd(open, stop, warnings)
         if (open.placement !== undefined) hairpin.placement = open.placement
-        settleSide('A hairpin', hairpin, stop, warnings)
+        joined.push({ span: hairpin, start, stop })
         if (open.voice !== undefined) hairpin.voice = open.voice
         if (open.prefix !== undefined) hairpin.prefix = open.prefix
         if (open.suffix !== undefined) hairpin.suffix = open.suffix
@@ -354,9 +462,10 @@ export class SpannerResolver implements PartCollector {
       },
     )
 
+    settleSides('A hairpin', joined, this.#wedgePoints, this.#wedgeEnds, warnings)
     for (const [stop, earlier] of restating) {
       const hairpin = closed.get(earlier)
-      if (hairpin) settleSide('A hairpin', hairpin, stop, warnings)
+      if (hairpin) settleSide('A hairpin', hairpin, stop.stop, stop.staff, 'stop', warnings)
     }
 
     // Wording written at a closing edge goes on the hairpin the pairing joins
@@ -384,10 +493,12 @@ export class SpannerResolver implements PartCollector {
       if (hairpin) measures[end.measure]?.dynamics.splice(end.payload.slot, 0, hairpin)
     }
     this.#wedgeEnds.length = 0
+    this.#wedgePoints.length = 0
   }
 
   // Both ends of every octave shift in the part, paired the same way.
   readonly #ottavaEnds: OttavaEnd[] = []
+  readonly #ottavaPoints: SpanPoint[] = []
   // The last event read on each staff, from the measures settled so far.
   readonly #lastSeen = new Map<number, SpanStop>()
 
@@ -433,6 +544,13 @@ export class SpannerResolver implements PartCollector {
       stop,
     })
     return stop
+  }
+
+  /** The same as continueWedge, for an octave shift. */
+  continueOttava(at: Omit<SpanPoint, 'point'>): PlacedPoint {
+    const point: PlacedPoint = {}
+    this.#ottavaPoints.push({ ...at, point })
+    return point
   }
 
   /**
@@ -567,9 +685,10 @@ export class SpannerResolver implements PartCollector {
    * the source never closed cannot be written.
    */
   #resolveOttavas(measures: readonly ReadPartMeasure[], warnings: WarningCollector): void {
+    const joined: Joined<Draft<ReadOttava>, PlacedStop>[] = []
     pairSpans<OpenOttava, PlacedStop, OttavaPlace>(
       this.#ottavaEnds,
-      (open, stop) => {
+      (open, stop, start) => {
         const ottava: Draft<ReadOttava> = {
           position: open.position,
           end: stop.covers,
@@ -578,7 +697,7 @@ export class SpannerResolver implements PartCollector {
           ...graceIndexOf(open),
         }
         if (open.placement !== undefined) ottava.placement = open.placement
-        settleSide('An octave shift', ottava, stop, warnings)
+        joined.push({ span: ottava, start, stop })
         if (open.voice !== undefined) ottava.voice = open.voice
         measures[open.measure]?.ottavas.push(ottava)
       },
@@ -609,6 +728,8 @@ export class SpannerResolver implements PartCollector {
         },
       },
     )
+    settleSides('An octave shift', joined, this.#ottavaPoints, this.#ottavaEnds, warnings)
     this.#ottavaEnds.length = 0
+    this.#ottavaPoints.length = 0
   }
 }

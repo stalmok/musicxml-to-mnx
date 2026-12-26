@@ -5,7 +5,7 @@ import type { XmlElement } from '../../xml/parse.js'
 import { attribute } from '../../xml/tree.js'
 import type { DirectionPlace } from './directionPlace.js'
 import { nienteOutOfPlace } from '../part/spanners.js'
-import type { OpenHairpin, WedgeStop } from '../part/spanners.js'
+import type { OpenHairpin, PlacedPoint, WedgeStop } from '../part/spanners.js'
 import type { PartState } from '../part/state.js'
 import { entriesOf } from '../shared/tables.js'
 import type { ReadingContext } from '../shared/readingContext.js'
@@ -23,12 +23,14 @@ const WEDGE_TYPES = new Map<string, WedgeType>(
 )
 
 /**
- * Which edge of a hairpin a <wedge> marked. Wording written beside a start
+ * Which edge of a hairpin a <wedge> marked, or a point partway along it. Wording written beside a start
  * goes on the hairpin. Wording beside a stop waits on the stop until the
  * pairing names the hairpin.
  */
 export type WedgeReading =
-  { edge: 'start'; hairpin: OpenHairpin } | { edge: 'stop'; stop: WedgeStop }
+  | { edge: 'start'; hairpin: OpenHairpin }
+  | { edge: 'stop'; stop: WedgeStop }
+  | { edge: 'continue'; point: PlacedPoint }
 
 /**
  * A hairpin: a dynamic that grows or fades from here to somewhere later,
@@ -75,7 +77,8 @@ export function readWedge(
   const wedge = type === undefined ? undefined : WEDGE_TYPES.get(type)
   if (!wedge) {
     // "continue" marks a point partway along a hairpin, which MNX has no need
-    // of, since it states only where one begins and ends.
+    // of, since it states only where one begins and ends. It can state the side
+    // of the hairpin.
     if (type === 'continue') {
       if (readNiente(found, context)) {
         context.report(
@@ -85,15 +88,23 @@ export function readWedge(
           'niente',
         )
       }
-    } else {
-      // Not carried over with the rest of the hairpin, which is reported whole.
-      attribute(found, 'niente')
-      context.reportUndefinedAttribute(found, 'type', 'so the whole hairpin is not carried over.')
-      // The stop the source wrote for this hairpin goes with it, unreported: a
-      // stop states its type as the word "stop", handled above, so an unknown
-      // type can only be meant as a start.
-      state.spanners.dropWedgeStart(number, measure, position, staff, where, cursor)
+      const point = state.spanners.continueWedge({
+        number,
+        measure,
+        position,
+        staff,
+        where,
+        cursor,
+      })
+      return { edge: 'continue', point }
     }
+    // Not carried over with the rest of the hairpin, which is reported whole.
+    attribute(found, 'niente')
+    context.reportUndefinedAttribute(found, 'type', 'so the whole hairpin is not carried over.')
+    // The stop the source wrote for this hairpin goes with it, unreported: a
+    // stop states its type as the word "stop", handled above, so an unknown
+    // type can only be meant as a start.
+    state.spanners.dropWedgeStart(number, measure, position, staff, where, cursor)
     return undefined
   }
 

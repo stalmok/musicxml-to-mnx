@@ -5117,6 +5117,198 @@ describe('hairpins', () => {
     expect(warnings).toEqual([])
   })
 
+  describe('the side of a point partway along one', () => {
+    const at = (type: string, side = '', more = '', number = '1') =>
+      `<direction${side && ` placement="${side}"`}><direction-type>` +
+      `<wedge type="${type}" number="${number}"/></direction-type>${more}</direction>`
+    const STAVES = '<attributes><staves>2</staves></attributes>'
+    const staff = (number: number) => `<staff>${String(number)}</staff>`
+    const sides = (...bodies: string[]) => {
+      const { dynamics, warnings } = readMeasures(...bodies)
+      return {
+        sides: hairpins(dynamics.flat()).map(({ placement }) => placement),
+        lost: warnings.map((w) => [w.code, w.element, w.attribute, w.context.measure]),
+        messages: warnings.map((w) => w.message),
+      }
+    }
+
+    test('is the side of a hairpin whose ends state none', () => {
+      expect(
+        sides(at('crescendo') + NOTE, at('continue', 'above') + NOTE + at('stop')),
+      ).toMatchObject({ sides: ['above'], lost: [] })
+    })
+
+    test('is not reported where the ends state it too', () => {
+      expect(
+        sides(at('crescendo', 'above') + NOTE + at('continue', 'above') + NOTE + at('stop')),
+      ).toMatchObject({ sides: ['above'], lost: [] })
+    })
+
+    test('is reported where the hairpin starts on another side', () => {
+      expect(
+        sides(at('crescendo', 'below') + NOTE, at('continue', 'above') + NOTE + at('stop')),
+      ).toEqual({
+        sides: ['below'],
+        lost: [['unrepresentable:attribute', 'direction', 'placement', 2]],
+        messages: [
+          'A hairpin continues on another side of the staff than it starts on, and MNX ' +
+            'states one side for the whole of it. The first stated is the one converted.',
+        ],
+      })
+    })
+
+    test('comes before the side of the stop and of a later point', () => {
+      expect(
+        sides(
+          at('crescendo') +
+            NOTE +
+            at('continue', 'above') +
+            NOTE +
+            at('continue', 'below') +
+            NOTE +
+            at('stop', 'below'),
+        ),
+      ).toMatchObject({
+        sides: ['above'],
+        lost: [
+          ['unrepresentable:attribute', 'direction', 'placement', 1],
+          ['unrepresentable:attribute', 'direction', 'placement', 1],
+        ],
+      })
+    })
+
+    test('comes before a later one that a <backup> writes first', () => {
+      const { sides: found } = sides(
+        at('crescendo') +
+          NOTE +
+          NOTE +
+          at('continue', 'below') +
+          '<backup><duration>4</duration></backup>' +
+          at('continue', 'above') +
+          NOTE +
+          NOTE +
+          at('stop'),
+      )
+
+      expect(found).toEqual(['above'])
+    })
+
+    test('is read from the staff it names', () => {
+      const source = (side: string) =>
+        STAVES +
+        at('crescendo', '', staff(1)) +
+        NOTE +
+        at('continue', side, staff(2)) +
+        NOTE +
+        at('stop', '', staff(1))
+
+      expect(sides(source('above'))).toMatchObject({ sides: ['below'], lost: [] })
+      expect(sides(source('below'))).toEqual({
+        sides: [undefined],
+        lost: [['unrepresentable:attribute', 'direction', 'placement', 1]],
+        messages: [
+          'A hairpin continues on another staff than it starts on, and states a side there. MNX ' +
+            'states the side on the staff it starts on, so this one is not carried over.',
+        ],
+      })
+    })
+
+    test('goes to the hairpin of its own staff', () => {
+      expect(
+        sides(
+          STAVES +
+            at('crescendo', '', staff(1)) +
+            at('crescendo', '', staff(2)) +
+            NOTE +
+            at('continue', 'below', staff(1)) +
+            NOTE +
+            at('stop', '', staff(1)) +
+            at('stop', '', staff(2)),
+        ),
+      ).toMatchObject({ sides: ['below', undefined], lost: [] })
+    })
+
+    test('goes to the hairpin of its own number', () => {
+      expect(
+        sides(
+          at('crescendo') +
+            at('diminuendo', '', '', '2') +
+            NOTE +
+            at('continue', 'below') +
+            NOTE +
+            at('stop') +
+            at('stop', '', '', '2'),
+        ),
+      ).toMatchObject({ sides: ['below', undefined], lost: [] })
+    })
+
+    test('goes to the last hairpin to start, where two of its number are open', () => {
+      expect(
+        sides(
+          at('crescendo') +
+            NOTE +
+            at('diminuendo') +
+            NOTE +
+            at('continue', 'below') +
+            NOTE +
+            at('stop') +
+            NOTE +
+            at('stop'),
+        ),
+      ).toMatchObject({ sides: [undefined, 'below'], lost: [] })
+    })
+
+    test('goes to the hairpin written before it at one point', () => {
+      const turn = (between: string, after: string) =>
+        at('crescendo') + NOTE + at('stop') + between + at('diminuendo') + after + NOTE + at('stop')
+
+      expect(sides(turn(at('continue', 'below'), ''))).toMatchObject({
+        sides: ['below', undefined],
+        lost: [],
+      })
+      expect(sides(turn('', at('continue', 'below')))).toMatchObject({
+        sides: [undefined, 'below'],
+        lost: [],
+      })
+    })
+
+    test('is on a hairpin that each of two voices writes, which is written once', () => {
+      const inVoice = (voice: number) =>
+        at('crescendo') +
+        half(voice) +
+        at('continue', 'above') +
+        half(voice) +
+        at('stop') +
+        (voice === 1 ? BACK_TO_START : '')
+
+      expect(sides(inVoice(1) + inVoice(2))).toMatchObject({ sides: ['above'], lost: [] })
+    })
+
+    test('goes with a hairpin that is not carried over', () => {
+      expect(sides(at('crescendo') + NOTE + at('continue', 'above') + NOTE)).toMatchObject({
+        sides: [],
+        lost: [['unclosed:spanner', 'wedge', undefined, 1]],
+      })
+      expect(sides(at('swell') + NOTE + at('continue', 'above') + NOTE + at('stop'))).toMatchObject(
+        { sides: [], lost: [['unresolved:attribute-value', 'wedge', 'type', 1]] },
+      )
+    })
+
+    test.each([
+      ['before one starts', at('continue', 'above') + NOTE + at('crescendo') + NOTE + at('stop')],
+      ['after one stops', at('crescendo') + NOTE + at('stop') + NOTE + at('continue', 'above')],
+    ])('is reported %s', (_, body) => {
+      expect(sides(body)).toEqual({
+        sides: [undefined],
+        lost: [['unclosed:spanner', 'direction', 'placement', 1]],
+        messages: [
+          'A hairpin continues where none had started, and the side it states there is not ' +
+            'carried over.',
+        ],
+      })
+    })
+  })
+
   // MusicXML's wedge is a crescendo, a diminuendo, a stop or a continue.
   test('reports a wedge of a type MusicXML does not define', () => {
     const { warnings } = readMeasures(wedge('wibble') + NOTE)
