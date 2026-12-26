@@ -185,9 +185,11 @@ interface Pairing<T, S, P extends EndPlace> {
  * exporter writing each voice's own directions does. It takes a start of no
  * length only where nothing else would close that start: a start with a stop
  * of its own ahead opens the next span, the way a crescendo turns into a
- * diminuendo. Beside such a start, it closes no span of another staff
- * whose next end there is a stop either. Where it closes nothing and
- * `repeats` the stop it restates, nothing is lost, and it is not reported.
+ * diminuendo. Where it closes nothing and `repeats` the stop it restates,
+ * nothing is lost, and it is not reported.
+ *
+ * A stop does not close a span of another staff that keepsOwnStop leaves to a
+ * later stop.
  */
 export function pairSpans<T, S, P extends EndPlace = EndPlace>(
   ends: readonly ((SpanEnd<T, S> | DroppedStopEnd) & P)[],
@@ -212,6 +214,7 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
   const closing = new Map<string, (StopEnd<S> | DroppedStopEnd) & P>()
   // The points where a span has closed.
   const closedAt = new Set<string>()
+  const partners = pairOnOwnStaff(ordered, claim, noLength !== undefined)
 
   for (const [index, end] of ordered.entries()) {
     if (end.kind === 'start') {
@@ -220,14 +223,17 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
     }
 
     const waiting = open.get(end.number) ?? []
-    const own =
-      findLastOpened(waiting, (start) => claim.prefers(start, end) && claim.owns(start, end)) ??
-      findLastOpened(waiting, (start) => claim.owns(start, end))
+    const own = findOwn(waiting, end, claim)
     // No start open on the stop's staff, and every one open names another
     // staff: none of them can be the stop's own.
     const elsewhere = waiting.every((start) => start.staff !== undefined && end.staff !== undefined)
     const restated = closing.get(instantOf(end))
-    const reached = findLastOpened(waiting, (start) => claim.reaches(start, end))
+    const reached = findLastOpened(
+      waiting,
+      (start) =>
+        claim.reaches(start, end) &&
+        !keepsOwnStop(ordered, index, start, partners, closedAt.has(pointOf(end))),
+    )
     const hasOwnStop = (start: (StartEnd<T> | DroppedStartEnd) & P): boolean =>
       closedAhead(ordered, ordered.indexOf(start), start)
     if (!own && overGraceNotes && !end.dropped && end.graceIndex !== undefined) {
@@ -247,7 +253,6 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
         continue
       }
     }
-    let restatesOnly = false
     if (!own && elsewhere && noLength && !end.dropped) {
       const start = startAtInstant(ordered, index, end, taken)
       const restates = start !== undefined && closedAt.has(pointOf(end)) && hasOwnStop(start)
@@ -256,11 +261,9 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
         noLength(start, end)
         continue
       }
-      // Another staff's span with a stop of its own next is that stop's.
-      restatesOnly = restates && reached !== undefined && closedAhead(ordered, index, reached)
     }
 
-    const started = own ?? (restatesOnly ? undefined : reached)
+    const started = own ?? reached
     if (!started) {
       const repeated =
         restated !== undefined && !restated.dropped && !end.dropped && repeats?.(end, restated)
@@ -299,6 +302,80 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
   }
 }
 
+/** The open start of its own a stop closes, if there is one. */
+function findOwn<Start extends P, P extends EndPlace>(
+  waiting: readonly Start[],
+  stop: P,
+  { prefers, owns }: Claim<P>,
+): Start | undefined {
+  return (
+    findLastOpened(waiting, (start) => prefers(start, stop) && owns(start, stop)) ??
+    findLastOpened(waiting, (start) => owns(start, stop))
+  )
+}
+
+/**
+ * The other end of each end, where every stop closes a start of its own and none
+ * reaches to another staff. An end with no such partner is left out.
+ */
+function pairOnOwnStaff<T, S, P extends EndPlace>(
+  ordered: readonly ((SpanEnd<T, S> | DroppedStopEnd) & P)[],
+  claim: Claim<P>,
+  joinsNoLength: boolean,
+): Map<EndPlace, EndPlace> {
+  const partners = new Map<EndPlace, EndPlace>()
+  // Only a stop that names its staff can reach to another.
+  if (ordered.every(({ staff }) => staff === undefined)) return partners
+  const open = new Map<string, ((StartEnd<T> | DroppedStartEnd) & P)[]>()
+  for (const [index, end] of ordered.entries()) {
+    const waiting = open.get(end.number) ?? []
+    if (end.kind === 'start') {
+      if (!partners.has(end)) open.set(end.number, [...waiting, end])
+      continue
+    }
+    const own = findOwn(waiting, end, claim)
+    const start = own ?? (joinsNoLength ? startAtInstant(ordered, index, end, partners) : undefined)
+    if (!start || (!own && closedAhead(ordered, ordered.indexOf(start), start))) continue
+    if (own) waiting.splice(waiting.indexOf(own), 1)
+    partners.set(start, end).set(end, start)
+  }
+  return partners
+}
+
+/**
+ * Whether an open start is left to a later stop of its own staff, and not closed
+ * by the stop at `index` of another. It is not left to its later stop in two cases:
+ *
+ * - Another start needs that stop: one written at its instant, as for a span of
+ *   no length, or one on another staff that no stop before it can close.
+ * - The later stop is past the next measure, and the stop at `index` restates no
+ *   other. One of the two closes nothing, and the span is not stretched to the
+ *   far one. A stop that restates another loses nothing where it closes nothing.
+ */
+function keepsOwnStop<T, S, P extends EndPlace>(
+  ordered: readonly ((SpanEnd<T, S> | DroppedStopEnd) & P)[],
+  index: number,
+  start: (StartEnd<T> | DroppedStartEnd) & P,
+  partners: ReadonlyMap<EndPlace, EndPlace>,
+  restates: boolean,
+): boolean {
+  const stop = ordered[index]
+  const later = partners.get(start)
+  if (stop?.staff === undefined || start.staff === undefined || !later) return false
+  if (!restates && later.measure - stop.measure > 1) return false
+
+  const at = ordered.findIndex((end) => end === later)
+  const beside = startAtInstant(ordered, at, later, new Set())
+  if (beside && !partners.has(beside)) return false
+
+  let unclosed = 0
+  for (const end of ordered.slice(index + 1, at)) {
+    if (end.number !== start.number || end.staff === start.staff || partners.has(end)) continue
+    unclosed = end.kind === 'start' ? unclosed + 1 : Math.max(0, unclosed - 1)
+  }
+  return unclosed === 0
+}
+
 /** The most recently opened start that satisfies the rule, if any does. */
 function findLastOpened<E>(waiting: readonly E[], keeps: (start: E) => boolean): E | undefined {
   for (let index = waiting.length - 1; index >= 0; index -= 1) {
@@ -316,7 +393,7 @@ function startAtInstant<T, S, P extends EndPlace>(
   ordered: readonly ((SpanEnd<T, S> | DroppedStopEnd) & P)[],
   index: number,
   stop: EndPlace,
-  taken: ReadonlySet<SpanEnd<T, S> | DroppedStopEnd>,
+  taken: { has: (start: SpanEnd<T, S>) => boolean },
   keeps: (start: (StartEnd<T> | DroppedStartEnd) & P) => boolean = () => true,
 ): ((StartEnd<T> | DroppedStartEnd) & P) | undefined {
   for (const later of ordered.slice(index + 1)) {
