@@ -3139,6 +3139,14 @@ describe('a rest in a part stating no time signature', () => {
         ])
       })
 
+      // The rest ends inside the measure, so the offset counts from there.
+      test('counts an offset after a shorter rest from the end of the rest', () => {
+        const rest = (duration: number) =>
+          `<note><rest/><duration>${String(duration)}</duration></note>`
+
+        expect(dynamicsAt(rest(1) + direction(FORTE, 1) + rest(2))).toEqual([undefined, [[1, 2]]])
+      })
+
       test('ends a hairpin at the barline', () => {
         const { part, score } = measuresOf(
           direction('<wedge type="crescendo"/>') + whole() + direction('<wedge type="stop"/>'),
