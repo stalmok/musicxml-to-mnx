@@ -49,8 +49,8 @@ export type MeasureRest =
       /** The event it was read as, written as the value it lasts. */
       readonly event: Event
       readonly body: EventRest
-      /** The value the source draws it as, which the sequence states. */
-      readonly drawn: NoteValue
+      /** The value the source draws it as, which the sequence states, where it says. */
+      readonly drawn: NoteValue | undefined
       readonly reports: MeasureRestReports<'sequence' | 'event'>
     }
   | {

@@ -139,6 +139,9 @@ interface PartReading {
   extents: readonly MeasureExtent[]
 }
 
+/** A part, with its own time signatures beside the ones its measures are read in. */
+type OwnTimedPart = TimedPart & Pick<PartReading, 'ownTimes'>
+
 interface MeasureExtent {
   /** How long the measure's longest sequence lasts. */
   lasts: Fraction
@@ -634,7 +637,7 @@ function boundBy(
 }
 
 function readPart(
-  { element, times, ownTimes }: TimedPart & Pick<PartReading, 'ownTimes'>,
+  { element, times, ownTimes }: OwnTimedPart,
   partList: PartList,
   ahead: ScoreAhead,
   shared: SharedState,
@@ -677,7 +680,13 @@ function readPart(
     measureRepeats: new MeasureRepeats(),
     directionVoices: new DirectionVoices(),
   }
-  const readings = readMeasures({ element, times }, ahead.times, state, collectors, context)
+  const readings = readMeasures(
+    { element, times, ownTimes },
+    ahead.times,
+    state,
+    collectors,
+    context,
+  )
   const transposition = state.transposition.finish(context.warnings)
   settleMeasures(readings, state, collectors, context)
   const measures = readings.map(({ measure }) => withSettledMarks(measure, state))
@@ -706,7 +715,7 @@ function readPart(
 
 /** Reads the measures of a part in document order. */
 function readMeasures(
-  { element, times }: TimedPart,
+  { element, times, ownTimes }: OwnTimedPart,
   scoreTimes: ScoreAhead['times'],
   state: PartState,
   collectors: MeasureCollectors,
@@ -720,6 +729,7 @@ function readMeasures(
     // A part stating no time signature, or one stating it is unmetered, runs to
     // the barline the score states.
     state.time = times[index]
+    state.ownTime = ownTimes[index]
     const neighbors = { previous: index > 0, next: index < all.length - 1 }
     return readMeasure(measure, index, neighbors, state, collectors, scoreTimes[index], context)
   })

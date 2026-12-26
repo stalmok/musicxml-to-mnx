@@ -144,8 +144,8 @@ export const WARNING_CODES = Object.freeze([
   // next measure states its own or there is none.
   'unrepresentable:mid-measure-key',
   'unrepresentable:mid-measure-time',
-  // A rest filling a measure that states no time signature, whose length no
-  // note value can write. MNX states such a rest on the sequence, which
+  // A rest filling a measure, whose length no note value can write, or which is
+  // longer than the time signature in force where its part states none. MNX states such a rest on the sequence, which
   // carries no length, so the length the source drew is not converted.
   'unrepresentable:rest-length',
   // A rest the source marks as the measure's, or that lasts the measure, kept

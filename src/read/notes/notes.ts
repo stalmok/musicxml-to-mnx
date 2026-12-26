@@ -601,12 +601,20 @@ function holdMeasureRest(
 ): void {
   // Only a rest is ever a candidate.
   if (!candidate || event.body.kind !== 'rest') return
-  const { written, duration } = candidate
-  const reportValue = lasting
-    ? () => reportRestEventValue(element, written, duration, undrawn, context)
-    : () => reportDurationMismatch(element, written, duration, scale, context)
-  if (endsLine) reportValue()
-  else voice.markMeasureRest(event, event.body, written, { event: reportValue })
+  const { written, duration, reportLength } = candidate
+  const reportValue = () => {
+    if (lasting) reportRestEventValue(element, written, duration, undrawn, context)
+    else if (written) reportDurationMismatch(element, written, duration, scale, context)
+  }
+  if (endsLine) {
+    reportValue()
+    return
+  }
+  voice.markMeasureRest(event, event.body, written, {
+    event: reportValue,
+    // A rest written as a space is not drawn, and loses no length.
+    ...(reportLength && !undrawn ? { sequence: () => reportLength(context) } : {}),
+  })
 }
 
 /** A note carrying <chord>, joined to the event before it. */

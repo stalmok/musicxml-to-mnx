@@ -2807,6 +2807,128 @@ describe('a rest in a part stating no time signature', () => {
     expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:senza-misura'])
   })
 
+  // The parts disagree on the time signature, so the rest lasts the measure of
+  // one part and runs past the score's, which is the first part's.
+  describe('lasting longer than the measure', () => {
+    const time = (beats: number) =>
+      `<attributes><divisions>1</divisions><time><beats>${String(beats)}</beats>` +
+      '<beat-type>4</beat-type></time></attributes>'
+    const part = (id: string, ...measures: string[]) =>
+      `<part id="${id}">` +
+      measures
+        .map((body, index) => `<measure number="${String(index + 1)}">${body}</measure>`)
+        .join('') +
+      '</part>'
+    const REST = '<note><rest measure="yes"/></note>'
+    const SENZA = '<attributes><divisions>1</divisions><time><senza-misura/></time></attributes>'
+    const whole = (rest = '<rest/>', carried = '', attributes = '') =>
+      `<note${attributes}>${rest}<duration>4</duration>${carried}</note>`
+    const disagreeing = (
+      second: string,
+      first = '<attributes><divisions>1</divisions></attributes>',
+    ) =>
+      `<score-partwise>${part('P1', time(4) + REST, REST)}` +
+      `${part('P2', time(4) + REST, time(3) + REST)}` +
+      `${part('P3', first + whole(), second)}</score-partwise>`
+    const third = (source: string) => {
+      const { mnx, warnings } = convertValid(source)
+      return {
+        sequences: mnx.parts[2]?.measures[1]?.sequences,
+        warnings: warnings.filter(({ context }) => context.part === 'P3'),
+      }
+    }
+
+    test('writes a rest alone in its voice on the sequence, and reports its length', () => {
+      const { sequences, warnings } = third(disagreeing(whole()))
+
+      expect(sequences).toEqual([{ content: [], fullMeasure: {} }])
+      expect(warnings).toEqual([
+        {
+          code: 'unrepresentable:rest-length',
+          message:
+            'A rest lasting a whole is the whole of its voice in this measure, and is longer ' +
+            'than the 3/4 in force. MNX states such a rest on the sequence, which carries no ' +
+            'length, so the length is not converted.',
+          element: 'rest',
+          attribute: undefined,
+          context: { part: 'P3', measure: 2, line: 1 },
+        },
+      ])
+    })
+
+    test('keeps a fermata and a height on the sequence', () => {
+      const { sequences, warnings } = third(
+        disagreeing(
+          whole(
+            '<rest><display-step>D</display-step><display-octave>5</display-octave></rest>',
+            '<notations><fermata/></notations>',
+          ),
+          `<attributes><divisions>1</divisions>${TREBLE}</attributes>`,
+        ),
+      )
+
+      expect(sequences).toEqual([
+        { content: [], fullMeasure: { staffPosition: 2, fermata: expect.any(Object) as unknown } },
+      ])
+      expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:rest-length'])
+    })
+
+    // The time signature before an unmetered measure is not the measure's own.
+    test('writes one in an unmetered measure on the sequence', () => {
+      const { mnx, warnings } = convertValid(
+        `<score-partwise>${part('P1', time(3) + REST, SENZA + whole())}</score-partwise>`,
+      )
+
+      expect(mnx.parts[0]?.measures[1]?.sequences).toEqual([{ content: [], fullMeasure: {} }])
+      expect(warnings.map((w) => w.code)).toEqual([
+        'unrepresentable:senza-misura',
+        'unrepresentable:rest-length',
+      ])
+    })
+
+    // Nothing is drawn for it, so it is a silence as long as the measure.
+    test('writes a hidden one as a space of the measure, and reports nothing', () => {
+      const { sequences, warnings } = third(disagreeing(whole('<rest/>', '', ' print-object="no"')))
+
+      expect(sequences).toEqual([{ content: [{ type: 'space', duration: [3, 4] }] }])
+      expect(warnings).toEqual([])
+    })
+
+    test.each([
+      ['beside another rest', whole() + '<note><rest/><duration>1</duration></note>'],
+      [
+        'after a grace note',
+        '<note><grace/><pitch><step>C</step><octave>4</octave></pitch><type>eighth</type></note>' +
+          whole(),
+      ],
+      [
+        'after silence',
+        '<forward><duration>1</duration></forward>' + '<note><rest/><duration>4</duration></note>',
+      ],
+      ['drawn with a value', whole('<rest/>', '<type>whole</type>')],
+      ['with a lyric', whole('<rest/>', '<lyric><text>la</text></lyric>')],
+      ['where a slur starts', whole('<rest/>', '<notations><slur type="start"/></notations>')],
+    ])('refuses one %s', (_, second) => {
+      expect(readFailure(disagreeing(second)).detail).toContain('past the 3/4 in force')
+    })
+
+    test('refuses one in a part that states its own time signature', () => {
+      expect(readFailure(disagreeing(time(2) + whole(), time(4))).detail).toContain(
+        'past the 3/4 in force',
+      )
+    })
+
+    // A note value writes it, and it is within the measure, so nothing is lost.
+    test('leaves a shorter rest an event', () => {
+      const { sequences, warnings } = third(
+        disagreeing('<note><rest/><duration>2</duration></note>'),
+      )
+
+      expect(sequences).toMatchObject([{ content: [{ duration: { base: 'half' }, rest: {} }] }])
+      expect(warnings).toEqual([])
+    })
+  })
+
   test('reports an offset past the barline the score states', () => {
     const { warnings } = secondPart(
       beside(
