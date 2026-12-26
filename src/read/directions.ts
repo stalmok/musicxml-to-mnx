@@ -7,28 +7,26 @@
 // since a tempo is the whole score's. Much of what a direction can carry has
 // no home in MNX, and is reported.
 
-import { addFractions, compareFractions } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { Coda, Dynamic, Fine, MeasureText, Ottava, Segno, TextChunk } from '../model/score.js'
 import type { ReadJump, UndrawnSign } from './globalMeasures.js'
 import type { WrittenAt } from './collector.js'
-import type { WarningCode } from '../warnings.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, peekAttribute, peeking, text, trimmedText } from '../xml/tree.js'
 import { readColor } from './color.js'
+import { readDirectionPlace } from './directionPlace.js'
+import type { DirectionPlace } from './directionPlace.js'
 import { readAccords } from './stringTunings.js'
-import { divisionsInForce, wholeNotesOf } from './divisions.js'
 import { stated } from './element.js'
 import type { ElementReader, Stated } from './element.js'
 import { voiceNamed } from './noteStatement.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
-import { parseDecimal, parseExactDecimal, readIntegerInRange } from './numbers.js'
+import { parseDecimal, readIntegerInRange } from './numbers.js'
 import type { GracedMark } from './graceMarks.js'
 import type { HasGraceNotesAt } from './timeline.js'
 import type { OpenHairpin, PlacedStop, WedgeStop } from './spanners.js'
 import { placementOf } from './marks.js'
-import { FARTHEST_OFFSET } from './measureMarks.js'
-import type { PartPosition, SoundTempo, StatedTempo } from './measureMarks.js'
+import type { SoundTempo, StatedTempo } from './measureMarks.js'
 import type { PartState } from './state.js'
 import { elementLoss } from './unrepresentable.js'
 import { PendingWording, loneWording } from './wording.js'
@@ -71,88 +69,89 @@ export function readDirection(
   state: PartState,
   context: MeasureContext,
 ): DirectionReading {
-  const measure = context.measureIndex
-  const offset = readOffset(element, { measure, position }, state, context)
-  const at = offset.drawn.position
-  // Where the music takes note of the direction. A jump, a sign it goes to and
-  // a tuning belong to the measure they are written in, wherever they are drawn.
-  const leaves = offset.drawn.measure !== measure
-  const takesEffect = leaves ? position : at
-  let staysPut = false
+  const place = readDirectionPlace(element, position, hasGraceNotesAt, state, context)
+  const direction = new DirectionMarks(element, place, state, context)
+  for (const directionType of element.blocks('direction-type')) direction.readType(directionType)
+  direction.reportSignsBelow()
+  // Read after the direction types, so that a <metronome> beside it has
+  // already had its say about the tempo. Whether a <sound tempo> echoes a
+  // mark waits for the end of the score, because the mark can be drawn by a
+  // later <direction> at the same point, or by another part.
+  for (const sound of element.blocks('sound')) direction.readSound(sound)
+  direction.reportOffsetOverBarline()
+  // After the <sound>, which says whether the words draw a jump or a Fine.
+  direction.settleTexts()
+  direction.settleVoice()
+  return direction.finish()
+}
 
-  const reading: DirectionReading = {
-    measure: offset.drawn.measure,
-    dynamics: [],
-    texts: [],
-    tempos: [],
-    segnos: [],
-    codas: [],
-    fines: [],
-    jumps: [],
-    soundTempos: [],
-    undrawn: [],
-    voice: undefined,
-    atCursor: [],
-    wedgeStops: [],
-    staff: undefined,
-  }
-
-  // A direction says which staff it belongs under. A tempo is the score's,
-  // but MNX states the staff on a dynamic. Stated only where the part has more
-  // than one staff in some measure: MNX counts the staves once for the part, and
-  // reads a mark naming none as every staff's. Where the part has one staff here
-  // and more elsewhere, the direction is on the first.
-  const staffElement = element.child('staff')
-  const named = staffElement
-    ? readIntegerInRange(staffElement, context.path, 1, state.staves)
-    : undefined
-  const staff = state.severalStaves ? (named ?? (state.staves === 1 ? 1 : undefined)) : undefined
-
-  // Which side of the staff the direction is drawn on. MNX states it on the
-  // dynamic and the octave shift.
-  const placement = placementOf(element.element)
-
-  // MusicXML allows one <voice> on a direction. It names the voice of the
-  // note the direction is drawn by, where MNX narrows a mark to one voice,
-  // so DirectionVoices decides which marks keep it.
-  const voiceElement = element.child('voice')
-  const voice = voiceElement && stated(voiceNamed(voiceElement), voiceElement)
-  // Whether the direction starts a hairpin or an octave shift, or words a
-  // hairpin's stop, which takes the voice.
-  let marksSpan = false
-  const placeStop = (stop: PlacedStop): void => {
-    if (placement === undefined) return
-    stop.side = { placement, where: context.writtenAt(element.element) }
-  }
-  const starts: GracedMark[] = []
-  const shiftStops: GracedMark[] = []
-
-  const place: TextPlace = {
-    position: at,
-    staff,
-    ...(placement !== undefined ? { placement } : {}),
-    ...(voice !== undefined ? { voice: voice.value } : {}),
-  }
-
-  // Whether grace notes stand at the cursor and were written before this
-  // direction. A span stopping there is drawn over them, so its end names the
-  // last of them rather than the place they all share. An octave shift reads
-  // its end from the cursor whatever an <offset> says, so it looks for them
-  // either way. A hairpin is drawn where the offset puts it, and looks for
-  // them only where that is the cursor: the source says nothing about
-  // which grace note an offset falls beside, so none is named.
-  const graceAtCursor = hasGraceNotesAt(position, staff)
-  const staysAtCursor = !leaves && compareFractions(at, position) === 0
-  const overGrace = staysAtCursor && graceAtCursor
+/** The marks of one direction, gathered as its elements are read. */
+class DirectionMarks {
+  readonly #element: XmlElement
+  readonly #place: DirectionPlace
+  /** Where the direction draws its text. */
+  readonly #textPlace: TextPlace
+  readonly #state: PartState
+  readonly #context: MeasureContext
+  readonly #reading: DirectionReading
 
   // The <words> and <symbol>s of one direction are drawn as one text, in
   // document order, and its <rehearsal> marks as another.
-  const words: Stated<TextChunk>[] = []
-  const rehearsals: Stated<TextChunk>[] = []
-  const lone: { text: MeasureText; element: XmlElement }[] = []
-  const written: XmlElement[] = []
+  readonly #words: Stated<TextChunk>[] = []
+  readonly #rehearsals: Stated<TextChunk>[] = []
+  /** Dynamic wording that qualifies no mark, each a text of its own. */
+  readonly #lone: { text: MeasureText; element: XmlElement }[] = []
+  /** Every element that draws text, in document order. */
+  readonly #written: XmlElement[] = []
 
-  for (const directionType of element.blocks('direction-type')) {
+  /** The hairpins and the octave shifts that start here. */
+  readonly #starts: GracedMark[] = []
+  readonly #shiftStops: GracedMark[] = []
+  /**
+   * Whether the direction starts a hairpin or an octave shift, or words a
+   * hairpin, which takes the voice.
+   */
+  #marksSpan = false
+  /** Whether the direction retunes the strings, which stays in its measure. */
+  #retunes = false
+
+  constructor(
+    { element }: ElementReader,
+    place: DirectionPlace,
+    state: PartState,
+    context: MeasureContext,
+  ) {
+    const { offset, staff, placement, voice } = place
+    this.#element = element
+    this.#place = place
+    this.#textPlace = {
+      position: offset.drawn.position,
+      staff,
+      ...(placement !== undefined ? { placement } : {}),
+      ...(voice !== undefined ? { voice: voice.value } : {}),
+    }
+    this.#state = state
+    this.#context = context
+    this.#reading = {
+      measure: offset.drawn.measure,
+      dynamics: [],
+      texts: [],
+      tempos: [],
+      segnos: [],
+      codas: [],
+      fines: [],
+      jumps: [],
+      soundTempos: [],
+      undrawn: [],
+      voice: undefined,
+      atCursor: [],
+      wedgeStops: [],
+      staff,
+    }
+  }
+
+  /** Reads one <direction-type>. */
+  readType(directionType: ElementReader): void {
     // The wording is held for the whole <direction-type>: MusicXML allows
     // the words and the mark they qualify in sibling <dynamics> blocks, and
     // "cresc." beside a <wedge> is the hairpin's own wording.
@@ -164,273 +163,316 @@ export function readDirection(
       // have a reader of their own, and the sweep reports what that reader
       // leaves unread. An unhandled type is reported whole below.
       switch (found.name) {
-        case 'dynamics': {
-          const marks = readDynamics(
-            directionType.block(found),
-            at,
-            staff,
-            placement,
-            wording,
-            context,
-          )
-          reading.dynamics.push(...marks)
-          const last = marks[marks.length - 1]
-          if (last) lastMark = { kind: 'mark', mark: last }
+        case 'dynamics':
+          lastMark = this.#readLevels(directionType.block(found), wording) ?? lastMark
           break
-        }
         case 'metronome':
-          for (const tempo of readMetronome(directionType.block(found), at, context)) {
-            reading.tempos.push({ value: tempo, element: found, context: context.location })
-          }
+          this.#readTempo(directionType.block(found))
           break
-        case 'octave-shift': {
+        case 'octave-shift':
           // Read plainly, being an empty element.
           directionType.children('octave-shift')
-          const shift = readOctaveShift(
-            found,
-            offset.drawn,
-            { measure, position },
-            graceAtCursor,
-            staff,
-            placement,
-            voice?.value,
-            state,
-            context,
-          )
-          if (shift?.edge === 'start') {
-            marksSpan = true
-            starts.push(shift.shift)
-          } else if (shift) {
-            placeStop(shift.stop)
-            shiftStops.push(shift.stop)
-          }
+          this.#readOctaveShift(found)
           break
-        }
-        case 'wedge': {
+        case 'wedge':
           // Read plainly, being an empty element.
           directionType.children('wedge')
-          const wedge = readWedge(
-            found,
-            offset.drawn,
-            { measure, position },
-            overGrace,
-            state.marks.of(reading.measure).dynamics.length + reading.dynamics.length,
-            staff,
-            placement,
-            state,
-            context,
-          )
-          if (wedge?.edge === 'start') {
-            marksSpan = true
-            starts.push(wedge.hairpin)
-            if (voice !== undefined) wedge.hairpin.voice = voice.value
-            const prefix = wording.take()
-            if (prefix !== undefined) wedge.hairpin.prefix = prefix.text
-            lastMark = { kind: 'mark', mark: wedge.hairpin }
-          } else if (wedge) {
-            placeStop(wedge.stop)
-            reading.wedgeStops.push(wedge.stop)
-            // Wording at a closing edge trails the mark. Words pending at the
-            // stop wait on it until the pairing names the hairpin. Wording
-            // after the stop closes the same stop.
-            const suffix = wording.take()
-            if (suffix !== undefined) {
-              marksSpan = true
-              wedge.stop.wording = {
-                text: suffix.text,
-                place,
-                where: context.writtenAt(suffix.element),
-              }
-            }
-            lastMark = { kind: 'stop', stop: wedge.stop }
-          }
+          lastMark = this.#readHairpin(found, wording) ?? lastMark
           break
-        }
-        case 'scordatura': {
+        case 'scordatura':
           // Read whole, because one report covers a tuning that is not converted.
           directionType.readWhole(found)
-          const staff = named ?? state.tunings.tunedStaff
-          const accords = readAccords(found, context)
-          if (accords) {
-            const tuning = { kind: 'retuned', accords, element: found } as const
-            state.tunings.add({ staff, position: takesEffect, tuning })
-            staysPut = true
-          }
+          this.#readTuning(found)
           break
-        }
         case 'words':
-          readWords(directionType, found, words)
-          written.push(found)
+          readWords(directionType, found, this.#words)
+          this.#written.push(found)
           break
         case 'symbol':
-          readSymbol(directionType, found, words, context)
-          written.push(found)
+          readSymbol(directionType, found, this.#words, this.#context)
+          this.#written.push(found)
           break
         case 'rehearsal':
-          readWords(directionType, found, rehearsals)
-          written.push(found)
-          if (peekAttribute(found, 'enclosure') === undefined && text(found).trim() !== '') {
-            context.report(
-              'unrepresentable:attribute',
-              'A <rehearsal> states no enclosure, so it is drawn in a square, and MNX text ' +
-                'states no enclosure. The mark is converted without its square.',
-              found,
-            )
-          }
+          readWords(directionType, found, this.#rehearsals)
+          this.#written.push(found)
+          reportSquare(found, this.#context)
           break
+        // A segno and a coda belong to the score's measure, like a tempo, not
+        // to the part they are written in.
         case 'segno':
           // Read plainly, being an empty element.
           directionType.children('segno')
-          // A segno belongs to the score's measure, like a tempo, not to the
-          // part it is written in.
-          reading.segnos.push({
-            value: readSign(found, takesEffect, context),
-            element: found,
-          })
+          this.#reading.segnos.push(this.#readSign(found))
           break
         case 'coda':
           // Read plainly, being an empty element.
           directionType.children('coda')
-          // Belongs to the score's measure, like a segno.
-          reading.codas.push({
-            value: readSign(found, takesEffect, context),
-            element: found,
-          })
+          this.#reading.codas.push(this.#readSign(found))
           break
-        default: {
-          if (found.name === 'other-direction' && readOtherDirection(directionType, found, words)) {
-            written.push(found)
-            break
-          }
-          // Accounted for by the warning below, which names the whole of it.
-          directionType.skip(found.name)
-          const loss = elementLoss(found.name)
-          context.report(loss.code, `A <${found.name}> direction ${loss.ending}`, found)
-        }
+        default:
+          this.#readOtherType(directionType, found)
       }
     }
+    this.#placeTrailing(wording, lastMark)
+  }
 
-    // Wording left over closes the mark before it.
-    const trailing = wording.take()
-    if (trailing !== undefined) {
-      const wording = {
-        text: trailing.text,
-        place,
-        where: context.writtenAt(trailing.element),
-      }
-      if (closeWithWording(lastMark, wording)) {
-        marksSpan = true
-      } else {
-        lone.push({ text: loneWording(wording, context.warnings), element: trailing.element })
-        written.push(trailing.element)
-      }
+  /** Reads the plain dynamics, and gives the last, which wording after it qualifies. */
+  #readLevels(dynamics: ElementReader, wording: PendingWording): SuffixTarget | undefined {
+    const { offset, staff, placement } = this.#place
+    const { position } = offset.drawn
+    const marks = readDynamics(dynamics, position, staff, placement, wording, this.#context)
+    this.#reading.dynamics.push(...marks)
+    const last = marks.at(-1)
+    return last && { kind: 'mark', mark: last }
+  }
+
+  #readTempo(metronome: ElementReader): void {
+    const { element } = metronome
+    const { location } = this.#context
+    for (const tempo of readMetronome(
+      metronome,
+      this.#place.offset.drawn.position,
+      this.#context,
+    )) {
+      this.#reading.tempos.push({ value: tempo, element, context: location })
     }
   }
 
-  // A segno, a coda and a tempo are drawn above the staff, and MNX states no
-  // side for any of them, so only one placed below loses its side. A dynamic
-  // beside it takes the placement and keeps it.
-  const sideless = reading.segnos.length + reading.codas.length + reading.tempos.length
-  if (placement === 'below' && sideless > 0) {
-    context.report(
+  #readOctaveShift(found: XmlElement): void {
+    const shift = readOctaveShift(found, this.#place, this.#state, this.#context)
+    if (shift?.edge === 'start') {
+      this.#marksSpan = true
+      this.#starts.push(shift.shift)
+    } else if (shift) {
+      this.#placeStop(shift.stop)
+      this.#shiftStops.push(shift.stop)
+    }
+  }
+
+  /** Reads an edge of a hairpin, and gives what wording after it qualifies. */
+  #readHairpin(found: XmlElement, wording: PendingWording): SuffixTarget | undefined {
+    const held = this.#state.marks.of(this.#reading.measure).dynamics
+    const slot = held.length + this.#reading.dynamics.length
+    const wedge = readWedge(found, this.#place, slot, this.#state, this.#context)
+    if (wedge?.edge === 'start') {
+      const { hairpin } = wedge
+      this.#marksSpan = true
+      this.#starts.push(hairpin)
+      if (this.#place.voice !== undefined) hairpin.voice = this.#place.voice.value
+      const prefix = wording.take()
+      if (prefix !== undefined) hairpin.prefix = prefix.text
+      return { kind: 'mark', mark: hairpin }
+    }
+    if (!wedge) return undefined
+
+    const { stop } = wedge
+    this.#placeStop(stop)
+    this.#reading.wedgeStops.push(stop)
+    // Wording at a closing edge trails the mark. Words pending at the
+    // stop wait on it until the pairing names the hairpin. Wording
+    // after the stop closes the same stop.
+    const suffix = wording.take()
+    if (suffix !== undefined) {
+      this.#marksSpan = true
+      stop.wording = this.#wordingHere(suffix)
+    }
+    return { kind: 'stop', stop }
+  }
+
+  #placeStop(stop: PlacedStop): void {
+    const { placement } = this.#place
+    if (placement === undefined) return
+    stop.side = { placement, where: this.#context.writtenAt(this.#element) }
+  }
+
+  #readTuning(scordatura: XmlElement): void {
+    const { namedStaff, takesEffect } = this.#place
+    const staff = namedStaff ?? this.#state.tunings.tunedStaff
+    const accords = readAccords(scordatura, this.#context)
+    if (!accords) return
+    const tuning = { kind: 'retuned', accords, element: scordatura } as const
+    this.#state.tunings.add({ staff, position: takesEffect, tuning })
+    this.#retunes = true
+  }
+
+  /**
+   * A segno or a coda drawn as a direction, at the point the direction sits. The
+   * optional smufl attribute names a specific glyph, which MNX carries as the
+   * sign's glyph.
+   */
+  #readSign(found: XmlElement): Stated<Segno & Coda> {
+    const value = {
+      location: this.#place.takesEffect,
+      glyph: attribute(found, 'smufl'),
+      color: readColor(found, this.#context),
+    }
+    return { value, element: found }
+  }
+
+  /** Reads a glyph an <other-direction> draws, and reports any type not converted. */
+  #readOtherType(directionType: ElementReader, found: XmlElement): void {
+    if (found.name === 'other-direction' && readOtherDirection(directionType, found, this.#words)) {
+      this.#written.push(found)
+      return
+    }
+    // Accounted for by the warning below, which names the whole of it.
+    directionType.skip(found.name)
+    const loss = elementLoss(found.name)
+    this.#context.report(loss.code, `A <${found.name}> direction ${loss.ending}`, found)
+  }
+
+  /** Closes the last mark of a <direction-type> with the wording left over, or writes it as text. */
+  #placeTrailing(pending: PendingWording, lastMark: SuffixTarget | undefined): void {
+    const trailing = pending.take()
+    if (trailing === undefined) return
+    const wording = this.#wordingHere(trailing)
+    if (closeWithWording(lastMark, wording)) {
+      this.#marksSpan = true
+      return
+    }
+    const { element } = trailing
+    this.#lone.push({ text: loneWording(wording, this.#context.warnings), element })
+    this.#written.push(element)
+  }
+
+  #wordingHere({ text, element }: { text: string; element: XmlElement }): Wording {
+    return { text, place: this.#textPlace, where: this.#context.writtenAt(element) }
+  }
+
+  /**
+   * How many marks the direction has that MNX states no side for. A segno, a
+   * coda and a tempo are drawn above the staff, so only one placed below loses
+   * its side. A dynamic beside it takes the placement and keeps it.
+   */
+  #sideless(): number {
+    const { segnos, codas, tempos } = this.#reading
+    return segnos.length + codas.length + tempos.length
+  }
+
+  reportSignsBelow(): void {
+    if (this.#place.placement !== 'below' || this.#sideless() === 0) return
+    this.#context.report(
       'unrepresentable:attribute',
       'This <direction> places a segno, a coda or a tempo below the staff, and MNX ' +
         'states no side for any of them. The mark is converted without its placement.',
-      element.element,
+      this.#element,
       'placement',
     )
   }
 
-  // Read after the direction types, so that a <metronome> beside it has
-  // already had its say about the tempo. Whether a <sound tempo> echoes a
-  // mark waits for the end of the score, because the mark can be drawn by a
-  // later <direction> at the same point, or by another part.
-  for (const sound of element.blocks('sound')) {
-    const soundReading = readSound(sound, takesEffect, state.instruments, context)
-    if (soundReading.fine) reading.fines.push({ value: soundReading.fine, element: sound.element })
-    reading.jumps.push(
-      ...soundReading.jumps.map((jump) => ({ value: jump, element: sound.element })),
-    )
+  readSound(sound: ElementReader): void {
+    const { element } = sound
+    const { takesEffect, offset } = this.#place
+    const played = readSound(sound, takesEffect, this.#state.instruments, this.#context)
+    if (played.fine) this.#reading.fines.push({ value: played.fine, element })
+    this.#reading.jumps.push(...played.jumps.map((jump) => ({ value: jump, element })))
     // Moved with the mark it can echo.
-    if (soundReading.tempo) reading.soundTempos.push({ ...soundReading.tempo, position: at })
-    reading.undrawn.push(...soundSigns(soundReading, sound.element))
+    if (played.tempo) {
+      this.#reading.soundTempos.push({ ...played.tempo, position: offset.drawn.position })
+    }
+    this.#reading.undrawn.push(...soundSigns(played, element))
   }
 
-  staysPut ||= [reading.segnos, reading.codas, reading.fines, reading.jumps].some(
-    ({ length }) => length > 0,
-  )
-  if (leaves && staysPut) {
-    context.report(
+  /** Reports an offset that draws a mark in another measure than MNX states it in. */
+  reportOffsetOverBarline(): void {
+    const { segnos, codas, fines, jumps } = this.#reading
+    const staysPut = this.#retunes || [segnos, codas, fines, jumps].some(({ length }) => length > 0)
+    if (!this.#place.leavesMeasure || !staysPut) return
+    const { written, element } = this.#place.offset
+    this.#context.report(
       'unrepresentable:element',
-      `An <offset> of ${offset.written} draws this mark in another measure than it takes effect ` +
+      `An <offset> of ${written} draws this mark in another measure than it takes effect ` +
         'in, and MNX states only where it takes effect. The mark stays in the measure it is ' +
         'written in.',
-      offset.element,
+      element,
     )
   }
 
-  // Read after the <sound>, which says whether the words draw a jump or a
-  // Fine. MNX draws those from what they are and states no wording for them.
-  // A rehearsal mark names a place in the score, and is never that wording.
-  const drawn = drawnWords(words)
-  const texts = [drawnWords(rehearsals)]
-  if (drawn && (reading.jumps.length > 0 || reading.fines.length > 0)) {
+  /**
+   * Writes the words as a text, or drops them where they draw a jump or a Fine.
+   * MNX draws those from what they are and states no wording for them. A
+   * rehearsal mark names a place in the score, and is never that wording.
+   */
+  settleTexts(): void {
+    const words = drawnWords(this.#words)
+    const texts = [drawnWords(this.#rehearsals)]
+    if (words && (this.#reading.jumps.length > 0 || this.#reading.fines.length > 0)) {
+      this.#dropJumpWording(words)
+    } else {
+      texts.push(words)
+    }
+    const drawn = texts
+      .filter((found) => found !== undefined)
+      .map(({ chunks, element }) => ({ text: { ...this.#textPlace, chunks }, element }))
+    this.#reading.texts.push(
+      ...[...drawn, ...this.#lone]
+        .sort((a, b) => this.#written.indexOf(a.element) - this.#written.indexOf(b.element))
+        .map(({ text }) => text),
+    )
+  }
+
+  /** Reports the words that draw a jump or a Fine. A Fine takes their color. */
+  #dropJumpWording({ chunks, element }: DrawnWords): void {
     // MNX states no color on a jump.
-    if (reading.jumps.length === 0) {
-      const color = sharedColor(words, context)
+    if (this.#reading.jumps.length === 0) {
+      const color = sharedColor(this.#words, this.#context)
       if (color !== undefined) {
-        reading.fines = reading.fines.map((fine) => ({ ...fine, value: { ...fine.value, color } }))
+        this.#reading.fines = this.#reading.fines.map((fine) => ({
+          ...fine,
+          value: { ...fine.value, color },
+        }))
       }
     }
-    context.report(
+    const wording = chunks.map((chunk) => (typeof chunk === 'string' ? chunk : chunk.glyph))
+    this.#context.report(
       'unrepresentable:jump-wording',
-      `The words "${drawn.chunks.map((chunk) => (typeof chunk === 'string' ? chunk : chunk.glyph)).join('')}" draw the jump or Fine this direction states. ` +
+      `The words "${wording.join('')}" draw the jump or Fine this direction states. ` +
         'MNX draws those itself and states no wording for them, so the words are not ' +
         'written as text.',
-      drawn.element,
+      element,
     )
     // The report of a segno, a coda or a tempo names this placement already.
-    if (placement === 'below' && sideless === 0) {
-      context.report(
+    if (this.#place.placement === 'below' && this.#sideless() === 0) {
+      this.#context.report(
         'unrepresentable:attribute',
         'This <direction> places the words of a jump or a Fine below the staff, and MNX ' +
           'states no side for either. The mark is converted without its placement.',
-        element.element,
+        this.#element,
         'placement',
       )
     }
-  } else {
-    texts.push(drawn)
   }
-  const drawnTexts = texts
-    .filter((found) => found !== undefined)
-    .map(({ chunks, element }) => ({ text: { ...place, chunks }, element }))
-  reading.texts.push(
-    ...[...drawnTexts, ...lone]
-      .sort((a, b) => written.indexOf(a.element) - written.indexOf(b.element))
-      .map(({ text }) => text),
-  )
-  if (voice !== undefined) {
-    for (const dynamic of reading.dynamics) dynamic.voice = voice.value
-  }
-  // Only a direction with a mark to state it on names a voice in the measure.
-  if (voice && (reading.texts.length > 0 || reading.dynamics.length > 0 || marksSpan)) {
-    reading.voice = {
-      value: voice.value,
-      where: context.writtenAt(voice.element),
+
+  /** Gives the voice the direction names to its dynamics and to its reading. */
+  settleVoice(): void {
+    const { voice } = this.#place
+    if (voice === undefined) return
+    const { dynamics, texts } = this.#reading
+    for (const dynamic of dynamics) dynamic.voice = voice.value
+    // Only a direction with a mark to state it on names a voice in the measure.
+    if (texts.length > 0 || dynamics.length > 0 || this.#marksSpan) {
+      this.#reading.voice = { value: voice.value, where: this.#context.writtenAt(voice.element) }
     }
   }
 
-  // The wording at a hairpin's stop can still become a text at the place.
-  reading.atCursor = shiftStops
-  if (staysAtCursor) {
-    const tempos = reading.tempos.map(({ value }) => value)
-    const drawn = [place, ...reading.dynamics, ...reading.texts, ...tempos]
-    reading.atCursor.push(...drawn, ...starts, ...reading.wedgeStops)
+  /** The direction as read, with the marks that stand where the cursor does. */
+  finish(): DirectionReading {
+    const { dynamics, texts, tempos, wedgeStops } = this.#reading
+    // An octave shift ends at the cursor whatever an <offset> says.
+    this.#reading.atCursor.push(...this.#shiftStops)
+    if (this.#place.staysAtCursor) {
+      this.#reading.atCursor.push(
+        // The wording at a hairpin's stop can still become a text at the place.
+        this.#textPlace,
+        ...dynamics,
+        ...texts,
+        ...tempos.map(({ value }) => value),
+        ...this.#starts,
+        ...wedgeStops,
+      )
+    }
+    return this.#reading
   }
-  reading.staff = staff
-
-  return reading
 }
 
 /**
@@ -509,6 +551,17 @@ function readWords(
   if (written !== '') words.push({ value: written, element: found })
 }
 
+/** Reports the square a <rehearsal> stating no enclosure is drawn in. */
+function reportSquare(rehearsal: XmlElement, context: ReadingContext): void {
+  if (peekAttribute(rehearsal, 'enclosure') !== undefined || text(rehearsal).trim() === '') return
+  context.report(
+    'unrepresentable:attribute',
+    'A <rehearsal> states no enclosure, so it is drawn in a square, and MNX text ' +
+      'states no enclosure. The mark is converted without its square.',
+    rehearsal,
+  )
+}
+
 /** Reads what a word or a symbol states that MNX text draws it with anyway. */
 function readPlainDrawing(directionType: ElementReader, found: XmlElement): void {
   directionType.block(found)
@@ -564,14 +617,17 @@ function readOtherDirection(
   return true
 }
 
+interface DrawnWords {
+  chunks: [TextChunk, ...TextChunk[]]
+  element: XmlElement
+}
+
 /**
  * The chunks a direction's words and symbols draw, without the space and line
  * breaks at the two ends of the text, and the first of them that draws
  * something, for a report to point at. Undefined where none does.
  */
-function drawnWords(
-  words: readonly Stated<TextChunk>[],
-): { chunks: [TextChunk, ...TextChunk[]]; element: XmlElement } | undefined {
+function drawnWords(words: readonly Stated<TextChunk>[]): DrawnWords | undefined {
   const draws = ({ value }: Stated<TextChunk>) => typeof value !== 'string' || value.trim() !== ''
   const start = words.findIndex(draws)
   const opening = words[start]
@@ -608,93 +664,6 @@ function sharedColor(
   return color?.toLowerCase()
 }
 
-/** What an <offset> states, and where it draws the marks of its direction. */
-interface OffsetReading {
-  drawn: PartPosition
-  written: string
-  element: XmlElement
-}
-
-/**
- * Where the marks of a direction are drawn: where the cursor has reached, plus
- * whatever <offset> says. The offset is often negative, to pull a mark written
- * after its note back on to it. It can carry the mark over a barline.
- */
-function readOffset(
-  direction: ElementReader,
-  cursor: PartPosition,
-  state: PartState,
-  context: ReadingContext,
-): OffsetReading {
-  // MusicXML allows one <offset> in a <direction>.
-  const element = direction.child('offset')
-  if (!element) return { drawn: cursor, written: '', element: direction.element }
-
-  // Says whether a <sound> beside the mark plays where the mark is drawn. The
-  // output holds no <sound>, and an MNX mark plays where it stands.
-  attribute(element, 'sound')
-
-  const written = trimmedText(element)
-  const stays = (code: WarningCode, reason: string): OffsetReading => {
-    context.report(code, `An <offset> of ${reason}`, element)
-    return { drawn: cursor, written, element }
-  }
-  // MusicXML measures an offset in divisions and allows a fractional one. One
-  // that is not a number, or cannot be read exactly, is reported, and the mark
-  // stays where it was written.
-  if (parseDecimal(written) === undefined) {
-    return stays(
-      'unresolved:element-value',
-      `"${written}" is not a number of divisions, and is not applied.`,
-    )
-  }
-  const count = parseExactDecimal(written)
-  if (count === undefined) {
-    return stays(
-      'unsupported:element',
-      `"${written}" divisions cannot be read exactly, and is not applied.`,
-    )
-  }
-
-  const divisions = divisionsInForce(state, context, element)
-  const drawn = state.marks.reach({
-    measure: cursor.measure,
-    position: addFractions(cursor.position, wholeNotesOf(count, divisions)),
-  })
-  if (drawn === 'too far') {
-    return stays(
-      'unresolved:element-value',
-      `${written} carries the mark more than ${String(FARTHEST_OFFSET)} measures away, or ` +
-        'before the start of the score. The offset is not applied.',
-    )
-  }
-  if (drawn === 'over a break') {
-    return stays(
-      'unrepresentable:element',
-      `${written} carries the mark over a break between two systems. MNX draws a mark in the ` +
-        'system of its measure, so the offset is not applied.',
-    )
-  }
-  if (drawn === 'past the end') {
-    return stays(
-      'unrepresentable:element',
-      `${written} carries the mark past the end of the score, where MNX has no measure to state ` +
-        'it in. The offset is not applied.',
-    )
-  }
-  // A rehearsal mark names the measure it is written in.
-  const marksRehearsal = () =>
-    direction.blocks('direction-type').some((type) => type.child('rehearsal') !== undefined)
-  if (drawn.measure !== cursor.measure && marksRehearsal()) {
-    return stays(
-      'unrepresentable:element',
-      `${written} draws a rehearsal mark in another measure than the one it names. The offset is ` +
-        'not applied.',
-    )
-  }
-  return { drawn, written, element }
-}
-
 /**
  * What wording trailing a mark can be put on. A hairpin's stop is not a mark
  * yet, so it holds the words until the pairing names the hairpin.
@@ -716,19 +685,6 @@ function closeWithWording(target: SuffixTarget | undefined, wording: Wording): b
     target.stop.wording = wording
   } else return false
   return true
-}
-
-/**
- * A segno or a coda drawn as a direction, at the point the direction sits. The
- * optional smufl attribute names a specific glyph, which MNX carries as the
- * sign's glyph.
- */
-function readSign(found: XmlElement, at: Fraction, context: ReadingContext): Segno & Coda {
-  return {
-    location: at,
-    glyph: attribute(found, 'smufl'),
-    color: readColor(found, context),
-  }
 }
 
 /** A voice a direction names, and where it names it. */

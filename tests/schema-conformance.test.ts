@@ -1522,7 +1522,7 @@ const CALL_SITE_LIMITS: Readonly<
       holds: () => propertiesOf('beam').join() === 'beams,direction,events',
     },
   ],
-  'src/read/directions.ts': [
+  'src/read/directionPlace.ts': [
     {
       says: 'a position in a part names a measure of the score',
       holds: () => propertiesOf('measure-rhythmic-position').join() === 'measure,position',
@@ -1539,6 +1539,8 @@ const CALL_SITE_LIMITS: Readonly<
       says: 'a text names no measure beside the one that holds it',
       holds: () => !has('positioned-text', 'measure'),
     },
+  ],
+  'src/read/directions.ts': [
     {
       says: 'a jump, a sign, a Fine and a string tuning state one place, where they take effect',
       holds: () =>

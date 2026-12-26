@@ -3,7 +3,7 @@
 import type { WedgeType } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute } from '../xml/tree.js'
-import type { PartPosition } from './measureMarks.js'
+import type { DirectionPlace } from './directionPlace.js'
 import { nienteOutOfPlace } from './spanners.js'
 import type { OpenHairpin, WedgeStop } from './spanners.js'
 import type { PartState } from './state.js'
@@ -40,15 +40,13 @@ export type WedgeReading =
  */
 export function readWedge(
   found: XmlElement,
-  { measure, position }: PartPosition,
-  cursor: PartPosition,
-  afterGraceNotes: boolean,
+  { cursor, offset, staysAtCursor, graceAtCursor, staff, placement }: DirectionPlace,
+  /** How many dynamics the measure holds before this one. */
   slot: number,
-  staff: number | undefined,
-  placement: 'above' | 'below' | undefined,
   state: PartState,
   context: ReadingContext,
 ): WedgeReading | undefined {
+  const { measure, position } = offset.drawn
   const type = attribute(found, 'type')
   const number = attribute(found, 'number') ?? '1'
   // A hairpin is reported long after this, when the part is whole and the
@@ -63,7 +61,7 @@ export function readWedge(
       number,
       measure,
       position,
-      afterGraceNotes,
+      staysAtCursor && graceAtCursor,
       staff,
       where,
       cursor,

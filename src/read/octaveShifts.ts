@@ -5,7 +5,7 @@ import type { OttavaAmount } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute } from '../xml/tree.js'
 import { parseWholeNumber } from './numbers.js'
-import type { PartPosition } from './measureMarks.js'
+import type { DirectionPlace } from './directionPlace.js'
 import type { OpenOttava, PlacedStop } from './spanners.js'
 import type { PartState } from './state.js'
 import type { ReadingContext } from './readingContext.js'
@@ -76,18 +76,13 @@ export type OctaveShiftReading =
  */
 export function readOctaveShift(
   found: XmlElement,
-  drawn: PartPosition,
-  cursor: PartPosition,
-  afterGraceNotes: boolean,
-  staff: number | undefined,
-  placement: 'above' | 'below' | undefined,
-  voice: string | undefined,
+  { cursor, offset, graceAtCursor, staff, placement, voice }: DirectionPlace,
   state: PartState,
   context: ReadingContext,
 ): OctaveShiftReading | undefined {
   // An offset moves the sign on the page, not the music the shift covers. An end
   // carried into another measure stays at the cursor for that reason.
-  const { measure, position } = drawn.measure === cursor.measure ? drawn : cursor
+  const { measure, position } = offset.drawn.measure === cursor.measure ? offset.drawn : cursor
   const type = attribute(found, 'type')
   const number = attribute(found, 'number') ?? '1'
   // Read before the edges split, because a stop or continue restates the
@@ -106,9 +101,9 @@ export function readOctaveShift(
       measure,
       position,
       cursor.position,
-      afterGraceNotes,
+      graceAtCursor,
       staff,
-      voice,
+      voice?.value,
       where,
     )
     return { edge: 'stop', stop }
@@ -121,7 +116,7 @@ export function readOctaveShift(
     // The stop the source wrote for this shift goes with it, unreported: only
     // "stop" and "continue" are handled above, so an unknown type can only be
     // meant as a start.
-    state.spanners.dropOttavaStart(number, measure, position, staff, voice, where)
+    state.spanners.dropOttavaStart(number, measure, position, staff, voice?.value, where)
     return undefined
   }
 
@@ -131,7 +126,7 @@ export function readOctaveShift(
     value,
     staff,
     ...(placement !== undefined ? { placement } : {}),
-    ...(voice !== undefined ? { voice } : {}),
+    ...(voice !== undefined ? { voice: voice.value } : {}),
   }
   state.spanners.startOttava(shift, number, where)
   return { edge: 'start', shift }
