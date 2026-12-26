@@ -28,10 +28,6 @@ const ACCEPTED: readonly AcceptedSilence[] = [
     song: '23f-Tuplets-DurationButNoBracket',
   },
   {
-    reason: 'An ending takes its number from its start. A stop that gives another is not reported.',
-    kinds: ['barline/ending[stop]@number*', 'barline/ending[discontinue]@number*'],
-  },
-  {
     reason:
       'A bracket runs over the whole chord. The notes that state its ends are not used, and one ' +
       'over part of the chord is not reported.',
@@ -193,6 +189,10 @@ const ACCEPTED: readonly AcceptedSilence[] = [
       'A later note of a chord is in the voice of the first, and as long. Another duration is ' +
       'refused, and another voice or ratio is reported.',
     kinds: ['note(chord)/duration*', 'note(chord)/voice*', 'note(chord)/time-modification'],
+  },
+  {
+    reason: 'An ending takes its number from its start. A stop that gives another is reported.',
+    kinds: ['barline/ending[stop]@number*', 'barline/ending[discontinue]@number*'],
   },
   {
     reason: 'A measure is numbered by its place in the score.',
