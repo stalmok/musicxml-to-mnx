@@ -3,8 +3,8 @@
 // The part and the measure are stated once, when a context is made. The place
 // a warning gives and the path a refusal gives both come from them. A context
 // never changes: a part's is made from the score's, and a measure's from its
-// part's. What changes as the reader goes on is in PartState and the measure
-// builder.
+// part's. The part list makes its own, whose path stops at the list. What
+// changes as the reader goes on is in PartState and the measure builder.
 
 import type { DocumentPath } from '../errors.js'
 import type { WarningCode } from '../warnings.js'

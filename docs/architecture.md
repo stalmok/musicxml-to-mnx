@@ -195,6 +195,8 @@ gives. A `MeasureContext` also holds the index of the measure in its part.
   `PartContext` is made from the score's and the part id. A `MeasureContext` is
   made from the part's, the measure index and the measure's label. Both forms of
   the place come from these.
+- The part list has contexts of its own. A warning about an entry names its part,
+  and a refusal gives the path of the part list.
 - A context never changes. What changes as the reader goes on is in `PartState`
   and the measure builder.
 - A context holds only the place and the warnings. A function takes the context
