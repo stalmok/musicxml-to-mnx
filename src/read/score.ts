@@ -1,6 +1,6 @@
 // Reads a MusicXML document into the score model: the score, its
 // parts, and the walk through each measure. What a measure holds is read by
-// the modules beside this one.
+// the modules in the directories beside this one.
 //
 // Two rules shape the whole stage: input that is structurally broken, or that
 // we cannot convert faithfully, raises a MusicXMLError rather than being

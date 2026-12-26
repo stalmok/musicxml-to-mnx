@@ -6,6 +6,30 @@
 // also catch what a per-file linter cannot: cycles, files nothing imports, and
 // a dev-only dependency in the shipped library.
 
+// The directories of the reader, and the other directories of it that each may
+// import. Rules made from this table hold every module by its directory.
+const READER_IMPORTS = {
+  shared: [],
+  notation: ['shared'],
+  part: ['shared', 'notation'],
+  measure: ['shared', 'notation', 'part'],
+  notes: ['shared', 'notation', 'part', 'measure'],
+  directions: ['shared', 'notation', 'part'],
+  elements: ['shared', 'notation', 'part', 'measure', 'notes'],
+  header: ['shared', 'notation', 'part'],
+  score: ['shared', 'part'],
+}
+
+const readerDirectoryRules = Object.entries(READER_IMPORTS).map(([directory, imports]) => ({
+  name: `reader-${directory}-imports`,
+  comment: `A module in src/read/${directory}/ may import its own directory and ${
+    imports.length > 0 ? imports.join(', ') : 'no other directory of the reader'
+  }. READER_IMPORTS above states this for each directory.`,
+  severity: 'error',
+  from: { path: `^src/read/${directory}/`, pathNot: '\\.test\\.ts$' },
+  to: { path: '^src/read/', pathNot: `^src/read/(${[directory, ...imports].join('|')})/` },
+}))
+
 /** @type {import('dependency-cruiser').IConfiguration} */
 export default {
   forbidden: [
@@ -100,8 +124,35 @@ export default {
 
     // === Inside the reader ===
     //
+    // score.ts is the entry to the reader and stays above the directories. The
+    // directories hold every other module, and READER_IMPORTS says which of them
+    // each may import. No two directories import each other.
+    //
     // Tests are exempt, because a test may read one element through the
     // module that reads it.
+    ...readerDirectoryRules,
+    {
+      name: 'reader-modules-have-a-directory',
+      comment:
+        'A module outside the directories in READER_IMPORTS, or in a directory below one of them, would have no import rule.',
+      severity: 'error',
+      from: {},
+      to: {
+        path: '^src/read/',
+        pathNot: [
+          `^src/read/(${Object.keys(READER_IMPORTS).join('|')})/[^/]+$`,
+          '^src/read/score\\.ts$',
+        ],
+      },
+    },
+    {
+      name: 'reader-is-entered-through-score',
+      comment:
+        'score.ts is the entry to the reader. The pipeline also makes the collector that takes the warnings.',
+      severity: 'error',
+      from: { path: '^(src|cli)/', pathNot: ['^src/read/', '\\.(test|bench)\\.ts$'] },
+      to: { path: '^src/read/', pathNot: '^src/read/(score|shared/collector)\\.ts$' },
+    },
     {
       name: 'score-reader-enters-element-readers',
       comment:
@@ -110,20 +161,6 @@ export default {
       from: { path: '^(src|cli)/', pathNot: ['^src/read/score\\.ts$', '\\.(test|bench)\\.ts$'] },
       to: {
         path: '^src/read/(\\w+/|)(barlines|directions|jumps|measureRepeats|notes|partList|print|signatures)\\.ts$',
-      },
-    },
-    {
-      name: 'reader-helpers-stay-leaves',
-      comment:
-        'These modules serve many readers, so they import no reader. They may import each other, the model, and the shared modules outside the reader.',
-      severity: 'error',
-      from: {
-        path: '^src/read/(\\w+/|)(collector|color|draft|duration|element|idGenerator|noteValues|numbers|places|readingContext|sequenceItems|spanPairing|steps|tables|timeline|transposition|unfinished|unrepresentable|voiceName|wording)\\.ts$',
-      },
-      to: {
-        path: '^src/read/',
-        pathNot:
-          '^src/read/(\\w+/|)(collector|color|draft|duration|element|idGenerator|noteValues|numbers|places|readingContext|sequenceItems|spanPairing|steps|tables|timeline|transposition|unfinished|unrepresentable|voiceName|wording)\\.ts$',
       },
     },
     {

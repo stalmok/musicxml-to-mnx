@@ -98,6 +98,12 @@ The reader tracks durations with exact fractions of the active divisions.
 It assigns events to voices and staves, and carries state between measures.
 It resolves ties, slurs, and other spans across measures.
 
+`score.ts` is the entry to the reader. The other modules are in directories, by the
+phase that uses them. The imports between the directories go one way, so no two
+import each other. `READER_IMPORTS` in the
+[dependency rules](../.dependency-cruiser.js) states which directories each one may
+import. A new directory needs an entry there.
+
 The reader modules are:
 
 | Module     | Responsibility                                                                                                                                                                                                                                                                                                                                                                                                                     |
