@@ -142,6 +142,10 @@ export function readBarline(
   const repeat = readRepeat(element, atStart, neighbors, context)
   const fermatas = element.children('fermata')
   const fermata = fermatas[0]
+  const place: SignPlace = {
+    location: position,
+    ...(atStart ? {} : { barlineAt: { location: position } }),
+  }
 
   return {
     ...NOTHING,
@@ -151,22 +155,24 @@ export function readBarline(
     fermata: atStart
       ? reportOpeningFermata(element, context)
       : fermata && stated(readFermataAt(fermatas, context), fermata),
-    segno: readSegno(element, position, context),
-    coda: readCoda(element, position, context),
+    segno: readSegno(element, place, context),
+    coda: readCoda(element, place, context),
   }
 }
 
+type SignPlace = Pick<ReadSign, 'location' | 'barlineAt'>
+
 /**
  * A segno drawn on the barline rather than between the notes as a direction.
- * It is the same sign, at the measure edge the barline sits on, so it takes
- * the cursor's position there: the start of the measure at the opening edge,
- * the end at the closing one. MusicXML allows at most one <segno> per
- * <barline>, so child() is correct. MNX's segno has no label, so the segno
- * attribute on <barline>, which names the sign for playback, is reported.
+ * It is the same sign, at the measure edge the barline sits on. One at the
+ * closing edge is put at the end once the whole measure is read. MusicXML
+ * allows at most one <segno> per <barline>, so child() is correct. MNX's segno
+ * has no label, so the segno attribute on <barline>, which names the sign for
+ * playback, is reported.
  */
 function readSegno(
   element: ElementReader,
-  position: Fraction,
+  place: SignPlace,
   context: ReadingContext,
 ): Stated<ReadSign> | undefined {
   const segno = element.child('segno')
@@ -174,7 +180,7 @@ function readSegno(
 
   return {
     value: {
-      location: position,
+      ...place,
       glyph: attribute(segno, 'smufl'),
       color: readColor(segno, context),
     },
@@ -189,14 +195,14 @@ function readSegno(
  */
 function readCoda(
   element: ElementReader,
-  position: Fraction,
+  place: SignPlace,
   context: ReadingContext,
 ): Stated<ReadSign> | undefined {
   const coda = element.child('coda')
   if (!coda) return undefined
   return {
     value: {
-      location: position,
+      ...place,
       glyph: attribute(coda, 'smufl'),
       color: readColor(coda, context),
     },

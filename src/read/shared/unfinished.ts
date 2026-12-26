@@ -27,6 +27,7 @@ import type {
   Tempo,
   Tuplet,
 } from '../../model/score.js'
+import type { Fraction } from '../../fraction.js'
 import type { GraceIndex } from './places.js'
 
 /** An event until its measure is whole. */
@@ -104,6 +105,11 @@ export type ReadStaffConfig = ReadMark<StaffConfig, GracedMark>
 interface SignDrawing extends GracedMark {
   /** Set where the direction draws words too, which can make the sign part of a jump. */
   readonly worded?: boolean
+  /**
+   * Where the right barline that draws the sign is written. The voice written last
+   * can end before the measure does. A jump written there is beside the sign.
+   */
+  readonly barlineAt?: GracedMark & { readonly location: Fraction }
 }
 /** A segno or a coda, which have the same fields. */
 export type ReadSign = ReadMark<Segno, SignDrawing>

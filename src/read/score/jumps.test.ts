@@ -1208,3 +1208,170 @@ describe('jumps written to MNX', () => {
     })
   })
 })
+
+// The cursor stands where the last voice written ends, which can be before the measure ends.
+describe('a sign on the right barline of a measure', () => {
+  const back = (quarters: number) =>
+    `<backup><duration>${String(quarters * 4)}</duration></backup>`
+  const right = (inner: string) => `<barline location="right">${inner}</barline>`
+  const NOTE_1 = NOTE.replace('<type>', '<voice>1</voice><type>')
+  const NOTE_2 = NOTE.replace('<type>', '<voice>2</voice><type>')
+  const GRACE = NOTE_1.replace('<note>', '<note><grace/>').replace('<duration>4</duration>', '')
+  const GRACE_2 = GRACE.replace('<voice>1', '<voice>2')
+  const SHORT_LAST = NOTE_1 + NOTE_1 + back(2) + NOTE_2
+  const at = (num: number, den: number, graceIndex?: number) => ({
+    fraction: [num, den],
+    ...(graceIndex === undefined ? {} : { graceIndex }),
+  })
+  const parts = (...bodies: string[][]) =>
+    '<score-partwise>' +
+    bodies
+      .map((part, index) => {
+        const [, measures] = /(<measure.*)<\/part>/s.exec(score(...part)) as RegExpExecArray
+        return `<part id="P${String(index + 1)}">${measures as string}</part>`
+      })
+      .join('') +
+    '</score-partwise>'
+  const convert = (...bodies: string[][]) => {
+    const { mnx, warnings } = convertValid(parts(...bodies))
+    const { measures } = mnx.global
+    return {
+      types: measures.map(({ jump }) => jump?.type),
+      segnos: measures.map(({ segno }) => segno?.location),
+      codas: measures.map(({ coda }) => coda?.location),
+      warnings: warnings.map(({ message }) => message),
+    }
+  }
+
+  test.each([
+    ['after a shorter voice', SHORT_LAST + right('<segno/><coda/>')],
+    ['after a <backup>', NOTE_1 + NOTE_1 + back(2) + right('<segno/><coda/>')],
+    ['after a <backup> of part of the measure', NOTE_1 + NOTE_1 + back(1) + right('<segno/><coda/>')],
+    ['before a longer voice', NOTE_1 + right('<segno/><coda/>') + back(1) + NOTE_2 + NOTE_2],
+    ['with no location', SHORT_LAST + '<barline><segno/><coda/></barline>'],
+  ])('is at the end %s', (_, body) => {
+    const { segnos, codas, warnings } = convert([body])
+
+    expect(segnos).toStrictEqual([at(1, 2)])
+    expect(codas).toStrictEqual([at(1, 2)])
+    expect(warnings).toEqual([])
+  })
+
+  test.each([
+    ['of a later part', [[NOTE_1 + right('<segno/>')], [NOTE_1 + NOTE_1]]],
+    ['of an earlier part', [[NOTE_1 + NOTE_1], [NOTE_1 + right('<segno/>')]]],
+    ['of the longer of two parts', [[NOTE_1 + right('<segno/>')], [SHORT_LAST + right('<segno/>')]]],
+  ])('is at the end %s', (_, bodies) => {
+    const { segnos, warnings } = convert(...bodies)
+
+    expect(segnos).toStrictEqual([at(1, 2)])
+    expect(warnings).toEqual([])
+  })
+
+  test.each([
+    ['of the voice written first', NOTE_1 + GRACE + back(1) + NOTE_2, at(1, 4, 0)],
+    ['of one voice', NOTE_1 + GRACE, at(1, 4, 0)],
+    ['of a shorter voice', NOTE_1 + NOTE_1 + back(2) + NOTE_2 + GRACE_2, at(1, 2)],
+  ])('is after the grace notes at the end %s', (_, body, location) => {
+    expect(convert([body + right('<segno/>')]).segnos).toStrictEqual([location])
+  })
+
+  test('does not count the grace notes of a part that ends before the measure does', () => {
+    const { segnos } = convert([NOTE_1 + GRACE + right('<segno/>')], [NOTE_1 + NOTE_1])
+
+    expect(segnos).toStrictEqual([at(1, 2)])
+  })
+
+  test.each<[string, ...string[][]]>([
+    ['a shorter voice', [SHORT_LAST + right('<segno/>'), SEGNO + NOTE_1, NOTE_1 + DAL_SEGNO]],
+    [
+      'a shorter part',
+      [NOTE_1 + right('<segno/>'), SEGNO + NOTE_1, NOTE_1 + DAL_SEGNO],
+      [NOTE_1 + NOTE_1, NOTE_1, NOTE_1],
+    ],
+  ])('is one sign with the one that starts the next measure after %s', (_, ...bodies) => {
+    const { types, segnos, warnings } = convert(...bodies)
+
+    expect(types).toEqual([undefined, undefined, 'segno'])
+    expect(segnos).toStrictEqual([undefined, at(0, 1), undefined])
+    expect(warnings).toEqual([])
+  })
+
+  // The jump can be written in the longer voice, or beside the barline after the shorter one.
+  test.each([
+    ['in the longer voice', NOTE_1 + NOTE_1 + TO_CODA + back(2) + NOTE_2],
+    ['after the shorter voice', SHORT_LAST + TO_CODA],
+  ])('draws a to-coda jump written %s', (_, body) => {
+    const { types, codas, warnings } = convert([
+      body + right('<coda/>'),
+      NOTE_1 + DA_CAPO,
+      CODA + NOTE_1,
+    ])
+
+    expect(types).toEqual(['toCoda', 'dcAlCoda', undefined])
+    expect(codas).toStrictEqual([undefined, undefined, at(0, 1)])
+    expect(warnings).toEqual([])
+  })
+
+  test('draws a jump written at the end of a shorter part', () => {
+    const { types, codas, warnings } = convert(
+      [NOTE_1 + TO_CODA + right('<coda/>'), NOTE_1 + DA_CAPO, CODA + NOTE_1],
+      [NOTE_1 + NOTE_1, NOTE_1, NOTE_1],
+    )
+
+    expect(types).toEqual(['toCoda', 'dcAlCoda', undefined])
+    expect(codas).toStrictEqual([undefined, undefined, at(0, 1)])
+    expect(warnings).toEqual([])
+  })
+
+  test('draws the jump beside it and not the sign that starts the next measure', () => {
+    const { types, segnos, warnings } = convert([
+      SHORT_LAST + DAL_SEGNO + right('<segno color="#FF0000"/>'),
+      SEGNO + NOTE_1,
+    ])
+
+    expect(types).toEqual(['segno', undefined])
+    expect(segnos).toStrictEqual([undefined, at(0, 1)])
+    expect(warnings).toEqual([])
+  })
+
+  test('is the coda after a shorter voice that ends on a D.C., where the score has no other', () => {
+    const { types, codas } = convert([NOTE_1 + TO_CODA, SHORT_LAST + DA_CAPO + right('<coda/>')])
+
+    expect(types).toEqual(['toCoda', 'dcAlCoda'])
+    expect(codas).toStrictEqual([undefined, at(1, 2)])
+  })
+
+  test.each([
+    ['a D.C.', DA_CAPO],
+    ['a Fine', FINE],
+  ])('is not joined with the next measure where %s is written beside the barline', (_, sound) => {
+    const { segnos } = convert([SHORT_LAST + sound + right('<segno/>'), SEGNO + NOTE_1])
+
+    expect(segnos).toStrictEqual([at(1, 2), at(0, 1)])
+  })
+
+  test('is joined where another part has one before the end, which is reported', () => {
+    const { segnos, warnings } = convert(
+      [SHORT_LAST + right('<segno/>'), SEGNO + NOTE_1],
+      [NOTE_1 + SEGNO + NOTE_1, NOTE_1],
+    )
+
+    expect(segnos).toStrictEqual([undefined, at(0, 1)])
+    expect(warnings).toEqual([
+      'The parts of this score state different segnos on this measure, and MNX states one ' +
+        'for the score. The first stated is the one converted.',
+    ])
+  })
+
+  // Joined over the barline, the sign is no longer at the point its barline was written.
+  test('does not draw a jump of the next measure once it is joined', () => {
+    const { types, segnos } = convert([
+      SHORT_LAST + right('<segno/>'),
+      SEGNO + NOTE_1 + DAL_SEGNO + NOTE_1,
+    ])
+
+    expect(types).toEqual([undefined, 'segno'])
+    expect(segnos).toStrictEqual([undefined, at(0, 1)])
+  })
+})

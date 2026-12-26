@@ -46,6 +46,14 @@ describe('the document element', () => {
 })
 
 describe('parts', () => {
+  test('can be none', () => {
+    const { mnx, warnings } = convertValid('<score-partwise><part-list/></score-partwise>')
+
+    expect(mnx.global.measures).toEqual([])
+    expect(mnx.parts).toEqual([])
+    expect(warnings).toEqual([])
+  })
+
   test('takes each part name from the part list', () => {
     const { score: result } = read(
       score(

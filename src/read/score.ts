@@ -96,7 +96,7 @@ import type {
 } from './part/globalMeasures.js'
 import { settleJumps } from './score/jumps.js'
 import { mergeGlobalMeasures } from './score/mergeMeasures.js'
-import { joinSignsAtBarlines } from './score/signsAtBarlines.js'
+import { joinSignsAtBarlines, signAtEnd, signsAtScoreEnds } from './score/signsAtBarlines.js'
 import { writtenLengthOf } from './notation/tuplets.js'
 import { MeasureRepeats } from './elements/measureRepeats.js'
 import { MultimeasureRests, settleMultimeasureRests } from './score/multimeasureRests.js'
@@ -350,7 +350,11 @@ function settleGlobalMeasures(
   { warnings, path }: ScoreContext,
 ): GlobalMeasure[] {
   const merged: ReadGlobalMeasure[] = []
-  readings.forEach(({ element, globals, part }, index) => {
+  const ends = (readings[0]?.ends ?? []).map((_, index) =>
+    longest(readings.map((reading) => reading.ends[index] as Fraction)),
+  )
+  readings.forEach(({ element, globals: read, part, ends: partEnds }, index) => {
+    const globals = signsAtScoreEnds(read, partEnds, ends)
     const times = timeDifferences(merged, globals)
     mergeGlobalMeasures(
       merged,
@@ -373,9 +377,6 @@ function settleGlobalMeasures(
       measures: part.measures,
     })),
     warnings,
-  )
-  const ends = merged.map((_, index) =>
-    longest(readings.map((reading) => reading.ends[index] as Fraction)),
   )
   const globalMeasures = settleJumps(
     joinSignsAtBarlines(merged, ends),
@@ -1082,7 +1083,7 @@ function readMeasure(
         if (reading.segno) segnos.push(reading.segno)
         if (reading.coda) codas.push(reading.coda)
         for (const sign of [reading.segno, reading.coda]) {
-          if (sign) graceMarks.addBeforeNext([sign.value], undefined)
+          if (sign) graceMarks.addBeforeNext([sign.value.barlineAt ?? sign.value], undefined)
         }
         break
       }
@@ -1146,10 +1147,15 @@ function readMeasure(
     context,
     (first, other) => first.sound !== other.sound,
   )
+  const end: NavigationMark = {
+    location: builder.furthest(),
+    ...(builder.hasGraceNotesAt(builder.furthest()) ? { graceIndex: 0 } : {}),
+  }
   // A segno beside a D.S. and a coda beside a to-coda jump draw the jump,
   // and go with it. Where the measure has no other sign, the kept jump's
   // drawing stays, for the score to settle once its jumps are known.
-  const oneSign = (kind: UndrawnSign['kind'], found: readonly Stated<ReadSign>[]) => {
+  const oneSign = (kind: UndrawnSign['kind'], read: readonly Stated<ReadSign>[]) => {
+    const found = read.map((sign) => signAtEnd(sign, end))
     const draws = (jumped: ReadJump | undefined, sign: ReadSign) =>
       jumped !== undefined && drawingOf(jumped, kind, sign) === 'jump'
     const own = found.filter(({ value }) => !jumps.some((each) => draws(each.value, value)))
