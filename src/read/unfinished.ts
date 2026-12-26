@@ -74,6 +74,11 @@ export interface ReadGraceGroup extends Omit<GraceGroup, 'content' | 'slashed' |
   graceType: GraceType | undefined
 }
 
+/** A melisma line until the event it ends on is read. */
+export interface ReadLyricExtender {
+  target: string | undefined
+}
+
 /** What the reader settles on a mark after it makes it. */
 interface OpenPlace {
   /** Set as the grace notes at its position are read. */

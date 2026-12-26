@@ -16,15 +16,14 @@
 // or a continue, or one with no type. A line reaches the next syllable of its
 // verse in its voice at most.
 
-import type { Lyric, LyricExtender, SequenceItem } from '../model/score.js'
-import type { Draft } from './draft.js'
+import type { Lyric, SequenceItem } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, text, trimmedText } from '../xml/tree.js'
 import type { ElementReader } from './element.js'
 import type { LyricLines } from './lyricLines.js'
 import { reportHidden } from './unrepresentable.js'
 import type { ReadingContext } from './readingContext.js'
-import type { ReadPart } from './unfinished.js'
+import type { ReadLyricExtender, ReadPart } from './unfinished.js'
 
 // MusicXML's syllabic values, in MNX's spelling. A syllable standing on its
 // own carries no type in MNX, so "single", and no syllabic, map to
@@ -59,7 +58,7 @@ interface VerseState {
 }
 
 interface OpenLine {
-  line: Draft<LyricExtender>
+  line: ReadLyricExtender
   stopped: boolean
 }
 
@@ -199,7 +198,7 @@ interface Verse {
 
 /** The syllable with a melisma line starting at it, open under `key`. */
 function withLine(lyric: Lyric, key: string, open: OpenExtenders): Lyric {
-  const extender: Draft<LyricExtender> = { target: undefined }
+  const extender: ReadLyricExtender = { target: undefined }
   open.set(key, { ...open.get(key), open: { line: extender, stopped: false } })
   return { ...lyric, extender }
 }
