@@ -2674,6 +2674,18 @@ describe('a rest repeating the rests before it in a multi-measure rest', () => {
     ['lasting other than the rests before it', multiRest, rest(16, 'whole') + rest(8)],
     ['with a value', multiRest, rest(16, 'whole') + rest(16, 'whole')],
     ['after a note', multiRest, note + rest(16)],
+    [
+      'after a grace rest',
+      multiRest,
+      rest(16, 'whole') +
+        '<note><grace/><rest/><voice>1</voice><type>eighth</type></note>' +
+        rest(16),
+    ],
+    [
+      'in a voice that sounds a note further on',
+      multiRest,
+      rest(16, 'whole') + rest(16) + '<backup><duration>32</duration></backup>' + note,
+    ],
   ])('keeps a rest %s', (_, style, body) => {
     expect(readFailure(opening(style, body)).detail).toContain('past the 4/4')
   })
@@ -2682,6 +2694,37 @@ describe('a rest repeating the rests before it in a multi-measure rest', () => {
     const { warnings } = convertValid(
       opening(multiRest, rest(16, 'whole') + '<backup><duration>8</duration></backup>' + rest(8)),
     )
+
+    expect(warnings.map((w) => w.code)).not.toContain('redundant:rest')
+  })
+
+  test('drops every rest repeating the same rests', () => {
+    const { mnx, warnings } = convertValid(
+      opening(
+        multiRest,
+        rest(16, 'whole') + rest(16) + '<backup><duration>16</duration></backup>' + rest(16),
+      ),
+    )
+
+    expect(durations(mnx)).toEqual([{ base: 'whole' }])
+    expect(warnings.map((w) => w.code)).toEqual(['redundant:rest', 'redundant:rest'])
+  })
+
+  test.each([
+    [
+      'after another rest with no <type>',
+      rest(8, 'half') +
+        rest(4) +
+        '<backup><duration>12</duration></backup>' +
+        rest(8, 'half') +
+        rest(8),
+    ],
+    [
+      'after a rest that does not follow the ones before it',
+      rest(8, 'half') + '<backup><duration>4</duration></backup>' + rest(4, 'quarter') + rest(8),
+    ],
+  ])('keeps a rest %s', (_, body) => {
+    const { warnings } = convertValid(opening(multiRest, body))
 
     expect(warnings.map((w) => w.code)).not.toContain('redundant:rest')
   })

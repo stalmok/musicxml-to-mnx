@@ -48,6 +48,7 @@ test.each([
 const tremolo = (type: string) => `<ornaments><tremolo type="${type}">3</tremolo></ornaments>`
 const back = (duration: number) => `<backup><duration>${String(duration)}</duration></backup>`
 const SIX_IN_TWO = RATIO.replace('>3<', '>6<')
+const SIX_IN_FOUR = SIX_IN_TWO.replace('>2<', '>4<')
 const lasting = (duration: number, note: string) =>
   note.replace('<voice>', `<duration>${String(duration)}</duration><voice>`)
 const THIRDS_FIRST = lasting(4, quarter(tuplet('start')))
@@ -80,6 +81,11 @@ test.each([
     '1/2',
   ],
   ['a note after a tuplet', TRIPLET + quarter(), '3/4'],
+  [
+    'a tuplet that plays an even count',
+    quarter(tuplet('start'), SIX_IN_FOUR) + quarter().repeat(4) + quarter(tuplet('stop')),
+    '1/1',
+  ],
   [
     'a note of another voice while a tuplet is open',
     quarter(tuplet('start'), RATIO) +
@@ -158,6 +164,38 @@ test.each([
       '<note><grace/><rest/><voice>2</voice><type>eighth</type></note>' +
       TRANSPOSE,
     '1/2',
+  ],
+  [
+    'a rest after rests in a tuplet with no bracket',
+    MULTI_REST + lasting(4, quarter('', RATIO)).repeat(3) + untyped(12),
+    '1/1',
+  ],
+  [
+    'a rest after rests in a tuplet that states no ratio',
+    MULTI_REST +
+      THIRDS_FIRST +
+      lasting(4, quarter()) +
+      lasting(4, quarter(tuplet('stop'))) +
+      untyped(12),
+    '1/1',
+  ],
+  [
+    'a rest after a two-note tremolo of rests',
+    MULTI_REST +
+      lasting(3, quarter(tremolo('start'))) +
+      lasting(3, quarter(tremolo('stop'))) +
+      untyped(6),
+    '1/2',
+  ],
+  [
+    'a rest that repeats one with a single-note tremolo',
+    MULTI_REST + quarter(tremolo('single')) + untyped(6),
+    '1/4',
+  ],
+  [
+    'a rest that repeats one that starts a slur',
+    MULTI_REST + quarter('<slur type="start"/>') + untyped(6),
+    '1/4',
   ],
   ['a second rest in a measure that opens no multi-measure rest', HALF_REST + untyped(12), '1/1'],
   ['a second rest that states its value', MULTI_REST + HALF_REST + HALF_REST, '1/1'],

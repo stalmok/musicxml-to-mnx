@@ -203,6 +203,16 @@ describe('a mark carried into another measure', () => {
     expect(dynamics).toEqual([[], [['p', '1/8']]])
   })
 
+  test('stays in a pickup that a part before the last fills', () => {
+    const part = (id: string, body: string) =>
+      `<part id="${id}">${PICKUP}<attributes><divisions>4</divisions><time><beats>2</beats>` +
+      `<beat-type>4</beat-type></time></attributes>${body}</measure>` +
+      `<measure number="1">${BAR}</measure></part>`
+    const { mnx } = convertValid(score(part('P1', direction(P, 6) + BAR) + part('P2', QUARTER)))
+
+    expect(mnx.parts[0]?.measures[0]?.dynamics).toMatchObject([{ position: { fraction: [3, 8] } }])
+  })
+
   test('stays in an implicit measure that a rest fills', () => {
     const rest = '<note><rest measure="yes"/><voice>1</voice></note>'
     const { dynamics } = convertOpening(PICKUP, direction(P, 8) + rest, BAR)

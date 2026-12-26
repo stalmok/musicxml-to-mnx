@@ -65,7 +65,7 @@ export function walkMeasure(
       writtenValueOf(child(note, 'type'), children(note, 'dot').length, []),
     )
     const rest = child(note, 'rest')
-    const repeats = rest !== undefined && repeatedRests.take(note, at, duration, written)
+    const repeats = repeatedRests.take(note, at, duration, written)
     const ratio = tuplets.take(note, written, duration)
     if (child(note, 'grace')) return { lasts: fraction(0), repeats }
     const length = noteLength(
