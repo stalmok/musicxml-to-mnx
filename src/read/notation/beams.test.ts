@@ -524,6 +524,85 @@ describe('an inner beam that no outer beam runs over', () => {
     expect(reports).toEqual([reported(3, 2, 1, 3)])
   })
 
+  test('is reported where the primary beams stop at the barline it crosses', () => {
+    const { beams, reports } = read(
+      beamed('C', '1:begin;2:begin') + beamed('D', '1:end;2:continue'),
+      beamed('E', '1:begin;2:continue') + beamed('F', '1:end;2:end'),
+    )
+
+    expect(beams).toEqual([
+      {
+        events: ['ev1', 'ev2'],
+        beams: [{ events: ['ev1', 'ev2'], beams: [], direction: undefined }],
+        direction: undefined,
+      },
+      { events: ['ev3', 'ev4'], beams: [], direction: undefined },
+    ])
+    expect(reports).toEqual([reported(2, 4, 1, 3)])
+  })
+
+  test('is reported where the primary beam crosses one barline and stops at the next', () => {
+    const { reports } = read(
+      beamed('C', '1:begin;2:begin') + beamed('D', '1:continue;2:continue'),
+      beamed('E', '1:continue;2:continue') + beamed('F', '1:end;2:continue'),
+      beamed('G', '1:begin;2:continue') + beamed('A', '1:end;2:end'),
+    )
+
+    expect(reports).toEqual([reported(2, 6, 1, 3)])
+  })
+
+  test('is reported where it crosses the barline with no primary beam on either side', () => {
+    const { reports } = read(beamed('C', '2:begin'), beamed('D', '2:end'))
+
+    expect(reports).toEqual([reported(2, 2, 1, 2)])
+  })
+
+  test.each([
+    [
+      'an unbeamed note comes before the barline',
+      beamed('C', '1:begin;2:begin') + beamed('D', '1:end;2:continue') + beamed('E', ''),
+      beamed('F', '1:begin;2:continue') + beamed('G', '1:end;2:end'),
+    ],
+    [
+      'an unbeamed note comes after the barline',
+      beamed('C', '1:begin;2:begin') + beamed('D', '1:end;2:continue'),
+      beamed('E', '') + beamed('F', '1:begin;2:continue') + beamed('G', '1:end;2:end'),
+    ],
+    [
+      'another inner beam begins after the barline',
+      beamed('C', '1:begin;2:begin') + beamed('D', '1:end;2:continue'),
+      beamed('E', '1:begin;2:begin') + beamed('F', '1:end;2:end'),
+    ],
+    [
+      'a grace group opens the measure after the barline',
+      beamed('C', '1:begin;2:begin') + beamed('D', '1:end;2:continue'),
+      beamed('E', '1:begin;2:continue', true) + beamed('F', '1:end;2:end', true) + beamed('G', ''),
+    ],
+  ])('does not cross the barline where %s', (_case, before, after) => {
+    expect(read(before, after).reports).toEqual([])
+  })
+
+  test('does not cross a measure that holds no beam', () => {
+    const { reports } = read(
+      beamed('C', '1:begin;2:begin') + beamed('D', '1:end;2:continue'),
+      beamed('E', ''),
+      beamed('F', '1:begin;2:continue') + beamed('G', '1:end;2:end'),
+    )
+
+    expect(reports).toEqual([])
+  })
+
+  test('does not cross the barline into another voice', () => {
+    const inVoice = (voice: number, notes: string) =>
+      notes.replaceAll('<type>', `<voice>${String(voice)}</voice><type>`)
+    const { reports } = read(
+      inVoice(1, beamed('C', '1:begin;2:begin') + beamed('D', '1:end;2:continue')),
+      inVoice(2, beamed('E', '1:begin;2:continue') + beamed('F', '1:end;2:end')),
+    )
+
+    expect(reports).toEqual([])
+  })
+
   test('is reported once where its primary beam crosses the barline after it', () => {
     const { reports } = read(
       beamed('C', '1:begin;3:begin') + beamed('D', '1:continue;3:end'),
@@ -1119,7 +1198,7 @@ describe('a beam crossing the barline', () => {
     expect(beams).toEqual([[['ev1', 'ev2']], [['ev3', 'ev4']], []])
   })
 
-  // The primary beam begins here, so a stray inner continue carries nothing on.
+  // The primary beam begins here, so MNX has none to carry the inner beam on in.
   test('carries no inner beam on where the primary beam begins at the barline', () => {
     const sixteenth = (step: string, inner: string) =>
       `<note><pitch><step>${step}</step><octave>4</octave></pitch><duration>1</duration>` +
@@ -1131,7 +1210,9 @@ describe('a beam crossing the barline', () => {
     )
 
     expect(trees[1]).toEqual([{ events: ['ev2', 'ev3'], beams: [], direction: undefined }])
-    expect(warnings).toEqual([])
+    expect(warnings.map((w) => [w.code, w.element, w.context.measure])).toEqual([
+      ['unrepresentable:element', 'beam', 1],
+    ])
   })
 
   // A hook is not a continue, so the open beam is not joined across it, and

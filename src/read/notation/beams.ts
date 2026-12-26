@@ -117,6 +117,10 @@ export interface BeamedRun {
   events: readonly BeamedEvent[]
   /** Whether the line's last event leaves its primary beam open at the barline. */
   openAtBarline: boolean
+  /** Whether the first of the events opens the measure. */
+  opensMeasure: boolean
+  /** Whether the last of the events is the line's last. */
+  closesMeasure: boolean
 }
 
 /**
@@ -139,6 +143,8 @@ export class LineBeams {
    * or end, and the staff it is on.
    */
   #carrying: { event: BeamedEvent; staff: number | undefined } | undefined
+  /** Whether the first event of the line's own run opens the measure. */
+  #opensMeasure = false
 
   /**
    * Records what an event said about the beams it carries. `start` is where
@@ -155,6 +161,7 @@ export class LineBeams {
   ): void {
     if (markers.size === 0) return
     const event: BeamedEvent = { id, markers, beamCount, continuesFrom: undefined }
+    if (!graceRun && this.#events.length === 0) this.#opensMeasure = isZero(start)
     ;(graceRun ?? this.#events).push(event)
     const kind = markers.get(1)?.kind
     if (!graceRun && isZero(start) && (kind === 'continue' || kind === 'end')) {
@@ -204,12 +211,24 @@ export class LineBeams {
 
   /** The line's own run, as the part's lines key it. */
   run(line: string | undefined, last: string | undefined): BeamedRun {
-    return { line, events: this.#events, openAtBarline: this.leavesOpen(last) }
+    return {
+      line,
+      events: this.#events,
+      openAtBarline: this.leavesOpen(last),
+      opensMeasure: this.#opensMeasure,
+      closesMeasure: last === this.#events.at(-1)?.id,
+    }
   }
 
   /** The run of each grace group, which no line carries on. */
   graceRuns(): BeamedRun[] {
-    return this.#graceRuns.map((events) => ({ line: undefined, events, openAtBarline: false }))
+    return this.#graceRuns.map((events) => ({
+      line: undefined,
+      events,
+      openAtBarline: false,
+      opensMeasure: false,
+      closesMeasure: false,
+    }))
   }
 }
 
@@ -236,6 +255,11 @@ interface OpenBeam {
 export class OpenBeams {
   #open = new Map<string, OpenBeam>()
   /**
+   * The events and the beams of each line whose last event is beamed. An inner
+   * beam can cross the barline where the primary beam stops there.
+   */
+  #before = new Map<string, { events: readonly BeamedEvent[]; beams: readonly Beam[] }>()
+  /**
    * The markers that begin the inner beams reported so far. An open beam is
    * read again with the measure that carries it on.
    */
@@ -248,13 +272,23 @@ export class OpenBeams {
   measure(runs: readonly BeamedRun[], warnings: WarningCollector): Beam[] {
     const carried = this.#open
     this.#open = new Map()
+    const linesBefore = this.#before
+    this.#before = new Map()
     const beams: Beam[] = []
-    for (const { line, events, openAtBarline } of runs) {
+    for (const { line, events, openAtBarline, opensMeasure, closesMeasure } of runs) {
       const joins = events[0]?.continuesFrom?.line
       const from = joins === undefined ? undefined : carried.get(joins)
       const whole = from ? [...from.events, ...events] : events
       const { beams: built, trailing } = beamRuns(whole, 1)
-      this.#reportUnnested(whole, built, warnings)
+      const before = from || line === undefined || !opensMeasure ? undefined : linesBefore.get(line)
+      if (before) {
+        this.#reportUnnested([...before.events, ...events], [...before.beams, ...built], warnings)
+      } else {
+        this.#reportUnnested(whole, built, warnings)
+      }
+      if (line !== undefined && closesMeasure) {
+        this.#before.set(line, { events: whole, beams: built })
+      }
       for (const beam of built) {
         if (from && beam.events[0] === from.events[0]?.id) restate(from, beam)
         else beams.push(beam)
