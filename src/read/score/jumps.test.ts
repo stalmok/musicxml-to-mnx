@@ -736,6 +736,200 @@ describe('a sign drawn at the point of a jump', () => {
   })
 })
 
+// The end of a measure and the start of the next are one point where the music runs
+// on from one to the other.
+describe('a sign on both sides of a barline', () => {
+  const right = (inner: string) => `<barline location="right">${inner}</barline>`
+  const left = (inner: string) => `<barline location="left">${inner}</barline>`
+  const drawnAs = (sign: string) =>
+    `<direction><direction-type><${sign}/></direction-type></direction>`
+  const source = (...parts: string[][]) =>
+    '<score-partwise>' +
+    parts
+      .map((bodies, part) => {
+        const measures = bodies.map(
+          (body, at) =>
+            `<measure number="${String(at + 1)}">` +
+            (at === 0 ? '<attributes><divisions>4</divisions></attributes>' : '') +
+            `${body}</measure>`,
+        )
+        return `<part id="P${String(part + 1)}">${measures.join('')}</part>`
+      })
+      .join('') +
+    '</score-partwise>'
+  const convert = (...parts: string[][]) => {
+    const { mnx, warnings } = convertValid(source(...parts))
+    const { measures } = mnx.global
+    return {
+      types: measures.map(({ jump }) => jump?.type),
+      segnos: measures.map(({ segno }) => segno),
+      codas: measures.map(({ coda }) => coda),
+      warnings: warnings.map(({ code, message, context: { part, measure } }) => ({
+        code,
+        message,
+        part,
+        measure,
+      })),
+    }
+  }
+  const START = { location: { fraction: [0, 1] } }
+
+  test.each<[string, ...string[][]]>([
+    [
+      'another part',
+      [NOTE, SEGNO + NOTE, NOTE + DAL_SEGNO],
+      [NOTE + right('<segno/>'), NOTE, NOTE],
+    ],
+    [
+      'a later part',
+      [NOTE + right('<segno/>'), NOTE, NOTE + DAL_SEGNO],
+      [NOTE, SEGNO + NOTE, NOTE],
+    ],
+    ['the same part', [NOTE + right('<segno/>'), SEGNO + NOTE, NOTE + DAL_SEGNO]],
+    ['a left barline', [NOTE + right('<segno/>'), left('<segno/>') + NOTE, NOTE + DAL_SEGNO]],
+    ['a second direction', [NOTE + SEGNO, SEGNO + NOTE, NOTE + DAL_SEGNO]],
+  ])('is one segno where %s draws it again', (_, ...parts) => {
+    const { types, segnos, warnings } = convert(...parts)
+
+    expect(types).toEqual([undefined, undefined, 'segno'])
+    expect(segnos).toEqual([undefined, START, undefined])
+    expect(warnings).toEqual([])
+  })
+
+  test('is one coda for a to-coda jump', () => {
+    const { types, codas, warnings } = convert([
+      NOTE + TO_CODA,
+      NOTE + DA_CAPO,
+      NOTE + right('<coda/>'),
+      CODA + NOTE,
+    ])
+
+    expect(types).toEqual(['toCoda', 'dcAlCoda', undefined, undefined])
+    expect(codas).toEqual([undefined, undefined, undefined, START])
+    expect(warnings).toEqual([])
+  })
+
+  test('is written once in a score with no jump', () => {
+    const { segnos, codas } = convert([NOTE + SEGNO + CODA, SEGNO + CODA + NOTE])
+
+    expect(segnos).toEqual([undefined, START])
+    expect(codas).toEqual([undefined, START])
+  })
+
+  // A jump at the start of the next measure is at the same point, so the sign draws it.
+  test('is the drawing of a jump at the start of the next measure', () => {
+    const { types, codas } = convert([
+      NOTE + right('<coda/>'),
+      TO_CODA + CODA + NOTE,
+      NOTE + DA_CAPO,
+      CODA + NOTE,
+    ])
+
+    expect(types).toEqual([undefined, 'toCoda', 'dcAlCoda', undefined])
+    expect(codas).toEqual([undefined, undefined, undefined, START])
+  })
+
+  test('ends where the longest part does', () => {
+    const { segnos } = convert([NOTE + SEGNO, SEGNO + NOTE], [NOTE + NOTE, NOTE])
+
+    expect(segnos).toEqual([{ location: { fraction: [1, 4] } }, START])
+  })
+
+  test.each([
+    ['before the end of the first', [SEGNO + NOTE, SEGNO + NOTE]],
+    ['after the start of the second', [NOTE + SEGNO, NOTE + SEGNO]],
+    ['at the two ends of a measure between them', [NOTE + SEGNO, NOTE, SEGNO + NOTE]],
+    [
+      'at a backward repeat',
+      [NOTE + right('<segno/><repeat direction="backward"/>'), SEGNO + NOTE],
+    ],
+    ['at the end of a D.C.', [NOTE + SEGNO + DA_CAPO, SEGNO + NOTE]],
+    ['at a Fine', [NOTE + SEGNO + FINE, SEGNO + NOTE]],
+    [
+      'at the start of an ending',
+      [
+        NOTE + SEGNO,
+        left('<ending number="1" type="start"/>') +
+          SEGNO +
+          NOTE +
+          right('<ending number="1" type="stop"/>'),
+      ],
+    ],
+  ])('is two where they are %s', (_, bodies) => {
+    const { segnos } = convert(bodies)
+
+    expect(segnos.filter((segno) => segno !== undefined)).toHaveLength(2)
+    expect(readFailure(source([...bodies, NOTE + DAL_SEGNO])).detail).toContain('draws 2 segnos')
+  })
+
+  test.each([
+    ['a forward repeat', NOTE + SEGNO, left('<repeat direction="forward"/>') + SEGNO + NOTE],
+    ['a Fine before the end', FINE + NOTE + SEGNO, SEGNO + NOTE],
+    ['a D.C. before the end', DA_CAPO + NOTE + SEGNO, SEGNO + NOTE],
+    [
+      'the end of the last ending',
+      left('<ending number="2" type="start"/>') +
+        NOTE +
+        SEGNO +
+        right('<ending number="2" type="stop"/>'),
+      SEGNO + NOTE,
+    ],
+  ])('is one over %s, where the music runs on', (_, first, second) => {
+    expect(convert([first, second]).segnos).toEqual([undefined, START])
+  })
+
+  const SQUARE = 'coda smufl="codaSquare"'
+
+  test('is drawn as the first part draws it, and the other is reported', () => {
+    const { codas, warnings } = convert(
+      [NOTE, CODA + NOTE],
+      [NOTE + drawnAs(SQUARE), NOTE],
+      [NOTE + CODA, NOTE],
+      [NOTE + drawnAs(SQUARE), drawnAs(SQUARE) + NOTE],
+    )
+
+    expect(codas).toEqual([undefined, START])
+    expect(warnings.map(({ part, measure }) => [part, measure])).toEqual([
+      ['P2', 1],
+      ['P4', 2],
+    ])
+    expect(warnings[0]).toMatchObject({
+      code: 'unrepresentable:cross-part-mark',
+      message:
+        'The parts of this score state different codas at one barline, and MNX states one ' +
+        'there. The first stated is the one converted.',
+    })
+  })
+
+  test('takes the drawing of the end of the first measure where that is stated first', () => {
+    const { segnos, warnings } = convert(
+      [NOTE + drawnAs('segno color="#FF0000"'), NOTE],
+      [NOTE, SEGNO + NOTE],
+    )
+
+    expect(segnos).toEqual([undefined, { ...START, color: '#FF0000' }])
+    expect(warnings).toMatchObject([
+      { code: 'unrepresentable:cross-part-segno', part: 'P2', measure: 2 },
+    ])
+  })
+
+  test('is reported where one part draws it in two ways', () => {
+    const { codas, warnings } = convert([NOTE + CODA, drawnAs(SQUARE) + NOTE])
+
+    expect(codas).toEqual([undefined, START])
+    expect(warnings).toEqual([
+      {
+        code: 'unrepresentable:element',
+        message:
+          'This part states different codas at one barline, and MNX states one there. The ' +
+          'first stated is the one converted.',
+        part: 'P1',
+        measure: 2,
+      },
+    ])
+  })
+})
+
 // A jump is taken once, so a replay runs on past the jump that started it.
 // MusicXML states no al Fine on the jump: a Fine ends the piece once a jump
 // has been taken, wherever it stands.

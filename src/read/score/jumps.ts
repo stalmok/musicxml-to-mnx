@@ -113,7 +113,7 @@ export function settleJumps(
       'This coda stands at the point of a D.C. or a D.S. that is not converted as al ' +
         'Coda. MNX states one coda in a score with a to-coda jump, and the coda the jump ' +
         'goes to is the one converted.',
-      { measure: index + 1 },
+      sign.context,
       sign.element,
     )
     return undefined
@@ -121,8 +121,8 @@ export function settleJumps(
 
   const settledSign = (kind: UndrawnSign['kind'], index: number, type: JumpType | undefined) => {
     const sign = written(kind, index, type)
-    const others = measures[index]?.[kind]?.others ?? []
-    for (const other of others) reportOtherSign(kind, other, sign !== undefined, warnings)
+    const first = measures[index]?.[kind]
+    if (first) reportOtherSigns(kind, first, sign !== undefined, warnings)
     return sign
   }
 
@@ -268,24 +268,31 @@ function refusal(message: string, { jump, index, label }: PlacedJump, path: Docu
   })
 }
 
-/** Reports a sign that differs from the one an earlier part states on the measure. */
-function reportOtherSign(
+/** Reports the signs that differ from the first stated on their measure or at their barline. */
+function reportOtherSigns(
   kind: UndrawnSign['kind'],
-  { element, context }: StatedSign,
+  first: StatedSign,
   firstConverted: boolean,
   warnings: WarningCollector,
 ): void {
-  const differ = `The parts of this score state different ${kind}s on this measure`
-  const states = kind === 'segno' ? 'states one for the score' : 'states one there'
-  warnings.add(
-    kind === 'segno' ? 'unrepresentable:cross-part-segno' : 'unrepresentable:cross-part-mark',
-    firstConverted
-      ? `${differ}, and MNX ${states}. The first stated is the one converted.`
-      : `${differ}. The first stated is at the point of a jump and is not converted, so ` +
-          'neither is this one.',
-    context,
-    element,
-  )
+  const acrossParts =
+    kind === 'segno' ? 'unrepresentable:cross-part-segno' : 'unrepresentable:cross-part-mark'
+  for (const { element, context } of first.others) {
+    const inPart = context.part === first.context.part
+    const differ =
+      `${inPart ? 'This part states' : 'The parts of this score state'} different ${kind}s ` +
+      (context.measure === first.context.measure ? 'on this measure' : 'at one barline')
+    const states = kind === 'segno' ? 'states one for the score' : 'states one there'
+    warnings.add(
+      inPart ? 'unrepresentable:element' : acrossParts,
+      firstConverted
+        ? `${differ}, and MNX ${states}. The first stated is the one converted.`
+        : `${differ}. The first stated is at the point of a jump and is not converted, so ` +
+            'neither is this one.',
+      context,
+      element,
+    )
+  }
 }
 
 function reportUndrawn(

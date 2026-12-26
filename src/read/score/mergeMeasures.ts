@@ -2,11 +2,17 @@
 // where the parts disagree.
 
 import { compareFractions } from '../../fraction.js'
-import type { Ending, Fine, Key, Segno } from '../../model/score.js'
+import type { Ending, Fine, Key } from '../../model/score.js'
 import type { XmlElement } from '../../xml/parse.js'
 import type { ReportContext, WarningCollector } from '../shared/collector.js'
 import type { Stated } from '../shared/element.js'
-import { restatesColor, sameFermata, sameNumbers, sameRepeatEnd } from '../part/globalMeasures.js'
+import {
+  restatesColor,
+  sameFermata,
+  sameNumbers,
+  sameRepeatEnd,
+  sameSign,
+} from '../part/globalMeasures.js'
 import type {
   KeysAcrossParts,
   ReadGlobalMeasure,
@@ -229,13 +235,6 @@ function mergeSigns(
   if (!first || !second) return first ?? second
   if (sameSign(first.value, second.value)) return first
   return { ...first, others: [...first.others, second] }
-}
-
-// The written sign: where it sits, its glyph and its color.
-function sameSign(a: Segno, b: Segno): boolean {
-  return (
-    compareFractions(a.location, b.location) === 0 && a.glyph === b.glyph && a.color === b.color
-  )
 }
 
 function sameEnding(a: Ending, b: Ending): boolean {

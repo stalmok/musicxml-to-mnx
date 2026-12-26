@@ -92,6 +92,7 @@ import type {
 } from './part/globalMeasures.js'
 import { drawingOf, settleJumps } from './score/jumps.js'
 import { mergeGlobalMeasures } from './score/mergeMeasures.js'
+import { joinSignsAtBarlines } from './score/signsAtBarlines.js'
 import { writtenLengthOf } from './notation/tuplets.js'
 import { MeasureRepeats } from './elements/measureRepeats.js'
 import { MultimeasureRests, settleMultimeasureRests } from './score/multimeasureRests.js'
@@ -139,6 +140,8 @@ interface PartReading {
   soundTempos: readonly (readonly SoundTempo[])[]
   /** The signs each of its measures marks only for playback, by position. */
   undrawn: readonly (readonly Stated<UndrawnSign>[])[]
+  /** Where the cursor of each of its measures ends, by position. */
+  ends: readonly Fraction[]
   /** How long each of its measures lasts, and where it is, by position. */
   extents: readonly MeasureExtent[]
 }
@@ -173,6 +176,8 @@ interface MeasureReading {
    */
   soundTempos: readonly SoundTempo[]
   undrawn: readonly Stated<UndrawnSign>[]
+  /** The furthest its cursor ran. */
+  end: Fraction
   /** Where the measure is, for a refusal that names it. */
   path: DocumentPath
   line: number
@@ -354,8 +359,11 @@ function settleGlobalMeasures(
     })),
     warnings,
   )
+  const ends = merged.map((_, index) =>
+    longest(readings.map((reading) => reading.ends[index] as Fraction)),
+  )
   const globalMeasures = settleJumps(
-    merged,
+    joinSignsAtBarlines(merged, ends),
     readings.map((reading) => reading.undrawn),
     warnings,
     path,
@@ -679,6 +687,7 @@ function readPart(
     lateKeys: readings.map((reading) => reading.lateKeys),
     soundTempos: readings.map((reading) => reading.soundTempos),
     undrawn: readings.map((reading) => reading.undrawn),
+    ends: readings.map((reading) => reading.end),
     extents: readings.map(extentOf),
   }
 }
@@ -771,12 +780,15 @@ function settleInstruments(
 
 /** How long the longest sequence of a measure lasts, and where the measure is. */
 function extentOf({ measure, path, line }: MeasureReading): MeasureExtent {
-  const lengths = measure.sequences.map((sequence) => writtenLengthOf(sequence.content))
-  const lasts = lengths.reduce(
-    (longest, length) => (compareFractions(length, longest) > 0 ? length : longest),
+  const lasts = longest(measure.sequences.map((sequence) => writtenLengthOf(sequence.content)))
+  return { lasts, path, line }
+}
+
+function longest(lengths: readonly Fraction[]): Fraction {
+  return lengths.reduce(
+    (most, length) => (compareFractions(length, most) > 0 ? length : most),
     fraction(0),
   )
-  return { lasts, path, line }
 }
 
 const ECHO_TOLERANCE = 0.01
@@ -1154,6 +1166,7 @@ function readMeasure(
     },
     soundTempos,
     undrawn,
+    end: builder.furthest(),
     path: context.path,
     line: element.line,
   }

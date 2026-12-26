@@ -1568,6 +1568,10 @@ const CALL_SITE_LIMITS: Readonly<
       says: 'a jump names no coda, so a to-coda jump goes to the score’s one coda',
       holds: () => propertiesOf('jump').join() === 'location,type',
     },
+    {
+      says: 'a measure states one segno and one coda',
+      holds: () => !isList('measure-global', 'segno') && !isList('measure-global', 'coda'),
+    },
   ],
   'src/read/notation/lyricLines.ts': [
     {
