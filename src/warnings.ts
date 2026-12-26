@@ -304,6 +304,10 @@ export const WARNING_CODES = Object.freeze([
   // or the other way round. The chord's own note decides, and the member is
   // converted as a note of that chord.
   'inconsistent:grace',
+  // A note of a chord states another stem, beam, note value or grace slash
+  // than the chord already does. MNX states each once for the chord, and the
+  // first stated is the one used. The element field names which.
+  'inconsistent:chord',
   // A note of a chord carries a mark the note it joins does not, or carries
   // it another way. MNX states the marks on the event, and the marks of the
   // chord's own note are the ones converted. A slur drawn another way is one.

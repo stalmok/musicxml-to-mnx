@@ -39,17 +39,6 @@ const ACCEPTED: readonly AcceptedSilence[] = [
   },
   {
     reason:
-      'A chord takes its value, its stem and its slash from its first note. A later note that ' +
-      'states another, or the only stem or slash, is not reported.',
-    kinds: [
-      'note(chord)/type*',
-      'note(chord)/dot',
-      'note(chord)/stem=*',
-      'note(chord)/grace@slash=yes',
-    ],
-  },
-  {
-    reason:
       'The score takes the symbol of a time signature from the first part. Another part that ' +
       'draws another symbol is not reported.',
     kinds: ['attributes/time@symbol=*'],
@@ -115,6 +104,11 @@ const ACCEPTED: readonly AcceptedSilence[] = [
       'notations/non-arpeggiate[*]',
     ],
     restatedBy: ['notations/arpeggiate', 'notations/non-arpeggiate[*]'],
+  },
+  {
+    reason: 'Each note of a chord states its stem, and its slash in a grace group.',
+    kinds: ['note*/stem=*', 'note*/grace@slash=yes'],
+    restatedBy: ['note*/stem=*', 'note*/grace@slash=*'],
   },
   {
     reason: 'The first note of the tuplet states its ratio.',
@@ -190,9 +184,14 @@ const ACCEPTED: readonly AcceptedSilence[] = [
   // === Follows from the rest of the score ===
   {
     reason:
-      'A later note of a chord is in the voice of the first, and as long. Another duration is ' +
-      'refused, and another voice or ratio is reported.',
-    kinds: ['note(chord)/duration*', 'note(chord)/voice*', 'note(chord)/time-modification'],
+      'A later note of a chord is in the voice of the first, as long, and written as the same ' +
+      'value. Another duration is refused, and another voice, ratio or type is reported.',
+    kinds: [
+      'note(chord)/duration*',
+      'note(chord)/voice*',
+      'note(chord)/time-modification',
+      'note(chord)/type*',
+    ],
   },
   {
     reason: 'A measure is numbered by its place in the score.',
