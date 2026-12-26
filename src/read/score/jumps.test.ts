@@ -961,6 +961,25 @@ describe('marks among grace notes', () => {
     })
   })
 
+  test.each([
+    [
+      'coda',
+      [NOTE + TO_CODA + GRACE + CODA, NOTE + DA_CAPO, CODA + NOTE],
+      ['toCoda', 'dcAlCoda', undefined],
+      [false, false, true],
+    ],
+    [
+      'segno',
+      [SEGNO + NOTE, NOTE + SEGNO + GRACE + DAL_SEGNO],
+      [undefined, 'segno'],
+      [true, false],
+    ],
+  ])('make a %s across a grace note the drawing of its jump where another remains', (...row) => {
+    const [, bodies, types, signs] = row
+
+    expect(convert(score(...bodies))).toMatchObject({ types, signs, codes: [] })
+  })
+
   test('keep a coda and its jump after the same grace note together', () => {
     const { types, signs } = convert(
       score(GRACE + CODA + TO_CODA + NOTE, NOTE + DA_CAPO, CODA + NOTE),

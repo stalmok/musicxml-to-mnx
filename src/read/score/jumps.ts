@@ -3,7 +3,7 @@
 
 import { MusicXMLError } from '../../errors.js'
 import type { DocumentPath } from '../../errors.js'
-import { fraction } from '../../fraction.js'
+import { compareFractions, fraction } from '../../fraction.js'
 import type { GlobalMeasure, JumpType } from '../../model/score.js'
 import type { WarningCollector } from '../shared/collector.js'
 import type { Stated } from '../shared/element.js'
@@ -64,14 +64,15 @@ export function settleJumps(
     measures.map(
       ({ [kind]: sign, jump }) => sign && jump && drawingOf(jump.value, kind, sign.value),
     )
-  const segnoRoles = roles('segno')
-  const codaRoles = roles('coda')
-  // A coda beside a D.C. or a D.S. draws its "al Coda" only where another
-  // coda remains for the to-coda jump to go to. Otherwise it is that coda.
-  const otherCoda = measures.some(({ coda }, index) => coda && codaRoles[index] === undefined)
+  const allRoles = { segno: roles('segno'), coda: roles('coda') }
+  // A sign that may draw the jump does so only where another sign remains for
+  // a jump to go to. Otherwise it is that sign.
+  const remains = (kind: UndrawnSign['kind']) =>
+    measures.some((measure, index) => measure[kind] && allRoles[kind][index] === undefined)
+  const others = { segno: remains('segno'), coda: remains('coda') }
   const drawn = (kind: UndrawnSign['kind'], index: number) => {
-    const role = (kind === 'segno' ? segnoRoles : codaRoles)[index]
-    return role === 'jump' || (role === 'alCoda' && otherCoda)
+    const role = allRoles[kind][index]
+    return role === 'jump' || (role === 'either' && others[kind])
   }
   const counted = (kind: UndrawnSign['kind']) =>
     measures.map((measure, index) => (drawn(kind, index) ? undefined : measure[kind]))
@@ -241,16 +242,18 @@ function onlySign(
  * How a segno or a coda at the point of a jump belongs to it. A segno beside
  * a D.S. and a coda beside a to-coda jump draw the jump ("D.S.", "To Coda"),
  * and are not signs it goes to. A coda beside a D.C. or a D.S. can draw its
- * "al Coda", or be the coda the score goes on to.
+ * "al Coda", or be the coda the score goes on to. A sign with a grace note
+ * between it and its jump can also be either.
  */
 export function drawingOf(
   jump: ReadJump,
   kind: UndrawnSign['kind'],
   sign: ReadSign,
-): 'jump' | 'alCoda' | undefined {
-  if (compareMarks(jump, sign) !== 0) return undefined
-  if (kind === 'segno') return jump.sound === 'dalsegno' ? 'jump' : undefined
-  return jump.sound === 'tocoda' ? 'jump' : 'alCoda'
+): 'jump' | 'either' | undefined {
+  if (compareFractions(jump.location, sign.location) !== 0) return undefined
+  if (kind === 'segno' && jump.sound !== 'dalsegno') return undefined
+  if (kind === 'coda' && jump.sound !== 'tocoda') return 'either'
+  return compareMarks(jump, sign) === 0 ? 'jump' : 'either'
 }
 
 /** Refuses a score whose replays stop at a Fine where it has more than one. */
