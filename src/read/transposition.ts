@@ -6,15 +6,8 @@
 // written one. So both numbers are negated as <transpose> is read, and every
 // pitch of such a part is carried to what it sounds.
 
-import type {
-  Event,
-  Measure,
-  Note,
-  Pitch,
-  SequenceItem,
-  Step,
-  TranspositionInterval,
-} from '../model/score.js'
+import type { Measure, Note, Pitch, Step, TranspositionInterval } from '../model/score.js'
+import { changeEvents, changeNotes } from './sequenceItems.js'
 import { movedPitch } from './steps.js'
 
 /** Whether two transpositions move a pitch alike. None is concert pitch. */
@@ -188,37 +181,9 @@ export function respellPastFlip(
     }
     return {
       ...measure,
-      sequences: measure.sequences.map((sequence) =>
-        sequence.fullMeasure
-          ? sequence
-          : { ...sequence, content: respellItems(sequence.content, respell) },
+      sequences: changeEvents(measure.sequences, (event) =>
+        changeNotes(event, (note) => ('pitch' in note ? { ...note, ...respell(note) } : note)),
       ),
     }
   })
-}
-
-function respellItems(
-  items: readonly SequenceItem[],
-  respell: (note: Note) => Note,
-): SequenceItem[] {
-  return items.map((item) => {
-    switch (item.kind) {
-      case 'event':
-        return respellEvent(item, respell)
-      case 'tuplet':
-        return { ...item, content: respellItems(item.content, respell) }
-      case 'grace':
-      case 'multiNoteTremolo':
-        return { ...item, content: item.content.map((event) => respellEvent(event, respell)) }
-      case 'space':
-        return item
-    }
-  })
-}
-
-function respellEvent(event: Event, respell: (note: Note) => Note): Event {
-  if (event.body.kind === 'rest') return event
-  const [first, ...rest] = event.body.notes.map(respell)
-  if (!first) return event
-  return { ...event, body: { ...event.body, notes: [first, ...rest] } }
 }

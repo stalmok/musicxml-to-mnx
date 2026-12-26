@@ -710,8 +710,10 @@ describe('ties and slurs', () => {
   // An S-shaped slur ends bending the other way, which the model carries as
   // sideEnd.
   test('writes the side a slur ends on where it differs from its side', () => {
-    const bending = structuredClone(start)
-    bending.slurs = [{ target: 'ev-target', side: 'up', sideEnd: 'down' }]
+    const bending = {
+      ...start,
+      slurs: [{ target: 'ev-target', side: 'up', sideEnd: 'down' } as const],
+    }
     const score = scoreOf({
       clefs: [],
       staffConfigs: [],

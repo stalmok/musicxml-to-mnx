@@ -45,6 +45,7 @@ import { readSound, soundSigns } from './sounds.js'
 import { requireDuration } from './divisions.js'
 import { lyricLineOrder } from './lyrics.js'
 import type { PlayedInstruments } from './instrumentChanges.js'
+import { changeEvents, changeNotes } from './sequenceItems.js'
 import { splitAt, splitParts } from './splitParts.js'
 import { Stretches } from './stretches.js'
 import { respellPastFlip } from './transposition.js'
@@ -211,8 +212,7 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
     concertKeys,
     warnings,
   )
-  settleNoteOrder(split.parts)
-  return split
+  return { ...split, parts: settleNoteOrder(split.parts) }
 }
 
 /** Refuses a document that is not a <score-partwise>. */
@@ -435,13 +435,13 @@ function splitByInstrument(
  * Settles what depends on which event follows another: the ties that end on
  * the next event, and the grace notes a mark is on.
  */
-function settleNoteOrder(parts: readonly Part[]): void {
-  for (const { measures } of parts) {
-    markNextNotes(measures)
-    for (const { dynamics, ottavas, texts } of measures) {
+function settleNoteOrder(parts: readonly Part[]): Part[] {
+  return parts.map((part) => {
+    for (const { dynamics, ottavas, texts } of part.measures) {
       for (const mark of [...dynamics, ...ottavas, ...texts]) settleGraceIndex(mark)
     }
-  }
+    return { ...part, measures: markNextNotes(part.measures) }
+  })
 }
 
 /**
@@ -622,7 +622,7 @@ function readPart(
   const readings = readMeasures({ element, times }, ahead.times, state, collectors, context)
   const transposition = state.transposition.finish(context.warnings)
   settleMeasures(readings, state, collectors, context)
-  const measures = readings.map((reading) => reading.measure)
+  const measures = readings.map(({ measure }) => withSettledMarks(measure, state))
 
   return {
     instruments: settleInstruments(measures, state, context.warnings),
@@ -694,6 +694,23 @@ function settleMeasures(
     new MultimeasureRests(),
   ]
   for (const collector of settling) collector.finish(readings, context)
+}
+
+/** The measure with what the part settled on its events: their ties, slurs and grace colors. */
+function withSettledMarks(measure: Measure, { ties, slurs, graceColors }: PartState): Measure {
+  const sequences = changeEvents(
+    measure.sequences,
+    (event) =>
+      changeNotes({ ...event, slurs: slurs.slursOf(event.id) }, (note) => ({
+        ...note,
+        ties: ties.tiesOf(note.id),
+      })),
+    (group) => {
+      const color = graceColors.colorOf(group)
+      return color === undefined ? group : { ...group, color }
+    },
+  )
+  return { ...measure, sequences }
 }
 
 /** The instruments a part is split into, where it changes between them and can be split. */

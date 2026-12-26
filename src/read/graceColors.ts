@@ -15,10 +15,12 @@ interface NoteColor {
   readonly element: XmlElement
 }
 
-/** The colors of a part's grace notes, given to their groups once the part is read. */
+/** The colors of a part's grace notes, settled for their groups once the part is read. */
 export class GraceColors implements PartCollector {
   /** The colors of the notes of each grace event, by the event's id. */
   readonly #byEvent = new Map<string, NoteColor[]>()
+  /** The color each group is drawn in, where its notes share one. */
+  readonly #shared = new Map<GraceGroup, string>()
 
   /** Records the color of a note of the grace event `event`, or that it states none. */
   take(event: string, element: XmlElement, context: ReadingContext): void {
@@ -35,6 +37,11 @@ export class GraceColors implements PartCollector {
     }
   }
 
+  /** The color a group is drawn in, once the part is read. */
+  colorOf(group: GraceGroup): string | undefined {
+    return this.#shared.get(group)
+  }
+
   #settle(items: readonly SequenceItem[], warnings: WarningCollector): void {
     for (const item of items) {
       if (item.kind === 'grace') this.#color(item, warnings)
@@ -46,7 +53,7 @@ export class GraceColors implements PartCollector {
     const notes = group.content.flatMap(({ id }) => this.#byEvent.get(id) ?? [])
     const shared = notes[0]?.color
     if (notes.every(({ color }) => color === shared)) {
-      group.color = shared
+      if (shared !== undefined) this.#shared.set(group, shared)
       return
     }
     const loss = attributeLoss('note', 'color')

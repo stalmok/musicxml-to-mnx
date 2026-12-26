@@ -4,7 +4,7 @@
 // event where it begins, pointing at the id of the event where it ends.
 
 import type { Fraction } from '../fraction.js'
-import type { CurveSide, Event, LineType } from '../model/score.js'
+import type { CurveSide, Event, LineType, Slur } from '../model/score.js'
 import type { WarningCollector, WrittenAt } from './collector.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
 import { inTimeOrder, pairSpans, voiceKey } from './spanPairing.js'
@@ -207,6 +207,8 @@ function eventOf(end: SlurEnd | undefined): Event | undefined {
 export class SlurResolver implements PartCollector {
   // Both ends of every slur in the part, paired once all of them are in.
   readonly #slurEnds: SlurEnd[] = []
+  /** The slurs that start on each event, by its id. */
+  readonly #slurs = new Map<string, readonly Slur[]>()
 
   /** Notes the event a slur begins on, to be paired once the part is read. */
   startSlur(
@@ -341,8 +343,8 @@ export class SlurResolver implements PartCollector {
     }
     const join = (open: OpenSlur, end: StopEnd<SlurStopAt>): void => {
       const sideEnd = end.stop.sideEnd
-      open.event.slurs = [
-        ...open.event.slurs,
+      this.#slurs.set(open.event.id, [
+        ...this.slursOf(open.event.id),
         {
           target: end.stop.event.id,
           ...(open.note !== undefined ? { startNote: open.note } : {}),
@@ -353,7 +355,7 @@ export class SlurResolver implements PartCollector {
           ...(sideEnd !== undefined && sideEnd !== open.side ? { sideEnd } : {}),
           ...(open.lineType !== undefined ? { lineType: open.lineType } : {}),
         },
-      ]
+      ])
     }
 
     const streams = new Map<string, SlurEnd[]>()
@@ -399,6 +401,11 @@ export class SlurResolver implements PartCollector {
       },
     )
     this.#slurEnds.length = 0
+  }
+
+  /** The slurs that start on an event, once the part is read. */
+  slursOf(event: string): readonly Slur[] {
+    return this.#slurs.get(event) ?? []
   }
 
   /** Joins every slur in the part, and reports what stays unpaired. */

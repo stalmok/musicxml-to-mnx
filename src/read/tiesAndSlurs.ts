@@ -80,10 +80,7 @@ export function readTies(
   const letRing =
     ties.some((tie) => attribute(tie, 'type') === 'let-ring') ||
     tieds.some((tied) => attribute(tied, 'type') === 'let-ring')
-  if (letRing) {
-    const letRingSide = tiedSide(tieds, ['let-ring'])?.side
-    note.ties = [...note.ties, { kind: 'letRing', ...(letRingSide ? { side: letRingSide } : {}) }]
-  }
+  if (letRing) state.ties.letRing(note.id, tiedSide(tieds, ['let-ring'])?.side)
 }
 
 /**

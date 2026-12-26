@@ -20,15 +20,17 @@ import type {
   Measure,
   MultiNoteTremolo,
   Ottava,
+  Sequence,
   SequenceItem,
   SpanStop,
+  Tie,
   TieTarget,
   Tuplet,
 } from '../model/score.js'
 import type { WarningCollector } from './collector.js'
 import { settleGraceIndex } from './graceMarks.js'
 import type { InstrumentStretch } from './instrumentChanges.js'
-import { itemLength, lengthOfQuantity, notesIn } from './sequenceItems.js'
+import { changeEvents, changeNotes, itemLength, lengthOfQuantity } from './sequenceItems.js'
 import type { Stretches } from './stretches.js'
 
 const MESSAGES = {
@@ -78,12 +80,11 @@ export function cutMarks(
   const beams = measures.map((): Beam[] => [])
   const dynamics = measures.map((): Dynamic[] => [])
   const ottavas = measures.map((): Ottava[] => [])
+  const sequences = measures.map((): Sequence[] => [])
   measures.forEach((measure, index) => {
-    for (const { content } of measure.sequences) {
-      for (const item of content) {
-        for (const note of notesIn(item)) dropCutTies(note, stretches, report)
-      }
-    }
+    sequences[index] = changeEvents(measure.sequences, (event) =>
+      changeNotes(event, (note) => ({ ...note, ties: tiesKept(note, stretches, report) })),
+    )
     for (const beam of measure.beams) {
       for (const piece of cutBeam(beam, stretches, report)) {
         beams[measureOf.get(piece.events[0] as string) as number]?.push(piece)
@@ -104,6 +105,7 @@ export function cutMarks(
   })
   return measures.map((measure, index) => ({
     ...measure,
+    sequences: sequences[index] as Sequence[],
     beams: beams[index] as Beam[],
     dynamics: dynamics[index] as Dynamic[],
     ottavas: ottavas[index] as Ottava[],
@@ -183,9 +185,9 @@ function scaleOf(item: Tuplet | MultiNoteTremolo): Fraction {
   return divideFractions(lengthOfQuantity(item.outer), lengthOfQuantity(item.inner))
 }
 
-/** Leaves out the ties of a note that end on a note of another instrument. */
-function dropCutTies(note: TieTarget, stretches: Stretches, report: Report): void {
-  note.ties = note.ties.filter((tie) => {
+/** The ties of a note, without those that end on a note of another instrument. */
+function tiesKept(note: TieTarget, stretches: Stretches, report: Report): Tie[] {
+  return note.ties.filter((tie) => {
     if (tie.kind !== 'target') return true
     const from = stretches.ofNote(note.id)
     const to = stretches.ofNote(tie.target)

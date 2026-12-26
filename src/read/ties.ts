@@ -15,6 +15,7 @@ import type {
   Pitch,
   SequenceItem,
   TargetTie,
+  Tie,
   TieTarget,
 } from '../model/score.js'
 import type { WarningCollector, WrittenAt } from './collector.js'
@@ -421,6 +422,8 @@ export class TieResolver implements PartCollector {
   readonly #tieEnds: TieEnd[] = []
   /** What the ties written on each note pair by, by the note's id. */
   readonly #tiesOn = new Map<string, TiesOn>()
+  /** The ties that start on each note, by its id. */
+  readonly #ties = new Map<string, Tie[]>()
   // How far each voice has sounded so far in the part.
   readonly #sounded = new Map<string | undefined, SoundCount>()
   // Where the event each voice sounded last falls.
@@ -650,7 +653,7 @@ export class TieResolver implements PartCollector {
         ...(this.#jumps(start, stop) ? { crossJump: true as const } : {}),
         ...(side !== undefined ? { side } : {}),
       }
-      open.note.ties = [...open.note.ties, tie]
+      this.#addTie(open.note.id, tie)
       if (start.line && stop.line && !tie.crossVoice && !tie.crossJump) {
         inOneLine.push({ tie, start: start.line, stop: stop.line })
       }
@@ -744,6 +747,22 @@ export class TieResolver implements PartCollector {
     this.#soundingByMeasure[measure] = new Set(this.#soundingInMeasure)
     this.#soundingInMeasure.clear()
     this.#startsInMeasure.length = 0
+  }
+
+  /** Adds a let-ring tie to a note. It has no stop to wait for. */
+  letRing(note: string, side: CurveSide | undefined): void {
+    this.#addTie(note, { kind: 'letRing', ...(side ? { side } : {}) })
+  }
+
+  #addTie(note: string, tie: Tie): void {
+    const ties = this.#ties.get(note)
+    if (ties) ties.push(tie)
+    else this.#ties.set(note, [tie])
+  }
+
+  /** The ties that start on a note, once the part is read. */
+  tiesOf(note: string): readonly Tie[] {
+    return this.#ties.get(note) ?? []
   }
 
   /** Joins every tie in the part, and reports what stays unpaired. */

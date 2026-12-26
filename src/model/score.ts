@@ -150,11 +150,7 @@ export interface AccidentalDisplay {
 export interface TieTarget {
   /** Unique in the document. Written out only where something refers to it. */
   readonly id: string
-  /**
-   * Added to as the note is read, and again by the tie resolver, which is
-   * where the two ends of a tie across measures meet.
-   */
-  ties: readonly Tie[]
+  readonly ties: readonly Tie[]
 }
 
 export interface Note extends TieTarget {
@@ -352,8 +348,7 @@ export interface Event {
    */
   staff: number | undefined
   readonly value: NoteValue
-  /** Filled in by the slur resolver, because a slur pairs across measures. */
-  slurs: readonly Slur[]
+  readonly slurs: readonly Slur[]
   /** What the event sings, by the verse line the source numbers it. */
   readonly lyrics: ReadonlyMap<string, Lyric>
   readonly stemDirection: 'up' | 'down' | undefined
@@ -459,11 +454,8 @@ export interface GraceGroup {
   slashed: boolean
   /** Where its time comes from, where the source says. */
   graceType: GraceType | undefined
-  /**
-   * The color every note of the group is drawn in, as six hex digits with no
-   * alpha. Filled in once the whole part is read.
-   */
-  color?: string | undefined
+  /** The color every note of the group is drawn in, as six hex digits with no alpha. */
+  readonly color?: string
 }
 
 /**
