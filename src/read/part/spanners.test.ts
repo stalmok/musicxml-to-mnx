@@ -1821,6 +1821,24 @@ describe('let-ring and the drawn side', () => {
     ])
   })
 
+  test.each([
+    ['of an undefined type', '<tied type="x"/>', 'unresolved:attribute-value', 'type'],
+    ['with no type', '<tied/>', 'missing:attribute', undefined],
+  ])('reports a <tied> %s beside a <tie>', (_what, other, code, attribute) => {
+    const { notes, warnings } = read(
+      measures(
+        DIVISIONS +
+          note('C', `<tie type="start"/><notations><tied type="start"/>${other}</notations>`),
+        note('C', tied('stop')),
+      ),
+    )
+
+    expect(notes[0]?.ties).toHaveLength(1)
+    expect(warnings.map((w) => [w.code, w.element, w.attribute, w.context.measure])).toEqual([
+      [code, 'tied', attribute, 1],
+    ])
+  })
+
   // A note can end one tie and ring on, or start one and ring on. Each tie
   // takes the side of its own <tied>.
   test('keeps the side of a let-ring tie apart from the side of a started tie', () => {

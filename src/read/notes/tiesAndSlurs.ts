@@ -117,20 +117,18 @@ function tieEdges(
 
   // Read from <tied> only where no <tie> stated an edge. A note whose only
   // <tie> is a let-ring still states its drawn tie in <tied>.
-  if (starts.length === 0 && stops.length === 0) {
-    for (const tied of tieds) {
-      const type = attribute(tied, 'type')
+  const statedByTie = starts.length > 0 || stops.length > 0
+  for (const tied of tieds) {
+    const type = attribute(tied, 'type')
+    if (type === 'start' || type === 'stop' || type === 'continue') {
+      if (statedByTie) continue
       // A "continue" is the middle of a chain, which <tie> writes as a stop
       // and a start on the one note.
-      if (type === 'continue') {
-        const where = context.writtenAt(tied)
-        starts.push(where)
-        stops.push(where)
-      } else if (type === 'stop') stops.push(context.writtenAt(tied))
-      else if (type === 'start') starts.push(context.writtenAt(tied))
-      else if (type !== 'let-ring') {
-        context.reportUndefinedAttribute(tied, 'type', 'and is not carried over.')
-      }
+      const where = context.writtenAt(tied)
+      if (type !== 'start') stops.push(where)
+      if (type !== 'stop') starts.push(where)
+    } else if (type !== 'let-ring') {
+      context.reportUndefinedAttribute(tied, 'type', 'and is not carried over.')
     }
   }
 
