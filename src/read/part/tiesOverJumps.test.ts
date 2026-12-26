@@ -87,6 +87,17 @@ describe('a tie into a later ending', () => {
     })
   })
 
+  test('reports two sides of the start once', () => {
+    const twoSides = START.replace(
+      '<tied type="start"/>',
+      '<tied type="start" orientation="over"/><tied type="continue" orientation="under"/>',
+    )
+    const { ties, lost } = convert([twoSides, ending(1, STOP), ending(2, STOP)])
+
+    expect(ties).toHaveLength(2)
+    expect(lost).toEqual([['unrepresentable:attribute', 'tied', 1]])
+  })
+
   test('is stated where the first ending ties nothing', () => {
     expect(convert([START, ending(1, note({ step: 'D' })), ending(2, STOP)])).toEqual({
       ties: [[1, 3, 'crossJump']],

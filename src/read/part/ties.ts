@@ -18,6 +18,7 @@ import type {
   TieTarget,
 } from '../../model/score.js'
 import type { WarningCollector, WrittenAt } from '../shared/collector.js'
+import type { XmlElement } from '../../xml/parse.js'
 import type { Draft } from '../shared/draft.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
 import type { TiesOn } from './lines.js'
@@ -37,8 +38,8 @@ interface OpenTie {
   until: Fraction
   /** Whether the note sounds until the barline. Settled once its measure is whole. */
   reachesBarline: boolean
-  /** The side the tie is drawn on, where the start states it. */
-  side: CurveSide | undefined
+  /** The sides the start states, in the order they are written. */
+  sides: readonly TieSide[]
   /** Whether the start states the tie in <tied>, not in <tie> alone. */
   drawn: boolean
 }
@@ -46,14 +47,14 @@ interface OpenTie {
 /** Where a tie ends. */
 interface TieStopAt {
   note: TieTarget
-  /** The side the stop states, where it states one. */
-  side: TieStopSide | undefined
+  /** The sides the stop states, in the order they are written. */
+  sides: readonly TieSide[]
   /** Whether the stop states the tie in <tied>, not in <tie> alone. */
   drawn: boolean
 }
 
-/** The side a <tied> stop states, with the attribute and the element that state it. */
-interface TieStopSide {
+/** A side a <tied> states, with the attribute and the element that state it. */
+export interface TieSide {
   side: CurveSide
   attribute: string
   where: WrittenAt
@@ -501,7 +502,7 @@ export class TieResolver implements PartCollector {
     note: TieTarget,
     pairedBy: string,
     voice: string | undefined,
-    side: CurveSide | undefined,
+    sides: readonly TieSide[],
     drawn: boolean,
     measure: number,
     position: Fraction,
@@ -509,7 +510,7 @@ export class TieResolver implements PartCollector {
     grace: boolean,
     where: WrittenAt,
   ): void {
-    const open = { note, until, reachesBarline: false, side, drawn }
+    const open = { note, until, reachesBarline: false, sides, drawn }
     this.#tieOn(note.id, 'start', pairedBy)
     this.#startsInMeasure.push(open)
     this.#tieEnds.push({
@@ -531,7 +532,7 @@ export class TieResolver implements PartCollector {
     note: TieTarget,
     pairedBy: string,
     voice: string | undefined,
-    side: TieStopSide | undefined,
+    sides: readonly TieSide[],
     drawn: boolean,
     measure: number,
     position: Fraction,
@@ -548,7 +549,7 @@ export class TieResolver implements PartCollector {
       grace,
       covers: { measure, position },
       where,
-      stop: { note, side, drawn },
+      stop: { note, sides, drawn },
       ...this.#soundedIn(voice),
     })
   }
@@ -612,6 +613,9 @@ export class TieResolver implements PartCollector {
       'unclosed-start': 'A tie starts on a note that nothing ties to, and is not carried over.',
     }
     const inOneLine: TieInLine[] = []
+    // A start can hold the ties of several endings, so its other side is met
+    // once for each.
+    const reportedSides = new Set<XmlElement>()
     const join = (
       open: OpenTie,
       stop: StopEnd<TieStopAt> & LinedTiePlace,
@@ -630,16 +634,22 @@ export class TieResolver implements PartCollector {
         return
       }
 
-      const stated = stop.stop.side
-      const side = open.side ?? stated?.side
-      if (stated && stated.side !== side) {
+      const ownSides = open.sides.length > 0 ? open.sides : stop.stop.sides
+      const side = ownSides[0]?.side
+      for (const other of [...open.sides, ...stop.stop.sides]) {
+        const { context, element } = other.where
+        if (other.side === side || reportedSides.has(element)) continue
+        reportedSides.add(element)
         warnings.add(
           'unrepresentable:attribute',
-          'A tie ends on another side than it starts on. MNX states one side for a tie, so ' +
-            "the start's is the one converted.",
-          stated.where.context,
-          stated.where.element,
-          stated.attribute,
+          ownSides.includes(other)
+            ? 'A note states two sides for one tie. MNX states one side for a tie, so the ' +
+                'first stated is the one converted.'
+            : 'A tie ends on another side than it starts on. MNX states one side for a tie, so ' +
+                "the start's is the one converted.",
+          context,
+          element,
+          other.attribute,
         )
       }
 

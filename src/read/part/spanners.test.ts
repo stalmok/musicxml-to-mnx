@@ -1970,6 +1970,83 @@ describe('let-ring and the drawn side', () => {
     },
   )
 
+  const TWO_SIDES =
+    'A note states two sides for one tie. MNX states one side for a tie, so the first stated is ' +
+    'the one converted.'
+
+  test.each([
+    ['orientation="over"', 'orientation="under"', 'orientation'],
+    ['placement="above"', 'placement="below"', 'placement'],
+    ['orientation="over"', 'orientation="under" placement="above"', 'orientation'],
+  ])('reports the second side of a start of %s and a continue of %s', (first, other, attribute) => {
+    const { notes, warnings } = read(
+      drawnTie(`${first}/><tied type="continue" ${other}`, 'orientation="over"'),
+    )
+
+    expect(notes[0]?.ties.map((tie) => tie.side)).toEqual(['up'])
+    expect(
+      warnings.map((w) => [w.code, w.element, w.attribute, w.context.measure, w.message]),
+    ).toEqual([['unrepresentable:attribute', 'tied', attribute, 1, TWO_SIDES]])
+  })
+
+  test('reports the second side of a stop where the start states none', () => {
+    const { notes, warnings } = read(
+      drawnTie('', 'orientation="over"/><tied type="continue" orientation="under"'),
+    )
+
+    expect(notes[0]?.ties.map((tie) => tie.side)).toEqual(['up'])
+    expect(
+      warnings.map((w) => [w.code, w.element, w.attribute, w.context.measure, w.message]),
+    ).toEqual([['unrepresentable:attribute', 'tied', 'orientation', 2, TWO_SIDES]])
+  })
+
+  test('reports only the side of a stop that the start does not state', () => {
+    const { notes, warnings } = read(
+      drawnTie(
+        'orientation="under"',
+        'orientation="over"/>\n<tied type="continue" orientation="under"',
+      ),
+    )
+
+    expect(notes[0]?.ties.map((tie) => tie.side)).toEqual(['down'])
+    expect(warnings.map((w) => [w.code, w.attribute, w.context.line, w.message])).toEqual([
+      [
+        'unrepresentable:attribute',
+        'orientation',
+        1,
+        'A tie ends on another side than it starts on. MNX states one side for a tie, so ' +
+          "the start's is the one converted.",
+      ],
+    ])
+  })
+
+  test.each([
+    ['orientation="over"', 'orientation="over"'],
+    ['orientation="over"', 'placement="above"'],
+    ['orientation="over"', ''],
+    ['', 'placement="above"'],
+  ])('reports nothing where a start of "%s" and a continue of "%s" agree', (first, other) => {
+    const { notes, warnings } = read(drawnTie(`${first}/><tied type="continue" ${other}`, ''))
+
+    expect(notes[0]?.ties.map((tie) => tie.side)).toEqual(['up'])
+    expect(warnings).toEqual([])
+  })
+
+  test('says nothing about the two sides of a tie that is not converted', () => {
+    const { warnings } = read(
+      measures(
+        DIVISIONS +
+          note(
+            'C',
+            '<tie type="start"/><notations><tied type="start" orientation="over"/>' +
+              '<tied type="continue" orientation="under"/></notations>',
+          ),
+      ),
+    )
+
+    expect(warnings.map((w) => w.code)).toEqual(['unclosed:spanner'])
+  })
+
   // A "continue" starts the next tie of a chain, and its side is that tie's.
   // Where the note starts none, the side is that of the tie it ends.
   test.each([
@@ -3371,11 +3448,11 @@ describe('pairing ties by time', () => {
             note,
             until: fraction(0),
             reachesBarline: false,
-            side: undefined,
+            sides: [],
             drawn: true,
           },
         }
-      : { ...place, kind, stop: { note, side: undefined, drawn: true } }
+      : { ...place, kind, stop: { note, sides: [], drawn: true } }
   }
   const joined = (...ends: LinedTieEnd[]): string[][] => joinedOwning(() => false, ...ends)
   const joinedOwning = (

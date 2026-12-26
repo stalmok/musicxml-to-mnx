@@ -11,6 +11,7 @@ import type { NoteStatement } from './noteStatement.js'
 import type { PartState } from '../part/state.js'
 import { recogniser } from '../shared/tables.js'
 import { tiePairing } from '../part/ties.js'
+import type { TieSide } from '../part/ties.js'
 import type { PlacedEvent } from '../measure/voiceLine.js'
 import type { MeasureContext, ReadingContext } from '../shared/readingContext.js'
 
@@ -31,19 +32,14 @@ export function readTies(
   state.ties.sounding(pairedBy, voice, context.measureIndex, at, grace)
   const ties = element.children('tie')
   const sides = tiedSides(tieds, context)
-  const [startSide] = sidesOf(sides, ['start', 'continue'])
+  const startSides = sidesOf(sides, ['start', 'continue'])
 
   // A tie is reported once the part is whole, so the element each edge is
   // written with is recorded with the edge.
   const edges = tieEdges(ties, tieds, context)
   // A "continue" on a note that starts no tie can only be about the one it ends.
   const startsTie = edges.some((edge) => edge.kind === 'start')
-  const [stopSide] = sidesOf(sides, startsTie ? ['stop'] : ['stop', 'continue'])
-  const statedSide = stopSide && {
-    side: stopSide.side,
-    attribute: stopSide.attribute,
-    where: context.writtenAt(stopSide.element),
-  }
+  const stopSides = sidesOf(sides, startsTie ? ['stop'] : ['stop', 'continue'])
   for (const edge of edges) {
     const where = edge.where
     if (edge.kind === 'stop') {
@@ -51,7 +47,7 @@ export function readTies(
         note,
         pairedBy,
         voice,
-        statedSide,
+        stopSides,
         edge.drawn,
         context.measureIndex,
         at,
@@ -63,7 +59,7 @@ export function readTies(
         note,
         pairedBy,
         voice,
-        startSide?.side,
+        startSides,
         edge.drawn,
         context.measureIndex,
         at,
@@ -142,30 +138,27 @@ function tieEdges(
   ]
 }
 
-/** A side a <tied> states, with where it is stated. */
-type TiedSide = StatedSide & { element: XmlElement }
-
 /** The side of each <tied> of a note that states one. */
-function tiedSides(tieds: readonly XmlElement[], context: ReadingContext): TiedSide[] {
+function tiedSides(tieds: readonly XmlElement[], context: ReadingContext): TieSide[] {
   return tieds.flatMap((element) => {
     // A tie joins notes of one pitch, so its number tells it from no other.
     attribute(element, 'number')
     const stated = statedCurveSide(element, context)
-    return stated ? [{ ...stated, element }] : []
+    return stated ? [{ ...stated, where: context.writtenAt(element) }] : []
   })
 }
 
-// The sides stated by the <tied> edges of the given types, the first of them
-// first. MNX's tie states one side, so the start's statement is the tie's, and
-// the stop's stands in where the start states none. A "continue" starts the
+// The sides stated by the <tied> edges of the given types, in the order they
+// are written. MNX's tie states one side, so the start's first is the tie's, and
+// the stop's first stands in where the start states none. A "continue" starts the
 // next tie of a chain, so its side is that tie's, as a start's is. A let-ring
 // tie is its own tie, with its own side.
 function sidesOf(
-  sides: readonly TiedSide[],
+  sides: readonly TieSide[],
   types: readonly ('start' | 'stop' | 'continue' | 'let-ring')[],
-): TiedSide[] {
-  return sides.filter(({ element }) => {
-    const type = attribute(element, 'type')
+): TieSide[] {
+  return sides.filter(({ where }) => {
+    const type = attribute(where.element, 'type')
     return types.some((wanted) => wanted === type)
   })
 }

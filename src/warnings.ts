@@ -265,7 +265,7 @@ export const WARNING_CODES = Object.freeze([
   // augmentation dot is drawn on, named with the element it sits on. Also one
   // that MNX states once for the score or for a mark, where the source gives
   // two values, such as the symbol of a time signature in different parts, or
-  // the side of a tie at its two ends.
+  // the side of a tie at its two ends or twice at one end.
   'unrepresentable:attribute',
 
   // --- The source disagreeing with itself, or omitting what reading it
