@@ -47,6 +47,11 @@ test.each([
 
 const tremolo = (type: string) => `<ornaments><tremolo type="${type}">3</tremolo></ornaments>`
 const back = (duration: number) => `<backup><duration>${String(duration)}</duration></backup>`
+const SIX_IN_TWO = RATIO.replace('>3<', '>6<')
+const lasting = (duration: number, note: string) =>
+  note.replace('<voice>', `<duration>${String(duration)}</duration><voice>`)
+const THIRDS_FIRST = lasting(4, quarter(tuplet('start')))
+const SIXTHS_FIRST = lasting(2, quarter(tremolo('start') + tuplet('start')))
 const SIXTHS =
   '<attributes><divisions>6</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>'
 
@@ -78,6 +83,44 @@ test.each([
     '1/2',
   ],
   ['a two-note tremolo', quarter(tremolo('start')) + quarter(tremolo('stop')), '1/4'],
+  [
+    'a tuplet that states no ratio and a <duration> on its first note alone',
+    THIRDS_FIRST + quarter() + quarter(tuplet('stop')),
+    '1/2',
+  ],
+  [
+    'a two-note tremolo whose ratio holds no 2:1',
+    quarter(tremolo('start'), RATIO) + quarter(tremolo('stop'), RATIO),
+    '1/6',
+  ],
+  [
+    'a two-note tremolo that states its ratio on its first note alone',
+    quarter(tremolo('start'), RATIO) + quarter(tremolo('stop')),
+    '1/6',
+  ],
+  [
+    'a two-note tremolo that states a ratio on its second note alone',
+    quarter(tremolo('start')) + quarter(tremolo('stop'), RATIO),
+    '1/4',
+  ],
+  [
+    'a two-note tremolo that starts and never stops',
+    quarter(tremolo('start'), RATIO) + quarter() + quarter(tremolo('stop')),
+    '11/24',
+  ],
+  [
+    'a two-note tremolo opening a tuplet, whose ratio holds the 2:1',
+    quarter(tremolo('start') + tuplet('start'), SIX_IN_TWO) +
+      quarter(tremolo('stop'), SIX_IN_TWO) +
+      quarter() +
+      quarter(tuplet('stop')),
+    '1/2',
+  ],
+  [
+    'a two-note tremolo opening a tuplet that states no ratio',
+    SIXTHS_FIRST + quarter(tremolo('stop')) + quarter() + quarter(tuplet('stop')),
+    '1/2',
+  ],
 ])('the walk lasts as long as the measure builder over %s', (_, notes, furthest) => {
   const source = measure(SIXTHS + notes)
   const { built } = recordingPositions(() => readValid(source))
