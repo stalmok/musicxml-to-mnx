@@ -12,14 +12,7 @@ import type { CarriedOverBarline, CarriedTupletStop, MeasureExtent } from './tup
 import type { EventTimeline, MeasureTimeline } from './timeline.js'
 import type { Arpeggios } from './arpeggios.js'
 import { settleCandidateRest, settleFillingRest } from './measureRestForms.js'
-import type {
-  Arpeggio,
-  Event,
-  KitComponent,
-  Sequence,
-  SequenceItem,
-  Space,
-} from '../model/score.js'
+import type { Arpeggio, Event, KitComponent, Sequence, SequenceItem } from '../model/score.js'
 import { lengthOf } from './duration.js'
 import type { HiddenRest, VoiceBuilder, VoiceLayers } from './voiceLine.js'
 import type { ReadingContext } from './readingContext.js'
@@ -303,24 +296,15 @@ function writeHiddenRests(measure: ReadMeasure, bound: Fraction | undefined): vo
       builder.tuplets.append({ kind: 'space', duration })
       continue
     }
-    const write = (items: readonly SequenceItem[], replace: Replace): void => {
-      for (const item of items) {
-        if (item.kind === 'tuplet') {
-          write(item.content, (rest, space) => {
-            item.content[item.content.indexOf(rest)] = space
-          })
-        } else if (item.kind === 'event' && hiddenRests.has(item)) {
-          replace(item, { kind: 'space', duration: lengthOf(item.value) })
-        }
-      }
+    const written = (item: SequenceItem): SequenceItem => {
+      if (item.kind === 'tuplet') return { ...item, content: item.content.map(written) }
+      return item.kind === 'event' && hiddenRests.has(item)
+        ? { kind: 'space', duration: lengthOf(item.value) }
+        : item
     }
-    write(builder.tuplets.content(), (rest, space) => {
-      builder.tuplets.replace(rest, space)
-    })
+    builder.tuplets.changeItems(written)
   }
 }
-
-type Replace = (rest: Event, space: Space) => void
 
 /**
  * The sequences, in the order their voices first appeared.

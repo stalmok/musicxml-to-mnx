@@ -10,7 +10,6 @@ import { compareFractions, fraction } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type {
   Enclosure,
-  Event,
   EventNotes,
   EventRest,
   GraceType,
@@ -20,7 +19,7 @@ import type {
   NoteValue,
   NoteValueBase,
 } from '../model/score.js'
-import type { Draft } from './draft.js'
+import type { ReadEvent } from './unfinished.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, child, requireChild, trimmedText } from '../xml/tree.js'
 import { beamCountForValue, beamMarkers } from './beams.js'
@@ -379,7 +378,7 @@ interface RestToPlace {
   staysEvent: boolean
   /** The markings and the stem of a rest filling the measure, where it can stay an event. */
   markings: Markings | undefined
-  stem: Event['stemDirection']
+  stem: ReadEvent['stemDirection']
 }
 
 /**
@@ -462,15 +461,13 @@ function readEvent(
   value: NoteValue,
   state: PartState,
   context: ReadingContext,
-): { event: Draft<Event>; endsLine: boolean } {
+): { event: ReadEvent; endsLine: boolean } {
   const { element, eventNotations } = note
   const body = readBody(note, value.base, state, context)
-  // A draft, because a two-note tremolo found to have one end once the note
-  // after it is read halves its value.
   const id = state.ids.nextEvent()
   const { lyrics, endsLine } = readLyrics(element, note.voice.name, id, state, context)
   const stem = rest.fills ? rest.stem : readStemDirection(element, context)
-  const event: Draft<Event> = {
+  const event: ReadEvent = {
     kind: 'event',
     id,
     staff: undefined,
@@ -527,7 +524,7 @@ function readNoteOrKitNote(
  * Whether a hidden rest is converted as a space, which holds nothing else. A
  * grace group and a two-note tremolo hold events alone.
  */
-function isUndrawnRest(note: VoicedNote, event: Draft<Event>, endsLine: boolean): boolean {
+function isUndrawnRest(note: VoicedNote, event: ReadEvent, endsLine: boolean): boolean {
   const { element, voice } = note
   return (
     note.rest !== undefined &&
@@ -551,7 +548,7 @@ function isUndrawnRest(note: VoicedNote, event: Draft<Event>, endsLine: boolean)
 function placeGraceNote(
   { element, eventNotations, voice, staff }: VoicedNote,
   grace: XmlElement,
-  event: Draft<Event>,
+  event: ReadEvent,
   state: PartState,
   builder: MeasureBuilder,
   context: ReadingContext,
@@ -572,7 +569,7 @@ function placeGraceNote(
 function placeEvent(
   { element, eventNotations, voice, duration, staff }: VoicedNote,
   { fills }: RestToPlace,
-  event: Draft<Event>,
+  event: ReadEvent,
   { value, scale, measure }: NoteTime,
   builder: MeasureBuilder,
   { path }: ReadingContext,
@@ -592,7 +589,7 @@ function placeEvent(
 function holdMeasureRest(
   { element, voice }: VoicedNote,
   { candidate }: RestToPlace,
-  event: Draft<Event>,
+  event: ReadEvent,
   { scale, lasting }: NoteTime,
   { undrawn, endsLine }: { undrawn: boolean; endsLine: boolean },
   context: ReadingContext,

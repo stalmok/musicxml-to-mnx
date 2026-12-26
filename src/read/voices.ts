@@ -24,9 +24,7 @@ import type { EventTimeline } from './timeline.js'
 import { Arpeggios } from './arpeggios.js'
 import type { MeasureRestReports } from './measureRestForms.js'
 import type {
-  Event,
   FullMeasureRest,
-  GraceGroup,
   GraceType,
   KitComponent,
   KitNote,
@@ -34,7 +32,7 @@ import type {
   NoteValueQuantity,
   Space,
 } from '../model/score.js'
-import type { Draft } from './draft.js'
+import type { ReadEvent, ReadGraceGroup } from './unfinished.js'
 import { finishMeasure } from './finishedMeasure.js'
 import type { RepeatedRests } from './repeatedRests.js'
 import type { FinishedMeasure, MeasureOpening } from './finishedMeasure.js'
@@ -314,7 +312,7 @@ export class MeasureBuilder {
    */
   addEvent(
     voice: VoiceLine,
-    event: Draft<Event>,
+    event: ReadEvent,
     notations: readonly EventNotation[],
     share: Fraction | undefined,
     duration: Fraction,
@@ -460,7 +458,7 @@ export class MeasureBuilder {
     rest: FullMeasureRest,
     lasts: Fraction | undefined,
     staff: number | undefined,
-    asEvent: (() => Event) | undefined,
+    asEvent: (() => ReadEvent) | undefined,
     silence: Fraction | undefined,
     reports: MeasureRestReports,
     path: DocumentPath,
@@ -510,7 +508,7 @@ export class MeasureBuilder {
    */
   addMeasureRestEvent(
     voice: VoiceLine,
-    event: Draft<Event>,
+    event: ReadEvent,
     notations: readonly EventNotation[],
     duration: Fraction,
     path: DocumentPath,
@@ -698,7 +696,7 @@ export class MeasureBuilder {
    */
   addGraceNote(
     voice: VoiceLine,
-    event: Event,
+    event: ReadEvent,
     notations: readonly EventNotation[],
     slashed: boolean,
     graceType: GraceType | undefined,
@@ -745,7 +743,7 @@ export class MeasureBuilder {
       return { event, start, duration: undefined, beams: open.beams }
     }
 
-    const group: GraceGroup = { kind: 'grace', content: [event], slashed, graceType }
+    const group: ReadGraceGroup = { kind: 'grace', content: [event], slashed, graceType }
     builder.tuplets.append(group)
     // Each group beams within itself, so each starts a run of its own.
     const beams = builder.beams.graceRun()

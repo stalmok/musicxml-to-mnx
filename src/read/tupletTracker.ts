@@ -27,16 +27,10 @@ import {
   writtenLengthOf,
 } from './tuplets.js'
 import type { OpenSkip, TupletClaim, TupletStart, VoiceTail } from './tuplets.js'
-import type {
-  Event,
-  NoteValue,
-  NoteValueQuantity,
-  SequenceItem,
-  Space,
-  Tuplet,
-} from '../model/score.js'
+import type { NoteValue, NoteValueQuantity, SequenceItem } from '../model/score.js'
 import { describeValue, lengthOf, noteValueOf } from './duration.js'
 import type { Draft } from './draft.js'
+import type { ReadEvent, ReadSpace, ReadTuplet } from './unfinished.js'
 import type { ReadingContext } from './readingContext.js'
 
 /**
@@ -88,9 +82,7 @@ interface HeldOpening {
 interface OpenTuplet {
   opened: 'tuplet'
   list: SequenceItem[]
-  /** Still a draft: a bracket stating no ratio of its own states one when it
-   * closes, against what it turned out to hold. */
-  tuplet: Draft<Tuplet>
+  tuplet: ReadTuplet
   ratio: Fraction
   number: string
   /**
@@ -138,7 +130,7 @@ export interface OpenTremolo {
   list: SequenceItem[]
   marks: number
   /** The notes it holds, which are halved where it turns out to have one end. */
-  events: Draft<Event>[]
+  events: ReadEvent[]
   durations: Fraction[]
   /** The <tremolo> marker that opened it. */
   element: XmlElement
@@ -276,6 +268,11 @@ export class TupletTracker {
   /** Puts `by` in the place of `item` in the sequence's own list. */
   replace(item: SequenceItem, by: SequenceItem): void {
     this.#content[this.#content.indexOf(item)] = by
+  }
+
+  /** Puts what `change` makes of each item of the sequence's own list in its place. */
+  changeItems(change: (item: SequenceItem) => SequenceItem): void {
+    for (const [at, item] of this.#content.entries()) this.#content[at] = change(item)
   }
 
   /** Adds an item after what is written so far, inside every bracket open. */
@@ -440,7 +437,7 @@ export class TupletTracker {
   }
 
   /** Records a note gathered into the open tremolo and how long it lasts, where one is open. */
-  addTremoloNote(event: Draft<Event>, duration: Fraction): void {
+  addTremoloNote(event: ReadEvent, duration: Fraction): void {
     const pending = this.#tremolo()
     pending?.events.push(event)
     pending?.durations.push(duration)
@@ -472,7 +469,7 @@ export class TupletTracker {
    * note.
    */
   addSkip(gap: Fraction): void {
-    const space: Draft<Space> = {
+    const space: ReadSpace = {
       kind: 'space',
       duration: divideFractions(gap, this.tupletFactor()),
     }
@@ -539,7 +536,7 @@ export class TupletTracker {
       // key as the renderer's choice. Written as assignments rather than as
       // conditional spreads, because a spread of { bracket: undefined } into a
       // tuplet type-checks.
-      const tuplet: Draft<Tuplet> = {
+      const tuplet: Draft<ReadTuplet> = {
         kind: 'tuplet',
         inner: level.inner,
         outer: level.outer,
@@ -590,7 +587,7 @@ export class TupletTracker {
     openEnd: Fraction,
   ): void {
     const content: SequenceItem[] = []
-    const tuplet: Draft<Tuplet> = { kind: 'tuplet', inner, outer, content }
+    const tuplet: ReadTuplet = { kind: 'tuplet', inner, outer, content }
     const within = this.#list()
     within.push(tuplet)
     this.#open.push({

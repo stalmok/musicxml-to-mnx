@@ -27,10 +27,9 @@ import type {
   NoteValueQuantity,
   SequenceItem,
   Space,
-  Tuplet,
   TupletDisplay,
 } from '../model/score.js'
-import type { Draft } from './draft.js'
+import type { ReadSpace, ReadTuplet } from './unfinished.js'
 import type { ReadingContext } from './readingContext.js'
 
 /**
@@ -84,7 +83,7 @@ export interface TupletStart {
  * was filled, so it moves with the frame the bracket ends up with.
  */
 export interface OpenSkip {
-  space: Draft<Space>
+  space: ReadSpace
   /** The measure time it stands for, which the frame does not change. */
   spent: Fraction
 }
@@ -114,7 +113,7 @@ export function ratioOf(inner: NoteValueQuantity, outer: NoteValueQuantity): Fra
  * keeps where it can.
  */
 export function scaleToContent(
-  tuplet: Draft<Tuplet>,
+  tuplet: ReadTuplet,
   drawn: NoteValue,
   held: Fraction,
   sounded: Fraction,
@@ -303,7 +302,7 @@ export function quantityLength(quantity: NoteValueQuantity): Fraction {
  * field is a fact the read observed, and nothing derived is stored.
  */
 export interface TupletClaim {
-  tuplet: Draft<Tuplet>
+  tuplet: ReadTuplet
   /** The list it stands in, for taking it out where it cannot be drawn. */
   within: SequenceItem[]
   /** The ratio the source stated for it, where it stated one. */
@@ -474,7 +473,7 @@ function frameOf(claim: TupletClaim): Fraction | undefined {
 }
 
 /** Takes a bracket out of the list it stands in, leaving what it held. */
-export function unwrapTuplet(within: SequenceItem[], tuplet: Draft<Tuplet>): void {
+export function unwrapTuplet(within: SequenceItem[], tuplet: ReadTuplet): void {
   const left = within.flatMap((item) =>
     item === (tuplet as SequenceItem) ? tuplet.content : [item],
   )
@@ -770,7 +769,7 @@ function countings(stated: { inner: NoteValueQuantity; outer: NoteValueQuantity 
 function skipBefore(
   content: readonly SequenceItem[],
   at: number,
-): { at: number; space: Draft<Space> } | undefined {
+): { at: number; space: Space } | undefined {
   let index = at - 1
   while (content[index]?.kind === 'grace') index -= 1
   const item = content[index]
@@ -855,7 +854,7 @@ function takeSilence(
   span: number,
   ratio: Fraction,
 ): void {
-  const written = (time: Fraction): Draft<Space> => ({
+  const written = (time: Fraction): Space => ({
     kind: 'space',
     duration: divideFractions(time, ratio),
   })
@@ -869,7 +868,7 @@ function takeSilence(
     content.unshift(written(lead))
     const left = subtractFractions(before.space.duration, lead)
     if (isZero(left)) voice.content.splice(before.at, 1)
-    else before.space.duration = left
+    else voice.content[before.at] = { kind: 'space', duration: left }
   }
 
   // The silence after runs over `span` items, every one of them a skip or a

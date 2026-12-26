@@ -14,6 +14,7 @@ import type {
   Space,
 } from '../model/score.js'
 import type { LineBeams } from './beams.js'
+import type { ReadEvent } from './unfinished.js'
 
 /**
  * How a voice's measure rest is written, settled once the measure is whole:
@@ -57,10 +58,10 @@ export type MeasureRest =
       readonly onSequence: FullMeasureRest
       readonly space: Space | undefined
       /** The event a note value writes the rest as, where one does. */
-      readonly asEvent: (() => Event) | undefined
+      readonly asEvent: (() => ReadEvent) | undefined
       readonly at: Fraction
       /** The rest's entry in `placed`, which names its staff. */
-      readonly placed: { event: Event | undefined; staff: number | undefined }
+      readonly placed: { event: ReadEvent | undefined; staff: number | undefined }
       /**
        * How long the rest lasts where nothing is drawn for it: the source
        * hides it, and it carries no fermata. Unset for any other rest, and

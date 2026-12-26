@@ -346,7 +346,7 @@ export interface Event {
    * Set only where this event sits on a staff other than its voice's, which
    * is settled once the measure is whole and the voice's own staff is known.
    */
-  staff: number | undefined
+  readonly staff: number | undefined
   readonly value: NoteValue
   readonly slurs: readonly Slur[]
   /** What the event sings, by the verse line the source numbers it. */
@@ -372,19 +372,18 @@ export interface EventRest {
 /**
  * The notes an event sounds: pitches, notes struck on a percussion kit, or
  * both at once, which is a chord struck across a pitched staff and a kit.
- * More than one note makes it a chord, and each of those joins as the measure
- * walk reaches it.
+ * More than one note makes it a chord.
  */
 export type EventNotes =
   | {
       readonly kind: 'notes'
-      notes: readonly [Note, ...Note[]]
-      kitNotes: readonly KitNote[]
+      readonly notes: readonly [Note, ...Note[]]
+      readonly kitNotes: readonly KitNote[]
     }
   | {
       readonly kind: 'notes'
-      notes: readonly Note[]
-      kitNotes: readonly [KitNote, ...KitNote[]]
+      readonly notes: readonly Note[]
+      readonly kitNotes: readonly [KitNote, ...KitNote[]]
     }
 
 /**
@@ -413,16 +412,11 @@ export type TupletDisplay = 'noNumber' | 'inner' | 'both'
  */
 export interface Tuplet {
   readonly kind: 'tuplet'
-  /**
-   * What is played, for example three eighths. A bracket that states no ratio
-   * of its own opens with the one its first note implies, and states what it
-   * turned out to hold when it closes, so both counts are restated there.
-   */
-  inner: NoteValueQuantity
+  /** What is played, for example three eighths. */
+  readonly inner: NoteValueQuantity
   /** The space they are played in, for example two eighths. */
-  outer: NoteValueQuantity
-  /** Added to as the bracket's notes are read, until it closes. */
-  readonly content: SequenceItem[]
+  readonly outer: NoteValueQuantity
+  readonly content: readonly SequenceItem[]
   /** Whether the bracket is drawn. Absent lets the renderer decide. */
   readonly bracket?: 'yes' | 'no'
   /** Whether the tuplet number is drawn. Absent lets the renderer decide. */
@@ -447,13 +441,11 @@ export type GraceType = 'makeTime' | 'stealFollowing' | 'stealPrevious'
  */
 export interface GraceGroup {
   readonly kind: 'grace'
-  /** Grace notes join the group as the measure walk reaches them. */
-  content: readonly Event[]
-  /** True when the group is drawn with a slash through it, which the last
-   * note to join can be the one to say. */
-  slashed: boolean
+  readonly content: readonly Event[]
+  /** True when the group is drawn with a slash through it. */
+  readonly slashed: boolean
   /** Where its time comes from, where the source says. */
-  graceType: GraceType | undefined
+  readonly graceType: GraceType | undefined
   /** The color every note of the group is drawn in, as six hex digits with no alpha. */
   readonly color?: string
 }

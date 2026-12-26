@@ -13,7 +13,6 @@ import { TupletTracker } from './tupletTracker.js'
 import type { MeasureRest, MeasureRestReports } from './measureRestForms.js'
 import type {
   Event,
-  EventNotes,
   EventRest,
   FullMeasureRest,
   GraceGroup,
@@ -21,7 +20,7 @@ import type {
   NoteValue,
   SequenceItem,
 } from '../model/score.js'
-import type { Draft } from './draft.js'
+import type { ReadEvent, ReadEventNotes, ReadGraceGroup } from './unfinished.js'
 import type { ReadingContext } from './readingContext.js'
 
 /**
@@ -47,8 +46,7 @@ export interface JoinedEvent extends PlacedEvent {
  * grace note, which takes no time.
  */
 export interface LastEvent extends JoinedEvent {
-  /** Still being made: each note of the chord adds the lyrics it sings. */
-  readonly event: Draft<Event>
+  readonly event: ReadEvent
   readonly share: Fraction | undefined
 }
 
@@ -59,7 +57,7 @@ export interface LastEvent extends JoinedEvent {
 export interface ChordToJoin {
   readonly voice: VoiceLine
   readonly last: LastEvent
-  readonly body: EventNotes
+  readonly body: ReadEventNotes
   readonly staff: number | undefined
 }
 
@@ -98,7 +96,7 @@ export interface VoiceBuilder {
    * filling the measure names one without being an event, unless it is
    * written as one, so it contributes the staff and nothing to override.
    */
-  placed: { event: Event | undefined; staff: number | undefined }[]
+  placed: { event: ReadEvent | undefined; staff: number | undefined }[]
   /** The last event that is not a grace note, and the staff it named. */
   lastEvent: { id: string; staff: number | undefined } | undefined
   /**
@@ -123,7 +121,8 @@ export interface VoiceBuilder {
    * is where its notes begin in `placed`, so that the whole of it can follow
    * its note into another sequence of the voice.
    */
-  grace: { group: GraceGroup; beams: BeamedEvent[]; at: Fraction; placedFrom: number } | undefined
+  grace:
+    { group: ReadGraceGroup; beams: BeamedEvent[]; at: Fraction; placedFrom: number } | undefined
   /**
    * The note that opened this sequence, where it is a line laid over the
    * voice rather than the voice's first. The split is reported at that note.

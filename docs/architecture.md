@@ -183,6 +183,7 @@ The reader modules are:
 | `unrepresentable.ts`          | Record notation that the pinned MNX schema cannot express.                                                                                                                                                                                                                                                                                                                                                                         |
 | `state.ts`                    | Hold state shared across measures in a part.                                                                                                                                                                                                                                                                                                                                                                                       |
 | `partCollector.ts`            | Define what a part gathers across its measures and settles once it is read.                                                                                                                                                                                                                                                                                                                                                        |
+| `unfinished.ts`               | Define the events, spaces, tuplets and grace groups that a measure still fills in.                                                                                                                                                                                                                                                                                                                                                 |
 | `draft.ts`                    | Give a model shape without readonly, for a builder to fill.                                                                                                                                                                                                                                                                                                                                                                        |
 
 ### Reading context
@@ -236,6 +237,9 @@ reader settles it in three phases. Each phase uses the result of the one before.
    last measure of the part is read.
 3. **Score**: `readScore` in `score.ts` settles what the parts share once every
    part is read.
+
+Until then a measure holds its events, tuplets and grace groups as the reader types
+of `unfinished.ts`, which can change. The finished measure holds the model types.
 
 The collectors of a part run in the order of the `settling` list. Part of that
 order is a data dependency:
