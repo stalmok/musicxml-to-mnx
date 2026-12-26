@@ -200,6 +200,43 @@ For a new event, the call order is:
 Preserve this order when changing note handling. Nested groups and chord
 members depend on it.
 
+### Settling order
+
+Much of a score is known only after the notation that follows it is read. The
+reader settles it in three phases. Each phase uses the result of the one before.
+
+1. **Measure**: `finishedMeasure.ts` settles the rests, tuplets and sequences of
+   a measure once its last element is read. The hairpin and octave shift stops in
+   the measure then learn which event they cover.
+2. **Part**: `readPart` in `score.ts` runs each `PartCollector` once the last
+   measure of the part is read.
+3. **Score**: `readScore` in `score.ts` settles what the parts share once every
+   part is read.
+
+The collectors of a part run in the order of the `settling` list. Part of that
+order is a data dependency:
+
+1. `SpannerResolver` adds the hairpins, the octave shifts, and the wording that
+   qualifies no hairpin to their measures.
+2. `DirectionVoices` drops the voice of each mark that does not need one,
+   including the marks added in step 1.
+3. `RestatedMarks` removes a mark that states what another one states. Two marks
+   that differ only in a dropped voice are the same mark, so it runs after step 2.
+
+The order also sets the order of the warnings that have no place reserved in the
+document.
+
+The score phase runs in this order:
+
+1. Settle the keys across the parts, and merge the global measures.
+2. Settle the multi-measure rests and the jumps on the merged measures. Compare
+   each `<sound tempo>` with the merged tempos.
+3. Rename the part ids. The hidden staves and staff labels name parts, so they
+   are settled after this.
+4. Split each part that changes instrument.
+5. Mark the ties that end on the next event, and settle the grace indexes. A
+   split puts events next to each other, so this runs on the split parts.
+
 ## Writer
 
 The writer turns the finished score model into MNX and collects no warnings. `mnx.ts`
