@@ -439,9 +439,9 @@ function readEnding(
   reportHidden(ending, context)
 
   // Which times the bracket covers, and the text it prints. Only the start's
-  // reach MNX. A stop's numbers are compared with the start's once the part is
-  // read, and an unknown type is not carried over, so both are accounted for
-  // here once for every branch.
+  // numbers reach MNX. A stop's numbers and text are compared with the start's
+  // once the part is read, and an unknown type is not carried over, so both are
+  // accounted for here once for every branch.
   attribute(ending, 'number')
   text(ending)
   const color = readColor(ending, context)?.toLowerCase()
@@ -530,14 +530,34 @@ function reportEndingText(
   // A number attribute that is not a list of times is reported already.
   if (numbers.length === 0 && attribute(ending, 'number')?.trim()) return
 
-  const printed = printedNumbers(text, numbers.length)
-  if (printed && printed.join() === numbers.join()) return
+  if (spells(text, numbers.join())) return
 
   context.report(
     'unrepresentable:ending-text',
     `An ending is printed as "${text}", and MNX prints an ending's numbers only.`,
     ending,
   )
+}
+
+/** Whether a text prints these times and nothing else. They are joined with commas. */
+function spells(text: string, times: string): boolean {
+  return printedNumbers(text, times.split(',').length)?.join() === times
+}
+
+/**
+ * The texts that the stops of an ending print and nothing else reports: not the
+ * text of its start, and not the numbers of either end. Each comes once.
+ */
+function stopTexts<T extends EndingStop>(start: EndingStart, stops: readonly T[]): Map<string, T> {
+  const opening = trimmedText(start.element)
+  const texts = new Map<string, T>()
+  for (const stop of stops) {
+    const text = trimmedText(stop.element)
+    if (text === '' || text === opening || texts.has(text)) continue
+    if (spells(text, start.numbers.join()) || spells(text, writtenTimes(stop.element))) continue
+    texts.set(text, stop)
+  }
+  return texts
 }
 
 /**
@@ -695,6 +715,15 @@ export class Endings implements PartCollector {
           part.measureAt(at),
           stop.element,
           'color',
+        )
+      }
+      for (const [text, { element, writtenIn }] of stopTexts(open.start, [stop, ...laterStops])) {
+        part.warnings.add(
+          'unrepresentable:ending-text',
+          `An ending is printed as "${text}" where it stops, and MNX prints an ending's ` +
+            'numbers only.',
+          part.measureAt(writtenIn),
+          element,
         )
       }
       // Counted inclusively: an ending opening and closing in one measure

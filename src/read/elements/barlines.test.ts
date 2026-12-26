@@ -527,6 +527,82 @@ describe('the text printed over an ending', () => {
   })
 })
 
+describe('the text printed where an ending stops', () => {
+  const ending = (start: string, ...stops: string[]) =>
+    read(
+      left(`<ending ${start}</ending>`) + NOTE,
+      NOTE + stops.map((stop) => right(`<ending ${stop}</ending>`)).join(''),
+    )
+
+  test('is reported where the start prints none', () => {
+    const { globals, warnings } = ending(
+      'number="2" type="start">',
+      'number="2" type="stop">Pour finir',
+    )
+
+    expect(globals[0]?.ending).toEqual({ duration: 2, numbers: [2], open: false })
+    expect(warnings).toMatchObject([
+      {
+        code: 'unrepresentable:ending-text',
+        element: 'ending',
+        message:
+          'An ending is printed as "Pour finir" where it stops, and MNX prints an ending\'s ' +
+          'numbers only.',
+        context: { part: 'P1', measure: 2 },
+      },
+    ])
+  })
+
+  test('is reported beside other text at the start', () => {
+    const { warnings } = ending(
+      'number="1" type="start">Verse',
+      'number="1" type="discontinue">Pour finir',
+    )
+
+    expect(warnings.map((w) => [w.code, w.context.measure])).toEqual([
+      ['unrepresentable:ending-text', 1],
+      ['unrepresentable:ending-text', 2],
+    ])
+  })
+
+  test.each([
+    ['restates the text of the start', 'Verse', 'Verse', 1],
+    ['spells the numbers of the start', '', '1., 2.', 0],
+    ['is blank', '', ' ', 0],
+  ])('is not reported where it %s', (_, start, stop, reports) => {
+    const { warnings } = ending(
+      `number="1, 2" type="start">${start}`,
+      `number="1, 2" type="stop">${stop}`,
+    )
+
+    expect(warnings.map((w) => w.context.measure)).toEqual(Array(reports).fill(1))
+  })
+
+  test('is not reported where it spells its own number, which is reported', () => {
+    const { warnings } = ending('number="1" type="start">', 'number="02" type="stop">2.')
+
+    expect(warnings.map((w) => w.code)).toEqual(['inconsistent:barline'])
+  })
+
+  test('is compared with the numbers of the start where the stop gives none', () => {
+    const texts = (text: string) =>
+      ending('number="1" type="start">', `number="" type="stop">${text}`).warnings.length
+
+    expect([texts('1.'), texts('2.')]).toEqual([0, 1])
+  })
+
+  test('is reported once where two barlines print it, and for each that differs', () => {
+    const stop = (text: string) => `number="1" type="stop">${text}`
+
+    expect(
+      ending('number="1" type="start">', stop('Fin'), stop('Fin')).warnings.map((w) => w.code),
+    ).toEqual(['unrepresentable:ending-text'])
+    expect(
+      ending('number="1" type="start">', stop(''), stop('Fin'), stop('Pour finir')).warnings,
+    ).toHaveLength(2)
+  })
+})
+
 describe('first and second time endings', () => {
   test('states one on the measure it starts, as the measures it covers', () => {
     const { globals, warnings } = read(
