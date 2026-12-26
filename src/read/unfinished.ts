@@ -1,22 +1,31 @@
 // The model's shapes while the reader still fills them in. Each has the fields of
-// its model type, and only those that a later step sets can change. The lists of the
-// model hold them as the finished type, so only the step that keeps the reader type
-// can change them.
+// its model type, and only those that a later step sets can change. The step that
+// finishes one hands it on as the model type.
 
 import type {
+  Clef,
+  Dynamic,
   Event,
   EventRest,
   GraceGroup,
   GraceType,
   KitNote,
   Lyric,
+  Measure,
+  MeasureText,
   Note,
   NoteValue,
   NoteValueQuantity,
+  Ottava,
+  Part,
+  Score,
   SequenceItem,
   Space,
+  StaffConfig,
+  Tempo,
   Tuplet,
 } from '../model/score.js'
+import type { GraceIndex } from './places.js'
 
 /** An event until its measure is whole. */
 export interface ReadEvent extends Omit<Event, 'staff' | 'value' | 'lyrics' | 'body'> {
@@ -63,4 +72,56 @@ export interface ReadGraceGroup extends Omit<GraceGroup, 'content' | 'slashed' |
   /** The last note to join can be the one with the slash. */
   slashed: boolean
   graceType: GraceType | undefined
+}
+
+/** What the reader settles on a mark after it makes it. */
+interface OpenPlace {
+  /** Set as the grace notes at its position are read. */
+  graceIndex?: GraceIndex
+}
+interface OpenVoice extends OpenPlace {
+  /** Dropped once the part is read, where the mark is for every voice. */
+  voice?: string
+}
+interface OpenWording extends OpenVoice {
+  /** Set once the words that close the mark are read. */
+  suffix?: string
+}
+
+/** Each kind of `Mark` with its fields that are still open. */
+type ReadMark<Mark, Open> = Mark extends unknown ? Omit<Mark, keyof Open> & Open : never
+
+export type ReadClef = ReadMark<Clef, OpenPlace>
+export type ReadStaffConfig = ReadMark<StaffConfig, OpenPlace>
+export type ReadTempo = ReadMark<Tempo, OpenPlace>
+export type ReadOttava = ReadMark<Ottava, OpenVoice>
+export type ReadText = ReadMark<MeasureText, OpenVoice>
+export type ReadDynamic = ReadMark<Dynamic, OpenWording>
+export type ReadHairpin = Extract<ReadDynamic, { kind: 'gradual' }>
+
+/**
+ * A measure of a part until the marks in it are settled, which is after a part that
+ * changes instrument is split.
+ */
+export interface ReadPartMeasure extends Omit<
+  Measure,
+  'dynamics' | 'ottavas' | 'texts' | 'measureRepeat'
+> {
+  /** The hairpins are added once the whole part is read, because a hairpin spans measures. */
+  readonly dynamics: ReadDynamic[]
+  /** Filled in once the whole part is read, because a shift spans measures. */
+  readonly ottavas: ReadOttava[]
+  readonly texts: ReadText[]
+  /** Filled in once the whole part is read, because the sign runs measure to measure. */
+  measureRepeat: number | undefined
+}
+
+/** A part until the marks in its measures are settled. */
+export interface ReadPart extends Omit<Part, 'measures'> {
+  readonly measures: readonly ReadPartMeasure[]
+}
+
+/** The score until the marks in its parts are settled. */
+export interface ReadScore extends Omit<Score, 'parts'> {
+  readonly parts: readonly ReadPart[]
 }

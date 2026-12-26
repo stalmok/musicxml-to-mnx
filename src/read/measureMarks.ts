@@ -4,10 +4,11 @@
 
 import { addFractions, compareFractions, fraction, subtractFractions } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
-import type { Dynamic, MeasureText, Tempo } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import type { ReportContext } from './collector.js'
 import type { Stated } from './element.js'
+import type { PartPosition } from './places.js'
+import type { ReadDynamic, ReadTempo, ReadText } from './unfinished.js'
 
 /** A <sound tempo> waiting on the score to say whether it echoes a mark. */
 export interface SoundTempo {
@@ -25,26 +26,20 @@ export interface SoundTempo {
 }
 
 /** A tempo mark, and where it is written, which can be another measure than it is drawn in. */
-export interface StatedTempo extends Stated<Tempo> {
+export interface StatedTempo extends Stated<ReadTempo> {
   readonly context: ReportContext
 }
 
 /** The marks of one measure. */
 export interface Marks {
-  readonly dynamics: Dynamic[]
-  readonly texts: MeasureText[]
+  readonly dynamics: ReadDynamic[]
+  readonly texts: ReadText[]
   readonly tempos: StatedTempo[]
   /**
    * Every <sound tempo>, waiting on the score's marks to say whether each one
    * echoes a mark or stands alone.
    */
   readonly soundTempos: SoundTempo[]
-}
-
-/** A point of the part, by its measure, counted from zero. */
-export interface PartPosition {
-  readonly measure: number
-  readonly position: Fraction
 }
 
 /**

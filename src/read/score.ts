@@ -15,6 +15,7 @@ import type {
   BarlineType,
   Clef,
   Coda,
+  Dynamic,
   Fermata,
   RepeatEnd,
   GlobalMeasure,
@@ -38,7 +39,7 @@ import { Endings, RepeatsAcrossEdges, readBarline } from './barlines.js'
 import type { Neighbors } from './barlines.js'
 import { DirectionVoices, readDirection, readNoteDynamics } from './directions.js'
 import type { DirectionReading } from './directions.js'
-import { canShareNote, GraceMarks, settleGraceIndex, takeGraceIndex } from './graceMarks.js'
+import { GraceMarks, takeGraceIndex } from './graceMarks.js'
 import type { GracedMark } from './graceMarks.js'
 import { RestatedMarks } from './restatedMarks.js'
 import { readSound, soundSigns } from './sounds.js'
@@ -84,6 +85,7 @@ import { writtenLengthOf } from './tuplets.js'
 import { MeasureRepeats } from './measureRepeats.js'
 import { MultimeasureRests, settleMultimeasureRests } from './multimeasureRests.js'
 import type { PartCollector } from './partCollector.js'
+import { canShareNote, settleGraceIndex } from './places.js'
 import { lengthOfTime } from './partSignatures.js'
 import { RepeatedRests } from './repeatedRests.js'
 import {
@@ -97,12 +99,19 @@ import type { LateSignature } from './signatures.js'
 import { measureLength, newPartState } from './state.js'
 import { attributeLoss, elementLoss } from './unrepresentable.js'
 import type { PartState } from './state.js'
+import type {
+  ReadClef,
+  ReadPart,
+  ReadPartMeasure,
+  ReadScore,
+  ReadStaffConfig,
+} from './unfinished.js'
 import { MeasureBuilder } from './voices.js'
 import { MeasureContext, PartContext, ScoreContext } from './readingContext.js'
 import type { ReadingContext } from './readingContext.js'
 
 interface PartReading {
-  part: Part
+  part: ReadPart
   /** The <part>, for the warnings about it reported once every part is read. */
   element: XmlElement
   /** What this part declared for each of its measures, by position. */
@@ -143,7 +152,7 @@ type MeasureCollectors = {
 }
 
 interface MeasureReading {
-  measure: Measure
+  measure: ReadPartMeasure
   global: ReadGlobalMeasure
   lateKeys: readonly LateSignature<Key>[]
   /**
@@ -378,7 +387,7 @@ function respellParts(
   readings: readonly PartReading[],
   flips: readonly KeyFlips[],
   concertKeys: readonly number[],
-): Part[] {
+): ReadPart[] {
   return readings.map(({ part, instruments }, index) => {
     const flipAt = flips[index]?.[0]
     // The parts of a split part are spelled once it is split.
@@ -393,10 +402,10 @@ function respellParts(
 
 /** Settles which staves each system hides, and what each staff is labeled with. */
 function settleStaffDrawing(
-  score: Score,
+  score: ReadScore,
   readings: readonly PartReading[],
   warnings: WarningCollector,
-): Score {
+): ReadScore {
   const hiddenStaves = hiddenBySystem(
     score,
     readings.map((reading) => ({
@@ -419,12 +428,12 @@ function settleStaffDrawing(
 
 /** Splits each part that changes instrument into a part for each. */
 function splitByInstrument(
-  score: Score,
+  score: ReadScore,
   readings: readonly PartReading[],
   flips: readonly KeyFlips[],
   concertKeys: readonly number[],
   warnings: WarningCollector,
-): Score {
+): ReadScore {
   const splits = readings.map(
     ({ instruments }, index) => instruments && { ...instruments, flips: flips[index] ?? [] },
   )
@@ -435,13 +444,30 @@ function splitByInstrument(
  * Settles what depends on which event follows another: the ties that end on
  * the next event, and the grace notes a mark is on.
  */
-function settleNoteOrder(parts: readonly Part[]): Part[] {
-  return parts.map((part) => {
-    for (const { dynamics, ottavas, texts } of part.measures) {
-      for (const mark of [...dynamics, ...ottavas, ...texts]) settleGraceIndex(mark)
-    }
-    return { ...part, measures: markNextNotes(part.measures) }
-  })
+function settleNoteOrder(parts: readonly ReadPart[]): Part[] {
+  return parts.map((part) => ({
+    ...part,
+    measures: markNextNotes(part.measures.map(withSettledPlaces)),
+  }))
+}
+
+/** The measure of the model, with each mark on the note MNX states for it. */
+function withSettledPlaces(measure: ReadPartMeasure): Measure {
+  return {
+    ...measure,
+    dynamics: measure.dynamics.map(({ graceIndex, ...dynamic }): Dynamic => ({
+      ...dynamic,
+      ...settleGraceIndex(graceIndex),
+    })),
+    ottavas: measure.ottavas.map(({ graceIndex, ...ottava }) => ({
+      ...ottava,
+      ...settleGraceIndex(graceIndex),
+    })),
+    texts: measure.texts.map(({ graceIndex, ...text }) => ({
+      ...text,
+      ...settleGraceIndex(graceIndex),
+    })),
+  }
 }
 
 /**
@@ -456,10 +482,10 @@ function settleNoteOrder(parts: readonly Part[]): Part[] {
  * id, so a later part sharing the id is drawn after the listed parts.
  */
 function renamePartIds(
-  score: Score,
+  score: ReadScore,
   readings: readonly PartReading[],
   warnings: WarningCollector,
-): Score {
+): ReadScore {
   const seen = new Set<string>()
   const failing = readings.flatMap(({ part, element }, index) => {
     const shared = seen.has(part.id)
@@ -697,7 +723,10 @@ function settleMeasures(
 }
 
 /** The measure with what the part settled on its events: their ties, slurs and grace colors. */
-function withSettledMarks(measure: Measure, { ties, slurs, graceColors }: PartState): Measure {
+function withSettledMarks(
+  measure: ReadPartMeasure,
+  { ties, slurs, graceColors }: PartState,
+): ReadPartMeasure {
   const sequences = changeEvents(
     measure.sequences,
     (event) =>
@@ -715,7 +744,7 @@ function withSettledMarks(measure: Measure, { ties, slurs, graceColors }: PartSt
 
 /** The instruments a part is split into, where it changes between them and can be split. */
 function settleInstruments(
-  measures: readonly Measure[],
+  measures: readonly ReadPartMeasure[],
   state: PartState,
   warnings: WarningCollector,
 ): PlayedInstruments | undefined {
@@ -814,8 +843,8 @@ function readMeasure(
   reportUnreadAttributes(element, context)
   reportUnreadText(element, context)
 
-  const clefs: Stated<Clef>[] = []
-  const staffConfigs: Stated<StaffConfig>[] = []
+  const clefs: Stated<ReadClef>[] = []
+  const staffConfigs: Stated<ReadStaffConfig>[] = []
   const signatures = new MeasureSignatures(state, context)
   const { dynamics, texts, tempos, soundTempos } = state.marks.of(index)
   const undrawn: Stated<UndrawnSign>[] = []
@@ -1182,12 +1211,8 @@ function oneMultimeasureRest(
  * Whether two clefs or two line counts take effect on one staff at one point. One
  * that names no staff is for the first, as MNX reads it.
  */
-function atSamePoint(one: Clef | StaffConfig, other: Clef | StaffConfig): boolean {
-  return (
-    (one.staff ?? 1) === (other.staff ?? 1) &&
-    compareFractions(one.position, other.position) === 0 &&
-    canShareNote(one, other)
-  )
+function atSamePoint(one: ReadClef | ReadStaffConfig, other: ReadClef | ReadStaffConfig): boolean {
+  return (one.staff ?? 1) === (other.staff ?? 1) && canShareNote(one, other)
 }
 
 /**
@@ -1196,7 +1221,7 @@ function atSamePoint(one: Clef | StaffConfig, other: Clef | StaffConfig): boolea
  * barline. A clef for grace notes is at another point than one for their note. MNX draws one clef at a point, so the one the following notes
  * obey, which is the last declared, is the one converted.
  */
-function dedupeClefs(clefs: readonly Stated<Clef>[], context: ReadingContext): Clef[] {
+function dedupeClefs(clefs: readonly Stated<ReadClef>[], context: ReadingContext): Clef[] {
   const values = clefs.map((clef) => clef.value)
   // A voice with no grace notes writes the clef again that another writes among its own.
   for (const plain of values.filter(({ graceIndex }) => graceIndex === undefined)) {
@@ -1226,9 +1251,8 @@ function dedupeClefs(clefs: readonly Stated<Clef>[], context: ReadingContext): C
       const drawn = values.some(
         (other) => atSamePoint(other, kept) && sameClef(other, kept) && !other.hide,
       )
-      const clef = kept.hide && drawn ? { ...kept, hide: false } : { ...kept }
-      settleGraceIndex(clef)
-      return clef
+      const { graceIndex, ...clef } = kept
+      return { ...clef, hide: clef.hide && !drawn, ...settleGraceIndex(graceIndex) }
     })
 }
 
@@ -1238,7 +1262,7 @@ function dedupeClefs(clefs: readonly Stated<Clef>[], context: ReadingContext): C
  * is for a clef.
  */
 function dedupeStaffConfigs(
-  configs: readonly Stated<StaffConfig>[],
+  configs: readonly Stated<ReadStaffConfig>[],
   context: ReadingContext,
 ): StaffConfig[] {
   return configs
@@ -1256,17 +1280,17 @@ function dedupeStaffConfigs(
       }
       return replacing === undefined
     })
-    .map(({ value: config }) => {
-      settleGraceIndex(config)
-      return config
-    })
+    .map(({ value: { graceIndex, ...config } }) => ({
+      ...config,
+      ...settleGraceIndex(graceIndex),
+    }))
 }
 
 /**
  * The sign, where it sits on the staff, how it is transposed, whether the
  * transposition is drawn, and the color.
  */
-function sameClef(a: Clef, b: Clef): boolean {
+function sameClef(a: ReadClef, b: ReadClef): boolean {
   return (
     a.sign === b.sign &&
     a.staffPosition === b.staffPosition &&

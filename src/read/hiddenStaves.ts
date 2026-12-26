@@ -6,10 +6,11 @@
 
 import { compareFractions, fraction } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
-import type { HiddenStaff, Score } from '../model/score.js'
+import type { HiddenStaff } from '../model/score.js'
 import type { ReportContext, WarningCollector } from './collector.js'
 import { systemStarts } from './systems.js'
 import type { XmlElement } from '../xml/parse.js'
+import type { ReadScore } from './unfinished.js'
 
 /** What the source hides a staff with. */
 type Cause = 'staff-details' | 'staves'
@@ -117,7 +118,7 @@ const MESSAGES: Record<keyof typeof CODES, Record<Cause, string>> = {
  * keeps its staves, because staff changes draw on them.
  */
 export function hiddenBySystem(
-  { globalMeasures, parts: written }: Score,
+  { globalMeasures, parts: written }: ReadScore,
   parts: readonly { hidden: HiddenStaves; split: boolean }[],
   warnings: WarningCollector,
 ): ReadonlyMap<number, readonly HiddenStaff[]> {

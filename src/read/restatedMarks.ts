@@ -1,9 +1,10 @@
 // A mark the source states twice at one place: each voice restating a mark
 // its staff shares, or one direction written twice over.
 
-import { canShareNote, takeGraceIndex } from './graceMarks.js'
-import type { GracedMark } from './graceMarks.js'
+import { takeGraceIndex } from './graceMarks.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
+import { canShareNote } from './places.js'
+import type { ReadDynamic, ReadOttava, ReadText } from './unfinished.js'
 
 /**
  * Writes each dynamic, octave shift and text stated twice at one place once.
@@ -24,8 +25,8 @@ export class RestatedMarks implements PartCollector {
  * Removes each mark that states what one before it in the list states, on a note
  * the two can share.
  */
-function dropRepeats(marks: GracedMark[]): void {
-  const seen = new Map<string, GracedMark[]>()
+function dropRepeats<Mark extends ReadDynamic | ReadOttava | ReadText>(marks: Mark[]): void {
+  const seen = new Map<string, Mark[]>()
   let kept = 0
   for (const mark of marks) {
     const { graceIndex: _, ...stated } = mark

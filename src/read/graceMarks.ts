@@ -1,38 +1,12 @@
-// Which note a mark is on, where grace notes stand at its position. Grace notes
-// take none of the measure's time, so the position alone does not tell them from
-// the note they ornament.
+// Finding which note a mark is on, where grace notes stand at its position.
 
 import type { XmlElement } from '../xml/parse.js'
 import { child, children, peeking, trimmedText } from '../xml/tree.js'
+import type { GraceIndex } from './places.js'
 
-/** A mark among grace notes, by the index MNX counts them with. See SpanStop. */
+/** What a mark's grace index is written on once it is known. */
 export interface GracedMark {
-  graceIndex?: number
-}
-
-/**
- * The index of a mark written before all the grace notes at its position, until
- * settleGraceIndex. It tells the mark from one written where none stand. MNX states
- * both with no index.
- */
-export const BEFORE_GRACE_NOTES = Infinity
-
-/** Leaves out the index of a mark written before all the grace notes, as MNX states it. */
-export function settleGraceIndex(mark: GracedMark): void {
-  if (mark.graceIndex === BEFORE_GRACE_NOTES) delete mark.graceIndex
-}
-
-/**
- * Whether two marks at one position can be on the same note. A mark with no grace
- * index is written where its voice has no grace notes, so it can be one that another
- * voice writes anywhere among its own.
- */
-export function canShareNote(one: GracedMark, other: GracedMark): boolean {
-  return (
-    one.graceIndex === undefined ||
-    other.graceIndex === undefined ||
-    one.graceIndex === other.graceIndex
-  )
+  graceIndex?: GraceIndex
 }
 
 /** Gives a mark the grace index of the same mark in another voice, on a note the two can share. */
@@ -47,7 +21,7 @@ export function takeGraceIndex(mark: GracedMark, same: GracedMark): void {
  */
 export class GraceMarks {
   // The marks among the grace notes read since the last note that is not one.
-  #run: GracedMark[] = []
+  #run: { readonly mark: GracedMark; index: number }[] = []
   // The staves of those grace notes.
   readonly #staves = new Set<number>()
   // The marks written since that note with no grace note of their staff before them.
@@ -65,7 +39,7 @@ export class GraceMarks {
     // A note of a chord is where the chord is.
     if (children(note, 'chord').length === 0) {
       if (children(note, 'grace').length > 0) {
-        for (const mark of this.#run) mark.graceIndex = (mark.graceIndex ?? 0) + 1
+        for (const run of this.#run) run.mark.graceIndex = run.index += 1
         this.#standBefore(staffOf(note))
         this.#written += 1
         this.#index = 1
@@ -76,7 +50,7 @@ export class GraceMarks {
     }
     if (this.#index === undefined) return
     for (const mark of marks) mark.graceIndex = this.#index
-    if (this.#index === 1) this.#run.push(...marks)
+    if (this.#index === 1) this.#run.push(...marks.map((mark) => ({ mark, index: 1 })))
   }
 
   /**
@@ -89,7 +63,7 @@ export class GraceMarks {
       return
     }
     for (const mark of marks) mark.graceIndex = 0
-    this.#run.push(...marks)
+    this.#run.push(...marks.map((mark) => ({ mark, index: 0 })))
   }
 
   /** The cursor moved, so the next note is not the one the grace notes ornament. */
@@ -103,7 +77,7 @@ export class GraceMarks {
     this.#staves.add(staff)
     this.#waiting = this.#waiting.filter((waiting) => {
       if (waiting.staff !== undefined && waiting.staff !== staff) return true
-      for (const mark of waiting.marks) mark.graceIndex = BEFORE_GRACE_NOTES
+      for (const mark of waiting.marks) mark.graceIndex = 'before all'
       return false
     })
   }

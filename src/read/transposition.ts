@@ -151,12 +151,12 @@ function distanceFromKey(pitch: Pitch, fifths: number): number {
  * moves it back by. The later note of a tie takes whichever spelling the note
  * it is tied from has.
  */
-export function respellPastFlip(
-  measures: readonly Measure[],
+export function respellPastFlip<M extends Pick<Measure, 'sequences'>>(
+  measures: readonly M[],
   transposition: TranspositionInterval,
   flipAt: number,
   concertKeys: readonly number[],
-): Measure[] {
+): M[] {
   // The pitch each tie starts from, keyed by the note it ends on.
   const tiedFrom = new Map<string, Pitch>()
   return measures.map((measure, index) => {

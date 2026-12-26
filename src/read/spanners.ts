@@ -5,20 +5,13 @@
 
 import { compareFractions } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
-import type {
-  DynamicValue,
-  GradualDynamic,
-  Measure,
-  Ottava,
-  OttavaAmount,
-  SpanStop,
-  WedgeType,
-} from '../model/score.js'
+import type { DynamicValue, OttavaAmount, SpanStop, WedgeType } from '../model/score.js'
 import type { Draft } from './draft.js'
-import { BEFORE_GRACE_NOTES } from './graceMarks.js'
 import type { GracedMark } from './graceMarks.js'
-import type { CoveredEvent, EventTimeline } from './timeline.js'
-import type { PartPosition } from './measureMarks.js'
+import type { EventTimeline } from './timeline.js'
+import { compareGraceIndexes, comparePositions, graceIndexOf } from './places.js'
+import type { GraceIndex, PartPosition, Place } from './places.js'
+import type { ReadHairpin, ReadOttava, ReadPartMeasure } from './unfinished.js'
 import type { WarningCollector, WrittenAt } from './collector.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
 import { loneWording } from './wording.js'
@@ -27,22 +20,14 @@ import { openedIn, pairSpans } from './spanPairing.js'
 import type { EndPlace, SpanEnd, StopEnd } from './spanPairing.js'
 import type { PartContext } from './readingContext.js'
 
-/** An event read on a staff, and the measure it is in. */
-interface LastSeen {
-  measure: number
-  event: CoveredEvent
-}
-
 /** An octave shift that has begun, waiting to learn where it stops. */
-export interface OpenOttava {
-  readonly measure: number
-  readonly position: Fraction
+export interface OpenOttava extends Place {
   readonly value: OttavaAmount
   readonly staff: number | undefined
   readonly placement?: 'above' | 'below'
   /** The voice the direction names. */
   readonly voice?: string
-  graceIndex?: number
+  graceIndex?: GraceIndex
 }
 
 /** An end of an octave shift, with the voice its direction names. */
@@ -58,9 +43,7 @@ export interface PlacedStop extends GracedMark {
  * A hairpin that has begun, waiting to learn where it stops. It goes into the
  * measure only once closed, because MNX requires a hairpin to state its end.
  */
-export interface OpenHairpin {
-  readonly measure: number
-  readonly position: Fraction
+export interface OpenHairpin extends Place {
   readonly wedge: WedgeType
   readonly value?: DynamicValue
   /** Where a diminuendo states niente on its start, which is its end's circle. */
@@ -70,7 +53,7 @@ export interface OpenHairpin {
   voice?: string
   prefix?: string
   suffix?: string
-  graceIndex?: number
+  graceIndex?: GraceIndex
   /**
    * How many other dynamics the measure held when the hairpin was read, which
    * is where it goes among them, so the measure keeps the order of the source.
@@ -192,16 +175,12 @@ function wordingOf(hairpin: OpenHairpin): string {
     .join(' and ')
 }
 
-/** Whether a span starts at a point. */
-const startsAt = (open: OpenHairpin | OpenOttava, measure: number, position: Fraction): boolean =>
-  open.measure === measure && compareFractions(open.position, position) === 0
-
 /** Whether a span covers grace notes at the point it starts at, where it also stops. */
-const overGraceNotes = (open: OpenHairpin | OpenOttava, stop: EndPlace): boolean =>
-  startsAt(open, stop.measure, stop.covers) &&
+const overGraceNotes = (open: Place, stop: EndPlace): boolean =>
+  comparePositions(open, stop.covers) === 0 &&
   open.graceIndex !== undefined &&
   stop.graceIndex !== undefined &&
-  open.graceIndex > stop.graceIndex
+  compareGraceIndexes(open.graceIndex, stop.graceIndex) < 0
 
 export class SpannerResolver implements PartCollector {
   // Both ends of every hairpin in the part, paired once all of them are in.
@@ -214,7 +193,7 @@ export class SpannerResolver implements PartCollector {
       number,
       measure: open.measure,
       position: open.position,
-      covers: open.position,
+      covers: { measure: open.measure, position: open.position },
       // The staff is the hairpin's own, so the two cannot disagree about it.
       staff: open.staff,
       payload: open,
@@ -246,7 +225,7 @@ export class SpannerResolver implements PartCollector {
       number,
       measure,
       position,
-      covers: position,
+      covers: { measure, position },
       afterGraceNotes,
       staff,
       where,
@@ -273,7 +252,7 @@ export class SpannerResolver implements PartCollector {
       number,
       measure,
       position,
-      covers: position,
+      covers: { measure, position },
       staff,
       dropped: true,
       where,
@@ -293,7 +272,7 @@ export class SpannerResolver implements PartCollector {
   }
 
   /** Joins every hairpin in the part, once all of both ends are in. */
-  #resolveWedges(measures: readonly Measure[], warnings: WarningCollector): void {
+  #resolveWedges(measures: readonly ReadPartMeasure[], warnings: WarningCollector): void {
     // MNX requires a gradual dynamic to state where it ends, so a hairpin
     // left with no stop is not carried over. A hairpin's stop covers the
     // point where it is written, so no stop covers a point before its start;
@@ -306,32 +285,29 @@ export class SpannerResolver implements PartCollector {
         'than its start, and is not carried over.',
       'unclosed-start': 'A hairpin starts where nothing ends it, and is not carried over.',
     }
-    const closed = new Map<StopEnd<WedgeStop>, Draft<GradualDynamic>>()
-    const built = new Map<OpenHairpin, GradualDynamic>()
+    const closed = new Map<StopEnd<WedgeStop>, Draft<ReadHairpin>>()
+    const built = new Map<OpenHairpin, ReadHairpin>()
     // Each stop that closes nothing and restates one that closed a hairpin.
     const restating = new Map<StopEnd<WedgeStop>, StopEnd<WedgeStop>>()
     pairSpans<OpenHairpin, WedgeStop>(
       this.#wedgeEnds,
       (open, stop) => {
-        // The grace note the hairpin ends on is stated where the stop covers
-        // one, and the key left off where it does not: MNX reads an absent
-        // key as the beat itself. Assigned, not spread in, so the compiler
-        // tells an absent key from an undefined one.
-        const end: Draft<SpanStop> = { measure: stop.measure, position: stop.covers }
-        if (stop.coversGraceIndex !== undefined) {
-          // Over one grace note, it ends at the note after it, or it has no length.
-          const overOne =
-            startsAt(open, stop.measure, stop.covers) &&
-            (open.graceIndex === stop.coversGraceIndex ||
-              (open.graceIndex === BEFORE_GRACE_NOTES && stop.stop.graceNotesBefore === 1))
-          end.graceIndex = stop.coversGraceIndex - (overOne ? 1 : 0)
-        }
-        const hairpin: Draft<GradualDynamic> = {
+        const { covers } = stop
+        // Over one grace note, it ends at the note after it, or it has no length.
+        const overOne =
+          comparePositions(open, covers) === 0 &&
+          (open.graceIndex === covers.graceIndex ||
+            (open.graceIndex === 'before all' && stop.stop.graceNotesBefore === 1))
+        const hairpin: Draft<ReadHairpin> = {
           kind: 'gradual',
           position: open.position,
           wedge: open.wedge,
-          end,
+          end:
+            overOne && covers.graceIndex !== undefined
+              ? { ...covers, graceIndex: covers.graceIndex - 1 }
+              : covers,
           staff: open.staff,
+          ...graceIndexOf(open),
         }
         // A hairpin stating no staff applies to all of them, so only one
         // naming its staff can end on another.
@@ -345,7 +321,6 @@ export class SpannerResolver implements PartCollector {
         if (open.voice !== undefined) hairpin.voice = open.voice
         if (open.prefix !== undefined) hairpin.prefix = open.prefix
         if (open.suffix !== undefined) hairpin.suffix = open.suffix
-        if (open.graceIndex !== undefined) hairpin.graceIndex = open.graceIndex
         built.set(open, hairpin)
         closed.set(stop, hairpin)
       },
@@ -415,7 +390,7 @@ export class SpannerResolver implements PartCollector {
   // Both ends of every octave shift in the part, paired the same way.
   readonly #ottavaEnds: OttavaEnd[] = []
   // The last event read on each staff, from the measures settled so far.
-  readonly #lastSeen = new Map<number, LastSeen>()
+  readonly #lastSeen = new Map<number, SpanStop>()
 
   startOttava(open: OpenOttava, number: string, where: WrittenAt): void {
     this.#ottavaEnds.push({
@@ -423,7 +398,7 @@ export class SpannerResolver implements PartCollector {
       number,
       measure: open.measure,
       position: open.position,
-      covers: open.position,
+      covers: { measure: open.measure, position: open.position },
       // The staff is the shift's own, so the two cannot disagree about it.
       staff: open.staff,
       directionVoice: open.voice,
@@ -453,7 +428,7 @@ export class SpannerResolver implements PartCollector {
       // Where the cursor stood when the stop was written. settleSpanCovers
       // below reads the covered event from it once the measure is whole, and
       // it stands as written where the measure holds no event before it.
-      covers: cursor,
+      covers: { measure, position: cursor },
       afterGraceNotes,
       where,
       stop,
@@ -494,20 +469,20 @@ export class SpannerResolver implements PartCollector {
               ({ number, staff, covers }) =>
                 number === end.number &&
                 staff === end.staff &&
-                compareFractions(covers, end.covers) === 0,
+                comparePositions(covers, end.covers) === 0,
             )
             .map(({ stop }) => stop.graceIndex)
             .filter((index) => index !== undefined),
         )
         const [index, another] = inOtherVoices
         if (index !== undefined && another === undefined) return index
-        return end.afterGraceNotes ? 0 : BEFORE_GRACE_NOTES
+        return end.afterGraceNotes ? 0 : undefined
       })
       ends.forEach((end, at) => {
-        const index = indexes[at] as number
-        if (index === BEFORE_GRACE_NOTES) return
+        const index = indexes[at]
+        if (index === undefined || index === 'before all') return
         end.graceIndex = index
-        end.coversGraceIndex = index + 1
+        end.covers = { ...end.covers, graceIndex: index + 1 }
       })
     }
 
@@ -537,19 +512,17 @@ export class SpannerResolver implements PartCollector {
     const ottavaStops = stoppingHere(this.#ottavaEnds)
     settleGraceNotes(ottavaStops)
     for (const end of ottavaStops) {
-      if (end.coversGraceIndex !== undefined) continue
+      const { position, graceIndex } = end.covers
+      if (graceIndex !== undefined) continue
       const inMeasure =
-        timeline.lastEventBefore(end.covers, end.staff) ?? timeline.lastEventBefore(end.covers)
-      const before = inMeasure ? undefined : this.#lastSeenOn(end.staff)
-      if (before) end.coversMeasure = before.measure
-      const covered = inMeasure ?? before?.event
-      if (!covered) continue
-      end.covers = covered.start
-      if (covered.graceIndex !== undefined) end.coversGraceIndex = covered.graceIndex
+        timeline.lastEventBefore(position, end.staff) ?? timeline.lastEventBefore(position)
+      end.covers = inMeasure
+        ? { measure, ...inMeasure }
+        : (this.#lastSeenOn(end.staff) ?? end.covers)
     }
 
     for (const [staff, event] of timeline.lastEvents()) {
-      this.#lastSeen.set(staff, { measure, event })
+      this.#lastSeen.set(staff, { measure, ...event })
     }
   }
 
@@ -557,19 +530,12 @@ export class SpannerResolver implements PartCollector {
    * The last event read so far on a staff, or on any staff where that staff
    * has none or none is named.
    */
-  #lastSeenOn(staff: number | undefined): LastSeen | undefined {
+  #lastSeenOn(staff: number | undefined): SpanStop | undefined {
     const own = staff === undefined ? undefined : this.#lastSeen.get(staff)
     if (own) return own
-    let latest: LastSeen | undefined
+    let latest: SpanStop | undefined
     for (const seen of this.#lastSeen.values()) {
-      if (
-        !latest ||
-        seen.measure > latest.measure ||
-        (seen.measure === latest.measure &&
-          compareFractions(seen.event.start, latest.event.start) > 0)
-      ) {
-        latest = seen
-      }
+      if (!latest || comparePositions(seen, latest) > 0) latest = seen
     }
     return latest
   }
@@ -588,7 +554,7 @@ export class SpannerResolver implements PartCollector {
       number,
       measure,
       position,
-      covers: position,
+      covers: { measure, position },
       staff,
       directionVoice,
       dropped: true,
@@ -601,27 +567,20 @@ export class SpannerResolver implements PartCollector {
    * measure it begins in. MNX requires a shift to say where it stops, so one
    * the source never closed cannot be written.
    */
-  #resolveOttavas(measures: readonly Measure[], warnings: WarningCollector): void {
+  #resolveOttavas(measures: readonly ReadPartMeasure[], warnings: WarningCollector): void {
     pairSpans<OpenOttava, PlacedStop, OttavaPlace>(
       this.#ottavaEnds,
       (open, stop) => {
-        // Assigned, not spread in, so the compiler tells an absent key from an
-        // undefined one.
-        const end: Draft<SpanStop> = {
-          measure: stop.coversMeasure ?? stop.measure,
-          position: stop.covers,
-        }
-        if (stop.coversGraceIndex !== undefined) end.graceIndex = stop.coversGraceIndex
-        const ottava: Draft<Ottava> = {
+        const ottava: Draft<ReadOttava> = {
           position: open.position,
-          end,
+          end: stop.covers,
           value: open.value,
           staff: open.staff,
+          ...graceIndexOf(open),
         }
         if (open.placement !== undefined) ottava.placement = open.placement
         settleSide('An octave shift', ottava, stop, warnings)
         if (open.voice !== undefined) ottava.voice = open.voice
-        if (open.graceIndex !== undefined) ottava.graceIndex = open.graceIndex
         measures[open.measure]?.ottavas.push(ottava)
       },
       (reason, end) => {

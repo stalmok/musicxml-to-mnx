@@ -13,7 +13,6 @@ import type {
   PitchedClefSign,
   Key,
   OttavaAmount,
-  StaffConfig,
   TimeSignature,
   TimeUnit,
 } from '../model/score.js'
@@ -45,6 +44,7 @@ import { readStrings } from './stringTunings.js'
 import { recogniser } from './tables.js'
 import { elementLoss, reportHidden } from './unrepresentable.js'
 import { ReadingContext } from './readingContext.js'
+import type { ReadClef, ReadStaffConfig } from './unfinished.js'
 
 // A recogniser narrows the value it accepts to the model's type, so a
 // validated value reaches the writer without a cast. Each list and the model's
@@ -91,9 +91,9 @@ export interface AttributesReading {
   times: readonly StaffSignature<TimeSignature>[]
   /** The first time signature the block states that MNX can hold. */
   time: TimeSignature | undefined
-  clefs: Stated<Clef>[]
+  clefs: Stated<ReadClef>[]
   /** The staves this block starts drawing with a line count of their own. */
-  staffConfigs: Stated<StaffConfig>[]
+  staffConfigs: Stated<ReadStaffConfig>[]
   /**
    * Every multi-measure rest span this block states, as a count of measures
    * starting at this one. A block may state one per staff, and the measure
@@ -197,7 +197,7 @@ export function readAttributes(
   // The line count goes into the measure's staffConfigs. The size has no home
   // unless it states the default. MusicXML allows one <staff-details> per
   // staff, and one <staff-lines> in each.
-  const staffConfigs: Stated<StaffConfig>[] = []
+  const staffConfigs: Stated<ReadStaffConfig>[] = []
   for (const details of element.blocks('staff-details')) {
     // Not bounded to the part's staves: MusicXML numbers a staff with any
     // positive integer. A line count for a staff past the part's staves is
@@ -622,7 +622,7 @@ function readClef(
   state: PartState,
   position: Fraction,
   context: ReadingContext,
-): Clef | undefined {
+): ReadClef | undefined {
   const hidden = attribute(element.element, 'print-object') === 'no'
   const written = trimmedText(
     element.child('sign') ?? requireChild(element.element, 'sign', context.path),

@@ -6,10 +6,7 @@
 import type {
   InstrumentChange,
   KitComponent,
-  Measure,
-  Part,
   Performer,
-  Score,
   Sequence,
   SequenceItem,
 } from '../model/score.js'
@@ -20,8 +17,9 @@ import type { WarningCollector } from './collector.js'
 import { cutMarks } from './cutMarks.js'
 import type { InstrumentStretch, PlayedInstruments } from './instrumentChanges.js'
 import { itemLength, notesIn } from './sequenceItems.js'
-import { Stretches } from './stretches.js'
+import { startOf, Stretches } from './stretches.js'
 import { respellPastFlip } from './transposition.js'
+import type { ReadPart, ReadPartMeasure, ReadScore } from './unfinished.js'
 
 /**
  * The stretches a part is split at, or nothing where it cannot be split. Each
@@ -31,7 +29,7 @@ import { respellPastFlip } from './transposition.js'
  * rest.
  */
 export function splitAt(
-  measures: readonly Measure[],
+  measures: readonly ReadPartMeasure[],
   played: PlayedInstruments,
 ): PlayedInstruments | undefined {
   const stretches = new Stretches(played)
@@ -97,11 +95,11 @@ export type Split = (PlayedInstruments & { flips: readonly (number | undefined)[
  * the key in force at each measure, in fifths.
  */
 export function splitParts(
-  score: Score,
+  score: ReadScore,
   splits: readonly Split[],
   concertKeys: readonly number[],
   warnings: WarningCollector,
-): Score {
+): ReadScore {
   const taken = new Set(score.parts.map(({ id }) => id))
   let counter = 0
   const nextId = (): string => {
@@ -119,12 +117,10 @@ export function splitParts(
     if (split === undefined) return [part]
     const { instruments, flips } = split
     const ids = instruments.map((_, place) => (place === 0 ? part.id : nextId()))
-    const changes = split.stretches.map(
-      ({ instrument, measure, position, graceIndex }): InstrumentChange => ({
-        part: ids[instrument] as string,
-        at: { measure, position, ...(graceIndex !== undefined ? { graceIndex } : {}) },
-      }),
-    )
+    const changes = split.stretches.map((stretch): InstrumentChange => ({
+      part: ids[stretch.instrument] as string,
+      at: startOf(stretch),
+    }))
     // A split has two instruments or more, and each plays a stretch.
     performers.push({
       name: part.name,
@@ -134,7 +130,7 @@ export function splitParts(
     })
     const stretches = new Stretches(split)
     const cut = cutMarks(part.measures, stretches, warnings)
-    return instruments.map(({ transposition, name }, place): Part => {
+    return instruments.map(({ transposition, name }, place): ReadPart => {
       const measures = cut.map((measure, at) => measureOf(measure, at, place, stretches, part))
       const keyFifthsFlipAt = flips[place]
       return {
@@ -155,12 +151,12 @@ export function splitParts(
 
 /** A measure as the part of one instrument holds it. */
 function measureOf(
-  measure: Measure,
+  measure: ReadPartMeasure,
   index: number,
   instrument: number,
   stretches: Stretches,
-  { staves }: Part,
-): Measure {
+  { staves }: ReadPart,
+): ReadPartMeasure {
   const opening = stretches.opening(index)
   const closing = stretches.closing(index)
   const plays = (stretch: number) => stretches.instrumentOf(stretch) === instrument
@@ -211,7 +207,10 @@ function playedItems(
 }
 
 /** A measure as the parts of the instruments that do not play in it hold it. */
-function restingMeasure({ clefs, staffConfigs, stringConfigs }: Measure, staves: number): Measure {
+function restingMeasure(
+  { clefs, staffConfigs, stringConfigs }: ReadPartMeasure,
+  staves: number,
+): ReadPartMeasure {
   const rest = (staff: number | undefined): Sequence => ({
     voice: undefined,
     staff,
@@ -238,7 +237,7 @@ function restingMeasure({ clefs, staffConfigs, stringConfigs }: Measure, staves:
 /** The components of a kit that the measures strike. */
 function struckKit(
   kit: ReadonlyMap<string, KitComponent>,
-  measures: readonly Measure[],
+  measures: readonly ReadPartMeasure[],
 ): ReadonlyMap<string, KitComponent> {
   const struck = new Set<string>()
   const walk = (items: readonly SequenceItem[]): void => {

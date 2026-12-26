@@ -1,21 +1,24 @@
 // Where the notes, events and positions of a part lie among the stretches it
 // plays on one instrument each.
 
-import { compareFractions, isZero } from '../fraction.js'
+import { isZero } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
-import type { SequenceItem } from '../model/score.js'
+import type { SequenceItem, SpanStop } from '../model/score.js'
 import type { InstrumentStretch, PlayedInstruments } from './instrumentChanges.js'
+import { comparePositions, graceIndexOf } from './places.js'
+import type { Place, PlaceInMeasure } from './places.js'
 import { notesIn } from './sequenceItems.js'
 
 /** Whether a stretch starts at the start of a measure or before it. */
 const opensBy = ({ measure, position, graceIndex }: InstrumentStretch, at: number): boolean =>
   measure < at || (measure === at && isZero(position) && graceIndex === undefined)
 
-/** A mark at a point of a measure. */
-interface Mark {
-  readonly position: Fraction
-  readonly graceIndex?: number
-}
+/** The place a stretch starts at. */
+export const startOf = (stretch: InstrumentStretch): SpanStop => ({
+  measure: stretch.measure,
+  position: stretch.position,
+  ...graceIndexOf(stretch),
+})
 
 export class Stretches {
   readonly #played: PlayedInstruments
@@ -51,11 +54,13 @@ export class Stretches {
     )
   }
 
-  /** The stretch a point of a measure stands in. The point a stretch starts at is in it. */
-  at(measure: number, position: Fraction, graceIndex = 0): number {
+  /**
+   * The stretch a place stands in. The place a stretch starts at is in it. One that
+   * states no grace index is the note after the grace notes at its point.
+   */
+  at({ graceIndex = 0, ...point }: Place): number {
     return this.#lastStarted((stretch) => {
-      if (stretch.measure !== measure) return stretch.measure < measure
-      const order = compareFractions(stretch.position, position)
+      const order = comparePositions(stretch, point)
       // A stretch that starts after the grace notes at a point does not hold them.
       return order < 0 || (order === 0 && (graceIndex === 0 || stretch.graceIndex === undefined))
     })
@@ -65,8 +70,8 @@ export class Stretches {
    * The stretch a mark stands in. One that states no grace index is before the
    * grace notes at its point, which the instrument before can hold.
    */
-  ofMark(measure: number, { position, graceIndex = Infinity }: Mark): number {
-    return this.at(measure, position, graceIndex)
+  ofMark(measure: number, { position, graceIndex = 'before all' }: PlaceInMeasure): number {
+    return this.at({ measure, position, graceIndex })
   }
 
   /**
@@ -75,7 +80,7 @@ export class Stretches {
    */
   ofItem(item: SequenceItem, measure: number, position: Fraction): number {
     const [note] = notesIn(item)
-    const stretch = note ? this.ofNote(note.id) : this.at(measure, position)
+    const stretch = note ? this.ofNote(note.id) : this.at({ measure, position })
     this.#hold(item, stretch)
     return stretch
   }

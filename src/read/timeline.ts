@@ -3,6 +3,7 @@
 
 import { compareFractions } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
+import type { SpanStop } from '../model/score.js'
 
 /**
  * The event a span ends on: where it begins in the measure, and, where grace
@@ -10,10 +11,7 @@ import type { Fraction } from '../fraction.js'
  * note the grace notes ornament, which is 0, so the rightmost grace note is
  * 1. Unset where nothing at that place is a grace note.
  */
-export interface CoveredEvent {
-  start: Fraction
-  graceIndex?: number
-}
+export type CoveredEvent = Omit<SpanStop, 'measure'>
 
 /** Whether grace notes stand at a point, on the staff given or any. */
 export type HasGraceNotesAt = (position: Fraction, staff?: number) => boolean
@@ -99,7 +97,7 @@ export class MeasureTimeline implements EventTimeline {
     // Grace notes share the place of the note they ornament, so the last
     // event here is that note where the source wrote one and the rightmost
     // grace note where it did not.
-    if (!here.some((event) => event.grace)) return { start: latest }
-    return { start: latest, graceIndex: here.some((event) => !event.grace) ? 0 : 1 }
+    if (!here.some((event) => event.grace)) return { position: latest }
+    return { position: latest, graceIndex: here.some((event) => !event.grace) ? 0 : 1 }
   }
 }

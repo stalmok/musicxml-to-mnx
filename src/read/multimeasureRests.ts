@@ -1,13 +1,14 @@
 // Settling multi-measure rests: a part's own once the whole part is read, and
 // the score's once the parts are merged.
 
-import type { Measure, SequenceItem } from '../model/score.js'
+import type { SequenceItem } from '../model/score.js'
 import type { WarningCode } from '../warnings.js'
 import type { WarningCollector } from './collector.js'
 import type { Stated } from './element.js'
 import type { ReadGlobalMeasure } from './globalMeasures.js'
 import type { PartCollector, PartMeasure } from './partCollector.js'
 import type { PartContext } from './readingContext.js'
+import type { ReadPartMeasure } from './unfinished.js'
 
 /**
  * The multi-measure rests of a part. A rest that starts inside an earlier
@@ -53,7 +54,7 @@ export interface RestingPart {
   readonly id: string
   /** The rest the part states at each measure, settled against its own. */
   readonly rests: readonly (Stated<number> | undefined)[]
-  readonly measures: readonly Measure[]
+  readonly measures: readonly ReadPartMeasure[]
 }
 
 /**
@@ -120,7 +121,7 @@ export function settleMultimeasureRests(
   })
 }
 
-function sounds(measure: Measure): boolean {
+function sounds(measure: ReadPartMeasure): boolean {
   return measure.sequences.some((sequence) => soundsIn(sequence.content))
 }
 

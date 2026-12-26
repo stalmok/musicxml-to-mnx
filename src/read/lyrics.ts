@@ -16,7 +16,7 @@
 // or a continue, or one with no type. A line reaches the next syllable of its
 // verse in its voice at most.
 
-import type { Lyric, LyricExtender, Part, SequenceItem } from '../model/score.js'
+import type { Lyric, LyricExtender, SequenceItem } from '../model/score.js'
 import type { Draft } from './draft.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, text, trimmedText } from '../xml/tree.js'
@@ -24,6 +24,7 @@ import type { ElementReader } from './element.js'
 import type { LyricLines } from './lyricLines.js'
 import { reportHidden } from './unrepresentable.js'
 import type { ReadingContext } from './readingContext.js'
+import type { ReadPart } from './unfinished.js'
 
 // MusicXML's syllabic values, in MNX's spelling. A syllable standing on its
 // own carries no type in MNX, so "single", and no syllabic, map to
@@ -171,7 +172,7 @@ export function readLyrics(
  * than by first appearance, because a later verse can start earlier in the
  * score.
  */
-export function lyricLineOrder(parts: readonly Part[]): string[] {
+export function lyricLineOrder(parts: readonly ReadPart[]): string[] {
   const lines = new Set<string>()
   const walk = (items: readonly SequenceItem[]): void => {
     for (const item of items) {

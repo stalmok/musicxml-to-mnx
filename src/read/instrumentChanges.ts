@@ -8,7 +8,7 @@
 import { compareFractions, fraction } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import type { ReportContext, WarningCollector, WrittenAt } from './collector.js'
-import type { Transposition } from '../model/score.js'
+import type { SpanStop, Transposition } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, child, trimmedText } from '../xml/tree.js'
 import { parseWholeNumber } from './numbers.js'
@@ -29,12 +29,10 @@ export interface PlayedInstrument {
 }
 
 /** A stretch of a part played on one instrument, up to the next stretch. */
-export interface InstrumentStretch {
+export interface InstrumentStretch extends SpanStop {
   /** The instrument, as its place in the part's instruments. */
   readonly instrument: number
-  /** Where it starts. The stretch after a grace note starts after the grace notes there. */
-  readonly measure: number
-  readonly position: Fraction
+  /** Set where grace notes of the instrument before stand where it starts, which is after them. */
   readonly graceIndex?: 0
   /** Its first note, or its measure where it has none. A mark cut here is reported there. */
   readonly start: WrittenAt

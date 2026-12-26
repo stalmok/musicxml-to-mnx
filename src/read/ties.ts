@@ -10,7 +10,6 @@ import type { Fraction } from '../fraction.js'
 import type {
   CurveSide,
   KitNote,
-  Measure,
   Note,
   Pitch,
   SequenceItem,
@@ -26,6 +25,7 @@ import { inTimeOrder, openedIn, pairSpans, voiceKey } from './spanPairing.js'
 import { chromaticIndex } from './steps.js'
 import type { EndPlace, StartEnd, StopEnd } from './spanPairing.js'
 import type { PartContext } from './readingContext.js'
+import type { ReadPartMeasure } from './unfinished.js'
 
 /** A tie that has begun, waiting for the note that ends it. */
 interface OpenTie {
@@ -143,7 +143,7 @@ interface MeasureLines {
  * sounded at each note it sounds, by voiceKey, and what each measure
  * writes of each line.
  */
-function linePlacesOf(measures: readonly Measure[]): {
+function linePlacesOf(measures: readonly ReadPartMeasure[]): {
   places: Map<string, LinePlace>
   sounds: Map<string, number[]>
   lines: MeasureLines
@@ -519,7 +519,7 @@ export class TieResolver implements PartCollector {
       position,
       voice,
       grace,
-      covers: position,
+      covers: { measure, position },
       payload: open,
       where,
       ...this.#soundedIn(voice),
@@ -546,7 +546,7 @@ export class TieResolver implements PartCollector {
       position,
       voice,
       grace,
-      covers: position,
+      covers: { measure, position },
       where,
       stop: { note, side, drawn },
       ...this.#soundedIn(voice),
@@ -585,7 +585,7 @@ export class TieResolver implements PartCollector {
    * Whether MNX marks a tie as crossing voices does not follow from which way
    * it paired. It follows from the sequences its two notes are written in.
    */
-  #resolveTies(measures: readonly Measure[], warnings: WarningCollector): void {
+  #resolveTies(measures: readonly ReadPartMeasure[], warnings: WarningCollector): void {
     const { places, sounds, lines } = linePlacesOf(measures)
     const ends = this.#tieEnds.map((end): LinedTieEnd => ({
       ...end,

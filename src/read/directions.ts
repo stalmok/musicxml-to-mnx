@@ -8,7 +8,7 @@
 // no home in MNX, and is reported.
 
 import type { Fraction } from '../fraction.js'
-import type { Coda, Dynamic, Fine, MeasureText, Ottava, Segno, TextChunk } from '../model/score.js'
+import type { Coda, Fine, Segno, TextChunk } from '../model/score.js'
 import type { ReadJump, UndrawnSign } from './globalMeasures.js'
 import type { WrittenAt } from './collector.js'
 import type { XmlElement } from '../xml/parse.js'
@@ -28,6 +28,7 @@ import type { OpenHairpin, PlacedStop, WedgeStop } from './spanners.js'
 import { placementOf } from './marks.js'
 import type { SoundTempo, StatedTempo } from './measureMarks.js'
 import type { PartState } from './state.js'
+import type { ReadDynamic, ReadOttava, ReadText } from './unfinished.js'
 import { elementLoss } from './unrepresentable.js'
 import { PendingWording, loneWording } from './wording.js'
 import type { TextPlace, Wording } from './wording.js'
@@ -42,8 +43,8 @@ import type { MeasureContext, PartContext, ReadingContext } from './readingConte
 export interface DirectionReading {
   /** The measure the dynamics, the texts and the tempos are drawn in. */
   measure: number
-  dynamics: Dynamic[]
-  texts: MeasureText[]
+  dynamics: ReadDynamic[]
+  texts: ReadText[]
   tempos: StatedTempo[]
   segnos: Stated<Segno>[]
   codas: Stated<Coda>[]
@@ -100,7 +101,7 @@ class DirectionMarks {
   readonly #words: Stated<TextChunk>[] = []
   readonly #rehearsals: Stated<TextChunk>[] = []
   /** Dynamic wording that qualifies no mark, each a text of its own. */
-  readonly #lone: { text: MeasureText; element: XmlElement }[] = []
+  readonly #lone: { text: ReadText; element: XmlElement }[] = []
   /** Every element that draws text, in document order. */
   readonly #written: XmlElement[] = []
 
@@ -485,8 +486,8 @@ export function readNoteDynamics(
   state: PartState,
   context: ReadingContext,
 ): Pick<DirectionReading, 'dynamics' | 'texts' | 'voice'> {
-  const dynamics: Dynamic[] = []
-  const texts: MeasureText[] = []
+  const dynamics: ReadDynamic[] = []
+  const texts: ReadText[] = []
   const blocks = note.blocks('notations').flatMap((notations) => notations.blocks('dynamics'))
   if (blocks.length === 0) return { dynamics, texts, voice: undefined }
 
@@ -671,7 +672,7 @@ function sharedColor(
  * yet, so it holds the words until the pairing names the hairpin.
  */
 type SuffixTarget =
-  { kind: 'mark'; mark: Dynamic | OpenHairpin } | { kind: 'stop'; stop: WedgeStop }
+  { kind: 'mark'; mark: ReadDynamic | OpenHairpin } | { kind: 'stop'; stop: WedgeStop }
 
 /**
  * Puts wording on the mark it trails, as that mark's suffix, and tells whether
@@ -696,7 +697,7 @@ export interface NamedVoice {
 }
 
 /** A mark MNX can narrow to one voice. */
-type VoicedMark = MeasureText | Dynamic | Ottava
+type VoicedMark = ReadText | ReadDynamic | ReadOttava
 
 function kindOf(mark: VoicedMark): 'text' | 'ottava' | 'hairpin' | 'level' {
   if ('chunks' in mark) return 'text'

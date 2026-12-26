@@ -5,18 +5,8 @@
 // Internal: not exported from the package, and scoped to conversion. It is not
 // a general notation model.
 //
-// Two axes say what is still open, and each is read on its own.
-//
-// A `readonly` property is one nothing assigns after the object is made; a
-// mutable one is something a later pass replaces. A `readonly T[]` is a list
-// nothing changes; a plain `T[]` is one something still changes in place. So
-// `readonly ties: readonly Tie[]` is settled, `ties: readonly Tie[]` is
-// replaced whole, and `readonly ottavas: Ottava[]` is added to in place.
-//
-// Every field that is open either way says in its comment what fills it. Most
-// are the passes that run once a whole part is read, because what they
-// resolve is written between the notes and the document's order is not the
-// music's.
+// Every field is readonly, because the model is finished when the reader makes it.
+// The reader fills in the types of src/read/unfinished.ts first.
 
 import type { Fraction } from '../fraction.js'
 
@@ -518,7 +508,7 @@ export interface Clef {
   /** Where in the measure it is drawn: zero unless the clef changes partway. */
   readonly position: Fraction
   /** Which note at the position it is on, where grace notes stand there. See SpanStop. */
-  graceIndex?: number
+  readonly graceIndex?: number
   /**
    * Octaves the clef is transposed for drawing, as a treble-8 clef sits an
    * octave below a plain treble, and whether the 8 or 15 is drawn. Undefined
@@ -549,7 +539,7 @@ export interface StaffConfig {
   /** Where in the measure it takes effect: zero unless it changes partway. */
   readonly position: Fraction
   /** Which note at the position it is on, where grace notes stand there. See SpanStop. */
-  graceIndex?: number
+  readonly graceIndex?: number
 }
 
 /**
@@ -620,13 +610,8 @@ interface DynamicBase {
   /** The wording drawn before the mark, as in the "più" of "più f", which is
    * read before the mark it belongs to. */
   readonly prefix?: string
-  /**
-   * The wording drawn after the mark, as in the "sub." of "p sub.", which the
-   * direction reader adds once it reaches the words. Wording written at a
-   * hairpin's closing edge is added by the spanner resolver instead, which is
-   * where the two ends meet.
-   */
-  suffix?: string
+  /** The wording drawn after the mark, as in the "sub." of "p sub.". */
+  readonly suffix?: string
   /** Which staff it belongs under, where the part has more than one. */
   readonly staff: number | undefined
   /** Which side of the staff it is drawn on, where the source states it. */
@@ -635,9 +620,9 @@ interface DynamicBase {
    * The voice it is for, where two voices each state a mark of the same kind
    * at the same point on one staff. Absent means every voice.
    */
-  voice?: string
+  readonly voice?: string
   /** Which note at the position it is on, where grace notes stand there. See SpanStop. */
-  graceIndex?: number
+  readonly graceIndex?: number
 }
 
 /** A dynamic that states a level from here on, such as f. */
@@ -749,9 +734,9 @@ export interface Ottava {
   readonly placement?: 'above' | 'below'
   /**
    * The voice it moves, where the source narrows it to one. Absent means every
-   * voice. Settled once the part is read.
+   * voice.
    */
-  voice?: string
+  readonly voice?: string
 }
 
 /** A symbol drawn among the words of a text, by its SMuFL glyph name. */
@@ -776,9 +761,9 @@ export interface MeasureText {
    * The voice it is for, where two voices each state a mark of the same kind
    * at the same point on one staff. Absent means every voice.
    */
-  voice?: string
+  readonly voice?: string
   /** Which note at the position it is on, where grace notes stand there. See SpanStop. */
-  graceIndex?: number
+  readonly graceIndex?: number
 }
 
 export interface Measure {
@@ -789,25 +774,15 @@ export interface Measure {
   readonly stringConfigs: readonly StringConfig[]
   /** Stated over the measure rather than on the notes, as MNX has it. */
   readonly beams: readonly Beam[]
-  /**
-   * The hairpins are added once the whole part is read, because a hairpin
-   * spans measures.
-   */
-  readonly dynamics: Dynamic[]
+  readonly dynamics: readonly Dynamic[]
   readonly arpeggios: readonly Arpeggio[]
-  /** Filled in once the whole part is read, because a shift spans measures. */
-  readonly ottavas: Ottava[]
-  /**
-   * Once the whole part is read, a text, dynamic or shift stated twice at
-   * one place is written once.
-   */
-  readonly texts: MeasureText[]
+  readonly ottavas: readonly Ottava[]
+  readonly texts: readonly MeasureText[]
   /**
    * A simile sign starting here: repeat the previous this-many measures.
-   * A sign spanning several measures sits only on the first of them. Filled
-   * in once the whole part is read, because the sign runs measure to measure.
+   * A sign spanning several measures sits only on the first of them.
    */
-  measureRepeat: number | undefined
+  readonly measureRepeat: number | undefined
   readonly sequences: readonly Sequence[]
 }
 
@@ -903,7 +878,7 @@ export interface TimeSignature {
 export interface Tempo {
   readonly position: Fraction
   /** Which note at the position it is on, where grace notes stand there. See SpanStop. */
-  graceIndex?: number
+  readonly graceIndex?: number
   readonly value: NoteValue
   readonly bpm: number
 }

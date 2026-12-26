@@ -2,16 +2,13 @@
 // mark. MNX states it as the prefix or suffix of the mark, or as expression
 // text where it qualifies none.
 
-import type { MeasureText } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import { text } from '../xml/tree.js'
 import type { WarningCollector, WrittenAt } from './collector.js'
+import type { ReadText } from './unfinished.js'
 
 /** Where a direction draws its text, and the voice it names. */
-export type TextPlace = Pick<
-  MeasureText,
-  'position' | 'staff' | 'placement' | 'voice' | 'graceIndex'
->
+export type TextPlace = Pick<ReadText, 'position' | 'staff' | 'placement' | 'voice' | 'graceIndex'>
 
 /** Dynamic wording, and where it is written so a report can point at it. */
 export interface Wording {
@@ -28,10 +25,7 @@ const DYNAMIC_LETTERS = /^[fmnprsz]+$/
  * The text that draws wording qualifying no mark. Letters that spell a dynamic
  * the converter reads as no mark are reported, because text states no level.
  */
-export function loneWording(
-  { text, place, where }: Wording,
-  warnings: WarningCollector,
-): MeasureText {
+export function loneWording({ text, place, where }: Wording, warnings: WarningCollector): ReadText {
   if (DYNAMIC_LETTERS.test(text)) {
     warnings.add(
       'unsupported:element',

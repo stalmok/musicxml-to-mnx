@@ -2,13 +2,13 @@
 // are in: the two ends of a span, a signature held past the last barline, an
 // ending's start and stop, a measure repeat sign's edges.
 
-import type { Measure } from '../model/score.js'
 import type { ReadGlobalMeasure } from './globalMeasures.js'
 import type { PartContext } from './readingContext.js'
+import type { ReadPartMeasure } from './unfinished.js'
 
 /** One measure of the part as read, and the score's measure it stands in. */
 export interface PartMeasure {
-  readonly measure: Measure
+  readonly measure: ReadPartMeasure
   readonly global: ReadGlobalMeasure
 }
 

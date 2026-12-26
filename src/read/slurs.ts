@@ -230,7 +230,7 @@ export class SlurResolver implements PartCollector {
       position,
       voice,
       grace,
-      covers: position,
+      covers: { measure, position },
       payload: { event, note, side, lineType },
       where,
     })
@@ -283,7 +283,7 @@ export class SlurResolver implements PartCollector {
       position,
       voice,
       grace,
-      covers: position,
+      covers: { measure, position },
       where,
       stop: { event, note, sideEnd },
     })
@@ -307,7 +307,7 @@ export class SlurResolver implements PartCollector {
       measure,
       position,
       voice,
-      covers: position,
+      covers: { measure, position },
       dropped: true,
       where,
     })

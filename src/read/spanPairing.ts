@@ -2,43 +2,33 @@
 // order the music has them rather than the order the document writes them.
 
 import { compareFractions, isZero } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
+import type { SpanStop } from '../model/score.js'
 import type { WrittenAt } from './collector.js'
+import { compareGraceIndexes, comparePositions } from './places.js'
+import type { PartPosition } from './places.js'
 
-/** Where an end of a span is written, and what it marks, whichever end it is. */
-export interface EndPlace {
+/**
+ * Where an end of a span is written, which is what puts the ends in order, and what
+ * it marks, whichever end it is.
+ */
+export interface EndPlace extends PartPosition {
   /** What the source numbers it, so two open at once can be told apart. */
   number: string
-  /** Where in the score: a measure's place in the part, and a point in it. */
-  measure: number
-  /** Where it is written, which is what puts the ends in order. */
-  position: Fraction
   /**
    * Where the source writes it, for a span an <offset> can move. The ends of
    * such a span are in the order of the places they are written at, because an
    * offset moves the mark and not the end it belongs to.
    */
-  cursor?: Pick<EndPlace, 'measure' | 'position'>
+  cursor?: PartPosition
   /**
    * The place it marks. The two differ for the stop of an octave
    * shift: MNX states the end as the place of the last event covered, and
    * MusicXML writes the stop after that event. Ordering must still use where
    * the stop was written, or it would sort before the start it belongs to.
+   * An octave shift stopped before any event of its measure covers the last
+   * event before the barline, which is in a measure before.
    */
-  covers: Fraction
-  /**
-   * Which grace note at that place it marks, where grace notes sit there.
-   * Counted back from the note they ornament, as MNX counts: that note is 0
-   * and the rightmost grace note is 1. Unset where the place has no grace
-   * notes, which reads as before all of them.
-   */
-  coversGraceIndex?: number
-  /**
-   * The measure of the place it marks, where that is not the measure it is
-   * written in. An octave shift stopped before any event of its measure
-   * covers the last event before the barline.
-   */
-  coversMeasure?: number
+  covers: SpanStop
   /**
    * Whether grace notes of its staff stand where a stop is written, before it in
    * the document, in any voice.
@@ -46,7 +36,7 @@ export interface EndPlace {
   afterGraceNotes?: boolean
   /**
    * Which note at its position a stop is written before, where it follows grace
-   * notes there. Counted as coversGraceIndex is, once the measure is whole.
+   * notes there. Counted as SpanStop says, once the measure is whole.
    */
   graceIndex?: number
   /**
@@ -287,22 +277,14 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
     // the point it covers can still fall before it, when the two ends
     // interleave through a backup or forward, or when the stop opens the
     // measure the start opens.
-    const coversMeasure = end.coversMeasure ?? end.measure
-    if (
-      coversMeasure < started.measure ||
-      (coversMeasure === started.measure && compareFractions(end.covers, started.position) < 0)
-    ) {
+    const covered = comparePositions(end.covers, started)
+    if (covered < 0) {
       report('backwards-stop', end)
       continue
     }
 
     // Two offsets can bring the ends of a span to one point.
-    if (
-      noLength &&
-      coversMeasure === started.measure &&
-      compareFractions(end.covers, started.position) === 0 &&
-      !overGraceNotes?.(started.payload, end)
-    ) {
+    if (noLength && covered === 0 && !overGraceNotes?.(started.payload, end)) {
       noLength(started, end)
       continue
     }
@@ -364,7 +346,7 @@ function closedAhead<E extends EndPlace & { kind: 'start' | 'stop' }>(
  * point and, where grace notes sit there, the one it marks.
  */
 function instantOf(stop: EndPlace): string {
-  return `${pointOf(stop)} ${String(stop.coversGraceIndex)}`
+  return `${pointOf(stop)} ${String(stop.covers.graceIndex)}`
 }
 
 /** The point a stop is written at, with its number, voice and staff. */
@@ -414,7 +396,7 @@ export function inTimeOrder<E extends EndPlace & { kind: 'start' | 'stop' }>(
   atSamePoint: SamePoint,
 ): E[] {
   const placeOf = (end: E) => end.cursor ?? end
-  const instantAt = ({ measure, position }: Pick<EndPlace, 'measure' | 'position'>) =>
+  const instantAt = ({ measure, position }: PartPosition) =>
     JSON.stringify([measure, position.num, position.den])
   // Where an offset moves an end written at an instant, the ends there are not
   // at one point, and only the document says which comes first.
@@ -425,8 +407,7 @@ export function inTimeOrder<E extends EndPlace & { kind: 'start' | 'stop' }>(
   )
   return [...ends].sort((a, b) => {
     const [placeA, placeB] = [placeOf(a), placeOf(b)]
-    if (placeA.measure !== placeB.measure) return placeA.measure - placeB.measure
-    const byPosition = compareFractions(placeA.position, placeB.position)
+    const byPosition = comparePositions(placeA, placeB)
     if (byPosition !== 0) return byPosition
     if (asWritten.has(instantAt(placeA))) return 0
     // A grace note sounds before the beat, so its end comes first whichever
@@ -435,7 +416,7 @@ export function inTimeOrder<E extends EndPlace & { kind: 'start' | 'stop' }>(
     if ((a.grace ?? false) !== (b.grace ?? false)) return a.grace ? -1 : 1
     if (atSamePoint === 'stop-first' && a.kind !== b.kind) return a.kind === 'stop' ? -1 : 1
     // Only a stop states one, and one that states none is before the grace notes.
-    return Math.sign((b.graceIndex ?? Infinity) - (a.graceIndex ?? Infinity)) || 0
+    return compareGraceIndexes(a.graceIndex, b.graceIndex)
   })
 }
 

@@ -1,18 +1,18 @@
 // Reading a <metronome>: a tempo mark.
 
 import type { Fraction } from '../fraction.js'
-import type { Tempo } from '../model/score.js'
 import { trimmedText } from '../xml/tree.js'
 import type { ElementReader } from './element.js'
 import { noteValueBaseOf } from './noteValues.js'
 import { parseDecimal } from './numbers.js'
 import type { ReadingContext } from './readingContext.js'
+import type { ReadTempo } from './unfinished.js'
 
 export function readMetronome(
   reader: ElementReader,
   position: Fraction,
   context: ReadingContext,
-): Tempo[] {
+): ReadTempo[] {
   const element = reader.element
   // MusicXML allows several <beat-unit> children: a second one states the
   // tempo as one note value equalling another. Every part of the mark is read
@@ -28,7 +28,7 @@ export function readMetronome(
   // it, so every part that states it goes with it rather than being reported
   // one by one. <metronome-arrows> is among them here, and only here: on a
   // mark that does convert, the arrows are a loss of their own.
-  const dropWholeMark = (): Tempo[] => {
+  const dropWholeMark = (): ReadTempo[] => {
     reader.skip(...element.children.map((found) => found.name))
     return []
   }

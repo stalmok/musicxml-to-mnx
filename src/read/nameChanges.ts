@@ -3,12 +3,13 @@
 // the next system on. MNX states the names of a part once, and labels a staff
 // in the layout of a system, so a changed name goes into those layouts.
 
-import type { Part, Score } from '../model/score.js'
+import type { Part } from '../model/score.js'
 import type { ReportContext, WarningCollector } from './collector.js'
 import { displayedName } from './element.js'
 import type { ElementReader } from './element.js'
 import { systemStarts } from './systems.js'
 import type { XmlElement } from '../xml/parse.js'
+import type { ReadScore } from './unfinished.js'
 
 type Names = Pick<Part, 'name' | 'shortName'>
 
@@ -97,7 +98,7 @@ export class NameChanges {
  * the part. `changes` runs along the parts of the score.
  */
 export function labelsBySystem(
-  { globalMeasures, parts }: Score,
+  { globalMeasures, parts }: ReadScore,
   changes: readonly NameChanges[],
   warnings: WarningCollector,
 ): ReadonlyMap<number, ReadonlyMap<string, string>> {

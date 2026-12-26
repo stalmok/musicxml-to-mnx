@@ -12,13 +12,14 @@ import type {
   Key,
   RepeatEnd,
   Segno,
-  Tempo,
 } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import type { ReportContext, WarningCollector } from './collector.js'
 import type { Stated } from './element.js'
-import { canShareNote, takeGraceIndex } from './graceMarks.js'
+import { takeGraceIndex } from './graceMarks.js'
 import type { StatedTempo } from './measureMarks.js'
+import { canShareNote } from './places.js'
+import type { ReadTempo } from './unfinished.js'
 
 /**
  * A segno or a coda a <sound segno> or <sound coda> names. In a score that
@@ -342,11 +343,7 @@ function mergeTempos(
       takeGraceIndex(same.value, tempo.value)
       continue
     }
-    const at = merged.findIndex(
-      ({ value }) =>
-        compareFractions(value.position, tempo.value.position) === 0 &&
-        canShareNote(value, tempo.value),
-    )
+    const at = merged.findIndex(({ value }) => canShareNote(value, tempo.value))
     if (at >= 0) {
       // A mark below existing.length is an earlier part's, and one at or past
       // it is this part's own. Only the wording of the report differs.
@@ -368,12 +365,11 @@ function mergeTempos(
   return merged
 }
 
-function sameTempo(a: Tempo, b: Tempo): boolean {
+function sameTempo(a: ReadTempo, b: ReadTempo): boolean {
   return (
     a.bpm === b.bpm &&
     a.value.base === b.value.base &&
     a.value.dots === b.value.dots &&
-    compareFractions(a.position, b.position) === 0 &&
     canShareNote(a, b)
   )
 }

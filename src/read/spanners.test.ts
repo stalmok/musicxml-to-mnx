@@ -2834,8 +2834,15 @@ describe('pairing the two ends of a span', () => {
     kind: 'start' | 'stop',
     position: Fraction,
     covers: Fraction,
+    measure = 0,
   ): SpanEnd<string, undefined> => {
-    const place = { number: '1', measure: 0, position, covers, where: WRITTEN }
+    const place = {
+      number: '1',
+      measure,
+      position,
+      covers: { measure, position: covers },
+      where: WRITTEN,
+    }
     return kind === 'start'
       ? { ...place, kind, payload: 'span' }
       : { ...place, kind, stop: undefined }
@@ -2881,8 +2888,8 @@ describe('pairing the two ends of a span', () => {
   test('joins a stop in a later measure covering a point before its start', () => {
     const joined: string[] = []
     const reported: string[] = []
-    const start = { ...spanEnd('start', fraction(3, 4), fraction(3, 4)), measure: 0 }
-    const stop = { ...spanEnd('stop', fraction(0), fraction(0)), measure: 1 }
+    const start = spanEnd('start', fraction(3, 4), fraction(3, 4))
+    const stop = spanEnd('stop', fraction(0), fraction(0), 1)
 
     pairSpans<string, undefined>(
       [start, stop],
@@ -2933,7 +2940,7 @@ describe('whether a voice accounts for its own slurs', () => {
       number: '1',
       measure: 0,
       position: fraction(index, 4),
-      covers: fraction(index, 4),
+      covers: { measure: 0, position: fraction(index, 4) },
       where: WRITTEN,
     }
     return kind === 'start'
@@ -2991,7 +2998,7 @@ describe('the order the ends of a span are read in', () => {
       number: '1',
       measure,
       position,
-      covers: position,
+      covers: { measure, position },
       where: WRITTEN,
       ...(grace === undefined ? {} : { grace }),
     }
@@ -3108,10 +3115,10 @@ describe('the order the ends of a span are read in', () => {
       [
         end('start', 0, fraction(0), 'first'),
         end('start', 0, fraction(1, 4), 'second'),
-        { ...end('stop', 0, fraction(1, 2)), covers: fraction(1, 2) },
-        { ...end('stop', 0, fraction(1, 2)), covers: fraction(3, 8) },
+        { ...end('stop', 0, fraction(1, 2)), covers: { measure: 0, position: fraction(1, 2) } },
+        { ...end('stop', 0, fraction(1, 2)), covers: { measure: 0, position: fraction(3, 8) } },
       ],
-      (payload, stop) => joined.push(`${payload} covering ${String(stop.covers.den)}`),
+      (payload, stop) => joined.push(`${payload} covering ${String(stop.covers.position.den)}`),
       () => undefined,
     )
 
@@ -3158,7 +3165,7 @@ describe('pairing ties by time', () => {
       number: 'E',
       measure: 0,
       position: fraction(0),
-      covers: fraction(0),
+      covers: { measure: 0, position: fraction(0) },
       where: WRITTEN,
       voice: at.voice ?? '1',
       grace: at.grace ?? false,

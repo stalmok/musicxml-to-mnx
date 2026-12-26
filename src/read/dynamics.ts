@@ -5,7 +5,6 @@ import type { Fraction } from '../fraction.js'
 import type {
   AccentPrefix,
   AccentSuffix,
-  Dynamic,
   DynamicValue,
   RelativeDynamicValue,
 } from '../model/score.js'
@@ -13,6 +12,7 @@ import type { XmlElement } from '../xml/parse.js'
 import { attribute, peekAttribute, text, trimmedText } from '../xml/tree.js'
 import type { ElementReader } from './element.js'
 import { recogniser } from './tables.js'
+import type { ReadDynamic } from './unfinished.js'
 import type { PendingWording } from './wording.js'
 import type { ReadingContext } from './readingContext.js'
 
@@ -205,8 +205,8 @@ export function readDynamics(
   placement: 'above' | 'below' | undefined,
   wording: PendingWording,
   context: ReadingContext,
-): Dynamic[] {
-  const dynamics: Dynamic[] = []
+): ReadDynamic[] {
+  const dynamics: ReadDynamic[] = []
 
   const marks = element.element.children
   // Where the pieces a split mark took in run out.
