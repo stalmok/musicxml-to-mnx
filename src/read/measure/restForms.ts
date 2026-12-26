@@ -25,9 +25,7 @@ import type { ReadEvent } from '../shared/unfinished.js'
 export type MeasureRestForm = 'sequence' | 'event' | 'space' | 'silence'
 
 /** What a measure rest loses in each form it can take. */
-export type MeasureRestReports<Form extends MeasureRestForm = MeasureRestForm> = Partial<
-  Record<Form, () => void>
->
+export type MeasureRestReports = Partial<Record<MeasureRestForm, () => void>>
 
 /**
  * A rest that fills its voice's measure, or may, until MeasureBuilder.finish
@@ -43,18 +41,21 @@ export type MeasureRestReports<Form extends MeasureRestForm = MeasureRestForm> =
  *   only an event holds, so it stays the event it was read as.
  */
 export type MeasureRest =
-  | { readonly origin: 'fills-as-event' }
+  | { readonly origin: 'fills-as-event'; readonly alone: boolean }
   | {
       readonly origin: 'candidate'
       /** The event it was read as, written as the value it lasts. */
       readonly event: Event
       readonly body: EventRest
-      /** The value the source draws it as, which the sequence states, where it says. */
-      readonly drawn: NoteValue | undefined
-      readonly reports: MeasureRestReports<'sequence' | 'event'>
+      /** The value the source draws it as, which the sequence states. */
+      readonly drawn: NoteValue
+      /** Reports what it loses where it stays an event. */
+      readonly reportEvent: () => void
     }
   | {
       readonly origin: 'fills'
+      /** Whether it fills the measure only where nothing follows it. */
+      readonly alone: boolean
       readonly onSequence: FullMeasureRest
       readonly space: Space | undefined
       /** The event a note value writes the rest as, where one does. */
@@ -160,7 +161,7 @@ function withinBound(
 
 /**
  * Reads a rest that is the whole of its voice as that voice's measure rest,
- * the brackets being written, and reports what the form it takes loses.
+ * the brackets being written, and reports what it loses where it stays an event.
  *
  * A bar of silence is drawn with a whole rest whatever the meter says, so a
  * 3/2 measure rests with a whole rest lasting a dotted whole. Where the
@@ -190,7 +191,7 @@ export function settleCandidateRest(
     marked
   const content = voice.tuplets.content()
   if (reached || content.length !== 1 || content[0] !== event) {
-    rest.reports.event?.()
+    rest.reportEvent()
     return
   }
   // The rest is the whole of the voice, so the staff it named stays as
@@ -202,5 +203,4 @@ export function settleCandidateRest(
     staffPosition: rest.body.staffPosition,
     ...(rest.body.enclosure ? { enclosure: rest.body.enclosure } : {}),
   })
-  rest.reports.sequence?.()
 }

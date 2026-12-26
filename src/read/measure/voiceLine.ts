@@ -10,7 +10,7 @@ import type { XmlElement } from '../../xml/parse.js'
 import { LineBeams } from '../notation/beams.js'
 import type { BeamedEvent } from '../notation/beams.js'
 import { TupletTracker } from './tupletTracker.js'
-import type { MeasureRest, MeasureRestReports } from './restForms.js'
+import type { MeasureRest } from './restForms.js'
 import type {
   Event,
   EventRest,
@@ -377,13 +377,8 @@ export class VoiceLine {
    * Marks the rest just added as one that could be this line's measure rest,
    * to be settled by finish once the voice is whole.
    */
-  markMeasureRest(
-    event: Event,
-    body: EventRest,
-    drawn: NoteValue | undefined,
-    reports: MeasureRestReports<'sequence' | 'event'>,
-  ): void {
-    this.#layer.measureRest = { origin: 'candidate', event, body, drawn, reports }
+  markMeasureRest(event: Event, body: EventRest, drawn: NoteValue, reportEvent: () => void): void {
+    this.#layer.measureRest = { origin: 'candidate', event, body, drawn, reportEvent }
   }
 
   /**

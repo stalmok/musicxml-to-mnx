@@ -15,7 +15,7 @@ import {
   multiplyFractions,
 } from '../../fraction.js'
 import type { Fraction } from '../../fraction.js'
-import type { NoteValue } from '../../model/score.js'
+import type { NoteValue, TimeSignature } from '../../model/score.js'
 import type { XmlElement } from '../../xml/parse.js'
 import type { ElementReader } from '../shared/element.js'
 import { attribute, children, descendants, readWholeElement } from '../../xml/tree.js'
@@ -44,18 +44,16 @@ import type { MeasureContext, ReadingContext } from '../shared/readingContext.js
  * - `ordinary`: it is not the measure's rest.
  * - `candidate`: it may be the measure's rest, and is held as an ordinary rest
  *   until the voice is whole. MeasureBuilder.finish settles it. It carries the
- *   written value, where it states one, and the length that disagree, for the
- *   reading where it stays an ordinary rest.
+ *   written value and the length that disagree, for the reading where it stays
+ *   an ordinary rest.
  * - `fills`: it is the measure's rest as it stands.
  */
 export type RestReading =
   | { kind: 'ordinary' }
   | {
       kind: 'candidate'
-      written: NoteValue | undefined
+      written: NoteValue
       duration: Fraction
-      /** Reports what the rest loses on the sequence, where it loses its length. */
-      reportLength: ((context: ReadingContext) => void) | undefined
     }
   | {
       kind: 'fills'
@@ -85,6 +83,8 @@ export type RestReading =
        * that is what makes it the measure's rest.
        */
       unwritableLength: Fraction | undefined
+      /** The time signature in force, where the rest is longer than it says. */
+      longerThan: TimeSignature | undefined
     }
 
 export type FillsMeasure = Extract<RestReading, { kind: 'fills' }>
@@ -145,14 +145,34 @@ export function readRest(note: RestNote, state: PartState, builder: MeasureBuild
       ? duration
       : undefined
 
+  // A part with no time signature of its own is held to the score's, which its
+  // source never says. A rest with no written value can last longer than that
+  // where the parts disagree, or where the measure is unmetered. It is the
+  // voice's silence through the measure, as a length no note value writes is,
+  // whatever the measure's length is in the score.
+  const { time } = state
+  const longerThan =
+    rest !== undefined &&
+    !markedAsTheMeasure &&
+    written === undefined &&
+    duration !== undefined &&
+    time !== undefined &&
+    state.ownTime === undefined &&
+    !state.divisions?.assumed &&
+    compareFractions(duration, lengthOfTime(time)) > 0 &&
+    !builder.restsTheMeasure(voice) &&
+    soundsFirst
+      ? time
+      : undefined
+
   // A slur only passing over the rest needs no target. The checks read the
   // element directly so that an unkept lyric or slur stays unread and
   // reported.
   const carriesLyric = element.element.children.some((c) => c.name === 'lyric')
   const carriesSlurEnd = statesSlurEnd(element.element)
+  const lasts = longerThan ? measure : duration
   const eventValue =
-    written ??
-    (duration !== undefined && !state.divisions?.assumed ? noteValueOf(duration) : undefined)
+    written ?? (lasts !== undefined && !state.divisions?.assumed ? noteValueOf(lasts) : undefined)
 
   // A rest the source marks as the measure's is the measure's rest only where
   // it is the whole of its voice. Early-music editions bar their parts at
@@ -172,7 +192,8 @@ export function readRest(note: RestNote, state: PartState, builder: MeasureBuild
     rest !== undefined &&
     ((markedAsTheMeasure && !markedCandidate) ||
       drawnToTheMeasure ||
-      unwritableLength !== undefined)
+      unwritableLength !== undefined ||
+      longerThan !== undefined)
 
   // A bar of silence is drawn with a whole rest whatever the meter, so a rest
   // opening a voice can state a written value shorter than the measure it
@@ -208,38 +229,10 @@ export function readRest(note: RestNote, state: PartState, builder: MeasureBuild
       canStayEvent: eventValue !== undefined && !builder.restsTheMeasure(voice),
       needsEvent: carriesLyric || carriesSlurEnd,
       unwritableLength,
+      longerThan,
     }
   }
-  if (isCandidate) return { kind: 'candidate', written, duration, reportLength: undefined }
-
-  // A part with no time signature of its own is held to the score's, which its
-  // source never says. A rest with no written value can last longer than that
-  // where the parts disagree, or where the measure is unmetered. Alone in its
-  // voice it is the voice's silence through the measure, as a length no note
-  // value writes is, whatever the measure's length is in the score.
-  const { time } = state
-  if (
-    rest !== undefined &&
-    written === undefined &&
-    duration !== undefined &&
-    time !== undefined &&
-    state.ownTime === undefined &&
-    !state.divisions?.assumed &&
-    compareFractions(duration, lengthOfTime(time)) > 0 &&
-    !carriesSlurEnd &&
-    !builder.restsTheMeasure(voice) &&
-    soundsFirst
-  ) {
-    const why = `and is longer than the ${String(time.count)}/${String(time.unit)} in force. `
-    return {
-      kind: 'candidate',
-      written,
-      duration,
-      reportLength: (context) => {
-        reportRestLength(rest, duration, `this measure, ${why}`, context)
-      },
-    }
-  }
+  if (isCandidate) return { kind: 'candidate', written, duration }
   return { kind: 'ordinary' }
 }
 
@@ -255,6 +248,37 @@ function reportRestLength(
     `A rest lasting ${describeLength(lasts)} is the whole of its voice in ${where}` +
       'MNX states such a rest on the sequence, which carries no length, so the ' +
       'length is not converted.',
+    rest,
+  )
+}
+
+/**
+ * Whether the rest fills the measure only where nothing follows it in its voice.
+ * A note value writes how long it lasts, so with more after it the source can
+ * mean a longer measure.
+ */
+export function restsAlone({ longerThan, unwritableLength }: FillsMeasure): boolean {
+  return longerThan !== undefined && unwritableLength === undefined
+}
+
+const longerThanMeasure = ({ count, unit }: TimeSignature): string =>
+  `this measure, and is longer than the ${String(count)}/${String(unit)} in force. `
+
+/**
+ * Reports the length of a rest longer than the time signature in force, where
+ * it is written as an event or a space of the measure's length.
+ */
+export function reportCutRest(
+  { rest, longerThan }: FillsMeasure,
+  duration: Fraction | undefined,
+  context: ReadingContext,
+): void {
+  if (!longerThan || !duration) return
+  context.report(
+    'unrepresentable:rest-length',
+    `A rest lasting ${describeLength(duration)} is the whole of its voice in ` +
+      `${longerThanMeasure(longerThan)}MNX treats a measure that runs past its time ` +
+      'signature as an error, so the rest is converted as long as the measure.',
     rest,
   )
 }
@@ -316,7 +340,7 @@ export function setMeasureRest(
     })
   }
 
-  const { eventValue: restValue, unwritableLength: unwritableRest } = fills
+  const { eventValue: restValue, unwritableLength: unwritableRest, longerThan } = fills
 
   // A rest written as a space is not drawn, so its hiding is reported in the
   // other forms alone. Where the rest cannot stay an event, only its fermata is
@@ -326,7 +350,8 @@ export function setMeasureRest(
   // Where the source states no <duration>, the rest lasts the measure. A bar
   // of silence is drawn as a whole rest in any meter, so the written value is
   // what it lasts only where no time signature says how long the measure is.
-  const lasts = duration ?? measureLength(state) ?? (written && lengthOf(written))
+  const stated = longerThan ? undefined : duration
+  const lasts = stated ?? measureLength(state) ?? (written && lengthOf(written))
   const fermata = readFermata(eventNotations, context)
   builder.setFullMeasure(
     voice,
@@ -339,6 +364,8 @@ export function setMeasureRest(
       ...enclosed,
     },
     lasts,
+    longerThan && duration,
+    restsAlone(fills),
     staff,
     // What grace notes beside the rest write it as. A marking, a stem, a
     // lyric or a slur would have kept it an event already.
@@ -364,6 +391,7 @@ export function setMeasureRest(
       event: () => {
         reportHidden()
         reportRestEventValue(element, written, lasts, false, context)
+        reportCutRest(fills, duration, context)
       },
       sequence: () => {
         reportHidden()
@@ -382,6 +410,8 @@ export function setMeasureRest(
               : 'this measure, and no note value can write that length. ',
             context,
           )
+        } else if (longerThan && duration) {
+          reportRestLength(fills.rest, duration, longerThanMeasure(longerThan), context)
         }
       },
       space: () => {
@@ -393,6 +423,7 @@ export function setMeasureRest(
             'is not drawn, nor a fermata, a position or parentheses stated on it.',
           fills.rest,
         )
+        reportCutRest(fills, duration, context)
       },
     },
     context.path,

@@ -2820,6 +2820,11 @@ describe('a rest in a part stating no time signature', () => {
         .join('') +
       '</part>'
     const REST = '<note><rest measure="yes"/></note>'
+    const GRACE =
+      '<note><grace/><pitch><step>C</step><octave>4</octave></pitch><type>eighth</type></note>'
+    const NOTE =
+      '<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration></note>'
+    const LYRIC = '<lyric><text>la</text></lyric>'
     const FORWARD = '<forward><duration>1</duration></forward>'
     const BACK = (units: number) => `<backup><duration>${String(units)}</duration></backup>`
     const SENZA = '<attributes><divisions>1</divisions><time><senza-misura/></time></attributes>'
@@ -2899,19 +2904,180 @@ describe('a rest in a part stating no time signature', () => {
     test.each([
       ['beside another rest', whole() + '<note><rest/><duration>1</duration></note>'],
       [
-        'after a grace note',
-        '<note><grace/><pitch><step>C</step><octave>4</octave></pitch><type>eighth</type></note>' +
-          whole(),
+        'with a lyric beside another rest',
+        whole('<rest/>', LYRIC) + '<note><rest/><duration>1</duration></note>',
       ],
+      [
+        'after a grace note and before another rest',
+        GRACE + whole() + '<note><rest/><duration>1</duration></note>',
+      ],
+      ['before a note', whole() + NOTE],
       [
         'after silence',
         '<forward><duration>1</duration></forward>' + '<note><rest/><duration>4</duration></note>',
       ],
       ['drawn with a value', whole('<rest/>', '<type>whole</type>')],
-      ['with a lyric', whole('<rest/>', '<lyric><text>la</text></lyric>')],
-      ['where a slur starts', whole('<rest/>', '<notations><slur type="start"/></notations>')],
     ])('refuses one %s', (_, second) => {
       expect(readFailure(disagreeing(second)).detail).toContain('past the 3/4 in force')
+    })
+
+    // The rest lasts the measure, and a dotted half writes that. Only an event
+    // holds what these carry, or stands beside a grace note.
+    describe('and kept an event', () => {
+      const DOTTED_HALF = { duration: { base: 'half', dots: 1 }, rest: {} }
+      const ACCENT = '<notations><articulations><accent/></articulations></notations>'
+
+      test.each([
+        ['a lyric', whole('<rest/>', LYRIC), { lyrics: expect.any(Object) as unknown }],
+        ['an accent', whole('<rest/>', ACCENT), { markings: { accent: {} } }],
+        ['a stem', whole('<rest/>', '<stem>up</stem>'), { stemDirection: 'up' }],
+        [
+          'a lyric, where no note value writes its length',
+          whole('<rest/>', LYRIC).replace('>4<', '>5<'),
+          { lyrics: expect.any(Object) as unknown },
+        ],
+      ])('writes one that carries %s as an event of the measure', (_, second, carried) => {
+        const { sequences, warnings } = third(disagreeing(second))
+
+        expect(sequences).toEqual([{ content: [{ ...DOTTED_HALF, ...carried }] }])
+        expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:rest-length'])
+      })
+
+      test('reports the length of one it writes as an event', () => {
+        expect(third(disagreeing(whole('<rest/>', LYRIC))).warnings).toEqual([
+          {
+            code: 'unrepresentable:rest-length',
+            message:
+              'A rest lasting a whole is the whole of its voice in this measure, and is longer ' +
+              'than the 3/4 in force. MNX treats a measure that runs past its time signature as ' +
+              'an error, so the rest is converted as long as the measure.',
+            element: 'rest',
+            attribute: undefined,
+            context: { part: 'P3', measure: 2, line: 1 },
+          },
+        ])
+      })
+
+      test('starts and ends a slur on it', () => {
+        const slur = (type: string) => `<notations><slur type="${type}"/></notations>`
+        const ends = (first: string, second: string) => {
+          const source = disagreeing(second).replace(
+            `<attributes><divisions>1</divisions></attributes>${whole()}`,
+            `<attributes><divisions>1</divisions></attributes>${first}`,
+          )
+          const { mnx, warnings } = convertValid(source)
+          return {
+            events: mnx.parts[2]!.measures.map(({ sequences }) => sequences[0]?.content[0]),
+            codes: warnings.filter(({ context }) => context.part === 'P3').map((w) => w.code),
+          }
+        }
+        const { events, codes } = ends(
+          NOTE.replace('>1<', '>4<').replace('</note>', `${slur('start')}</note>`),
+          whole('<rest/>', slur('stop')),
+        )
+        const id = (events[1] as { id?: string }).id
+
+        expect(id).toBeDefined()
+        expect(events).toMatchObject([{ slurs: [{ target: id }] }, DOTTED_HALF])
+        expect(codes).toEqual(['unrepresentable:rest-length'])
+        expect(third(disagreeing(whole('<rest/>', slur('start')))).sequences).toEqual([
+          { content: [DOTTED_HALF] },
+        ])
+      })
+
+      test.each([
+        ['before', GRACE + whole(), ['grace', DOTTED_HALF]],
+        ['after', whole() + GRACE, [DOTTED_HALF, 'grace']],
+        [
+          'before, where no note value writes its length',
+          GRACE + whole().replace('>4<', '>5<'),
+          ['grace', DOTTED_HALF],
+        ],
+        [
+          'after, where no note value writes its length',
+          whole().replace('>4<', '>5<') + GRACE,
+          [DOTTED_HALF, 'grace'],
+        ],
+      ])('writes one beside a grace note %s it as an event', (_, second, content) => {
+        const { sequences, warnings } = third(disagreeing(second))
+
+        expect(sequences).toEqual([
+          {
+            content: content.map((item) =>
+              item === 'grace' ? (expect.objectContaining({ type: 'grace' }) as unknown) : item,
+            ),
+          },
+        ])
+        expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:rest-length'])
+        expect(warnings[0]?.message).toContain('so the rest is converted as long as the measure')
+      })
+
+      // The grace notes after the rest are drawn before the barline it ends at.
+      test('places a dynamic between grace notes after it at the barline', () => {
+        const forte =
+          '<direction><direction-type><dynamics><f/></dynamics></direction-type></direction>'
+        const { mnx } = convertValid(disagreeing(whole() + GRACE + forte + GRACE))
+
+        expect(mnx.parts[2]?.measures[1]?.dynamics).toMatchObject([
+          { position: { fraction: [3, 4], graceIndex: 1 } },
+        ])
+      })
+
+      test('writes a hidden one beside a grace note as a space', () => {
+        const { sequences, warnings } = third(
+          disagreeing(GRACE + whole('<rest/>', '', ' print-object="no"')),
+        )
+
+        expect(sequences).toMatchObject([
+          { content: [{ type: 'grace' }, { type: 'space', duration: [3, 4] }] },
+        ])
+        expect(warnings).toEqual([])
+      })
+
+      // No note value writes 5/4, so there is no event to hold the lyric.
+      describe('in 5/4, which no note value writes', () => {
+        const inFive = (second: string) =>
+          third(disagreeing(second).replace('>3</beats>', '>5</beats>'))
+        const long = (carried = '') => `<note><rest/><duration>6</duration>${carried}</note>`
+
+        test('writes one with a lyric on the sequence, and reports the lyric', () => {
+          const { sequences, warnings } = inFive(long(LYRIC))
+
+          expect(sequences).toEqual([{ content: [], fullMeasure: {} }])
+          expect(warnings.map((w) => [w.code, w.element])).toEqual([
+            ['unrepresentable:rest-length', 'rest'],
+            ['unrepresentable:element', 'lyric'],
+          ])
+        })
+
+        test('writes one beside a grace note as a space of the measure', () => {
+          const { sequences, warnings } = inFive(GRACE + long())
+
+          expect(sequences).toMatchObject([
+            { content: [{ type: 'grace' }, { type: 'space', duration: [5, 4] }] },
+          ])
+          expect(warnings.map((w) => w.code)).toEqual([
+            'unrepresentable:grace-beside-rest',
+            'unrepresentable:rest-length',
+          ])
+        })
+      })
+
+      // A length no note value writes is the measure's rest whatever follows it.
+      test('drops a rest after one whose length no note value writes', () => {
+        const { sequences, warnings } = third(
+          disagreeing(
+            whole('<rest/>', LYRIC).replace('>4<', '>5<') +
+              '<note><rest/><duration>1</duration></note>',
+          ),
+        )
+
+        expect(sequences).toMatchObject([{ content: [DOTTED_HALF] }])
+        expect(warnings.map((w) => w.code)).toEqual([
+          'unrepresentable:rest-length',
+          'redundant:rest',
+        ])
+      })
     })
 
     // The rest ends at the barline, so what is written after it stands there.

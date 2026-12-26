@@ -52,10 +52,13 @@ export interface PlacedGraceNote extends PlacedEvent {
   beams: BeamedEvent[]
 }
 
-/** Whether the voice rests its measure with a rest that fills it as read. */
-function restFills(builder: VoiceBuilder): boolean {
-  const origin = builder.measureRest?.origin
-  return origin !== undefined && origin !== 'candidate'
+/**
+ * Whether the voice rests its measure with a rest that fills it as read. One
+ * that does so only `alone` does not count: a note or rest after it is kept, and
+ * the measure is refused for its length.
+ */
+function restFills({ measureRest }: VoiceBuilder): boolean {
+  return measureRest !== undefined && measureRest.origin !== 'candidate' && !measureRest.alone
 }
 
 function restBesideNotes(path: DocumentPath, line: number): MusicXMLError {
@@ -477,6 +480,10 @@ export class MeasureBuilder {
     voice: VoiceLine,
     rest: FullMeasureRest,
     lasts: Fraction | undefined,
+    /** How long the source draws it, where that is longer than the measure. */
+    overlong: Fraction | undefined,
+    /** Whether it fills the measure only where nothing follows it. */
+    alone: boolean,
     staff: number | undefined,
     asEvent: (() => ReadEvent) | undefined,
     silence: Fraction | undefined,
@@ -503,13 +510,14 @@ export class MeasureBuilder {
     const space: Space | undefined = lasts && { kind: 'space', duration: lasts }
     if (space) {
       builder.tuplets.append(space)
-      builder.end = addFractions(at, space.duration)
+      builder.end = addFractions(at, overlong ?? space.duration)
       this.#cursor.moveTo(builder.end)
     }
     builder.grace = undefined
     this.#lastWritten = 'rest'
     builder.measureRest = {
       origin: 'fills',
+      alone,
       onSequence: rest,
       space,
       asEvent,
@@ -531,13 +539,15 @@ export class MeasureBuilder {
     event: ReadEvent,
     notations: readonly EventNotation[],
     duration: Fraction,
+    /** Whether it fills the measure only where nothing follows it. */
+    alone: boolean,
     path: DocumentPath,
     line: number,
     staff: number | undefined,
   ): PlacedEvent {
     this.#requireRoomForMeasureRest(voice, path, line)
     const placed = this.addEvent(voice, event, notations, undefined, duration, path, line, staff)
-    layerOf(voice).measureRest = { origin: 'fills-as-event' }
+    layerOf(voice).measureRest = { origin: 'fills-as-event', alone }
     return placed
   }
 
