@@ -101,14 +101,15 @@ export class MeasureSignatures {
   }
 
   /**
-   * Takes what one <attributes> block states, read at `at` in the measure. `place`
-   * says where it stands among grace notes there, once they are read.
+   * Takes what one <attributes> block states, which stands at `at` in the
+   * measure and is read with the cursor at `cursor`. `place` says where it
+   * stands among grace notes there, once they are read.
    */
-  add(reading: AttributesReading, at: Fraction, place: GracedMark): void {
+  add(reading: AttributesReading, at: Fraction, cursor: Fraction, place: GracedMark): void {
     const atStart = compareFractions(at, fraction(0)) === 0
     const [firstKey] = reading.keys
     if (firstKey) {
-      this.#addKeys(reading.keys, at, place, firstKey.element)
+      this.#addKeys(reading.keys, at, cursor, place, firstKey.element)
     }
     for (const stated of reading.times) {
       if (stated.value === undefined) {
@@ -141,6 +142,7 @@ export class MeasureSignatures {
   #addKeys(
     written: readonly StaffSignature<Key>[],
     at: Fraction,
+    cursor: Fraction,
     place: GracedMark,
     first: XmlElement,
   ): void {
@@ -151,7 +153,7 @@ export class MeasureSignatures {
             ...stated,
             value: {
               ...stated.value,
-              fifths: transposition.concertFifths(stated.value.fifths, at, first),
+              fifths: transposition.concertFifths(stated.value.fifths, cursor, first),
             },
           }
         : stated,
@@ -160,7 +162,7 @@ export class MeasureSignatures {
     group.statements.push(...keys)
     const key = keys.map((stated) => stated.value).find((stated) => stated !== undefined)
     if (key) {
-      transposition.keyConverted(at, first, this.#context.location, statingOf(keys, first))
+      transposition.keyConverted(cursor, first, this.#context.location, statingOf(keys, first))
     }
     const stated = { value: key, at, element: statingOf(keys, first) }
     if (compareFractions(at, fraction(0)) === 0) {
@@ -552,6 +554,12 @@ export interface MeasureTimes {
    * it changes the time signature.
    */
   stated: TimeSignature | undefined
+  /**
+   * The <attributes> that open the measure although a rest marked as the
+   * measure's is written before them. The rest states no length and no time
+   * signature was in force, so it lasts nothing until they state one.
+   */
+  opening: ReadonlySet<XmlElement>
 }
 
 /** The time signatures a part carries from one measure to the next. */
@@ -620,33 +628,42 @@ export function timesInForce(parts: readonly XmlElement[]): MeasureTimes[][] {
  * The time signatures of one measure of a part, and what the part carries to
  * the next. `inScore` is the one the other parts state. `turnsOnScore` says
  * whether a time signature of the measure stands where it does because of it.
+ * `opened` is given where the measure is walked a second time, with the time
+ * signature its first walk found after a rest that lasted nothing.
  */
 function readMeasureTimes(
   measure: XmlElement,
   carried: CarriedTimes,
   inScore: TimeSignature | undefined,
+  opened?: { blocks: ReadonlySet<XmlElement>; time: TimeSignature },
 ): { times: MeasureTimes; next: CarriedTimes; turnsOnScore: boolean } {
   let { inForce } = carried
-  let opens = inForce
+  let opens = opened?.time ?? inForce
   let settled = false
   let atStart: TimeSignature | undefined
   let late = false
   let lastLate: TimeSignature | undefined
   let measuredByScore = false
   let turnsOnScore = false
+  const opening = new Set<XmlElement>()
+  let restsUnmeasured = false
+  let moved = false
   // A rest marked as the measure's lasts the time signature in force where
   // it is reached, since its length is what places a later statement. A part
   // that states none, or states it is unmetered, takes the score's.
   const measureLasts = () => {
     measuredByScore ||= opens === undefined
     const measured = opens ?? inScore
+    restsUnmeasured ||= measured === undefined
     return measured && lengthOfTime(measured)
   }
-  const divisions = walkMeasure(measure, carried.divisions, measureLasts, (found, at) => {
+  const divisions = walkMeasure(measure, carried.divisions, measureLasts, (found, at, to) => {
+    moved ||= compareFractions(at, to) !== 0
     if (found.name !== 'attributes' || !child(found, 'time')) return
     turnsOnScore ||= measuredByScore
     const time = unlessRefused(() => firstTimeStated(found))
-    if (compareFractions(at, fraction(0)) > 0) {
+    if (restsUnmeasured && !moved) opening.add(found)
+    if (compareFractions(at, fraction(0)) > 0 && !opened?.blocks.has(found)) {
       late = true
       lastLate = time
       inForce = time
@@ -657,11 +674,17 @@ function readMeasureTimes(
       if (!late) inForce = time
     }
   })
+  // The rest lasts the measure once a time signature opens it, which moves the
+  // cursor for whatever follows.
+  if (opening.size > 0 && opens) {
+    const again = readMeasureTimes(measure, carried, inScore, { blocks: opening, time: opens })
+    return { ...again, turnsOnScore }
+  }
   const stated = settled ? atStart : carried.held
   const converted = stated ?? carried.converted
   const held = lastLate && !TIME.same(lastLate, converted) ? lastLate : undefined
   return {
-    times: { inForce: opens, stated },
+    times: { inForce: opens, stated, opening: opened?.blocks ?? opening },
     next: { inForce, converted, held, divisions },
     turnsOnScore,
   }

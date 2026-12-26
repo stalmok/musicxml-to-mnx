@@ -2051,6 +2051,130 @@ describe('the time signature worked out ahead of a part', () => {
     })
   })
 
+  // The rest lasts nothing until the time signature after it says how long the
+  // measure is. The time signature is the measure's, and the rest fills it.
+  describe('the first time signature of the score, after a measure rest that states no <duration>', () => {
+    const REST = '<note><rest measure="yes"/></note>'
+    const named = (found: { count: number; unit: number } | undefined) =>
+      found ? `${String(found.count)}/${String(found.unit)}` : 'none'
+    const parts = (...written: string[][]) =>
+      score(
+        written
+          .map(
+            (measures, part) =>
+              `<part id="P${String(part + 1)}">` +
+              measures
+                .map((body, index) => {
+                  const divisions = index === 0 ? DIVISIONS : ''
+                  return `<measure number="${String(index + 1)}">${divisions}${body}</measure>`
+                })
+                .join('') +
+              '</part>',
+          )
+          .join(''),
+      )
+    const voice = (units: number) =>
+      '<note><pitch><step>C</step><octave>4</octave></pitch>' +
+      `<duration>${String(units)}</duration><voice>2</voice></note>`
+    const forward = (units: number) => `<forward><duration>${String(units)}</duration></forward>`
+
+    test.each([
+      ['alone', [[REST + time(3), REST]], '3/4 none', []],
+      ['in a later measure', [[REST, REST + time(3), REST]], 'none 3/4 none', []],
+      [
+        'before another part that states none',
+        [
+          [REST + time(3), REST],
+          [REST, REST],
+        ],
+        '3/4 none',
+        [],
+      ],
+      [
+        'after another part that states none',
+        [
+          [REST, REST],
+          [REST + time(3), REST],
+        ],
+        '3/4 none',
+        [],
+      ],
+      [
+        'where two parts state different ones',
+        [
+          [REST + time(3), REST],
+          [REST + time(4), REST],
+        ],
+        '3/4 none',
+        ['unrepresentable:cross-part-time'],
+      ],
+      [
+        'with a change after the notes of another voice',
+        [[REST + time(3) + backup(12) + voice(12) + time(2), REST]],
+        '3/4 2/4',
+        ['missing:voice'],
+      ],
+      [
+        'with a change after the silence of another voice',
+        [[REST + time(3) + backup(12) + forward(12) + time(2), REST]],
+        '3/4 2/4',
+        [],
+      ],
+      [
+        'stated a second time beside it',
+        [[REST + time(3) + time(2), REST]],
+        '3/4 none',
+        ['inconsistent:time'],
+      ],
+      [
+        'after a senza misura statement beside it',
+        [[REST + senzaMisura + time(2), REST]],
+        'none none',
+        ['inconsistent:time', 'unrepresentable:senza-misura'],
+      ],
+    ])('applies from the start of the measure, %s', (_, written, stated, codes) => {
+      const source = parts(...written)
+      const ahead = timesInForce(parseXmlRoot(source).children)
+      const { score: result, warnings } = read(source)
+
+      const readAhead = ahead[0]!.map((_time, index) =>
+        ahead.map((times) => times[index]?.stated).find((found) => found !== undefined),
+      )
+      expect(readAhead.map(named).join(' ')).toBe(stated)
+      expect(result.globalMeasures.map((measure) => named(measure.time)).join(' ')).toBe(stated)
+      expect(warnings.map((w) => w.code).sort()).toEqual([...codes].sort())
+      expect(result.parts[0]?.measures[0]?.sequences[0]?.fullMeasure).toBeDefined()
+    })
+
+    // An <attributes> stands at one point, so all it states does.
+    test('takes the key and the clef beside it to the start of the measure', () => {
+      const block =
+        '<attributes><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type>' +
+        '</time><clef><sign>F</sign><line>4</line></clef>' +
+        '<transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose></attributes>'
+      const { mnx, warnings } = convertValid(parts([REST + block, REST]))
+
+      expect(mnx.global.measures).toEqual([
+        // One sharp written for an instrument in B flat sounds as one flat.
+        { key: { fifths: -1 }, time: { count: 3, unit: 4 } },
+        {},
+      ])
+      expect(mnx.parts[0]?.measures[0]?.clefs).toEqual([{ clef: { sign: 'F', staffPosition: 2 } }])
+      expect(warnings).toEqual([])
+    })
+
+    // A rest that states its value lasts it, so the time signature follows it.
+    test('opens the next measure after a rest that states its value', () => {
+      const typed = '<note><rest measure="yes"/><type>whole</type></note>'
+
+      expect(
+        readValid(parts([typed + time(3), REST])).globalMeasures.map((measure) =>
+          named(measure.time),
+        ),
+      ).toEqual(['none', '3/4'])
+    })
+  })
+
   // A <forward> of -4 divisions would take the cursor back to the start, and
   // the time signature after it would stand there.
   test('passes over a value the part reader refuses', () => {
