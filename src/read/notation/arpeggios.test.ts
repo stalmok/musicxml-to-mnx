@@ -432,6 +432,13 @@ describe('two brackets on one chord', () => {
     ])
   })
 
+  test('are one where one note states its end twice', () => {
+    const { measure, warnings } = read(head(BOTTOM + BOTTOM) + member('E', TOP))
+
+    expect(spans(measure)).toEqual([['struck', 'note1', 'note2']])
+    expect(warnings).toEqual([])
+  })
+
   test('leave out a mark between them that states no end', () => {
     const { measure, warnings } = read(
       head(BOTTOM) +

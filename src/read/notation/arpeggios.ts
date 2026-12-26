@@ -172,9 +172,9 @@ function bracketsOf(
 ): { lowest: TieTarget; highest: TieTarget }[] | undefined {
   const placeOf = (note: TieTarget) => ordered.findIndex(({ id }) => id === note.id)
   // Where one note ends a bracket and starts the next, its top comes first.
-  const ends = marks
-    .filter(({ end }) => end !== undefined)
-    .sort((a, b) => placeOf(a.note) - placeOf(b.note) || (a.end === 'top' ? -1 : 1))
+  const ends = endsOf(marks).sort(
+    (a, b) => placeOf(a.note) - placeOf(b.note) || (a.end === 'top' ? -1 : 1),
+  )
   if (ends.some(({ note }) => placeOf(note) < 0)) return undefined
   const brackets: { lowest: TieTarget; highest: TieTarget }[] = []
   const numbers = new Set<string>()
@@ -189,12 +189,23 @@ function bracketsOf(
   return brackets
 }
 
+/** The marks that state the end of a bracket. One a note states again counts once. */
+function endsOf(marks: MarkedArpeggio['marks']): MarkedArpeggio['marks'] {
+  return marks.filter(
+    ({ note, end, number }, index) =>
+      end !== undefined &&
+      marks.findIndex(
+        (other) => other.note === note && other.end === end && other.number === number,
+      ) === index,
+  )
+}
+
 /**
  * Whether a chord states more ends than the bottom and the top of one bracket,
  * and does not number them all. A number they all state makes them one bracket.
  */
 function statesSeveral({ marks }: MarkedArpeggio): boolean {
-  const ends = marks.filter(({ end }) => end !== undefined)
+  const ends = endsOf(marks)
   const [one, two, ...more] = ends
   return (
     two !== undefined &&
