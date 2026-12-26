@@ -4,8 +4,8 @@
 // it: those ties state arpeggio, and the last, which joins the next event, nextNote.
 
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
-import { score } from '../../tests/support/musicxml.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { score } from '../../../tests/support/musicxml.js'
 
 interface Written {
   tie?: 'start' | 'stop'

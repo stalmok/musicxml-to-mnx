@@ -2,11 +2,11 @@
 // to-coda jump met on the way back through says whether it is al Fine or al
 // Coda.
 
-import { readFailure, readValid } from '../../tests/support/read.js'
+import { readFailure, readValid } from '../../../tests/support/read.js'
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
-import { WarningCollector } from './shared/collector.js'
-import type { ConversionWarning } from '../warnings.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { WarningCollector } from '../shared/collector.js'
+import type { ConversionWarning } from '../../warnings.js'
 
 const NOTE =
   '<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration>' +

@@ -10,8 +10,8 @@ import {
   fraction,
   isZero,
   multiplyFractions,
-} from '../fraction.js'
-import type { Fraction } from '../fraction.js'
+} from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
 import type {
   Beam,
   Event,
@@ -22,19 +22,19 @@ import type {
   Tie,
   TieTarget,
   Tuplet,
-} from '../model/score.js'
-import type { WarningCollector } from './shared/collector.js'
+} from '../../model/score.js'
+import type { WarningCollector } from '../shared/collector.js'
 import {
   compareGraceIndexes,
   comparePositions,
   graceIndexOf,
   settleGraceIndex,
-} from './shared/places.js'
-import type { Place, PlaceInMeasure } from './shared/places.js'
-import { changeEvents, changeNotes, itemLength, lengthOfQuantity } from './shared/sequenceItems.js'
+} from '../shared/places.js'
+import type { Place, PlaceInMeasure } from '../shared/places.js'
+import { changeEvents, changeNotes, itemLength, lengthOfQuantity } from '../shared/sequenceItems.js'
 import { startOf } from './stretches.js'
 import type { Stretches } from './stretches.js'
-import type { ReadDynamic, ReadHairpin, ReadOttava, ReadPartMeasure } from './shared/unfinished.js'
+import type { ReadDynamic, ReadHairpin, ReadOttava, ReadPartMeasure } from '../shared/unfinished.js'
 
 const MESSAGES = {
   tie:

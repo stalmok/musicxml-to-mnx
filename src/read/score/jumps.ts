@@ -1,15 +1,15 @@
 // Settling each jump once the whole score is known: whether a D.C. or a D.S.
 // is al Fine or al Coda.
 
-import { MusicXMLError } from '../errors.js'
-import type { DocumentPath } from '../errors.js'
-import { compareFractions, fraction } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import type { GlobalMeasure, JumpType, Segno } from '../model/score.js'
-import type { WarningCollector } from './shared/collector.js'
-import type { Stated } from './shared/element.js'
-import type { ReadGlobalMeasure, ReadJump, UndrawnSign } from './part/globalMeasures.js'
-import { settleGraceIndex } from './shared/places.js'
+import { MusicXMLError } from '../../errors.js'
+import type { DocumentPath } from '../../errors.js'
+import { compareFractions, fraction } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import type { GlobalMeasure, JumpType, Segno } from '../../model/score.js'
+import type { WarningCollector } from '../shared/collector.js'
+import type { Stated } from '../shared/element.js'
+import type { ReadGlobalMeasure, ReadJump, UndrawnSign } from '../part/globalMeasures.js'
+import { settleGraceIndex } from '../shared/places.js'
 
 /** A point in the score: a measure index and a location in that measure. */
 interface Point {

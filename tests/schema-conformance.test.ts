@@ -1563,7 +1563,7 @@ const CALL_SITE_LIMITS: Readonly<
         propertiesOf('text-chunk-text').join() === 'text,type',
     },
   ],
-  'src/read/jumps.ts': [
+  'src/read/score/jumps.ts': [
     {
       says: 'a jump names no coda, so a to-coda jump goes to the score’s one coda',
       holds: () => propertiesOf('jump').join() === 'location,type',
@@ -1611,7 +1611,7 @@ const CALL_SITE_LIMITS: Readonly<
       holds: () => schemaDefs['note-tablature']?.required?.join() === 'string',
     },
   ],
-  'src/read/mergeMeasures.ts': [
+  'src/read/score/mergeMeasures.ts': [
     {
       says: 'the score states one key at a measure, in one color',
       holds: () =>

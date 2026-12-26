@@ -1,13 +1,13 @@
 // Where the notes, events and positions of a part lie among the stretches it
 // plays on one instrument each.
 
-import { isZero } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import type { SequenceItem, SpanStop } from '../model/score.js'
-import type { InstrumentStretch, PlayedInstruments } from './part/instrumentChanges.js'
-import { comparePositions, graceIndexOf } from './shared/places.js'
-import type { Place, PlaceInMeasure } from './shared/places.js'
-import { notesIn } from './shared/sequenceItems.js'
+import { isZero } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import type { SequenceItem, SpanStop } from '../../model/score.js'
+import type { InstrumentStretch, PlayedInstruments } from '../part/instrumentChanges.js'
+import { comparePositions, graceIndexOf } from '../shared/places.js'
+import type { Place, PlaceInMeasure } from '../shared/places.js'
+import { notesIn } from '../shared/sequenceItems.js'
 
 /** Whether a stretch starts at the start of a measure or before it. */
 const opensBy = ({ measure, position, graceIndex }: InstrumentStretch, at: number): boolean =>

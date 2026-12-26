@@ -1,14 +1,14 @@
 // Settling multi-measure rests: a part's own once the whole part is read, and
 // the score's once the parts are merged.
 
-import type { SequenceItem } from '../model/score.js'
-import type { WarningCode } from '../warnings.js'
-import type { WarningCollector } from './shared/collector.js'
-import type { Stated } from './shared/element.js'
-import type { ReadGlobalMeasure } from './part/globalMeasures.js'
-import type { PartCollector, PartMeasure } from './part/partCollector.js'
-import type { PartContext } from './shared/readingContext.js'
-import type { ReadPartMeasure } from './shared/unfinished.js'
+import type { SequenceItem } from '../../model/score.js'
+import type { WarningCode } from '../../warnings.js'
+import type { WarningCollector } from '../shared/collector.js'
+import type { Stated } from '../shared/element.js'
+import type { ReadGlobalMeasure } from '../part/globalMeasures.js'
+import type { PartCollector, PartMeasure } from '../part/partCollector.js'
+import type { PartContext } from '../shared/readingContext.js'
+import type { ReadPartMeasure } from '../shared/unfinished.js'
 
 /**
  * The multi-measure rests of a part. A rest that starts inside an earlier

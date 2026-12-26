@@ -1,22 +1,22 @@
 // Merges the measures each part states into the score's measures, and reports
 // where the parts disagree.
 
-import { compareFractions } from '../fraction.js'
-import type { Ending, Fine, Key, Segno } from '../model/score.js'
-import type { XmlElement } from '../xml/parse.js'
-import type { ReportContext, WarningCollector } from './shared/collector.js'
-import type { Stated } from './shared/element.js'
-import { restatesColor, sameFermata, sameNumbers, sameRepeatEnd } from './part/globalMeasures.js'
+import { compareFractions } from '../../fraction.js'
+import type { Ending, Fine, Key, Segno } from '../../model/score.js'
+import type { XmlElement } from '../../xml/parse.js'
+import type { ReportContext, WarningCollector } from '../shared/collector.js'
+import type { Stated } from '../shared/element.js'
+import { restatesColor, sameFermata, sameNumbers, sameRepeatEnd } from '../part/globalMeasures.js'
 import type {
   KeysAcrossParts,
   ReadGlobalMeasure,
   ReadJump,
   TimeDifference,
-} from './part/globalMeasures.js'
-import { takeGraceIndex } from './shared/graceMarks.js'
-import type { StatedTempo } from './part/measureMarks.js'
-import { canShareNote } from './shared/places.js'
-import type { ReadTempo } from './shared/unfinished.js'
+} from '../part/globalMeasures.js'
+import { takeGraceIndex } from '../shared/graceMarks.js'
+import type { StatedTempo } from '../part/measureMarks.js'
+import { canShareNote } from '../shared/places.js'
+import type { ReadTempo } from '../shared/unfinished.js'
 
 /** A part's signatures settled against the score's. */
 export interface AcrossParts extends KeysAcrossParts {

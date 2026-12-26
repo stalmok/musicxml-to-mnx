@@ -5,8 +5,8 @@
 // in. The measures it spans stay ordinary measures in both formats.
 
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
-import { MusicXMLError } from '../errors.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { MusicXMLError } from '../../errors.js'
 
 const REST = '<note><rest measure="yes"/><duration>4</duration></note>'
 const NOTE =
