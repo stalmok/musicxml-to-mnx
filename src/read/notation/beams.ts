@@ -484,7 +484,7 @@ export function beamMarkers(
   for (const beam of element.children('beam')) {
     // Read before the marker is checked, so the fan and the text of a
     // dropped marker are not reported apart from it.
-    const fan = attribute(beam, 'fan')
+    attribute(beam, 'fan')
     const kind = trimmedText(beam)
     // The level is the attribute; the element's own text says what the beam
     // does there, as "begin" or "end". A level MusicXML does not define draws
@@ -493,7 +493,7 @@ export function beamMarkers(
     const level = beamLevel(beam, context)
     if (level === undefined) continue
     if (isBeamValue(kind)) {
-      reportFan(beam, fan, context)
+      reportFan(beam, context)
       markers.set(level, { kind, written: context.writtenAt(beam) })
     } else {
       context.reportUndefinedText(beam, 'and the beam at its level stops before this note.')
@@ -508,7 +508,8 @@ export function beamMarkers(
  * Reading the fan keeps the unread-attribute sweep from reporting it, so it is
  * reported here.
  */
-function reportFan(beam: XmlElement, fan: string | undefined, context: ReadingContext): void {
+export function reportFan(beam: XmlElement, context: ReadingContext): void {
+  const fan = attribute(beam, 'fan')
   if (fan === 'accel' || fan === 'rit') {
     const { code, ending } = attributeLoss('beam', 'fan')
     context.report(
