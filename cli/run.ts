@@ -16,12 +16,13 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { basename, dirname, extname, join, resolve, sep } from 'node:path'
+import { basename, dirname, extname, join, resolve } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { parseArgs } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { convertMusicXML, MusicXMLError } from '../src/index.js'
 import type { ConversionWarning } from '../src/index.js'
+import { ancestors, sameEntry } from './paths.js'
 import { schemaErrors } from './validate.js'
 
 /** Where the command's lines go. The tests inject their own. */
@@ -215,12 +216,10 @@ export async function run(
       return 2
     }
     // The outputs make --out and every directory above it.
-    const outDir = out === undefined ? undefined : resolve(out)
-    if (
-      outDir !== undefined &&
-      (outDir === reportFile || outDir.startsWith(`${reportFile}${sep}`))
-    ) {
-      io.log(`--report ${reportPath} names the --out directory or one above it.`)
+    const made = out === undefined ? [] : ancestors(resolve(out))
+    if (made.some((path) => sameEntry(path, reportFile))) {
+      const inCase = made.includes(reportFile) ? '' : ', in another letter case'
+      io.log(`--report ${reportPath} names the --out directory or one above it${inCase}.`)
       return 2
     }
     const named = inputAt(reportFile)

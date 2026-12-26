@@ -27,10 +27,24 @@ const failWrite = vi.hoisted(() => ({ value: false }))
 const failRename = vi.hoisted(() => ({ code: undefined as string | undefined }))
 // Set by a test to make a stat of one path fail.
 const failStat = vi.hoisted(() => ({ path: undefined as string | undefined }))
+// Set by a test to look names up as a file system that ignores letter case does.
+const ignoreCase = vi.hoisted(() => ({ value: false }))
 vi.mock('node:fs', async (original) => {
   const fs = await original<typeof import('node:fs')>()
+  const { dirname, basename, join } = await import('node:path')
+  /** The entry that path reaches, under its name on disk where one matches. */
+  const onDisk = (path: string): string => {
+    if (!ignoreCase.value || fs.existsSync(path)) return path
+    const parent = onDisk(dirname(path))
+    const name = basename(path).toLowerCase()
+    const names = fs.existsSync(parent) ? fs.readdirSync(parent) : []
+    return join(parent, names.find((entry) => entry.toLowerCase() === name) ?? basename(path))
+  }
   return {
     ...fs,
+    existsSync: (path: string) => fs.existsSync(onDisk(path)),
+    lstatSync: ((path: string, options?: Parameters<typeof fs.lstatSync>[1]) =>
+      fs.lstatSync(onDisk(path), options)) as typeof fs.lstatSync,
     writeFileSync: (...args: Parameters<typeof fs.writeFileSync>) => {
       fs.writeFileSync(...args)
       // The command writes its temporary file through a descriptor.
@@ -50,7 +64,7 @@ vi.mock('node:fs', async (original) => {
       if (String(args[0]) === failStat.path) {
         throw Object.assign(new Error('EIO: i/o error'), { code: 'EIO' })
       }
-      return fs.statSync(...args)
+      return fs.statSync(onDisk(String(args[0])), args[1])
     }) as typeof fs.statSync,
   }
 })
@@ -85,6 +99,7 @@ afterEach(() => {
   failWrite.value = false
   failStat.path = undefined
   failRename.code = undefined
+  ignoreCase.value = false
   rmSync(dir, { recursive: true, force: true })
 })
 
@@ -416,6 +431,34 @@ describe('a --report that names a file the run reads or writes', () => {
 
     expect(await run([file, '--report', reportPath], io)).toBe(0)
     expect(JSON.parse(readFileSync(reportPath, 'utf8'))).toEqual({ [file]: [] })
+  })
+})
+
+describe('a --report and an --out that differ only in letter case', () => {
+  const paths = () => ({ out: join(dir, 'X.json', 'out'), report: join(dir, 'x.json') })
+
+  test('are refused where the file system ignores case, and nothing is written', async () => {
+    ignoreCase.value = true
+    const file = input('song.xml', LOSSLESS)
+    const { out, report } = paths()
+    const before = snapshot(dir)
+
+    const code = await run([file, '-o', out, '--report', report], io)
+
+    expect(code).toBe(2)
+    expect(snapshot(dir)).toEqual(before)
+    expect(lines).toEqual([
+      `--report ${report} names the --out directory or one above it, in another letter case.`,
+    ])
+  })
+
+  test('are both written where the file system tells the case apart', async () => {
+    const file = input('song.xml', LOSSLESS)
+    const { out, report } = paths()
+
+    expect(await run([file, '-o', out, '--report', report], io)).toBe(0)
+    expect(readdirSync(out)).toEqual(['song.mnx'])
+    expect(JSON.parse(readFileSync(report, 'utf8'))).toEqual({ [file]: [] })
   })
 })
 
