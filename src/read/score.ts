@@ -87,7 +87,7 @@ import {
   scoreTimesInForce,
   timesInForce,
   settleKeysAcrossParts,
-  timesDisagree,
+  timeDifferences,
 } from './signatures.js'
 import type { LateSignature } from './signatures.js'
 import { measureLength, newPartState } from './state.js'
@@ -314,7 +314,7 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
   )
   const merged: ReadGlobalMeasure[] = []
   readings.forEach(({ globals, part }, index) => {
-    const times = timesDisagree(merged, globals)
+    const times = timeDifferences(merged, globals)
     mergeGlobalMeasures(
       merged,
       globals,
@@ -322,7 +322,7 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
       {
         ...(keys.parts[index] as KeysAcrossParts),
         keys: keys.keys,
-        timeDisagreesAt: (at) => times[at] === true,
+        timeDifferenceAt: (at) => times[at],
       },
       warnings,
     )

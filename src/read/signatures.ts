@@ -21,7 +21,7 @@ import type { AttributesReading, StaffSignature } from './attributes.js'
 import type { ReportContext, WarningCollector, WarningPlace } from './collector.js'
 import { ASSUMED_DIVISIONS } from './divisions.js'
 import type { GracedMark } from './graceMarks.js'
-import type { KeysAcrossParts, ReadGlobalMeasure } from './globalMeasures.js'
+import type { KeysAcrossParts, ReadGlobalMeasure, TimeDifference } from './globalMeasures.js'
 import { walkMeasure } from './measureWalk.js'
 import { KEY, lengthOfTime, reportLate, sameMeter, TIME } from './partSignatures.js'
 import type { HeldSignature, SignatureKind } from './partSignatures.js'
@@ -745,28 +745,24 @@ function keysInForce(
 }
 
 /**
- * Whether a part is in a different meter from the score, at every measure the
+ * How a part's time signature differs from the score's, at every measure the
  * part writes. Compared as the key is: by what each side has in force, only
  * where one side states a time signature, and only where an earlier part has
  * the measure.
  */
-export function timesDisagree(
+export function timeDifferences(
   target: readonly ReadGlobalMeasure[],
   found: readonly ReadGlobalMeasure[],
-): boolean[] {
+): (TimeDifference | undefined)[] {
   let inScore: TimeSignature | undefined
   let inPart: TimeSignature | undefined
   return found.map((measure, index) => {
     const existing = target[index]
     inScore = existing?.time ?? inScore
     inPart = measure.time ?? inPart
-    return Boolean(
-      existing &&
-      (existing.time ?? measure.time) &&
-      inScore &&
-      inPart &&
-      !sameMeter(inScore, inPart),
-    )
+    if (!existing || !(existing.time ?? measure.time) || !inScore || !inPart) return undefined
+    if (!sameMeter(inScore, inPart)) return 'meter'
+    return inScore.display === inPart.display ? undefined : 'symbol'
   })
 }
 

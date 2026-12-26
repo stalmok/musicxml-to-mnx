@@ -77,12 +77,15 @@ export interface KeysAcrossParts {
   keyDisagreesAt: (index: number) => boolean
 }
 
+/** What differs between a part's time signature and the score's: the meter, or only the symbol. */
+export type TimeDifference = 'meter' | 'symbol'
+
 /** A part's signatures settled against the score's. */
 export interface AcrossParts extends KeysAcrossParts {
   /** The key the score is in at each measure, settled over every part. */
   keys: readonly (Key | undefined)[]
-  /** Whether the part is in a different meter from the score at a measure. */
-  timeDisagreesAt: (index: number) => boolean
+  /** How the part's time signature differs from the score's at a measure, if it does. */
+  timeDifferenceAt: (index: number) => TimeDifference | undefined
 }
 
 // Parts restate the same time; the first to declare one wins, so a later
@@ -94,7 +97,7 @@ export function mergeGlobalMeasures(
   target: ReadGlobalMeasure[],
   found: readonly ReadGlobalMeasure[],
   part: string,
-  { keys, keyDisagreesAt, timeDisagreesAt }: AcrossParts,
+  { keys, keyDisagreesAt, timeDifferenceAt }: AcrossParts,
   warnings: WarningCollector,
 ): void {
   // The barline's rule below holds for every mark MNX states once on the
@@ -145,13 +148,24 @@ export function mergeGlobalMeasures(
         'color',
       )
     }
-    if (timeDisagreesAt(index)) {
+    const timeDifference = timeDifferenceAt(index)
+    if (timeDifference === 'meter') {
       warnings.addForMeasure(
         'unrepresentable:cross-part-time',
         'The parts of this score are in different time signatures, and MNX states one ' +
           'for the score. The first stated is the one converted.',
         context,
         'time',
+      )
+    }
+    if (timeDifference === 'symbol') {
+      warnings.addForMeasure(
+        'unrepresentable:attribute',
+        'The parts of this score draw the time signature with different symbols, and MNX ' +
+          'states one for the score. The first stated is the one converted.',
+        context,
+        'time',
+        'symbol',
       )
     }
     // A barline is the whole score's: every part is cut at the same place,
