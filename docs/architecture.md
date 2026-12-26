@@ -200,6 +200,23 @@ For a new event, the call order is:
 Preserve this order when changing note handling. Nested groups and chord
 members depend on it.
 
+## Writer
+
+The writer turns the finished score model into MNX and collects no warnings. `mnx.ts`
+is its entry point, and the pipeline imports no other module of it.
+
+The writer modules are:
+
+| Module         | Responsibility                                                                                                                                                                                                                      |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mnx.ts`       | Write the document: its support flags, global measures, sounds and lyric lines, and each part with its measures, sequences, events and notes.                                                                                       |
+| `layouts.ts`   | Write the layouts: the staff groups, the brace of a part with several staves, and the staff labels. Write a layout of its own for a system that hides or relabels staves. Say whether a score has pages, and where a system starts. |
+| `scores.ts`    | Write the score with its multi-measure rests, pages, systems and staff changes. Write the performers.                                                                                                                               |
+| `positions.ts` | Write a position in a measure. Give the id of a measure that something points at, and record which measures need one.                                                                                                               |
+
+The global measures are written last, because everything written before them
+decides which measures need an id.
+
 ## Errors and warnings
 
 A `MusicXMLError` stops conversion. Causes include malformed XML, invalid
