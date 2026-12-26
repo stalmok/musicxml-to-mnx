@@ -357,6 +357,28 @@ describe('grace notes', () => {
     expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:grace-time'])
   })
 
+  // The note stays in its line, so the last grace note stays inside the two
+  // brackets, and the 1:1 its own bracket was read with stays too. The note
+  // lasts its written value, which the outer bracket does not give it.
+  test('keeps the ratio of a bracket on a grace note whose note stays in its line', () => {
+    const { warnings } = read(
+      measure(
+        graceMarked('A', 'start') +
+          grace('B', ' steal-time-previous="20"') +
+          graceMarked('C', 'start') +
+          '<note><pitch><step>D</step><octave>5</octave></pitch><duration>6</duration>' +
+          '<type>eighth</type></note>',
+      ),
+    )
+
+    expect(warnings.map((w) => w.code)).toEqual([
+      'unrepresentable:tuplet-span',
+      'unrepresentable:grace-time',
+      'unrepresentable:tuplet-span',
+      'inconsistent:duration',
+    ])
+  })
+
   // The note the grace note leads into overlaps the quarter before it, so it
   // takes a new line, and the bracket the grace note opened goes with it.
   describe('a bracket a grace note opens before a note that takes a new line', () => {
