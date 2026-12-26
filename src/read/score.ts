@@ -30,6 +30,7 @@ import type {
   TimeSignature,
 } from '../model/score.js'
 import { joinsChord, reportChordDisagreements, withChordStatements } from './notes/chordNotes.js'
+import type { ChordNotes } from './notes/chordNotes.js'
 import type { WarningCollector } from './shared/collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, children, peekAttribute, requireAttribute } from '../xml/tree.js'
@@ -876,8 +877,8 @@ function readMeasure(
   )
 
   let noteStart = builder.position()
-  // The first note of the chord a note marked <chord> joins.
-  let chordStart: XmlElement | undefined
+  // The notes read so far of the chord a note marked <chord> joins.
+  let chord: ChordNotes | undefined
   const graceMarks = new GraceMarks()
   const takeMarks = (
     reading: Pick<DirectionReading, 'dynamics' | 'texts' | 'voice'>,
@@ -926,9 +927,10 @@ function readMeasure(
         if (!joins) {
           noteStart = builder.position()
           state.transposition.moveTo(noteStart, written)
-          chordStart = found
-        } else if (chordStart) {
-          reportChordDisagreements(found, chordStart, context)
+          chord = [found]
+        } else if (chord) {
+          reportChordDisagreements(found, chord, context)
+          chord.push(found)
         }
         state.instruments.reach(state.transposition.inForce)
         readNote(reader, state, builder, context)

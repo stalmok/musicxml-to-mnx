@@ -203,6 +203,105 @@ describe('the beams of a chord', () => {
   })
 })
 
+// The first note's own attributes are read with it. A later note's are not.
+describe('the attributes of the stem and the beams of a chord', () => {
+  const FAN = ['unrepresentable:attribute', 'beam', 'fan']
+  const BEAM_COLOR = ['unrepresentable:attribute', 'beam', 'color']
+  const STEM_COLOR = ['unrepresentable:attribute', 'stem', 'color']
+  const begin = (attributes = '') => eighth(`<beam number="1"${attributes}>begin</beam>`)
+  const stem = (attributes = '') => eighth(`<stem${attributes}>up</stem>`)
+  const END = chord(eighth(beam(1, 'end')))
+
+  test.each([
+    ['a fan', begin, ' fan="accel"', [FAN]],
+    ['a color on a beam', begin, ' color="#FF0000"', [BEAM_COLOR]],
+    ['a color on a stem', stem, ' color="#FF0000"', [STEM_COLOR]],
+    [
+      'a fan MusicXML does not define',
+      begin,
+      ' fan="x"',
+      [['unresolved:attribute-value', 'beam', 'fan']],
+    ],
+    ['a fan of none', begin, ' fan="none"', []],
+    ['a position', stem, ' default-y="12"', []],
+  ])('are reported alike on the first note and a later one: %s', (_case, written, more, lost) => {
+    const first = read(chord(written(more), written()) + END)
+    const later = read(chord(written(), written(more)) + END)
+
+    expect(first.codes).toEqual(lost)
+    expect(later.codes).toEqual(lost)
+    expect(later.warnings.map(({ message }) => message)).toEqual(
+      first.warnings.map(({ message }) => message),
+    )
+  })
+
+  test.each([
+    ['the first note', [' fan="rit" color="#FF0000"', ' fan="rit" color="#FF0000"']],
+    ['a note between them', ['', ' fan="rit" color="#FF0000"', ' fan="rit" color="#FF0000"']],
+  ])('are reported once where a later note restates %s', (_case, notes) => {
+    const { codes } = read(chord(...notes.map(begin)) + END)
+
+    expect(codes).toEqual([FAN, BEAM_COLOR])
+  })
+
+  test('are reported for each value where two notes differ', () => {
+    const { warnings } = read(
+      chord(begin(' fan="rit" color="#FF0000"'), begin(' fan="accel" color="#0000FF"')) + END,
+    )
+
+    expect(warnings.map(({ attribute }) => attribute)).toEqual(['fan', 'color', 'fan', 'color'])
+  })
+
+  test('are compared at one level alone', () => {
+    const { codes } = read(
+      chord(
+        eighth('<beam number="1" fan="rit">begin</beam><beam number="2">begin</beam>'),
+        eighth('<beam number="1">begin</beam><beam number="2" fan="rit">begin</beam>'),
+      ) + chord(eighth(beam(1, 'end') + beam(2, 'end'))),
+    )
+
+    expect(codes).toEqual([FAN, FAN])
+  })
+
+  test('are reported once on a stem and a beam only a later note states', () => {
+    const more = ' color="#FF0000"'
+    const { codes } = read(
+      chord(eighth(), eighth(`<stem${more}>up</stem><beam${more} fan="rit">begin</beam>`)) + END,
+    )
+
+    expect(codes).toEqual([STEM_COLOR, FAN, BEAM_COLOR])
+  })
+
+  // As on the first note, a marker that draws no beam has no fan to lose.
+  test.each([
+    ['another marker', 'number="1"', 'begin', 'continue', ['inconsistent:chord']],
+    ['a level that does not exist', 'number="9"', 'begin', 'begin', ['unresolved:attribute-value']],
+    ['a level below the first', 'number="0"', 'begin', 'begin', ['unresolved:attribute-value']],
+    ['a level that is no number', 'number="x"', 'begin', 'begin', ['unresolved:attribute-value']],
+    ['undefined text', 'number="1"', 'middle', 'middle', ['unresolved:element-value']],
+  ])('say nothing of the fan of %s', (_case, level, first, later, expected) => {
+    const { codes } = read(
+      chord(
+        eighth(`<beam ${level}>${first}</beam>`),
+        eighth(`<beam ${level} fan="rit">${later}</beam>`),
+      ) + END,
+    )
+
+    expect(codes.map(([code]) => code)).toEqual(expected)
+  })
+
+  test('are reported at the eighth level, which is the last one there is', () => {
+    const { codes } = read(
+      chord(
+        eighth('<beam number="8" fan="rit">forward hook</beam>'),
+        eighth('<beam number="8" fan="accel">forward hook</beam>'),
+      ),
+    )
+
+    expect(codes).toEqual([FAN, FAN])
+  })
+})
+
 describe('a beam level that is not a number', () => {
   test('is reported once where two notes of a chord state it', () => {
     const { codes } = read(

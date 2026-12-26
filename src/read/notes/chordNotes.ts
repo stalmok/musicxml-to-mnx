@@ -6,8 +6,10 @@
 import type { DocumentPath } from '../../errors.js'
 import type { NoteValue } from '../../model/score.js'
 import type { XmlElement } from '../../xml/parse.js'
-import { attribute, child, children, peeking, trimmedText } from '../../xml/tree.js'
+import { attribute, child, children, peekAttribute, peeking, trimmedText } from '../../xml/tree.js'
+import { isBeamValue, MOST_BEAM_LEVELS, reportFan } from '../notation/beams.js'
 import { describeValue } from '../shared/duration.js'
+import { reportUnreadAttributes } from '../shared/element.js'
 import { parseWholeNumber } from '../shared/numbers.js'
 import { writtenValueOf } from './writtenValues.js'
 import type { ReadingContext } from '../shared/readingContext.js'
@@ -95,15 +97,58 @@ function beamLevelOf(beam: XmlElement): number | string {
 }
 
 /**
- * Reports what a later note of a chord states another way than the chord.
- * `chord` is the chord's first note, as withChordStatements gives it, so it
- * states whatever a later note does.
+ * Whether a <beam> draws a beam. One at a level or of a text that MusicXML
+ * does not define draws none.
+ */
+function drawsBeam(beam: XmlElement): boolean {
+  const level = beamLevelOf(beam)
+  return (
+    typeof level === 'number' &&
+    level >= 1 &&
+    level <= MOST_BEAM_LEVELS &&
+    isBeamValue(trimmedText(beam))
+  )
+}
+
+/**
+ * Reports the attributes of a later note's <stem> or <beam> that no note
+ * before it states. `before` is the same element on those notes.
+ */
+function reportOwnAttributes(
+  found: XmlElement,
+  before: readonly XmlElement[],
+  context: ReadingContext,
+): void {
+  const restates = (name: string): boolean =>
+    before.some((one) => peekAttribute(one, name) === peekAttribute(found, name))
+  for (const name of Object.keys(found.attributes)) {
+    if (restates(name)) attribute(found, name)
+  }
+  if (found.name === 'beam') {
+    // The level is compared where the beams are matched.
+    attribute(found, 'number')
+    if (!restates('fan')) {
+      const sameMarker = before.some((one) => trimmedText(one) === trimmedText(found))
+      if (sameMarker && drawsBeam(found)) reportFan(found, context)
+      else attribute(found, 'fan')
+    }
+  }
+  reportUnreadAttributes(found, context)
+}
+
+/** The first note of a chord, as withChordStatements gives it, and the notes read after it. */
+export type ChordNotes = [first: XmlElement, ...later: XmlElement[]]
+
+/**
+ * Reports what a later note of a chord states another way than the notes
+ * before it. The first of them states whatever a later note does.
  */
 export function reportChordDisagreements(
   member: XmlElement,
-  chord: XmlElement,
+  before: Readonly<ChordNotes>,
   context: ReadingContext,
 ): void {
+  const [chord] = before
   const report = (states: string, what: string, found: XmlElement, named?: string): void => {
     context.report(
       'inconsistent:chord',
@@ -131,9 +176,21 @@ export function reportChordDisagreements(
 
   // MusicXML allows one <stem> in a <note>.
   const stem = child(member, 'stem')
-  if (stem) reportText(stem, child(chord, 'stem'), 'stem', '')
+  if (stem) {
+    reportText(stem, child(chord, 'stem'), 'stem', '')
+    reportOwnAttributes(
+      stem,
+      before.flatMap((note) => child(note, 'stem') ?? []),
+      context,
+    )
+  }
   for (const beam of children(member, 'beam')) {
     reportText(beam, beamAtLevelOf(beam, chord), 'beams', ' at its level')
+    reportOwnAttributes(
+      beam,
+      before.flatMap((note) => beamAtLevelOf(beam, note) ?? []),
+      context,
+    )
   }
 
   const grace = child(member, 'grace')

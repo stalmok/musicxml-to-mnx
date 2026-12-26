@@ -196,7 +196,7 @@ settles the measure once it is whole. The way in is `measure/voices.ts`.
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `notes/notes.ts`         | Read a note, chord member or grace note into its voice.                                                                                       |
 | `notes/pitches.ts`       | Read pitches, accidentals and kit components, and where a rest or kit note sits.                                                              |
-| `notes/chordNotes.ts`    | Give the first note of a chord the stem, beams, value and grace slash that only a later note states. Report a later note that states another. |
+| `notes/chordNotes.ts`    | Give the first note of a chord the stem, beams, value and grace slash that only a later note states. Report what a later note states besides. |
 | `notes/noteStatement.ts` | Hold what is read from a note once and shared by the modules that place it.                                                                   |
 | `notes/rests.ts`         | Decide whether a rest is its voice's measure rest. Place it, or drop a rest written over it.                                                  |
 | `notes/noteTuplets.ts`   | Read the tuplets and two-note tremolos a note opens and closes, and their ratios.                                                             |
