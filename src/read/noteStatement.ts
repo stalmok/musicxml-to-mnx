@@ -5,7 +5,7 @@ import type { Enclosure, NoteValue } from '../model/score.js'
 import type { XmlElement } from '../xml/parse.js'
 import type { ElementReader } from './shared/element.js'
 import type { EventNotation } from './notation/eventNotations.js'
-import type { VoiceLine } from './voiceLine.js'
+import type { VoiceLine } from './measure/voiceLine.js'
 
 /** What a <note> states that says whether it rests its voice's measure. */
 export interface RestNote {

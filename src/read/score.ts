@@ -92,7 +92,7 @@ import { MultimeasureRests, settleMultimeasureRests } from './multimeasureRests.
 import type { PartCollector } from './part/partCollector.js'
 import { canShareNote, settleGraceIndex } from './shared/places.js'
 import { lengthOfTime } from './part/partSignatures.js'
-import { RepeatedRests } from './repeatedRests.js'
+import { RepeatedRests } from './measure/repeatedRests.js'
 import {
   MeasureSignatures,
   scoreTimesInForce,
@@ -112,7 +112,7 @@ import type {
   ReadScore,
   ReadStaffConfig,
 } from './shared/unfinished.js'
-import { MeasureBuilder } from './voices.js'
+import { MeasureBuilder } from './measure/voices.js'
 import { MeasureContext, PartContext, ScoreContext } from './shared/readingContext.js'
 import type { ReadingContext } from './shared/readingContext.js'
 

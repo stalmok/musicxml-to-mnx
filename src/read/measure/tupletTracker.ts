@@ -5,8 +5,8 @@
 // whole. A tuplet and a tremolo share one stack, because each gathers what is
 // written in it and the innermost one takes the next note.
 
-import { MusicXMLError } from '../errors.js'
-import type { DocumentPath } from '../errors.js'
+import { MusicXMLError } from '../../errors.js'
+import type { DocumentPath } from '../../errors.js'
 import {
   addFractions,
   compareFractions,
@@ -14,9 +14,9 @@ import {
   fraction,
   multiplyFractions,
   subtractFractions,
-} from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import type { XmlElement } from '../xml/parse.js'
+} from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import type { XmlElement } from '../../xml/parse.js'
 import {
   quantityLength,
   ratioOf,
@@ -25,13 +25,13 @@ import {
   tupletLevels,
   unwrapTuplet,
   writtenLengthOf,
-} from './notation/tuplets.js'
-import type { OpenSkip, TupletClaim, TupletStart, VoiceTail } from './notation/tuplets.js'
-import type { NoteValue, NoteValueQuantity, SequenceItem } from '../model/score.js'
-import { describeValue, lengthOf, noteValueOf } from './shared/duration.js'
-import type { Draft } from './shared/draft.js'
-import type { ReadEvent, ReadSpace, ReadTuplet } from './shared/unfinished.js'
-import type { ReadingContext } from './shared/readingContext.js'
+} from '../notation/tuplets.js'
+import type { OpenSkip, TupletClaim, TupletStart, VoiceTail } from '../notation/tuplets.js'
+import type { NoteValue, NoteValueQuantity, SequenceItem } from '../../model/score.js'
+import { describeValue, lengthOf, noteValueOf } from '../shared/duration.js'
+import type { Draft } from '../shared/draft.js'
+import type { ReadEvent, ReadSpace, ReadTuplet } from '../shared/unfinished.js'
+import type { ReadingContext } from '../shared/readingContext.js'
 
 /**
  * The most tuplets open at once. Brackets nest by number, not by element, so

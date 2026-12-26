@@ -1,10 +1,10 @@
 // Settling how a voice's measure rest is written once the measure is whole: on
 // the sequence, as an event, or as a space.
 
-import { MusicXMLError } from '../errors.js'
-import type { DocumentPath } from '../errors.js'
-import { compareFractions, fraction, subtractFractions } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
+import { MusicXMLError } from '../../errors.js'
+import type { DocumentPath } from '../../errors.js'
+import { compareFractions, fraction, subtractFractions } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
 import type {
   Event,
   EventRest,
@@ -12,9 +12,9 @@ import type {
   NoteValue,
   SequenceItem,
   Space,
-} from '../model/score.js'
-import type { LineBeams } from './notation/beams.js'
-import type { ReadEvent } from './shared/unfinished.js'
+} from '../../model/score.js'
+import type { LineBeams } from '../notation/beams.js'
+import type { ReadEvent } from '../shared/unfinished.js'
 
 /**
  * How a voice's measure rest is written, settled once the measure is whole:

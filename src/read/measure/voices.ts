@@ -9,20 +9,20 @@
 // So the reader has to follow the cursor, sort what it finds into voices, and
 // state as a space anything a voice passes over in silence.
 
-import { MusicXMLError } from '../errors.js'
-import type { DocumentPath } from '../errors.js'
-import { addFractions, compareFractions, fraction, subtractFractions } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import type { EventNotation } from './notation/eventNotations.js'
-import type { XmlElement } from '../xml/parse.js'
-import type { BeamedEvent, BeamMarker } from './notation/beams.js'
-import type { PartLines } from './part/lines.js'
-import type { CarriedOverBarline, CarriedTupletStop, TupletStart } from './notation/tuplets.js'
-import { MeasureTimeline } from './shared/timeline.js'
-import { MeasureCursor } from './measureCursor.js'
-import type { EventTimeline } from './shared/timeline.js'
-import { Arpeggios } from './notation/arpeggios.js'
-import type { MeasureRestReports } from './measureRestForms.js'
+import { MusicXMLError } from '../../errors.js'
+import type { DocumentPath } from '../../errors.js'
+import { addFractions, compareFractions, fraction, subtractFractions } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import type { EventNotation } from '../notation/eventNotations.js'
+import type { XmlElement } from '../../xml/parse.js'
+import type { BeamedEvent, BeamMarker } from '../notation/beams.js'
+import type { PartLines } from '../part/lines.js'
+import type { CarriedOverBarline, CarriedTupletStop, TupletStart } from '../notation/tuplets.js'
+import { MeasureTimeline } from '../shared/timeline.js'
+import { MeasureCursor } from './cursor.js'
+import type { EventTimeline } from '../shared/timeline.js'
+import { Arpeggios } from '../notation/arpeggios.js'
+import type { MeasureRestReports } from './restForms.js'
 import type {
   FullMeasureRest,
   GraceType,
@@ -31,8 +31,8 @@ import type {
   Note,
   NoteValueQuantity,
   Space,
-} from '../model/score.js'
-import type { ReadEvent, ReadGraceGroup } from './shared/unfinished.js'
+} from '../../model/score.js'
+import type { ReadEvent, ReadGraceGroup } from '../shared/unfinished.js'
 import { finishMeasure } from './finishedMeasure.js'
 import type { RepeatedRests } from './repeatedRests.js'
 import type { FinishedMeasure, MeasureOpening } from './finishedMeasure.js'
@@ -45,7 +45,7 @@ import type {
   VoiceLayers,
   VoiceLine,
 } from './voiceLine.js'
-import type { ReadingContext } from './shared/readingContext.js'
+import type { ReadingContext } from '../shared/readingContext.js'
 
 /** A grace note just put in its group, with the run its group beams within. */
 export interface PlacedGraceNote extends PlacedEvent {

@@ -9,7 +9,7 @@ import { walkMeasure } from '../../src/read/measureWalk.js'
 import { lengthOfTime } from '../../src/read/part/partSignatures.js'
 import { PartTransposition } from '../../src/read/part/partTransposition.js'
 import { MeasureSignatures, scoreTimesInForce, timesInForce } from '../../src/read/signatures.js'
-import { MeasureBuilder } from '../../src/read/voices.js'
+import { MeasureBuilder } from '../../src/read/measure/voices.js'
 import type { XmlElement } from '../../src/xml/parse.js'
 import { children, peeking } from '../../src/xml/tree.js'
 

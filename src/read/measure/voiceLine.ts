@@ -1,16 +1,16 @@
 // The lines of a voice in one measure: the sequence each line writes, and the
 // handle a note is given to write in it.
 
-import { MusicXMLError } from '../errors.js'
-import { compareFractions, divideFractions, fraction } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import { describeLength, noteValueOf } from './shared/duration.js'
-import type { EventNotation } from './notation/eventNotations.js'
-import type { XmlElement } from '../xml/parse.js'
-import { LineBeams } from './notation/beams.js'
-import type { BeamedEvent } from './notation/beams.js'
+import { MusicXMLError } from '../../errors.js'
+import { compareFractions, divideFractions, fraction } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import { describeLength, noteValueOf } from '../shared/duration.js'
+import type { EventNotation } from '../notation/eventNotations.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { LineBeams } from '../notation/beams.js'
+import type { BeamedEvent } from '../notation/beams.js'
 import { TupletTracker } from './tupletTracker.js'
-import type { MeasureRest, MeasureRestReports } from './measureRestForms.js'
+import type { MeasureRest, MeasureRestReports } from './restForms.js'
 import type {
   Event,
   EventRest,
@@ -19,9 +19,9 @@ import type {
   GraceType,
   NoteValue,
   SequenceItem,
-} from '../model/score.js'
-import type { ReadEvent, ReadEventNotes, ReadGraceGroup } from './shared/unfinished.js'
-import type { ReadingContext } from './shared/readingContext.js'
+} from '../../model/score.js'
+import type { ReadEvent, ReadEventNotes, ReadGraceGroup } from '../shared/unfinished.js'
+import type { ReadingContext } from '../shared/readingContext.js'
 
 /**
  * An event just put in its voice, where it begins in the measure, and how

@@ -139,7 +139,7 @@ export default {
         ],
       },
       to: {
-        path: '^src/read/(\\w+/|)(finishedMeasure|measureCursor|measureRestForms|tupletTracker)\\.ts$',
+        path: '^src/read/(\\w+/|)(finishedMeasure|cursor|restForms|tupletTracker)\\.ts$',
       },
     },
     {

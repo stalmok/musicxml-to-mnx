@@ -2,10 +2,10 @@
 // so another voice can be written over the same span, and <forward> skips
 // ahead.
 
-import { addFractions, compareFractions, fraction } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import type { XmlElement } from '../xml/parse.js'
-import type { ReadingContext } from './shared/readingContext.js'
+import { addFractions, compareFractions, fraction } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import type { XmlElement } from '../../xml/parse.js'
+import type { ReadingContext } from '../shared/readingContext.js'
 
 export class MeasureCursor {
   #at: Fraction = fraction(0)

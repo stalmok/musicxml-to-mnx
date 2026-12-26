@@ -2,15 +2,15 @@
 // time. The measure builder and the walk ahead of it both ask here, so both
 // give the measure the same length.
 
-import { addFractions, compareFractions, fraction, isZero } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import type { NoteValue } from '../model/score.js'
-import type { XmlElement } from '../xml/parse.js'
-import { child, descendants, peeking } from '../xml/tree.js'
-import { noteLength } from './shared/duration.js'
-import { endsTwoNoteTremolo } from './notation/eventNotations.js'
-import { voiceNamed } from './shared/voiceName.js'
-import { opensMultimeasureRest, soundingVoices } from './shared/readAhead.js'
+import { addFractions, compareFractions, fraction, isZero } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import type { NoteValue } from '../../model/score.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { child, descendants, peeking } from '../../xml/tree.js'
+import { noteLength } from '../shared/duration.js'
+import { endsTwoNoteTremolo } from '../notation/eventNotations.js'
+import { voiceNamed } from '../shared/voiceName.js'
+import { opensMultimeasureRest, soundingVoices } from '../shared/readAhead.js'
 
 export class RepeatedRests {
   /** The voices that cannot rest the measure twice, once that is known. */

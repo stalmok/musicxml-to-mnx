@@ -69,8 +69,8 @@ import { pitchHeights, readKitNoteAt, readNoteAt, restStaffPosition } from './pi
 import { readRestEnclosure } from './notation/noteheads.js'
 import { entriesOf } from './shared/tables.js'
 import { readSlurs, readTies, statesSlurEnd } from './tiesAndSlurs.js'
-import type { MeasureBuilder, PlacedGraceNote } from './voices.js'
-import type { JoinedEvent, PlacedEvent, VoiceLine } from './voiceLine.js'
+import type { MeasureBuilder, PlacedGraceNote } from './measure/voices.js'
+import type { JoinedEvent, PlacedEvent, VoiceLine } from './measure/voiceLine.js'
 import type { MeasureContext, ReadingContext } from './shared/readingContext.js'
 
 export function readNote(

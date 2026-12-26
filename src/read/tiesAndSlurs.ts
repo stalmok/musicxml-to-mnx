@@ -11,7 +11,7 @@ import type { NoteStatement } from './noteStatement.js'
 import type { PartState } from './part/state.js'
 import { recogniser } from './shared/tables.js'
 import { tiePairing } from './part/ties.js'
-import type { PlacedEvent } from './voiceLine.js'
+import type { PlacedEvent } from './measure/voiceLine.js'
 import type { MeasureContext, ReadingContext } from './shared/readingContext.js'
 
 /**

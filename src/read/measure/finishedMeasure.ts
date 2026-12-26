@@ -2,20 +2,20 @@
 // the barline, settling the brackets and the measure rests, and stating each
 // line as a sequence.
 
-import { compareFractions, fraction } from '../fraction.js'
-import type { Fraction } from '../fraction.js'
-import type { XmlElement } from '../xml/parse.js'
-import type { BeamedRun } from './notation/beams.js'
-import { highestFirst, notesWritten } from './part/lines.js'
-import type { PartLines, PlacedLine, WrittenLine } from './part/lines.js'
-import type { CarriedOverBarline, CarriedTupletStop, MeasureExtent } from './notation/tuplets.js'
-import type { EventTimeline, MeasureTimeline } from './shared/timeline.js'
-import type { Arpeggios } from './notation/arpeggios.js'
-import { settleCandidateRest, settleFillingRest } from './measureRestForms.js'
-import type { Arpeggio, Event, KitComponent, Sequence, SequenceItem } from '../model/score.js'
-import { lengthOf } from './shared/duration.js'
+import { compareFractions, fraction } from '../../fraction.js'
+import type { Fraction } from '../../fraction.js'
+import type { XmlElement } from '../../xml/parse.js'
+import type { BeamedRun } from '../notation/beams.js'
+import { highestFirst, notesWritten } from '../part/lines.js'
+import type { PartLines, PlacedLine, WrittenLine } from '../part/lines.js'
+import type { CarriedOverBarline, CarriedTupletStop, MeasureExtent } from '../notation/tuplets.js'
+import type { EventTimeline, MeasureTimeline } from '../shared/timeline.js'
+import type { Arpeggios } from '../notation/arpeggios.js'
+import { settleCandidateRest, settleFillingRest } from './restForms.js'
+import type { Arpeggio, Event, KitComponent, Sequence, SequenceItem } from '../../model/score.js'
+import { lengthOf } from '../shared/duration.js'
 import type { HiddenRest, VoiceBuilder, VoiceLayers } from './voiceLine.js'
-import type { ReadingContext } from './shared/readingContext.js'
+import type { ReadingContext } from '../shared/readingContext.js'
 
 /** What the measure builder read, for the passes that wait for the measure to be whole. */
 export interface ReadMeasure {

@@ -26,7 +26,7 @@ import { holdsTremoloShare, impliedTupletRatio } from './noteTuplets.js'
 import { parseExactDecimal } from './shared/numbers.js'
 import { lengthOfTime } from './part/partSignatures.js'
 import type { PlacedAttributes } from './part/partTransposition.js'
-import { RepeatedRests } from './repeatedRests.js'
+import { RepeatedRests } from './measure/repeatedRests.js'
 import { ratioOf } from './notation/tuplets.js'
 import { writtenValueOf } from './writtenValues.js'
 

@@ -3,11 +3,11 @@
 // note to the one before it. MNX states each voice as its own sequence. These
 // cover the translation between the two.
 
-import { notesOf, readFailure, readValid } from '../../tests/support/read.js'
+import { notesOf, readFailure, readValid } from '../../../tests/support/read.js'
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
-import { fraction } from '../fraction.js'
-import { WarningCollector } from './shared/collector.js'
+import { convertValid } from '../../../tests/support/convert.js'
+import { fraction } from '../../fraction.js'
+import { WarningCollector } from '../shared/collector.js'
 
 const DIVISIONS = '<attributes><divisions>4</divisions></attributes>'
 

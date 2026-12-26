@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest'
-import { WarningCollector } from './shared/collector.js'
-import { ReadingContext } from './shared/readingContext.js'
+import { WarningCollector } from '../shared/collector.js'
+import { ReadingContext } from '../shared/readingContext.js'
 import { TupletTracker } from './tupletTracker.js'
-import { fraction } from '../fraction.js'
-import type { SequenceItem } from '../model/score.js'
-import { parseXmlRoot } from '../xml/parse.js'
+import { fraction } from '../../fraction.js'
+import type { SequenceItem } from '../../model/score.js'
+import { parseXmlRoot } from '../../xml/parse.js'
 
 const EIGHTH = { base: 'eighth', dots: 0 } as const
 const space = (num: number): SequenceItem => ({ kind: 'space', duration: fraction(num, 8) })

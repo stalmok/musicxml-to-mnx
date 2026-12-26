@@ -3,7 +3,7 @@
 // carrying what only an event holds stays an event.
 
 import { describe, expect, test } from 'vitest'
-import { convertValid } from '../../tests/support/convert.js'
+import { convertValid } from '../../../tests/support/convert.js'
 
 const FOUR_FOUR = '<time><beats>4</beats><beat-type>4</beat-type></time>'
 const THREE_FOUR = '<time><beats>3</beats><beat-type>4</beat-type></time>'
