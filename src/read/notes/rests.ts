@@ -29,6 +29,7 @@ import {
 import { readFermata, statesNoStem, writtenMarks } from '../notation/marks.js'
 import type { NoteStatement, RestNote, VoicedNote } from './noteStatement.js'
 import { readCountedRatio } from './noteTuplets.js'
+import { lengthOfTime } from '../part/partSignatures.js'
 import { measureLength } from '../part/state.js'
 import type { PartState } from '../part/state.js'
 import { statesSlurEnd, stopsFirst } from './tiesAndSlurs.js'
@@ -43,13 +44,19 @@ import type { MeasureContext, ReadingContext } from '../shared/readingContext.js
  * - `ordinary`: it is not the measure's rest.
  * - `candidate`: it may be the measure's rest, and is held as an ordinary rest
  *   until the voice is whole. MeasureBuilder.finish settles it. It carries the
- *   written value and the length that disagree, for the reading where it
- *   stays an ordinary rest.
+ *   written value, where it states one, and the length that disagree, for the
+ *   reading where it stays an ordinary rest.
  * - `fills`: it is the measure's rest as it stands.
  */
 export type RestReading =
   | { kind: 'ordinary' }
-  | { kind: 'candidate'; written: NoteValue; duration: Fraction }
+  | {
+      kind: 'candidate'
+      written: NoteValue | undefined
+      duration: Fraction
+      /** Reports what the rest loses on the sequence, where it loses its length. */
+      reportLength: ((context: ReadingContext) => void) | undefined
+    }
   | {
       kind: 'fills'
       /** The <rest> of the note. */
@@ -203,7 +210,53 @@ export function readRest(note: RestNote, state: PartState, builder: MeasureBuild
       unwritableLength,
     }
   }
-  return isCandidate ? { kind: 'candidate', written, duration } : { kind: 'ordinary' }
+  if (isCandidate) return { kind: 'candidate', written, duration, reportLength: undefined }
+
+  // A part with no time signature of its own is held to the score's, which its
+  // source never says. A rest with no written value can last longer than that
+  // where the parts disagree, or where the measure is unmetered. Alone in its
+  // voice it is the voice's silence through the measure, as a length no note
+  // value writes is, whatever the measure's length is in the score.
+  const { time } = state
+  if (
+    rest !== undefined &&
+    written === undefined &&
+    duration !== undefined &&
+    time !== undefined &&
+    state.ownTime === undefined &&
+    !state.divisions?.assumed &&
+    compareFractions(duration, lengthOfTime(time)) > 0 &&
+    !carriesSlurEnd &&
+    !builder.restsTheMeasure(voice) &&
+    soundsFirst
+  ) {
+    const why = `and is longer than the ${String(time.count)}/${String(time.unit)} in force. `
+    return {
+      kind: 'candidate',
+      written,
+      duration,
+      reportLength: (context) => {
+        reportRestLength(rest, duration, `this measure, ${why}`, context)
+      },
+    }
+  }
+  return { kind: 'ordinary' }
+}
+
+/** Reports the length of a rest MNX states on the sequence, which carries none. */
+function reportRestLength(
+  rest: XmlElement,
+  lasts: Fraction,
+  where: string,
+  context: ReadingContext,
+): void {
+  context.report(
+    'unrepresentable:rest-length',
+    `A rest lasting ${describeLength(lasts)} is the whole of its voice in ${where}` +
+      'MNX states such a rest on the sequence, which carries no length, so the ' +
+      'length is not converted.',
+    rest,
+  )
 }
 
 /**
@@ -321,15 +374,13 @@ export function setMeasureRest(
         // not. A space written for the rest beside grace notes states the
         // length.
         if (unwritableRest) {
-          context.report(
-            'unrepresentable:rest-length',
-            `A rest lasting ${describeLength(unwritableRest)} is the whole of its voice in ` +
-              (state.time === undefined
-                ? 'a measure written with no time signature. '
-                : 'this measure, and no note value can write that length. ') +
-              'MNX states such a rest on the sequence, which carries no length, so the ' +
-              'length is not converted.',
+          reportRestLength(
             fills.rest,
+            unwritableRest,
+            state.time === undefined
+              ? 'a measure written with no time signature. '
+              : 'this measure, and no note value can write that length. ',
+            context,
           )
         }
       },

@@ -156,9 +156,10 @@ export function readNote(
   // A melisma line ending at a rest needs its id, which the sequence's rest
   // does not have, so the rest stays an event.
   if (endingLines.length === 0) {
-    holdMeasureRest(note, rest, event, () => {
+    const reportEvent = () => {
       reportValue(undrawn)
-    })
+    }
+    holdMeasureRest(note, rest, event, undrawn, reportEvent, context)
   } else if (rest.candidate && !held) reportValue(false)
   readEventSpanners(note, placed, undefined, state, builder, context)
   closeTremoloAndTuplets(opened, placed, builder, voice, context, element.line)
@@ -639,11 +640,18 @@ function holdMeasureRest(
   { voice }: VoicedNote,
   { candidate }: RestToPlace,
   event: ReadEvent,
+  undrawn: boolean,
   reportValue: () => void,
+  context: ReadingContext,
 ): void {
   // Only a rest is ever a candidate.
   if (!candidate || event.body.kind !== 'rest') return
-  voice.markMeasureRest(event, event.body, candidate.written, { event: reportValue })
+  const { written, reportLength } = candidate
+  voice.markMeasureRest(event, event.body, written, {
+    event: reportValue,
+    // A rest written as a space is not drawn, and loses no length.
+    ...(reportLength && !undrawn ? { sequence: () => reportLength(context) } : {}),
+  })
 }
 
 /**
@@ -658,7 +666,7 @@ function reportMeasureRestValue(
   context: ReadingContext,
 ): void {
   if (lasting) reportRestEventValue(element, written, lasts, undrawn, context)
-  else if (candidate) {
+  else if (candidate?.written) {
     reportDurationMismatch(element, candidate.written, candidate.duration, scale, context)
   }
 }

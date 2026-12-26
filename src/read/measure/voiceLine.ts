@@ -380,7 +380,7 @@ export class VoiceLine {
   markMeasureRest(
     event: Event,
     body: EventRest,
-    drawn: NoteValue,
+    drawn: NoteValue | undefined,
     reports: MeasureRestReports<'sequence' | 'event'>,
   ): void {
     this.#layer.measureRest = { origin: 'candidate', event, body, drawn, reports }

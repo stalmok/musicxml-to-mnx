@@ -136,6 +136,11 @@ export interface PartState {
    * it is unmetered, takes the score's.
    */
   time: TimeSignature | undefined
+  /**
+   * The part's own time signature in the measure being read. Unset where it
+   * states none, or states it is unmetered.
+   */
+  ownTime: TimeSignature | undefined
   staves: PartStaves
   /** Shared across the score, so every id in the document is distinct. */
   ids: IdGenerator
@@ -206,6 +211,7 @@ export function newPartState(
     ...given,
     divisions: undefined,
     time: undefined,
+    ownTime: undefined,
     staves: { count: 1, most: 1, several: severalStaves, clefs: new Map(), lines: new Map() },
     spanners: new SpannerResolver(),
     slurs: new SlurResolver(),
