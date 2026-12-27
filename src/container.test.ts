@@ -32,11 +32,14 @@ const LOCAL = { signature: [0x50, 0x4b, 0x03, 0x04], nameAt: 30, sizeAt: 22, met
 const CENTRAL = { signature: [0x50, 0x4b, 0x01, 0x02], nameAt: 46, sizeAt: 24, methodAt: 10 }
 
 /**
- * The zip with one entry's declared uncompressed size forged to `size`, its
- * data left tiny. The reader refuses on the declared size before it inflates
- * anything, so this tests the guard without a 100 MB allocation.
+ * A package whose only entry holds SCORE and declares an uncompressed size of
+ * `size`. The reader refuses on the declared size before it inflates anything,
+ * so this tests the guard without a 100 MB allocation. The entry is stored, not
+ * deflated, because fflate refuses a deflated entry that declares more than
+ * 1032 times its packed size.
  */
-function withForgedSize(zip: Uint8Array, name: string, size: number): Uint8Array {
+function mxlDeclaring(name: string, size: number): Uint8Array {
+  const zip = zipSync({ [name]: strToU8(SCORE) }, { level: 0 })
   const field = Uint8Array.from([0, 8, 16, 24], (shift) => (size >>> shift) & 0xff)
   for (const header of [LOCAL, CENTRAL]) zip.set(field, headerOf(zip, header, name) + header.sizeAt)
   return zip
@@ -171,7 +174,7 @@ describe('an .mxl package', () => {
   // A score that is a decompression bomb is refused by its declared size
   // before it inflates.
   test('refuses a score that decompresses past the limit', () => {
-    const archive = withForgedSize(mxl({ 'big.musicxml': SCORE }), 'big.musicxml', LIMIT + 1)
+    const archive = mxlDeclaring('big.musicxml', LIMIT + 1)
 
     let thrown: unknown
     try {
@@ -227,7 +230,7 @@ describe('an .mxl package', () => {
   })
 
   test('accepts an entry declaring exactly the limit', () => {
-    const archive = withForgedSize(mxl({ 'score.musicxml': SCORE }), 'score.musicxml', LIMIT)
+    const archive = mxlDeclaring('score.musicxml', LIMIT)
 
     expect(readMusicXML(archive)).toBe(SCORE)
   })
@@ -252,10 +255,7 @@ describe('a refusal with no place inside the document', () => {
       'bytes that begin like a zip but are not one',
       () => new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0, 0, 0, 0, 0, 0]),
     ],
-    [
-      'an entry declaring more than the limit',
-      () => withForgedSize(mxl({ 'big.musicxml': SCORE }), 'big.musicxml', LIMIT + 1),
-    ],
+    ['an entry declaring more than the limit', () => mxlDeclaring('big.musicxml', LIMIT + 1)],
     ['a UTF-16 document cut short', () => new Uint8Array([0xff, 0xfe, 0x3c])],
   ])('names none for %s', (_name, source) => {
     let thrown: unknown
