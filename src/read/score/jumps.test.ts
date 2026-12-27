@@ -1217,8 +1217,7 @@ describe('jumps written to MNX', () => {
 
 // The cursor stands where the last voice written ends, which can be before the measure ends.
 describe('a sign on the right barline of a measure', () => {
-  const back = (quarters: number) =>
-    `<backup><duration>${String(quarters * 4)}</duration></backup>`
+  const back = (quarters: number) => `<backup><duration>${String(quarters * 4)}</duration></backup>`
   const right = (inner: string) => `<barline location="right">${inner}</barline>`
   const NOTE_1 = NOTE.replace('<type>', '<voice>1</voice><type>')
   const NOTE_2 = NOTE.replace('<type>', '<voice>2</voice><type>')
@@ -1252,7 +1251,10 @@ describe('a sign on the right barline of a measure', () => {
   test.each([
     ['after a shorter voice', SHORT_LAST + right('<segno/><coda/>')],
     ['after a <backup>', NOTE_1 + NOTE_1 + back(2) + right('<segno/><coda/>')],
-    ['after a <backup> of part of the measure', NOTE_1 + NOTE_1 + back(1) + right('<segno/><coda/>')],
+    [
+      'after a <backup> of part of the measure',
+      NOTE_1 + NOTE_1 + back(1) + right('<segno/><coda/>'),
+    ],
     ['before a longer voice', NOTE_1 + right('<segno/><coda/>') + back(1) + NOTE_2 + NOTE_2],
     ['with no location', SHORT_LAST + '<barline><segno/><coda/></barline>'],
   ])('is at the end %s', (_, body) => {
@@ -1266,7 +1268,10 @@ describe('a sign on the right barline of a measure', () => {
   test.each([
     ['of a later part', [[NOTE_1 + right('<segno/>')], [NOTE_1 + NOTE_1]]],
     ['of an earlier part', [[NOTE_1 + NOTE_1], [NOTE_1 + right('<segno/>')]]],
-    ['of the longer of two parts', [[NOTE_1 + right('<segno/>')], [SHORT_LAST + right('<segno/>')]]],
+    [
+      'of the longer of two parts',
+      [[NOTE_1 + right('<segno/>')], [SHORT_LAST + right('<segno/>')]],
+    ],
   ])('is at the end %s', (_, bodies) => {
     const { segnos, warnings } = convert(...bodies)
 
