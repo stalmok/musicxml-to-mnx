@@ -1481,6 +1481,58 @@ describe('the measure length check', () => {
     ])
   })
 
+  // A hidden whole-measure rest converts to a space, which lasts as long as the
+  // time signature, whatever duration the source gives the rest.
+  describe('of a hidden whole-measure rest longer than the time signature', () => {
+    const hiddenRest = (attributes = ' measure="yes"') =>
+      `<note print-object="no"><rest${attributes}/><duration>48</duration></note>`
+    const spaceOf = (count: number) => (mnx: MNXDocument) => {
+      mnx.parts[0]!.measures[0]!.sequences = [
+        { content: [{ type: 'space', duration: [count, 4] }] },
+      ]
+    }
+
+    test('passes over a space as long as the time signature', () => {
+      expect(disagreements(score(hiddenRest()))).toEqual([])
+      expect(disagreements(score(hiddenRest()), spaceOf(2))).toEqual([])
+    })
+
+    test('passes over one on each staff', () => {
+      const staves = [1, 5].map((voice, index) =>
+        hiddenRest().replace(
+          '</duration>',
+          `</duration><voice>${String(voice)}</voice><staff>${String(index + 1)}</staff>`,
+        ),
+      )
+      const piano = score(staves.join('<backup><duration>48</duration></backup>')).replace(
+        '</time>',
+        '</time><staves>2</staves>',
+      )
+      expect(disagreements(piano)).toEqual([])
+    })
+
+    test('reports a space of another length', () => {
+      expect(disagreements(score(hiddenRest()), spaceOf(1))).toEqual([
+        'part 1 measure 1: 0.25 against 1 in the source',
+      ])
+    })
+
+    test.each([
+      ['draws the rest', hiddenRest().replace(' print-object="no"', '')],
+      ['does not say the rest fills the measure', hiddenRest('')],
+      [
+        'writes a note too',
+        `${hiddenRest()}<backup><duration>48</duration></backup>${quarter('C')}`,
+      ],
+    ])('reports the space where the source %s', (_name, body) => {
+      const { mnx } = convertValid(score(hiddenRest()))
+
+      expect(measureLengthDisagreements(mnx, parseXmlRoot(score(body)), [])).toEqual([
+        'part 1 measure 1: 0.5 against 1 in the source',
+      ])
+    })
+  })
+
   // No pair of note values states a quarter sounding a sixth of a whole note,
   // so the bracket takes the time its stated ratio gives it, with a warning.
   test('passes over the measure a tuplet ratio report names', () => {

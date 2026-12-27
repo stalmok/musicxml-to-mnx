@@ -824,6 +824,31 @@ export function misplacedVoices(
   }
 }
 
+/** Whether every note of a measure is a rest that fills it and is not drawn. */
+function holdsOnlyHiddenMeasureRests(measure: XmlElement | undefined): boolean {
+  const notes = measure?.children.filter((c) => c.name === 'note') ?? []
+  return (
+    notes.length > 0 &&
+    notes.every(
+      (note) =>
+        note.attributes['print-object'] === 'no' &&
+        note.children.find((c) => c.name === 'rest')?.attributes['measure'] === 'yes',
+    )
+  )
+}
+
+/** Whether a sequence is one space of the given length. */
+function isSpaceOf({ content }: MNXSequence, length: number): boolean {
+  const [only] = content
+  return (
+    content.length === 1 &&
+    only !== undefined &&
+    'type' in only &&
+    only.type === 'space' &&
+    Math.abs(sounding(only) - length) <= 1e-9
+  )
+}
+
 /**
  * Every measure whose converted length disagrees with the source's, part by
  * part. A measure is as long as its longest sequence.
@@ -839,6 +864,10 @@ export function misplacedVoices(
  * notes take their written time. A voice the converter does not place by the
  * source's durations (see MisplacedVoices) is skipped in its measure, and
  * every other voice there may run no further than the source.
+ *
+ * A rest that fills the measure lasts as long as the time signature, whatever
+ * duration the source gives it. Drawn, it is a full-measure rest. Hidden, it is
+ * a space.
  */
 export function measureLengthDisagreements(
   document: MNXDocument,
@@ -873,6 +902,13 @@ export function measureLengthDisagreements(
       if (!measure || measure.sequences.some((sequence) => sequence.fullMeasure)) return
 
       const inSource = lengths[partIndex]?.[measureIndex] ?? 0
+      const written = sourceParts[partIndex]?.children.filter((c) => c.name === 'measure')
+      if (
+        holdsOnlyHiddenMeasureRests(written?.[measureIndex]) &&
+        measure.sequences.every((sequence) => isSpaceOf(sequence, signature))
+      ) {
+        return
+      }
       const barline = Math.max(signature, inSource)
       const at = `part ${String(partIndex + 1)} measure ${String(measureIndex + 1)}`
       const totals = measure.sequences.map((sequence) =>
