@@ -96,7 +96,11 @@ import type {
 } from './part/globalMeasures.js'
 import { settleJumps } from './score/jumps.js'
 import { mergeGlobalMeasures } from './score/mergeMeasures.js'
-import { joinSignsAtBarlines, signAtEnd, signsAtScoreEnds } from './score/signsAtBarlines.js'
+import {
+  joinSignsAtBarlines,
+  signsAtMeasureEnd,
+  signsAtScoreEnds,
+} from './score/signsAtBarlines.js'
 import { writtenLengthOf } from './notation/tuplets.js'
 import { MeasureRepeats } from './elements/measureRepeats.js'
 import { MultimeasureRests, settleMultimeasureRests } from './score/multimeasureRests.js'
@@ -1160,7 +1164,7 @@ function readMeasure(
   // and go with it. Where the measure has no other sign, the kept jump's
   // drawing stays, for the score to settle once its jumps are known.
   const oneSign = (kind: UndrawnSign['kind'], read: readonly Stated<ReadSign>[]) => {
-    const found = read.map((sign) => signAtEnd(sign, end))
+    const found = signsAtMeasureEnd(read, end)
     const draws = (jumped: ReadJump | undefined, sign: ReadSign) =>
       jumped !== undefined && drawingOf(jumped, kind, sign) === 'jump'
     const own = found.filter(({ value }) => !jumps.some((each) => draws(each.value, value)))

@@ -1287,6 +1287,29 @@ describe('a sign on the right barline of a measure', () => {
     expect(convert([body + right('<segno/>')]).segnos).toStrictEqual([location])
   })
 
+  const drawn = (inner: string) =>
+    `<direction><direction-type>${inner}</direction-type></direction>`
+
+  test.each([
+    ['', NOTE_2, at(1, 2)],
+    [', after grace notes', NOTE_2 + GRACE_2, at(1, 2)],
+  ])('is one sign with a direction at the end of a shorter voice%s', (_, last, location) => {
+    const body = NOTE_1 + NOTE_1 + back(2) + last + drawn('<segno/>') + drawn('<coda/>')
+    const { segnos, codas, warnings } = convert([body + right('<segno/><coda/>')])
+
+    expect(segnos).toStrictEqual([location])
+    expect(codas).toStrictEqual([location])
+    expect(warnings).toEqual([])
+  })
+
+  test('is another sign than a direction before the end of a shorter voice', () => {
+    const body = NOTE_1 + NOTE_1 + back(2) + drawn('<segno/>') + NOTE_2 + right('<segno/>')
+    const { segnos, warnings } = convert([body])
+
+    expect(segnos).toStrictEqual([at(0, 1)])
+    expect(warnings).toEqual([expect.stringContaining('more than one segno')])
+  })
+
   test('does not count the grace notes of a part that ends before the measure does', () => {
     const { segnos } = convert([NOTE_1 + GRACE + right('<segno/>')], [NOTE_1 + NOTE_1])
 

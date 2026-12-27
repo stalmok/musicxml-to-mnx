@@ -20,10 +20,26 @@ import type {
 type SignKind = UndrawnSign['kind']
 
 /** The sign at the end of its measure, where it is drawn on the right barline. */
-export function signAtEnd<Sign extends Stated<ReadSign>>(sign: Sign, end: NavigationMark): Sign {
+function signAtEnd<Sign extends Stated<ReadSign>>(sign: Sign, end: NavigationMark): Sign {
   if (!sign.value.barlineAt) return sign
   const { graceIndex: _, ...drawing } = sign.value
   return { ...sign, value: { ...drawing, ...end } }
+}
+
+/**
+ * The segnos or the codas of a measure, with each one on the right barline at the end of
+ * the measure. A direction written beside that barline draws the same sign, so it is there
+ * too, though its voice can end earlier.
+ */
+export function signsAtMeasureEnd(
+  signs: readonly Stated<ReadSign>[],
+  end: NavigationMark,
+): Stated<ReadSign>[] {
+  const barlines = signs.flatMap(({ value }) => value.barlineAt ?? [])
+  return signs.map((sign) => {
+    const barlineAt = barlines.find((at) => compareMarks(sign.value, at) === 0)
+    return signAtEnd(barlineAt ? { ...sign, value: { ...sign.value, barlineAt } } : sign, end)
+  })
 }
 
 /**
