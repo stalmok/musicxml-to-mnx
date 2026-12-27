@@ -36,10 +36,10 @@ export const WARNING_CODES = Object.freeze([
   // An attribute carrying notation this converter does not convert yet,
   // named with the element it sits on.
   'unsupported:attribute',
-  // A part that changes instrument partway. MNX states one transposition for a
+  // A part that changes instrument where this converter cannot split it, such
+  // as one whose instruments play at once. MNX states one transposition for a
   // part, and gives each instrument one player changes between a part of its
-  // own. This converter splits the part only where a barline divides the
-  // instruments and no mark runs over the change.
+  // own.
   'unsupported:transposition-change',
 
   // --- A format limit ---------------------------------------------------

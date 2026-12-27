@@ -78,8 +78,9 @@ export function readTransposes(
 ): StatedTransposition[] {
   return attributes.blocks('transpose').map((found) => {
     // <chromatic> is the only one MusicXML requires. An absent <octave-change>
-    // is no change, and an absent <diatonic> is worked out. <double> sounds a further octave away, which MNX's one interval
-    // cannot hold beside the transposition itself, so it is reported.
+    // is no change, and an absent <diatonic> is worked out. <double> sounds a
+    // further octave away, which MNX's one interval cannot hold beside the
+    // transposition itself, so it is reported.
     const diatonicElement = found.child('diatonic')
     const octaveElement = found.child('octave-change')
     const octaves = octaveElement ? readInteger(octaveElement, path) : 0
