@@ -149,6 +149,33 @@ test.each([
     '13/18',
   ],
   [
+    'a tuplet inside another, whose stop two later notes of a chord state',
+    sounding(quarter(threeInTwo(1), RATIO) + quarter(threeInTwo(2), NINE_IN_FOUR) + quarter()) +
+      joining(stop(2)) +
+      joining(stop(2)) +
+      quarter() +
+      quarter(stop(1)),
+    '13/18',
+  ],
+  [
+    'nested tuplets whose two stops two later notes of a chord state',
+    sounding(quarter(threeInTwo(1), RATIO) + quarter(threeInTwo(2), NINE_IN_FOUR) + quarter()) +
+      joining(stop(2) + stop(1)) +
+      joining(stop(2) + stop(1)) +
+      quarter(),
+    '23/36',
+  ],
+  [
+    'a tuplet around one that starts on two later notes of a chord',
+    sounding(quarter(tuplet('start'), RATIO)) +
+      joining(threeInTwo(2)) +
+      joining(threeInTwo(2)) +
+      quarter(stop(2)) +
+      quarter(stop(2)) +
+      quarter(),
+    '3/4',
+  ],
+  [
     'a tuplet around one that starts on a later note of a chord',
     sounding(quarter(tuplet('start'), RATIO)) +
       joining(threeInTwo(2)) +

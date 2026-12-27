@@ -1855,6 +1855,122 @@ describe('a tuplet marker on a chord member', () => {
     expect(content?.map((item) => item.kind)).toEqual(['tuplet'])
     expect(content?.[0]?.kind === 'tuplet' && content[0].content).toHaveLength(3)
   })
+
+  // Each later note is compared with every note of the chord before it, so a
+  // marker the chord's first note leaves out still counts once.
+  describe('stated on two later notes of a chord', () => {
+    const STOP_1 = '<tuplet type="stop" number="1"/>'
+    const STOP_2 = '<tuplet type="stop" number="2"/>'
+    // Quarters played three in the time of two, the last of them three eighths
+    // in the time of two. `quarters` stand before the eighths.
+    const nested = (quarters: 1 | 2, stops: string) => {
+      const counts = (name: string, multiple: number, value: string) =>
+        `<tuplet-${name}><tuplet-number>${String(multiple)}</tuplet-number>` +
+        `<tuplet-type>${value}</tuplet-type></tuplet-${name}>`
+      const start = (number: number, value: string) =>
+        `<notations><tuplet type="start" number="${String(number)}">` +
+        `${counts('actual', 3, value)}${counts('normal', 2, value)}</tuplet></notations>`
+      const inner = (step: string, notations = '') =>
+        tupletNote(step, 8, 'eighth')
+          .replace('>3<', '>9<')
+          .replace('>2<', '>4<')
+          .replace('</note>', `${notations}</note>`)
+      const joining = (step: string, markers: string) =>
+        inner(step, `<notations>${markers}</notations>`).replace('<note>', '<note><chord/>')
+      const outer = tupletNote('C', 24, 'quarter').replace(
+        '</note>',
+        `${start(1, 'quarter')}</note>`,
+      )
+      return (
+        '<attributes><divisions>36</divisions></attributes>' +
+        outer +
+        tupletNote('B', 24, 'quarter').repeat(quarters - 1) +
+        inner('D', start(2, 'eighth')) +
+        inner('E') +
+        inner('F') +
+        joining('A', stops) +
+        joining('C', stops)
+      )
+    }
+    const lengths = (content: readonly SequenceItem[] | undefined) =>
+      content?.map((item) =>
+        item.kind === 'tuplet' ? item.content.map(({ kind }) => kind) : item.kind,
+      )
+
+    test('counts a stop once', () => {
+      const { content, warnings } = read(
+        measure(
+          tupletNote('C', 4, 'eighth', 'start') +
+            tupletNote('D', 4, 'eighth') +
+            tupletNote('E', 4, 'eighth') +
+            chordMember('<tuplet type="stop"/>') +
+            chordMember('<tuplet type="stop" number="1" placement="above"/>'),
+        ),
+      )
+
+      expect(warnings).toEqual([])
+      expect(lengths(content)).toEqual([['event', 'event', 'event']])
+    })
+
+    test('leaves the tuplet around the one that stops open', () => {
+      const { content, warnings } = read(
+        measures(nested(1, STOP_2) + tupletNote('G', 24, 'quarter', 'stop', '1')),
+      )
+
+      expect(warnings).toEqual([])
+      expect(lengths(content)).toEqual([['event', 'tuplet', 'event']])
+    })
+
+    test('closes two tuplets for two stops', () => {
+      const { content, warnings } = read(
+        measures(nested(2, STOP_2 + STOP_1) + bracketedNote('G').replace('>12<', '>36<')),
+      )
+
+      expect(warnings.map(({ code }) => code)).toEqual([])
+      expect(lengths(content)).toEqual([['event', 'event', 'tuplet'], 'event'])
+    })
+
+    // Two stops of one number on one note are two stops. A source that
+    // numbers no tuplet closes nested ones that way.
+    test('closes two tuplets for two stops of the same number on each note', () => {
+      const { content, warnings } = read(
+        measures(
+          nested(2, '<tuplet type="stop"/><tuplet type="stop"/>').replaceAll(
+            'number="2"',
+            'number="1"',
+          ) + bracketedNote('G').replace('>12<', '>36<'),
+        ),
+      )
+
+      expect(warnings.map(({ code }) => code)).toEqual([])
+      expect(lengths(content)).toEqual([['event', 'event', 'tuplet'], 'event'])
+    })
+
+    // The first report covers the tuplet whole, so it covers a start of the
+    // same tuplet that is drawn another way.
+    test.each([
+      ['the same way', '<tuplet type="start" number="2"/>'],
+      ['another way', '<tuplet type="start" number="2" bracket="no"/>'],
+    ])('drops a start once where the notes state it %s', (_, again) => {
+      const { content, warnings } = read(
+        measure(
+          tupletNote('C', 4, 'eighth', 'start') +
+            chordMember('<tuplet type="start" number="2"/>') +
+            chordMember(again) +
+            tupletNote('D', 4, 'eighth', 'stop', '2') +
+            tupletNote('E', 4, 'eighth', 'stop', '1') +
+            bracketedNote('F', 'stop', '2'),
+        ),
+      )
+
+      // The last stop matches no start, dropped or not.
+      expect(warnings.map(({ code }) => code)).toEqual([
+        'unsupported:element',
+        'inconsistent:tuplet',
+      ])
+      expect(lengths(content)).toEqual([['event', 'event', 'event'], 'event'])
+    })
+  })
 })
 
 // The ratio a bracket states, level by level, is worked out from the note's

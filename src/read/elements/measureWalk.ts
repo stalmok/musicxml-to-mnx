@@ -21,7 +21,7 @@ import type { XmlElement } from '../../xml/parse.js'
 import { attribute, child, children, peeking, trimmedText } from '../../xml/tree.js'
 import { ASSUMED_DIVISIONS, lengthOfDuration, readDivisions } from '../part/divisions.js'
 import { noteLength } from '../shared/duration.js'
-import { endsTwoNoteTremolo, sameBracket } from '../notation/eventNotations.js'
+import { ChordTupletMarkers, endsTwoNoteTremolo } from '../notation/eventNotations.js'
 import { voiceNamed } from '../shared/voiceName.js'
 import {
   holdsTremoloShare,
@@ -267,8 +267,8 @@ interface OpenAround {
 /** The note or chord written last, which a later note of a chord joins. */
 interface LastTaken {
   readonly voice: OpenAround
-  /** The <tuplet> markers of its first note. */
-  readonly markers: readonly XmlElement[]
+  /** The <tuplet> markers of its notes so far. */
+  readonly markers: ChordTupletMarkers
 }
 
 /** The tuplets and the two-note tremolo open in each voice, which scale its notes. */
@@ -323,22 +323,20 @@ class OpenRatios {
       hold(open.tuplets, drawn ?? divideFractions(lasts, sharesOf(open.tuplets)))
       open.end = addFractions(at, lasts)
     }
-    this.#last = { voice: open, markers }
+    this.#last = { voice: open, markers: new ChordTupletMarkers(markers) }
     closeStopped(open, markers)
     return ratio
   }
 
   /**
    * Takes in a later note of a chord. A tuplet can stop on any note of the
-   * chord, and a stop the first note states too closes one tuplet. A tuplet
+   * chord, and a stop an earlier note states too closes one tuplet. A tuplet
    * that starts on a later note is not opened.
    */
   takeChordNote(note: XmlElement): void {
     if (!this.#last) return
     const { voice, markers } = this.#last
-    const own = tupletMarkers(note).filter(
-      (marker) => !markers.some((stated) => sameBracket(stated, marker)),
-    )
+    const own = markers.add(tupletMarkers(note))
     for (const marker of own.filter(isStart)) voice.dropped.drop(numberOf(marker))
     closeStopped(voice, own)
   }

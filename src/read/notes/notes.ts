@@ -843,9 +843,9 @@ function readChordMember(
   ).lyrics
   readSlurs(notations, placed, chord.voice.name, state, context, joinsGrace, chordNote.id)
   // Exporters write a chord's marks, fermata, tremolo and tuplet bracket on
-  // every note of it. What restates the chord's own is passed over: a
+  // every note of it. What restates an earlier note's is passed over: a
   // tuplet stop read again would close a bracket nothing opened.
-  const ownMarkers = reconcile(placed.notations, eventNotations, context)
+  const ownMarkers = reconcile(placed.notations, chord.last.tupletMarkers, eventNotations, context)
   readTies(note, chordNote, chord.voice.name, placed, graceElement !== undefined, state, context)
   for (const marker of ownMarkers) {
     if (attribute(marker, 'type') !== 'start') continue

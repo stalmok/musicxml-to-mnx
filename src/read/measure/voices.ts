@@ -13,6 +13,7 @@ import { MusicXMLError } from '../../errors.js'
 import type { DocumentPath } from '../../errors.js'
 import { addFractions, compareFractions, fraction, subtractFractions } from '../../fraction.js'
 import type { Fraction } from '../../fraction.js'
+import { ChordTupletMarkers, writtenFor } from '../notation/eventNotations.js'
 import type { EventNotation } from '../notation/eventNotations.js'
 import type { XmlElement } from '../../xml/parse.js'
 import type { BeamedEvent, BeamMarker } from '../notation/beams.js'
@@ -59,6 +60,11 @@ export interface PlacedGraceNote extends PlacedEvent {
  */
 function restFills({ measureRest }: VoiceBuilder): boolean {
   return measureRest !== undefined && measureRest.origin !== 'candidate' && !measureRest.alone
+}
+
+/** The <tuplet> markers of a chord whose first note writes `notations`. */
+function tupletMarkersOf(notations: readonly EventNotation[]): ChordTupletMarkers {
+  return new ChordTupletMarkers(writtenFor(notations, 'tuplet').map(({ found }) => found))
 }
 
 function restBesideNotes(path: DocumentPath, line: number): MusicXMLError {
@@ -362,7 +368,8 @@ export class MeasureBuilder {
     builder.lastEvent = { id: event.id, staff }
     this.#lastWritten = voice
     const start = this.#cursor.at()
-    builder.last = { event, notations, duration, share, start }
+    const tupletMarkers = tupletMarkersOf(notations)
+    builder.last = { event, notations, duration, share, start, tupletMarkers }
     this.#timeline.add(start, staff, false)
     builder.tuplets.addTremoloNote(event, duration)
     builder.end = addFractions(start, duration)
@@ -745,7 +752,8 @@ export class MeasureBuilder {
     // Grace notes have no duration of their own, so a chord note joining one
     // has nothing to agree with.
     const start = this.#cursor.markedAt()
-    builder.last = { event, notations, duration: undefined, share: undefined, start }
+    const tupletMarkers = tupletMarkersOf(notations)
+    builder.last = { event, notations, duration: undefined, share: undefined, start, tupletMarkers }
     this.#timeline.add(start, staff, true)
     // Recorded like any other event, so the voice's staff counts it and a
     // grace note reaching across to the other staff says so.

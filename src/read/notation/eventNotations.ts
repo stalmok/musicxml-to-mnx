@@ -244,12 +244,32 @@ function restates(one: EventNotation, other: EventNotation): boolean {
   )
 }
 
-/** Whether two tuplet markers name the same bracket: the same type and number. */
-export function sameBracket(one: XmlElement, other: XmlElement): boolean {
-  return (
-    statedAttribute(one, 'type') === statedAttribute(other, 'type') &&
-    statedAttribute(one, 'number') === statedAttribute(other, 'number')
-  )
+/** The type and number of a tuplet marker. Two that share both name the same bracket. */
+function bracketNamed(marker: XmlElement): string {
+  return JSON.stringify([statedAttribute(marker, 'type'), statedAttribute(marker, 'number')])
+}
+
+/**
+ * The <tuplet> markers the notes of one chord state. A marker that several
+ * notes state counts once, whether or not the chord's first note states it.
+ * Two markers on one note are two, even with one number. The measure builder
+ * and the walk ahead of it both ask here.
+ */
+export class ChordTupletMarkers {
+  /** The brackets the markers name. See bracketNamed. */
+  readonly #named: Set<string>
+
+  /** `first` holds the markers of the chord's first note. */
+  constructor(first: readonly XmlElement[]) {
+    this.#named = new Set(first.map(bracketNamed))
+  }
+
+  /** Takes in the markers of a later note, and gives those no note before it states. */
+  add(markers: readonly XmlElement[]): readonly XmlElement[] {
+    const added = markers.filter((marker) => !this.#named.has(bracketNamed(marker)))
+    for (const marker of added) this.#named.add(bracketNamed(marker))
+    return added
+  }
 }
 
 // The report for a note of a chord that writes a notation another way than
@@ -283,16 +303,18 @@ const DISAGREEMENTS: Record<
  * loss. A notation written another way is reported. The n-th notation of a
  * kind is compared with the chord's n-th. A tuplet marker is compared with
  * the chord's marker of the same type and number, which names the same
- * bracket.
+ * bracket. One that only a later note before this one states is passed over,
+ * because that note's marker was converted or reported whole.
  *
- * Returns the tuplet markers that name no bracket of the chord's.
+ * Returns the tuplet markers that no note before this one states.
  */
 export function reconcile(
   chord: readonly EventNotation[],
+  tupletMarkers: ChordTupletMarkers,
   member: readonly EventNotation[],
   context: ReadingContext,
 ): readonly XmlElement[] {
-  const own: XmlElement[] = []
+  const own = tupletMarkers.add(writtenFor(member, 'tuplet').map(({ found }) => found))
   const extraFermatas: EventNotation[] = []
   const reported = new Set<XmlElement>()
   const seen = new Map<EventNotation['kind'], number>()
@@ -304,13 +326,12 @@ export function reconcile(
     const written = writtenFor(chord, kind)
     const peer =
       kind === 'tuplet'
-        ? written.find((marker) => sameBracket(marker.found, found))
+        ? written.find((marker) => bracketNamed(marker.found) === bracketNamed(found))
         : written[position]
-    if (peer && restates(peer, notation)) {
-      notation.block.readWhole(found)
-    } else if (kind === 'tuplet' && !peer) {
+    if (own.includes(found)) {
       notation.block.read(found)
-      own.push(found)
+    } else if (peer ? restates(peer, notation) : kind === 'tuplet') {
+      notation.block.readWhole(found)
     } else if (kind === 'tuplet' || position === 0) {
       notation.block.read(found)
       if (reported.has(found)) continue
