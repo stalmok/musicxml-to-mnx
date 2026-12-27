@@ -6,7 +6,7 @@ import type { CurveSide, KitNote, LineType, Note } from '../../model/score.js'
 import type { WrittenAt } from '../shared/collector.js'
 import type { XmlElement } from '../../xml/parse.js'
 import { attribute, peekAttribute } from '../../xml/tree.js'
-import { readRestatedAttributes } from './chordNotes.js'
+import { readRestatedAttributes, restates } from './chordNotes.js'
 import type { ChordNote } from './chordNotes.js'
 import type { NoteStatement } from './noteStatement.js'
 import type { PartState } from '../part/state.js'
@@ -179,8 +179,9 @@ function sidesOf(
  * before the start the music puts first.
  *
  * MNX states a slur on the event, and names the note where it is one that
- * joins a chord, which `joining` is the id of. An end that a note of the chord
- * before it states is the same slur written again.
+ * joins a chord, which `joining` is the id of. One that a note of the chord
+ * before it states is the same slur written again, and what it loses is reported
+ * once for the chord.
  */
 export function readSlurs(
   note: ChordNote,
@@ -200,16 +201,14 @@ export function readSlurs(
     // Every edge is read for its side, so the attributes are accounted for
     // wherever the source writes them. Only the start's and the stop's go
     // anywhere: a "continue" edge's side has no home in MNX and is dropped.
-    const side = statedCurveSide(slur, context)?.side
-    const lineType = type === 'start' ? slurLineType(slur, context) : undefined
     const before = note.chord.earlier('slur', slur, note)
-    const [drawn] = before
-    if (drawn && (type === 'start' || type === 'stop')) {
+    const side = statedCurveSide(slur, context, before)?.side
+    const lineType = type === 'start' ? slurLineType(slur, context, before) : undefined
+    if (before.length > 0) {
       readRestatedAttributes(slur, before)
-      if (
-        differs(side, curveSideOf(drawn)?.side) ||
-        (type === 'start' && differs(lineType, lineTypeOf(drawn)))
-      ) {
+      const sides = before.map((one) => curveSideOf(one)?.side)
+      const drawn = type === 'start' || type === 'stop'
+      if (drawn && (isNew(side, sides) || isNew(lineType, before.map(lineTypeOf)))) {
         context.report(
           'inconsistent:marking',
           'A note of a chord draws a slur another way than the chord does. ' +
@@ -253,9 +252,9 @@ export function readSlurs(
   }
 }
 
-/** Whether a note states another value than the chord's, and not none. */
-function differs<T>(stated: T | undefined, chord: T | undefined): boolean {
-  return stated !== undefined && stated !== chord
+/** Whether a note states a value, and one that no note before it states. */
+function isNew<T>(stated: T | undefined, before: readonly (T | undefined)[]): boolean {
+  return stated !== undefined && !before.includes(stated)
 }
 
 /**
@@ -292,10 +291,19 @@ interface StatedSide {
 
 const SIDE_ATTRIBUTES = ['orientation', 'placement'] as const
 
-function statedCurveSide(element: XmlElement, context: ReadingContext): StatedSide | undefined {
+/**
+ * The side an element states. A value MusicXML does not define is reported,
+ * unless one of `before`, the same curve on the notes before, states it too.
+ */
+function statedCurveSide(
+  element: XmlElement,
+  context: ReadingContext,
+  before: readonly XmlElement[] = [],
+): StatedSide | undefined {
   for (const name of SIDE_ATTRIBUTES) {
     const written = attribute(element, name)
     if (written === undefined || CURVE_SIDES[name].has(written)) continue
+    if (restates(element, name, before)) continue
     context.reportUndefinedAttribute(element, name, 'and is not carried over.')
   }
   return curveSideOf(element)
@@ -311,12 +319,18 @@ function curveSideOf(element: XmlElement): StatedSide | undefined {
 }
 
 // MusicXML's line-type values are the same words MNX states, so a known one
-// passes straight through. Any other is reported, and the slur is converted
-// without a line type.
+// passes straight through. Any other is reported, once for a chord, and the slur
+// is converted without a line type.
 const isLineType = recogniser<LineType>({ dashed: true, dotted: true, solid: true, wavy: true })
 
-function slurLineType(slur: XmlElement, context: ReadingContext): LineType | undefined {
-  if (attribute(slur, 'line-type') !== undefined && lineTypeOf(slur) === undefined) {
+function slurLineType(
+  slur: XmlElement,
+  context: ReadingContext,
+  before: readonly XmlElement[],
+): LineType | undefined {
+  const written = attribute(slur, 'line-type')
+  const known = written === undefined || isLineType(written)
+  if (!known && !restates(slur, 'line-type', before)) {
     context.reportUndefinedAttribute(slur, 'line-type', 'and is not carried over.')
   }
   return lineTypeOf(slur)
