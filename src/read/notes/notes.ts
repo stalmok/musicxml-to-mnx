@@ -28,7 +28,7 @@ import type { BeamedEvent } from '../notation/beams.js'
 import { readDuration, requireDuration } from '../part/divisions.js'
 import { describeLength, describeValue, lengthOf, noteValueOf } from '../shared/duration.js'
 import type { ElementReader } from '../shared/element.js'
-import { readEventNotations, reconcile, writtenFor } from '../notation/eventNotations.js'
+import { writtenFor } from '../notation/eventNotations.js'
 import { reportHidden } from '../shared/unrepresentable.js'
 import {
   readFermata,
@@ -37,7 +37,7 @@ import {
   reportPitchedOnly,
 } from '../notation/marks.js'
 import { readLyrics } from '../notation/lyrics.js'
-import { readChordStatements } from './chordNotes.js'
+import { readChordMarks, readChordStatements, readChordTuplets } from './chordNotes.js'
 import type { ChordNote } from './chordNotes.js'
 import {
   dropRedundantRest,
@@ -74,7 +74,7 @@ import { holdFill, readRestEnclosure } from '../notation/noteheads.js'
 import { entriesOf } from '../shared/tables.js'
 import { readSlurs, readTies, statesSlurEnd } from './tiesAndSlurs.js'
 import type { MeasureBuilder, PlacedGraceNote } from '../measure/voices.js'
-import type { HeldMeasureRest, JoinedEvent, PlacedEvent, VoiceLine } from '../measure/voiceLine.js'
+import type { HeldMeasureRest, PlacedEvent, VoiceLine } from '../measure/voiceLine.js'
 import type { MeasureContext, ReadingContext } from '../shared/readingContext.js'
 
 export function readNote(
@@ -93,7 +93,7 @@ export function readNote(
   // chord's.
   if (!voice) {
     readChordStatements(written, statement.written, context)
-    readChordMember(statement, state, builder, context)
+    readChordMember(written, statement, state, builder, context)
     return
   }
   const note: VoicedNote = {
@@ -184,7 +184,7 @@ export function readNote(
  * its voice it is written in. A note of a chord has no line of its own.
  */
 function readStatement(
-  { element, chord }: ChordNote,
+  { element, notations, eventNotations, chord }: ChordNote,
   state: PartState,
   builder: MeasureBuilder,
   context: MeasureContext,
@@ -195,9 +195,7 @@ function readStatement(
   // once the rest is placed, so its report waits until then.
   const hidden = attribute(element.element, 'print-object') === 'no'
 
-  const notations = element.blocks('notations')
   const { hiddenTuplets, hiddenBlocks } = readHiddenBlocks(notations)
-  const eventNotations = readEventNotations(notations)
   const fermata = convertedFermata(element, eventNotations)
   const reportHiddenNote = (only?: 'fermata') => {
     reportHidden(element.element, context)
@@ -645,13 +643,12 @@ function placeGraceNote(
   builder: MeasureBuilder,
   context: ReadingContext,
 ): PlacedGraceNote {
-  const { element, chord, eventNotations, voice, staff } = note
+  const { element, chord, voice, staff } = note
   // The slash of the chord is read here, and any of its notes can state it.
   attribute(grace, 'slash')
   const placed = builder.addGraceNote(
     voice,
     event,
-    eventNotations,
     chord.slash() === 'yes',
     graceSideToKeep(chord.beams(), grace, voice, context),
     staff,
@@ -662,7 +659,7 @@ function placeGraceNote(
 
 /** Adds an event that takes time to its voice. */
 function placeEvent(
-  { element, eventNotations, voice, duration, staff }: TimedNote,
+  { element, voice, duration, staff }: TimedNote,
   { fills }: RestToPlace,
   event: ReadEvent,
   { scale }: NoteTime,
@@ -671,17 +668,8 @@ function placeEvent(
 ): PlacedEvent {
   const { line } = element
   return fills
-    ? builder.addMeasureRestEvent(
-        voice,
-        event,
-        eventNotations,
-        duration,
-        restsAlone(fills),
-        path,
-        line,
-        staff,
-      )
-    : builder.addEvent(voice, event, eventNotations, scale.factor, duration, path, line, staff)
+    ? builder.addMeasureRestEvent(voice, event, duration, restsAlone(fills), path, line, staff)
+    : builder.addEvent(voice, event, scale.factor, duration, path, line, staff)
 }
 
 /** Holds a rest that may be the measure's until the voice is whole. */
@@ -738,6 +726,7 @@ function reportMeasureRestValue(
 
 /** A note carrying <chord>, joined to the event before it. */
 function readChordMember(
+  member: ChordNote,
   note: NoteStatement,
   state: PartState,
   builder: MeasureBuilder,
@@ -746,7 +735,6 @@ function readChordMember(
   const {
     element,
     notations,
-    eventNotations,
     namedVoice,
     duration,
     written,
@@ -847,7 +835,7 @@ function readChordMember(
     )
   }
   const chordDurationOrNone = writtenMatches ? undefined : duration
-  let placed: JoinedEvent
+  let placed: PlacedEvent
   if ('pitch' in chordNote) {
     placed = builder.addChordNote(chord, chordNote, chordDurationOrNone, context.path, element.line)
   } else {
@@ -871,10 +859,9 @@ function readChordMember(
     event.lyrics,
   ).lyrics
   readSlurs(notations, placed, chord.voice.name, state, context, joinsGrace, chordNote.id)
-  // Exporters write a chord's marks, fermata, tremolo and tuplet bracket on
-  // every note of it. What restates an earlier note's is passed over: a
-  // tuplet stop read again would close a bracket nothing opened.
-  const ownMarkers = reconcile(placed.notations, chord.last.tupletMarkers, eventNotations, context)
+  readChordMarks(member, context)
+  // A tuplet stop read again would close a bracket nothing opened.
+  const ownMarkers = readChordTuplets(member, context)
   readTies(note, chordNote, chord.voice.name, placed, graceElement !== undefined, state, context)
   for (const marker of ownMarkers) {
     if (attribute(marker, 'type') !== 'start') continue

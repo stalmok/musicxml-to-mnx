@@ -13,8 +13,6 @@ import { MusicXMLError } from '../../errors.js'
 import type { DocumentPath } from '../../errors.js'
 import { addFractions, compareFractions, fraction, subtractFractions } from '../../fraction.js'
 import type { Fraction } from '../../fraction.js'
-import { ChordTupletMarkers, writtenFor } from '../notation/eventNotations.js'
-import type { EventNotation } from '../notation/eventNotations.js'
 import type { XmlElement } from '../../xml/parse.js'
 import type { BeamedEvent, BeamMarker } from '../notation/beams.js'
 import type { PartLines } from '../part/lines.js'
@@ -38,14 +36,7 @@ import { finishMeasure } from './finishedMeasure.js'
 import type { RepeatedRests } from './repeatedRests.js'
 import type { FinishedMeasure, MeasureOpening } from './finishedMeasure.js'
 import { graceGroupToJoin, layerOf, newLine, newVoiceBuilder } from './voiceLine.js'
-import type {
-  ChordToJoin,
-  JoinedEvent,
-  PlacedEvent,
-  VoiceBuilder,
-  VoiceLayers,
-  VoiceLine,
-} from './voiceLine.js'
+import type { ChordToJoin, PlacedEvent, VoiceBuilder, VoiceLayers, VoiceLine } from './voiceLine.js'
 import type { ReadingContext } from '../shared/readingContext.js'
 
 /** A grace note just put in its group, with the run its group beams within. */
@@ -60,11 +51,6 @@ export interface PlacedGraceNote extends PlacedEvent {
  */
 function restFills({ measureRest }: VoiceBuilder): boolean {
   return measureRest !== undefined && measureRest.origin !== 'candidate' && !measureRest.alone
-}
-
-/** The <tuplet> markers of a chord whose first note writes `notations`. */
-function tupletMarkersOf(notations: readonly EventNotation[]): ChordTupletMarkers {
-  return new ChordTupletMarkers(writtenFor(notations, 'tuplet').map(({ found }) => found))
 }
 
 function restBesideNotes(path: DocumentPath, line: number): MusicXMLError {
@@ -337,7 +323,6 @@ export class MeasureBuilder {
   addEvent(
     voice: VoiceLine,
     event: ReadEvent,
-    notations: readonly EventNotation[],
     share: Fraction | undefined,
     duration: Fraction,
     path: DocumentPath,
@@ -363,8 +348,7 @@ export class MeasureBuilder {
     builder.lastEvent = { id: event.id, staff }
     this.#lastWritten = voice
     const start = this.#cursor.at()
-    const tupletMarkers = tupletMarkersOf(notations)
-    builder.last = { event, notations, duration, share, start, tupletMarkers }
+    builder.last = { event, duration, share, start }
     this.#timeline.add(start, staff, false)
     builder.tuplets.addTremoloNote(event, duration)
     builder.end = addFractions(start, duration)
@@ -430,11 +414,11 @@ export class MeasureBuilder {
     duration: Fraction | undefined,
     path: DocumentPath,
     line: number,
-  ): JoinedEvent {
+  ): PlacedEvent {
     this.#agreeWithChord(chord, duration, path, line)
     chord.body.notes = [...chord.body.notes, note]
-    const { event, start, notations } = chord.last
-    return { event, start, duration: chord.last.duration, notations }
+    const { event, start } = chord.last
+    return { event, start, duration: chord.last.duration }
   }
 
   /** The same, for a note struck on a percussion kit. */
@@ -444,11 +428,11 @@ export class MeasureBuilder {
     duration: Fraction | undefined,
     path: DocumentPath,
     line: number,
-  ): JoinedEvent {
+  ): PlacedEvent {
     this.#agreeWithChord(chord, duration, path, line)
     chord.body.kitNotes = [...chord.body.kitNotes, note]
-    const { event, start, notations } = chord.last
-    return { event, start, duration: chord.last.duration, notations }
+    const { event, start } = chord.last
+    return { event, start, duration: chord.last.duration }
   }
 
   /**
@@ -535,7 +519,6 @@ export class MeasureBuilder {
   addMeasureRestEvent(
     voice: VoiceLine,
     event: ReadEvent,
-    notations: readonly EventNotation[],
     duration: Fraction,
     /** Whether it fills the measure only where nothing follows it. */
     alone: boolean,
@@ -544,7 +527,7 @@ export class MeasureBuilder {
     staff: number | undefined,
   ): PlacedEvent {
     this.#requireRoomForMeasureRest(voice, path, line)
-    const placed = this.addEvent(voice, event, notations, undefined, duration, path, line, staff)
+    const placed = this.addEvent(voice, event, undefined, duration, path, line, staff)
     layerOf(voice).measureRest = { origin: 'fills-as-event', alone }
     return placed
   }
@@ -725,7 +708,6 @@ export class MeasureBuilder {
   addGraceNote(
     voice: VoiceLine,
     event: ReadEvent,
-    notations: readonly EventNotation[],
     slashed: boolean,
     graceType: GraceType | undefined,
     staff?: number,
@@ -743,8 +725,7 @@ export class MeasureBuilder {
     // Grace notes have no duration of their own, so a chord note joining one
     // has nothing to agree with.
     const start = this.#cursor.markedAt()
-    const tupletMarkers = tupletMarkersOf(notations)
-    builder.last = { event, notations, duration: undefined, share: undefined, start, tupletMarkers }
+    builder.last = { event, duration: undefined, share: undefined, start }
     this.#timeline.add(start, staff, true)
     // Recorded like any other event, so the voice's staff counts it and a
     // grace note reaching across to the other staff says so.

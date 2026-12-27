@@ -1,7 +1,7 @@
 // The notations a note writes that MNX states on the event rather than on
 // the note: its marks, its fermata, a two-note tremolo and a tuplet bracket.
-// Every note of a chord writes its own, and the chord's own note is the one
-// converted.
+// Every note of a chord writes its own. chordNotes.ts says which one counts, and
+// asks here whether two of them say the same.
 
 import type { BowDirectionMarking, MarkingKind } from '../../model/score.js'
 import type { WarningCode } from '../../warnings.js'
@@ -205,11 +205,6 @@ const WRITTEN_DEFAULTS: Readonly<Partial<Record<string, WrittenDefaults>>> = {
   tuplet: { attributes: { number: '1', 'show-number': 'actual', 'show-type': 'none' } },
 }
 
-/** An attribute of an element, or what MusicXML takes it to be where it is left out. */
-function statedAttribute(found: XmlElement, name: string): string | undefined {
-  return found.attributes[name] ?? WRITTEN_DEFAULTS[found.name]?.attributes?.[name]
-}
-
 /**
  * Everything an element states: its name, its text, its attributes and its
  * children, with the defaults MusicXML gives what is left out. A count is
@@ -222,7 +217,7 @@ function statedForm(found: XmlElement): unknown[] {
   const names = Object.keys(stated)
     .filter((name) => !isPresentationAttribute(name))
     .sort()
-  // Compared, not read: reconcile accounts for the element.
+  // Compared, not read: the reader of the note accounts for the element.
   const text = peeking(() => trimmedText(found))
   const count = parseWholeNumber(text)
   return [
@@ -243,39 +238,12 @@ function printObject(notation: EventNotation): string {
  * names the bracket it closes and states nothing else, since a bracket is
  * drawn as its start says.
  */
-function restates(one: EventNotation, other: EventNotation): boolean {
-  if (one.kind === 'tuplet' && statedAttribute(one.found, 'type') === 'stop') return true
+export function statesSame(one: EventNotation, other: EventNotation): boolean {
+  if (one.kind === 'tuplet' && one.found.attributes['type'] === 'stop') return true
   return (
     printObject(one) === printObject(other) &&
     JSON.stringify(statedForm(one.found)) === JSON.stringify(statedForm(other.found))
   )
-}
-
-/** The type and number of a tuplet marker. Two that share both name the same bracket. */
-function bracketNamed(marker: XmlElement): string {
-  return JSON.stringify([statedAttribute(marker, 'type'), statedAttribute(marker, 'number')])
-}
-
-/**
- * The <tuplet> markers the notes of one chord state. A marker that several
- * notes state counts once, whether or not the chord's first note states it.
- * Two markers on one note are two, even with one number.
- */
-export class ChordTupletMarkers {
-  /** The brackets the markers name. See bracketNamed. */
-  readonly #named: Set<string>
-
-  /** `first` holds the markers of the chord's first note. */
-  constructor(first: readonly XmlElement[]) {
-    this.#named = new Set(first.map(bracketNamed))
-  }
-
-  /** Takes in the markers of a later note, and gives those no note before it states. */
-  add(markers: readonly XmlElement[]): readonly XmlElement[] {
-    const added = markers.filter((marker) => !this.#named.has(bracketNamed(marker)))
-    for (const marker of added) this.#named.add(bracketNamed(marker))
-    return added
-  }
 }
 
 // The report for a note of a chord that writes a notation another way than
@@ -327,76 +295,10 @@ export function readStopRecord(stop: XmlElement): void {
 }
 
 /**
- * Reads a note of a chord against the note it joins. Exporters write a
- * chord's notations on every note of it. A notation the same as the chord's
- * own is read, and loses nothing more: the chord's own note reported any
- * loss. A notation written another way is reported. The n-th notation of a
- * kind is compared with the chord's n-th. A tuplet marker is compared with
- * the chord's marker of the same type and number, which names the same
- * bracket. One that only a later note before this one states counts no second
- * time, because that note's marker was converted or reported whole.
- *
- * Returns the tuplet markers that no note before this one states.
+ * Reports a notation of a note that joins a chord, where the chord's own note
+ * writes it another way or, unless `chordWritesOne`, not at all.
  */
-export function reconcile(
-  chord: readonly EventNotation[],
-  tupletMarkers: ChordTupletMarkers,
-  member: readonly EventNotation[],
-  context: ReadingContext,
-): readonly XmlElement[] {
-  const own = tupletMarkers.add(writtenFor(member, 'tuplet').map(({ found }) => found))
-  const extraFermatas: EventNotation[] = []
-  const reported = new Set<XmlElement>()
-  const seen = new Map<EventNotation['kind'], number>()
-  for (const notation of member) {
-    const { kind, found } = notation
-    const position = seen.get(kind) ?? 0
-    seen.set(kind, position + 1)
-
-    const written = writtenFor(chord, kind)
-    const peer =
-      kind === 'tuplet'
-        ? written.find((marker) => bracketNamed(marker.found) === bracketNamed(found))
-        : written[position]
-    if (kind === 'tuplet' && !peer && statedAttribute(found, 'type') === 'stop') {
-      // Content that only this marker holds is left for the sweep to report.
-      notation.block.read(found)
-      readStopRecord(found)
-    } else if (peer ? restates(peer, notation) : kind === 'tuplet') {
-      notation.block.readWhole(found)
-    } else if (kind === 'tuplet' || position === 0) {
-      notation.block.read(found)
-      if (reported.has(found)) continue
-      reported.add(found)
-      reportDisagreement(kind, found, peer !== undefined, context)
-    } else if (kind === 'fermata') {
-      extraFermatas.push(notation)
-    } else if (kind !== 'multiNoteTremolo') {
-      notation.block.read(found)
-      reportSecondMark(kind, found, reported, context)
-    }
-    // A second two-note tremolo marker stays unread, as it does on the
-    // chord's own note.
-  }
-
-  // MNX states one fermata, so the ones past the first are lost on every
-  // note, and one report covers them.
-  const [extra] = extraFermatas
-  if (extra) {
-    for (const { found, block } of extraFermatas) block.readWhole(found)
-    context.report(
-      'unrepresentable:fermata',
-      'A note of a chord carries more than one fermata, and MNX states one on the event. ' +
-        (writtenFor(chord, 'fermata').length > 0
-          ? "The first fermata of the chord's own note is the one converted."
-          : "The chord's own note carries no fermata, so none is converted."),
-      extra.found,
-    )
-  }
-  return own
-}
-
-function reportDisagreement(
+export function reportDisagreement(
   kind: EventNotation['kind'],
   found: XmlElement,
   chordWritesOne: boolean,
