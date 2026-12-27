@@ -523,6 +523,77 @@ describe('crossing tuplet numbers', () => {
     expect(warnings).toEqual([])
   })
 
+  // The stops of a chord are the stops of all its notes.
+  describe('that stop on the notes of a chord', () => {
+    const joining = (step: string, stop: string) =>
+      note(step, 2, 9, 4, stop).replace('<note>', '<note><chord/>')
+    const stop = (number: string) => `<tuplet type="stop" number="${number}"/>`
+    const score = (body: string) =>
+      '<score-partwise><part id="P1"><measure number="1">' +
+      `<attributes><divisions>9</divisions></attributes>${body}</measure></part></score-partwise>`
+    // The tuplet numbered 1 is around the one numbered 2.
+    const opening =
+      note('C', 3, 3, 2, `<tuplet type="start" number="1">${threeInTwoEighths}</tuplet>`) +
+      note('D', 2, 9, 4, `<tuplet type="start" number="2">${threeInTwoEighths}</tuplet>`) +
+      note('E', 2, 9, 4)
+
+    test.each([
+      ['the first note and a later one', '1', '2', ''],
+      ['the first note and a later one, the inner first', '2', '1', ''],
+      ['two later notes', '', '1', '2'],
+      ['two later notes, the inner first', '', '2', '1'],
+      ['every note, and one repeats another', '1', '2', '1'],
+    ])('do not cross where %s state them', (_case, ...stops) => {
+      const [first, second, third] = stops.map((number) => (number ? stop(number) : ''))
+      const { mnx, warnings } = convertValid(
+        score(opening + note('F', 2, 9, 4, first) + joining('A', second!) + joining('B', third!)),
+      )
+
+      expect(warnings).toEqual([])
+      const [outer] = mnx.parts[0]?.measures[0]?.sequences[0]?.content ?? []
+      expect(outer).toMatchObject({
+        type: 'tuplet',
+        content: [{}, { type: 'tuplet', content: [{}, {}, {}] }],
+      })
+    })
+
+    test('nest the tuplets that start on one note as stops on one note do', () => {
+      const starts =
+        `<tuplet type="start" number="2" bracket="no">${threeInTwoEighths}</tuplet>` +
+        `<tuplet type="start" number="1" bracket="yes">${threeInTwoEighths}</tuplet>`
+      const body = note('C', 2, 9, 4, starts) + note('D', 2, 9, 4)
+      const apart = convertValid(
+        score(body + note('E', 2, 9, 4, stop('2')) + joining('G', stop('1'))),
+      )
+      const together = convertValid(
+        score(body + note('E', 2, 9, 4, stop('2') + stop('1')) + joining('G', '')),
+      )
+
+      expect(apart).toEqual(together)
+    })
+
+    test('are reported once, at the stop that names a tuplet that runs on', () => {
+      const start = (number: string) =>
+        `<tuplet type="start" number="${number}">${threeInTwoEighths}</tuplet>`
+      const { warnings } = convertValid(
+        score(
+          [
+            note('C', 18, 3, 2, start('1')),
+            note('D', 8, 27, 8, start('2') + start('3')),
+            note('E', 8, 27, 8, stop('3')),
+            joining('G', stop('1'))
+              .replace('>2<', '>8<')
+              .replace('>9<', '>27<')
+              .replace('>4<', '>8<'),
+          ].join('\n'),
+        ).replace('<divisions>9<', '<divisions>54<'),
+      )
+      const crossings = warnings.filter((w) => w.code === 'unrepresentable:tuplet-crossing')
+
+      expect(crossings.map((w) => w.context.line)).toEqual([4])
+    })
+  })
+
   // One tuplet starts on a note and two more on the next. A later note's
   // first stop closes the innermost, as it names; its second names the
   // outermost but closes the middle one. The report is at the second stop, on
