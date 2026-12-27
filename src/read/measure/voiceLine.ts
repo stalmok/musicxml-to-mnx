@@ -5,7 +5,6 @@ import { MusicXMLError } from '../../errors.js'
 import { compareFractions, divideFractions, fraction } from '../../fraction.js'
 import type { Fraction } from '../../fraction.js'
 import { describeLength, noteValueOf } from '../shared/duration.js'
-import type { ChordTupletMarkers, EventNotation } from '../notation/eventNotations.js'
 import type { XmlElement } from '../../xml/parse.js'
 import { LineBeams } from '../notation/beams.js'
 import type { BeamedEvent } from '../notation/beams.js'
@@ -34,21 +33,14 @@ export interface PlacedEvent {
   duration: Fraction | undefined
 }
 
-/** The event a note of a chord joins, with what the chord's own note wrote on it. */
-export interface JoinedEvent extends PlacedEvent {
-  notations: readonly EventNotation[]
-}
-
 /**
  * The most recent event, which a chord note joins. `share` is how much of its
  * written value it lasts, for chord notes to agree with. It is unset on a
- * grace note, which takes no time. `tupletMarkers` takes in the markers of
- * each note that joins.
+ * grace note, which takes no time.
  */
-export interface LastEvent extends JoinedEvent {
+export interface LastEvent extends PlacedEvent {
   readonly event: ReadEvent
   readonly share: Fraction | undefined
-  readonly tupletMarkers: ChordTupletMarkers
 }
 
 /**

@@ -7,6 +7,11 @@
 //
 // - Stem, written value, slash of a grace note: the first one stated.
 // - Beam: the first one stated at each level.
+// - Mark, fermata, tremolo: the one the first note states. The n-th of a kind
+//   on a later note is compared with the n-th on the first.
+// - Tuplet marker: each type and number counts once. A start is the one the
+//   first note states, because the bracket opens before the chord is placed. A
+//   stop counts on any note.
 
 import type { DocumentPath } from '../../errors.js'
 import type { NoteValue } from '../../model/score.js'
@@ -15,6 +20,15 @@ import { attribute, peekAttribute, trimmedText } from '../../xml/tree.js'
 import { isBeamValue, MOST_BEAM_LEVELS, reportFan } from '../notation/beams.js'
 import { describeValue } from '../shared/duration.js'
 import { ElementReader } from '../shared/element.js'
+import {
+  readEventNotations,
+  readStopRecord,
+  reportDisagreement,
+  reportSecondMark,
+  statesSame,
+  writtenFor,
+} from '../notation/eventNotations.js'
+import type { EventNotation } from '../notation/eventNotations.js'
 import { parseWholeNumber } from '../shared/numbers.js'
 import { writtenValueOf } from './writtenValues.js'
 import type { ReadingContext } from '../shared/readingContext.js'
@@ -22,6 +36,9 @@ import type { ReadingContext } from '../shared/readingContext.js'
 /** One note of a chord. A note that no other joins is a chord of one. */
 export interface ChordNote {
   readonly element: ElementReader
+  readonly notations: readonly ElementReader[]
+  /** The notations the note writes on its event. */
+  readonly eventNotations: readonly EventNotation[]
   readonly chord: Chord
 }
 
@@ -55,6 +72,9 @@ function joinsChord(note: XmlElement): boolean {
 const NAMES = {
   stem: () => '',
   beam: (beam: XmlElement) => String(beamLevelOf(beam)),
+  // A marker that states no number is tuplet 1.
+  tuplet: (marker: XmlElement) =>
+    JSON.stringify([peekAttribute(marker, 'type'), peekAttribute(marker, 'number') ?? '1']),
 }
 
 type NamedKind = keyof typeof NAMES
@@ -70,7 +90,10 @@ export class Chord {
   }
 
   add(found: XmlElement): ChordNote {
-    const note = { element: new ElementReader(found), chord: this }
+    const element = new ElementReader(found)
+    const notations = element.blocks('notations')
+    const eventNotations = readEventNotations(notations)
+    const note = { element, notations, eventNotations, chord: this }
     this.#notes.push(note)
     return note
   }
@@ -104,7 +127,10 @@ export class Chord {
     return this.#notes.map(slashOf).find((slash) => slash !== undefined)
   }
 
-  /** What the notes before `note` state under the name of `found`, which is on `note`. */
+  /**
+   * What the notes before `note` state under the name of `found`, which is on
+   * `note`. Two on one note are two, even with one name.
+   */
   earlier(kind: NamedKind, found: XmlElement, note: ChordNote): readonly XmlElement[] {
     const name = NAMES[kind](found)
     return this.#notes
@@ -122,8 +148,10 @@ export class Chord {
 }
 
 /** The elements of a name on a note, not recorded as read. The note's own reader reads them. */
-function stated({ element }: ChordNote, name: string): readonly XmlElement[] {
-  return element.element.children.filter((found) => found.name === name)
+function stated({ element, notations }: ChordNote, name: string): readonly XmlElement[] {
+  return [element, ...notations].flatMap((holder) =>
+    holder.element.children.filter((found) => found.name === name),
+  )
 }
 
 const isGrace = (note: ChordNote): boolean => stated(note, 'grace').length > 0
@@ -257,4 +285,84 @@ export function readChordStatements(
       found,
     )
   }
+}
+
+/**
+ * Reads the marks, the fermatas and the two-note tremolos of a note that joins a
+ * chord. Exporters write them on every note of it. One the same as the chord's own
+ * is read, and loses nothing more: the chord's own note reported any loss. One
+ * written another way is reported.
+ */
+export function readChordMarks(
+  { eventNotations, chord }: ChordNote,
+  context: ReadingContext,
+): void {
+  const extraFermatas: EventNotation[] = []
+  const reported = new Set<XmlElement>()
+  const seen = new Map<EventNotation['kind'], number>()
+  for (const notation of eventNotations) {
+    const { kind, found } = notation
+    if (kind === 'tuplet') continue
+    const position = seen.get(kind) ?? 0
+    seen.set(kind, position + 1)
+
+    const own = writtenFor(chord.first.eventNotations, kind)[position]
+    if (own && statesSame(own, notation)) {
+      notation.block.readWhole(found)
+    } else if (position === 0) {
+      notation.block.read(found)
+      if (reported.has(found)) continue
+      reported.add(found)
+      reportDisagreement(kind, found, own !== undefined, context)
+    } else if (kind === 'fermata') {
+      extraFermatas.push(notation)
+    } else if (kind !== 'multiNoteTremolo') {
+      notation.block.read(found)
+      reportSecondMark(kind, found, reported, context)
+    }
+    // A second two-note tremolo marker stays unread, as it does on the
+    // chord's own note.
+  }
+
+  // MNX states one fermata, so the ones past the first are lost on every
+  // note, and one report covers them.
+  const [extra] = extraFermatas
+  if (extra) {
+    for (const { found, block } of extraFermatas) block.readWhole(found)
+    context.report(
+      'unrepresentable:fermata',
+      'A note of a chord carries more than one fermata, and MNX states one on the event. ' +
+        (writtenFor(chord.first.eventNotations, 'fermata').length > 0
+          ? "The first fermata of the chord's own note is the one converted."
+          : "The chord's own note carries no fermata, so none is converted."),
+      extra.found,
+    )
+  }
+}
+
+/**
+ * Reads the tuplet markers of a note that joins a chord, and gives those that no
+ * note before it states. One the chord's own note states another way is reported.
+ */
+export function readChordTuplets(note: ChordNote, context: ReadingContext): readonly XmlElement[] {
+  const { eventNotations, chord } = note
+  const owned = writtenFor(chord.first.eventNotations, 'tuplet')
+  const counted: XmlElement[] = []
+  for (const notation of writtenFor(eventNotations, 'tuplet')) {
+    const { found, block } = notation
+    const [before] = chord.earlier('tuplet', found, note)
+    const own = owned.find((marker) => marker.found === before)
+    if (!before) counted.push(found)
+    if (own && !statesSame(own, notation)) {
+      block.read(found)
+      reportDisagreement('tuplet', found, true, context)
+    } else if (own || peekAttribute(found, 'type') !== 'stop') {
+      block.readWhole(found)
+    } else {
+      // Content that only this marker holds is left for the sweep to report.
+      block.read(found)
+      readStopRecord(found)
+    }
+  }
+  return counted
 }
