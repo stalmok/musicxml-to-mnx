@@ -358,6 +358,16 @@ describe('the slash of a grace chord', () => {
 
     expect(codes).toEqual([['inconsistent:grace', 'chord', undefined]])
   })
+
+  test('is not compared between grace notes that join a full note', () => {
+    const joining = (slash: string) => ({ ...eighth(), grace: `<grace slash="${slash}"/>` })
+    const { codes } = read(chord(eighth(), joining('yes'), joining('no')))
+
+    expect(codes).toEqual([
+      ['inconsistent:grace', 'chord', undefined],
+      ['inconsistent:grace', 'chord', undefined],
+    ])
+  })
 })
 
 describe('the written value of a chord', () => {

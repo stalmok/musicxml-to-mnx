@@ -131,7 +131,6 @@ export function readNote(
     // A bracket can stop on a grace note, and the stop is read here as it is
     // on any other note. Left unread, the bracket would run on past the group
     // and take in whatever sounded next.
-    closeTremolo(opened, placed, voice, context, element.line)
     closeTuplets(note, builder, voice, context)
     return
   }
@@ -177,7 +176,7 @@ export function readNote(
     })
   } else if (rest.candidate && !held) reportValue(false)
   readEventSpanners(note, placed, undefined, state, builder, context)
-  closeTremolo(opened, placed, voice, context, element.line)
+  closeTremolo(opened, voice, context, element.line)
   closeTuplets(note, builder, voice, context)
 }
 

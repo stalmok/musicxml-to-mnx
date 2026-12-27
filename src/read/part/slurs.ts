@@ -231,7 +231,7 @@ export class SlurResolver implements PartCollector {
   }
 
   /**
-   * The same, for the event a slur ends on. A note of a chord can write the
+   * Notes the event a slur ends on. A note of a chord can write the
    * stop after the chord's own note starts the next slur of that number. The
    * stops of an event go first, as written, because a slur cannot start and end
    * on one.
