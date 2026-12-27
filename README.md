@@ -315,7 +315,8 @@ pnpm build
 
 `pnpm test:coverage` enforces 98% coverage thresholds.
 `pnpm bench` measures pipeline stages and complete conversions.
-`pnpm test:mutation` runs Stryker over all shipped source. A full run takes about an hour.
+`pnpm test:mutation` runs Stryker over all shipped source. A full run takes about two and a
+quarter hours on four CPUs.
 
 Read the [architecture](docs/architecture.md) and [working conventions](AGENTS.md)
 before changing the converter.
