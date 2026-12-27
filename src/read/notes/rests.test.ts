@@ -3404,9 +3404,14 @@ describe('a rest marked as the measure’s and longer than the time signature', 
       expect(sequences).toEqual([
         { content: [{ duration: { base: 'whole' }, rest: {}, lyrics: ANY }] },
       ])
-      expect(warnings.map((w) => [w.code, w.element])).toEqual([
-        ['inconsistent:duration', 'note'],
-        ['unrepresentable:rest-length', 'rest'],
+      expect(warnings.map(({ code, element, message }) => ({ code, element, message }))).toEqual([
+        {
+          code: 'inconsistent:duration',
+          element: 'note',
+          message:
+            'A <note> is written as a whole but lasts a dotted whole. The written value is the ' +
+            'one converted.',
+        },
       ])
     })
 
@@ -3459,7 +3464,6 @@ describe('a rest marked as the measure’s and longer than the time signature', 
         expect(warnings.map((w) => [w.code, w.element])).toEqual([
           ['unrepresentable:attribute', 'note'],
           ['inconsistent:duration', 'note'],
-          ['unrepresentable:rest-length', 'rest'],
         ])
       })
 

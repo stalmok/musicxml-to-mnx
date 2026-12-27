@@ -26,7 +26,13 @@ import { beamCountForValue, beamMarkers } from '../notation/beams.js'
 import { readArpeggio } from '../notation/arpeggios.js'
 import type { BeamedEvent } from '../notation/beams.js'
 import { readDuration } from '../part/divisions.js'
-import { describeLength, describeValue, lengthOf, noteLength } from '../shared/duration.js'
+import {
+  describeLength,
+  describeValue,
+  lengthOf,
+  noteLength,
+  noteValueOf,
+} from '../shared/duration.js'
 import type { ElementReader } from '../shared/element.js'
 import { readEventNotations, reconcile, writtenFor } from '../notation/eventNotations.js'
 import { reportHidden } from '../shared/unrepresentable.js'
@@ -695,6 +701,11 @@ function reportMeasureRestValue(
   undrawn: boolean,
   context: ReadingContext,
 ): void {
+  if (written && duration && cutTo && !noteValueOf(cutTo)) {
+    // The rest is converted as the value it is drawn as, not as long as the measure.
+    reportDurationMismatch(element, written, duration, scale, context)
+    return
+  }
   if (lasting) reportRestEventValue(element, written, cutTo ?? lasts, undrawn, context)
   else if (candidate) {
     reportDurationMismatch(element, candidate.written, candidate.duration, scale, context)
