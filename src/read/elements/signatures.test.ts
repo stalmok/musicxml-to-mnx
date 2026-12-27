@@ -2401,11 +2401,13 @@ describe('the time signature worked out ahead of a part', () => {
     // The time signature stands inside the measure whatever length it gives the
     // rest, so another part can hold more.
     test('leaves the measure without one where it stands inside the measure', () => {
-      const { mnx } = convertValid(
-        parts([REST + backup(4) + time(3), REST], [voice(16), voice(12)]),
-      )
+      const bare = '<note><rest/><duration>16</duration></note>'
+      const { mnx } = convertValid(parts([REST + backup(4) + time(3), REST], [bare, voice(12)]))
 
       expect(mnx.global.measures.map((measure) => named(measure.time))).toEqual(['none', '3/4'])
+      expect(mnx.parts[1]?.measures[0]?.sequences[0]?.content).toEqual([
+        { duration: { base: 'whole' }, rest: {} },
+      ])
     })
 
     test('leaves a whole rest its value where the time signature opens the next measure', () => {
