@@ -5,6 +5,7 @@ import type { Enclosure, NoteValue } from '../../model/score.js'
 import type { XmlElement } from '../../xml/parse.js'
 import type { ElementReader } from '../shared/element.js'
 import type { EventNotation } from '../notation/eventNotations.js'
+import type { Chord } from './chordNotes.js'
 import type { VoiceLine } from '../measure/voiceLine.js'
 
 /** Every note but a grace note states how long it lasts. */
@@ -30,6 +31,7 @@ interface RestFields {
 export type NoteStatement = StatementFields & NoteTiming
 
 interface StatementFields extends Omit<RestFields, 'voice'> {
+  chord: Chord
   /** The voice the note names, where it names one. */
   namedVoice: string | undefined
   /** The notations the note writes on its event. */

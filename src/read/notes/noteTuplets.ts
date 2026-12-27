@@ -10,7 +10,6 @@ import type { NoteValue, NoteValueQuantity, TupletDisplay } from '../../model/sc
 import type { XmlElement } from '../../xml/parse.js'
 import { attribute, child, children, requireChild } from '../../xml/tree.js'
 import { lengthOf } from '../shared/duration.js'
-import type { ElementReader } from '../shared/element.js'
 import { readStopRecord, writtenFor } from '../notation/eventNotations.js'
 import type { EventNotation } from '../notation/eventNotations.js'
 import type { VoicedNote } from './noteStatement.js'
@@ -22,7 +21,6 @@ import type { TremoloMarker } from '../notation/tremolos.js'
 import type { TupletDisplaySettings } from '../notation/tuplets.js'
 import type { MeasureBuilder } from '../measure/voices.js'
 import type { PlacedEvent, VoiceLine } from '../measure/voiceLine.js'
-import { readWrittenValue } from './writtenValues.js'
 import type { ReadingContext } from '../shared/readingContext.js'
 
 /** The tuplet markers and the tremolo a note carries, which close once it is placed. */
@@ -151,10 +149,10 @@ export function openTupletsAndTremolo(
   const stated = !mayReadRatio
     ? undefined
     : passesOver
-      ? readCountedRatio(ratio, element, context.path)
-      : tremolo && ratioCountedValue(ratio, element, context.path) === undefined
+      ? readCountedRatio(ratio, written, context.path)
+      : tremolo && ratioCountedValue(ratio, written, context.path) === undefined
         ? undefined
-        : readTupletRatio(ratio, element, context.path)
+        : readTupletRatio(ratio, written, context.path)
   if (passesOver && !stated) {
     context.report(
       'missing:normal-type',
@@ -231,7 +229,7 @@ export function openTupletsAndTremolo(
       )
     }
 
-    const stated = ratio ? readTupletRatio(ratio, element, context.path) : derived
+    const stated = ratio ? readTupletRatio(ratio, written, context.path) : derived
     /* v8 ignore next -- one of the two is set, or the throw above ran. */
     if (!stated) throw new Error('A tuplet opened with no ratio.')
     // MusicXML counts a tuplet and a two-note tremolo together, so a note
@@ -637,10 +635,10 @@ function describeRatio(quantities: { inner: NoteValueQuantity; outer: NoteValueQ
  */
 export function readTupletRatio(
   ratio: XmlElement,
-  element: ElementReader,
+  written: NoteValue | undefined,
   path: DocumentPath,
 ): { inner: NoteValueQuantity; outer: NoteValueQuantity } {
-  const read = readCountedRatio(ratio, element, path)
+  const read = readCountedRatio(ratio, written, path)
   if (!read) {
     throw new MusicXMLError('A tuplet states no note value to count.', {
       path,
@@ -656,12 +654,12 @@ export function readTupletRatio(
  */
 export function readCountedRatio(
   ratio: XmlElement,
-  element: ElementReader,
+  written: NoteValue | undefined,
   path: DocumentPath,
 ): { inner: NoteValueQuantity; outer: NoteValueQuantity } | undefined {
   const { played, space } = readRatioCounts(ratio, path)
 
-  const value = ratioCountedValue(ratio, element, path)
+  const value = ratioCountedValue(ratio, written, path)
   if (!value) return undefined
 
   return { inner: { value, multiple: played }, outer: { value, multiple: space } }
@@ -709,11 +707,11 @@ function readRatioCounts(ratio: XmlElement, path: DocumentPath): { played: numbe
  */
 function ratioCountedValue(
   ratio: XmlElement,
-  element: ElementReader,
+  written: NoteValue | undefined,
   path: DocumentPath,
 ): NoteValue | undefined {
   const normalType = child(ratio, 'normal-type')
   return normalType
     ? { base: requireNoteValueBase(normalType, path), dots: children(ratio, 'normal-dot').length }
-    : readWrittenValue(element, path)
+    : written
 }

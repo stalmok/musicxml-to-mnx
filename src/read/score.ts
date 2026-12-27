@@ -26,8 +26,7 @@ import type {
   Tempo,
   TimeSignature,
 } from '../model/score.js'
-import { joinsChord, reportChordDisagreements, withChordStatements } from './notes/chordNotes.js'
-import type { ChordNotes } from './notes/chordNotes.js'
+import { chordNotesOf } from './notes/chordNotes.js'
 import type { WarningCollector } from './shared/collector.js'
 import type { XmlElement } from '../xml/parse.js'
 import { attribute, child, children, peekAttribute, requireAttribute } from '../xml/tree.js'
@@ -944,8 +943,7 @@ function readMeasure(
   const scoreSignature = scoreTime && lengthOfTime(scoreTime)
   let noteStart = builder.position()
   let markStart = noteStart
-  // The notes read so far of the chord a note marked <chord> joins.
-  let chord: ChordNotes | undefined
+  const notes = chordNotesOf(element)
   const graceMarks = new GraceMarks()
   const atBarline = new MarksAtBarline()
   const takeMarks = (
@@ -962,12 +960,29 @@ function readMeasure(
   // with a cursor running through it: what a <note> means depends on the
   // <backup> before it, and on the <divisions> in force by the time it is
   // reached. A measure may carry more than one <attributes> for that reason.
-  for (const [at, written] of element.children.entries()) {
-    const joins = joinsChord(written)
-    const found =
-      written.name === 'note' && !joins
-        ? withChordStatements(written, element.children, at)
-        : written
+  for (const found of element.children) {
+    const note = notes.get(found)
+    if (note) {
+      // A note of a chord starts where the chord does.
+      if (note === note.chord.first) {
+        noteStart = builder.position()
+        markStart = builder.markedAt()
+        state.transposition.moveTo(noteStart, found)
+      }
+      state.instruments.reach(state.transposition.inForce)
+      atBarline.move()
+      readNote(note, state, builder, context)
+      // A rest past the score's time signature is refused unless it fills the measure.
+      const runsPast = scoreSignature && compareFractions(builder.position(), scoreSignature) > 0
+      if (runsPast && child(found, 'rest')) builder.endRestAt(scoreSignature)
+      state.instruments.sound(noteStart, builder.position())
+      const reading = readNoteDynamics(note.element, markStart, state, context)
+      graceMarks.add(found, [...reading.dynamics, ...reading.texts])
+      takeMarks(reading, index)
+      note.element.reportUnread(context)
+      continue
+    }
+
     // Each reader records what it reads out of the element, and reports the
     // rest once it is done. Built here rather than inside, so a reader that
     // returns early down one of its paths still has everything it passed over
@@ -988,30 +1003,6 @@ function readMeasure(
         staffConfigs.push(...reading.staffConfigs)
         multimeasureRests.push(...reading.multimeasureRests)
         measureRepeats.push(...reading.measureRepeats)
-        break
-      }
-
-      case 'note': {
-        // A note of a chord starts where the chord does.
-        if (!joins) {
-          noteStart = builder.position()
-          markStart = builder.markedAt()
-          state.transposition.moveTo(noteStart, written)
-          chord = [found]
-        } else if (chord) {
-          reportChordDisagreements(found, chord, context)
-          chord.push(found)
-        }
-        state.instruments.reach(state.transposition.inForce)
-        atBarline.move()
-        readNote(reader, state, builder, context)
-        // A rest past the score's time signature is refused unless it fills the measure.
-        const runsPast = scoreSignature && compareFractions(builder.position(), scoreSignature) > 0
-        if (runsPast && child(written, 'rest')) builder.endRestAt(scoreSignature)
-        state.instruments.sound(noteStart, builder.position())
-        const reading = readNoteDynamics(reader, markStart, state, context)
-        graceMarks.add(found, [...reading.dynamics, ...reading.texts])
-        takeMarks(reading, index)
         break
       }
 

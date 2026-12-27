@@ -290,16 +290,17 @@ function fermataOf(found: XmlElement): Fermata {
   }
 }
 
+/** The direction of the <stem> of an event. */
 export function readStemDirection(
-  element: ElementReader,
+  stem: XmlElement | undefined,
+  onRest: boolean,
   context: ReadingContext,
 ): 'up' | 'down' | undefined {
-  const stem = element.child('stem')
   if (!stem) return undefined
 
   const direction = trimmedText(stem)
   if (direction === 'up' || direction === 'down') return direction
-  if (statesNoStem(stem) && element.child('rest')) return undefined
+  if (statesNoStem(stem) && onRest) return undefined
 
   if (direction !== 'none' && direction !== 'double') {
     context.reportUndefinedText(stem, 'and is not carried over.')

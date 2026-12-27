@@ -37,6 +37,8 @@ import {
   reportPitchedOnly,
 } from '../notation/marks.js'
 import { readLyrics } from '../notation/lyrics.js'
+import { readChordStatements } from './chordNotes.js'
+import type { ChordNote } from './chordNotes.js'
 import {
   dropRedundantRest,
   readRest,
@@ -76,12 +78,13 @@ import type { HeldMeasureRest, JoinedEvent, PlacedEvent, VoiceLine } from '../me
 import type { MeasureContext, ReadingContext } from '../shared/readingContext.js'
 
 export function readNote(
-  element: ElementReader,
+  written: ChordNote,
   state: PartState,
   builder: MeasureBuilder,
   context: MeasureContext,
 ): void {
-  const { statement, voice } = readStatement(element, state, builder, context)
+  const { element } = written
+  const { statement, voice } = readStatement(written, state, builder, context)
 
   // A note carrying <chord> sounds with the one before it, so it joins that
   // event rather than starting another. It is settled first because it is
@@ -89,6 +92,7 @@ export function readNote(
   // belongs to the event it joins. It has no line of its own: it takes its
   // chord's.
   if (!voice) {
+    readChordStatements(written, statement.written, context)
     readChordMember(statement, state, builder, context)
     return
   }
@@ -180,7 +184,7 @@ export function readNote(
  * its voice it is written in. A note of a chord has no line of its own.
  */
 function readStatement(
-  element: ElementReader,
+  { element, chord }: ChordNote,
   state: PartState,
   builder: MeasureBuilder,
   context: MeasureContext,
@@ -210,7 +214,10 @@ function readStatement(
   const timing = grace
     ? { grace, duration: readDuration(element, state, context) }
     : { grace, duration: requireDuration(element, state, context) }
-  const written = readWrittenValue(element, context.path)
+  const own = readWrittenValue(element, context.path)
+  const joins = element.child('chord') !== undefined
+  // A note that joins a chord is compared with the chord, so it keeps its own value.
+  const written = own ?? (joins ? undefined : chord.value(context.path))
   const voice = beginLine(element, namedVoice, grace !== undefined, builder, context)
   const staff = readStaff(element, state, context)
 
@@ -222,6 +229,7 @@ function readStatement(
 
   const statement: NoteStatement = {
     element,
+    chord,
     notations,
     eventNotations,
     tieds,
@@ -451,7 +459,7 @@ function readRestToPlace(
     return { fills, candidate, staysEvent: false, markings: undefined, stem: undefined }
   }
   const markings = readMarkings(note.eventNotations, context)
-  const stem = readStemDirection(note.element, context)
+  const stem = readStem(note, context)
   // A hidden rest draws no stem it states.
   const carriesStem = stem !== undefined && !note.hidden
   const staysEvent = fills.needsEvent || Object.keys(markings).length > 0 || carriesStem
@@ -499,7 +507,7 @@ function readLength(
     // A grace note carries no <duration> to measure a value from, so where it
     // states no <type> the beams over it are what say how it is drawn.
     (note.duration === undefined
-      ? drawnGraceValue(element, note.grace, context)
+      ? drawnGraceValue(beamsOf(note), note.grace, context)
       : measuredValue(element, note.duration, scale, state, context.path))
   return { value, scale, lasts, lasting }
 }
@@ -517,7 +525,7 @@ function readEvent(
   const body = readBody(note, drawnAs, state, context)
   const id = state.ids.nextEvent()
   const { lyrics, endingLines } = readLyrics(element, note.voice.name, id, state, context)
-  const stem = rest.fills ? rest.stem : readStemDirection(element, context)
+  const stem = rest.fills ? rest.stem : readStem(note, context)
   const event: ReadEvent = {
     kind: 'event',
     id,
@@ -548,6 +556,22 @@ function checkHeldFill(
   if (!voice.insideTremolo()) return
   const check = holdFill(element, context)
   if (check) voice.onTremoloSettled(() => check(event.value.base))
+}
+
+/** The direction of an event's stem, which any note of its chord can state. */
+function readStem(
+  { element, chord, rest }: NoteStatement,
+  context: ReadingContext,
+): ReadEvent['stemDirection'] {
+  // MusicXML allows one <stem> in a <note>.
+  const stem = element.child('stem') ?? chord.stem()
+  return readStemDirection(stem, rest !== undefined, context)
+}
+
+/** The <beam>s of an event, which any note of its chord can state. */
+function beamsOf({ element, chord }: NoteStatement): readonly XmlElement[] {
+  element.children('beam')
+  return chord.beams()
 }
 
 /** The rest or the note an event holds. */
@@ -614,19 +638,22 @@ function isUndrawnRest(note: VoicedNote, event: ReadEvent): boolean {
  * <duration>. It joins a group rather than standing in the cursor's path.
  */
 function placeGraceNote(
-  { element, eventNotations, voice, staff }: VoicedNote,
+  note: VoicedNote,
   grace: XmlElement,
   event: ReadEvent,
   state: PartState,
   builder: MeasureBuilder,
   context: ReadingContext,
 ): PlacedGraceNote {
+  const { element, chord, eventNotations, voice, staff } = note
+  // The slash of the chord is read here, and any of its notes can state it.
+  attribute(grace, 'slash')
   const placed = builder.addGraceNote(
     voice,
     event,
     eventNotations,
-    attribute(grace, 'slash') === 'yes',
-    graceSideToKeep(element, grace, voice, context),
+    chord.slash() === 'yes',
+    graceSideToKeep(chord.beams(), grace, voice, context),
     staff,
   )
   state.graceColors.take(event.id, element.element, context)
@@ -746,17 +773,13 @@ function readChordMember(
       requireChild(element.element, 'voice', context.path),
     )
   }
-  // A chord member is drawn with the event it joins, so its stem and its
-  // beams are that event's. withChordStatements gives the chord's first note
-  // what only a member states, and reportChordDisagreements reports a member
-  // that differs. The ratio it repeats, one per note, is likewise the
-  // event's, and one that disagrees is reported.
-  element.skip('stem', 'beam', 'time-modification')
+  // The ratio a chord member repeats is that of the event it joins, and one
+  // that disagrees is reported.
+  element.skip('time-modification')
   reportChordMemberRatio(child(element.element, 'time-modification'), chord.last.share, context)
   // A grace member's slash and the side it takes its time from are the
-  // group's, carried from the note that opened it. The slash is compared with
-  // the chord's where the stem and the beams are. Both are read here so
-  // the sweep does not report a member for restating them; everything else
+  // group's, carried from the note that opened it. readChordStatements compares the
+  // slash with the chord's. Both are read here so the sweep does not report a member for restating them; everything else
   // on the <grace> is left to the sweep. A member naming a side the chord
   // does not take is the source disagreeing with itself about one group.
   if (graceElement) {
@@ -886,7 +909,7 @@ function readEventSpanners(
   builder: MeasureBuilder,
   context: MeasureContext,
 ): void {
-  const { element, notations, voice } = statement
+  const { notations, voice } = statement
   const inGraceGroup = graceBeams !== undefined
   // The event's own note is the one these notations sit on: a chord member's
   // are read where the member is, against the note it added.
@@ -909,7 +932,7 @@ function readEventSpanners(
   builder.addBeamMarkers(
     voice,
     event.id,
-    beamMarkers(element, context),
+    beamMarkers(beamsOf(statement), context),
     beamCountForValue(event.value.base),
     placed.start,
     graceBeams,
@@ -937,7 +960,7 @@ const GRACE_TIME_ATTRIBUTES: Record<GraceType, string> = {
  * and the side it states is reported instead.
  */
 function graceSideToKeep(
-  element: ElementReader,
+  beams: readonly XmlElement[],
   grace: XmlElement,
   voice: VoiceLine,
   context: ReadingContext,
@@ -945,13 +968,9 @@ function graceSideToKeep(
   const side = readGraceType(grace, context)
   const open = voice.graceType()
   if (side === undefined || open === undefined || open === side) return side
-  // The <beam> children are read directly, so that a marker this never keeps
-  // is still read and reported where the note's beams are.
-  const joined = element.element.children.some(
-    (child) =>
-      child.name === 'beam' &&
-      (attribute(child, 'number') ?? '1') === '1' &&
-      ['continue', 'end'].includes(trimmedText(child)),
+  const joined = beams.some(
+    (beam) =>
+      (attribute(beam, 'number') ?? '1') === '1' && ['continue', 'end'].includes(trimmedText(beam)),
   )
   if (!joined) return side
   context.report(

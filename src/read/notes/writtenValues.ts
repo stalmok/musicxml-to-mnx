@@ -61,11 +61,11 @@ export interface NoteScale {
  * none is drawn as an eighth.
  */
 export function drawnGraceValue(
-  element: ElementReader,
+  beamsOver: readonly XmlElement[],
   grace: XmlElement,
   context: ReadingContext,
 ): NoteValue {
-  const levels = element.children('beam').flatMap((beam) => {
+  const levels = beamsOver.flatMap((beam) => {
     const level = parseWholeNumber(attribute(beam, 'number') ?? '1')
     return level !== undefined && level <= MOST_BEAM_LEVELS ? [level] : []
   })
