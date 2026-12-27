@@ -328,6 +328,83 @@ describe('a slur written on a note of a chord', () => {
     expect(lost).toEqual([['unrepresentable:attribute', 'slur', 'color']])
   })
 
+  // Each note of the second chord writes a stop, with the attributes given for it.
+  const lostAtStops = (own: string, ...others: string[]) =>
+    slursOf(
+      note('C', notations(slur('start'))) +
+        note('D', notations(slur('stop', 1, own))) +
+        others.map((other) => member('F', notations(slur('stop', 1, other)))).join(''),
+    ).lost
+
+  const dashed = ' line-type="dashed"'
+  const lineType = ['unsupported:attribute', 'slur', 'line-type']
+
+  test.each([
+    ['the second note', ['', dashed]],
+    ['the third note', ['', '', dashed]],
+    ['the second and third notes', ['', dashed, dashed]],
+    ['every note', [dashed, dashed, dashed]],
+  ] as const)('reports once the line of a stop that %s of the chord states', (_which, stops) => {
+    const [own, ...others] = stops
+
+    expect(lostAtStops(own, ...others)).toEqual([lineType])
+  })
+
+  test('reports each line that the notes of a chord state for a stop', () => {
+    expect(lostAtStops(dashed, ' line-type="dotted"', dashed)).toEqual([lineType, lineType])
+  })
+
+  test.each([
+    ['color', 'color="#FF0000"'],
+    ['dash-length', 'dash-length="2"'],
+    ['space-length', 'space-length="2"'],
+  ])('reports once the %s that only later notes of a chord state', (name, written) => {
+    const drawn = ` ${written}`
+    const loss = ['unrepresentable:attribute', 'slur', name]
+    const { lost } = slursOf(
+      note('C', notations(slur('start'))) +
+        member('E', notations(slur('start', 1, drawn))) +
+        member('G', notations(slur('start', 1, drawn))) +
+        note('D', notations(slur('stop'))),
+    )
+
+    expect(lostAtStops('', drawn, drawn)).toEqual([loss])
+    expect(lost).toEqual([loss])
+  })
+
+  test('passes over where a later note of a chord places the slur', () => {
+    expect(lostAtStops('', ' default-x="3" bezier-y="4"')).toEqual([])
+  })
+
+  test('reports once the line of a stop that only later notes of a chord write', () => {
+    const { lost, slurs } = slursOf(
+      note('C', notations(slur('start'))) +
+        note('D') +
+        member('F', notations(slur('stop', 1, dashed))) +
+        member('A', notations(slur('stop', 1, dashed))),
+    )
+
+    expect(slurs).toEqual([[1], []])
+    expect(lost).toEqual([lineType])
+  })
+
+  test('reports the line of the stop of each slur that ends on a chord', () => {
+    const { lost } = slursOf(
+      note('C', notations(slur('start') + slur('start', 2))) +
+        note('D', notations(slur('stop', 1, dashed) + slur('stop', 2))) +
+        member('F', notations(slur('stop', 1, dashed) + slur('stop', 2, dashed))),
+    )
+
+    expect(lost).toEqual([lineType, lineType])
+  })
+
+  test('reports the line and the side of a stop apart', () => {
+    expect(lostAtStops('', `${dashed} placement="above"`)).toEqual([
+      ['inconsistent:marking', 'slur', undefined],
+      lineType,
+    ])
+  })
+
   test('keeps the order of the slurs that end on one note', () => {
     const { content } = convert(
       note('C', notations(slur('start', 1, ' placement="below"') + slur('start', 2))) +

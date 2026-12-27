@@ -3368,9 +3368,9 @@ describe('whether a voice accounts for its own slurs', () => {
       ? {
           ...place,
           kind,
-          payload: { event, note: undefined, side: undefined, lineType: undefined },
+          payload: { event, note: undefined, side: undefined, lineType: undefined, elements: [] },
         }
-      : { ...place, kind, stop: { event, note: undefined, sideEnd: undefined } }
+      : { ...place, kind, stop: { event, note: undefined, sideEnd: undefined, elements: [] } }
   }
 
   const stream = (...kinds: readonly ('start' | 'stop')[]) =>

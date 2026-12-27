@@ -10,6 +10,7 @@ import type { PartCollector, PartMeasure } from './partCollector.js'
 import { inTimeOrder, pairSpans, voiceKey } from '../shared/spanPairing.js'
 import type { DroppedStopEnd, SpanEnd, StopEnd } from '../shared/spanPairing.js'
 import type { PartContext } from '../shared/readingContext.js'
+import type { XmlElement } from '../../xml/parse.js'
 
 /** A slur that has begun, waiting to learn which event ends it. */
 interface OpenSlur {
@@ -18,6 +19,7 @@ interface OpenSlur {
   note: string | undefined
   side: CurveSide | undefined
   lineType: LineType | undefined
+  elements: XmlElement[]
 }
 
 /** Where a slur ends. */
@@ -26,12 +28,15 @@ interface SlurStopAt {
   note: string | undefined
   /** The side the slur bends to at its close, for an S-shaped one. */
   sideEnd: CurveSide | undefined
+  elements: XmlElement[]
 }
 
 /** How one end of a slur is drawn, where the source states it. */
 interface DrawnEnd {
   side: CurveSide | undefined
   lineType: LineType | undefined
+  /** Each <slur> that states the end, one for each note of a chord that writes it. */
+  elements: XmlElement[]
 }
 
 /**
@@ -231,7 +236,7 @@ export class SlurResolver implements PartCollector {
       voice,
       grace,
       covers: { measure, position },
-      payload: { event, note, side, lineType },
+      payload: { event, note, side, lineType, elements: [where.element] },
       where,
     })
   }
@@ -253,8 +258,8 @@ export class SlurResolver implements PartCollector {
       .find((one) => one.kind === type && one.number === number)
     if (end === undefined || end.dropped) return undefined
     return end.kind === 'start'
-      ? { side: end.payload.side, lineType: end.payload.lineType }
-      : { side: end.stop.sideEnd, lineType: undefined }
+      ? end.payload
+      : { side: end.stop.sideEnd, lineType: undefined, elements: end.stop.elements }
   }
 
   /**
@@ -285,7 +290,7 @@ export class SlurResolver implements PartCollector {
       grace,
       covers: { measure, position },
       where,
-      stop: { event, note, sideEnd },
+      stop: { event, note, sideEnd, elements: [where.element] },
     })
   }
 

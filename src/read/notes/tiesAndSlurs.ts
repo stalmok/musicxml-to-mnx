@@ -5,7 +5,7 @@ import { addFractions } from '../../fraction.js'
 import type { CurveSide, KitNote, LineType, Note } from '../../model/score.js'
 import type { WrittenAt } from '../shared/collector.js'
 import type { XmlElement } from '../../xml/parse.js'
-import { attribute, readWholeElement } from '../../xml/tree.js'
+import { attribute } from '../../xml/tree.js'
 import type { ElementReader } from '../shared/element.js'
 import type { NoteStatement } from './noteStatement.js'
 import type { PartState } from '../part/state.js'
@@ -202,7 +202,8 @@ export function readSlurs(
     const side = statedCurveSide(slur, context)?.side
     const drawn = joining === undefined ? undefined : state.slurs.drawnAt(event, type, number)
     if (drawn) {
-      readWholeElement(slur)
+      readRestated(slur, drawn.elements)
+      drawn.elements.push(slur)
       const lineType = type === 'start' ? slurLineType(slur, context) : undefined
       if (differs(side, drawn.side) || differs(lineType, drawn.lineType)) {
         context.report(
@@ -245,6 +246,16 @@ export function readSlurs(
       // nothing is lost by passing over it.
       context.reportUndefinedAttribute(slur, 'type', 'and is not carried over.')
     }
+  }
+}
+
+/**
+ * Reads the attributes of a slur end that an earlier note of the chord states
+ * with the same value. The others stay unread, which is what reports them.
+ */
+function readRestated(slur: XmlElement, earlier: readonly XmlElement[]): void {
+  for (const [name, value] of Object.entries(slur.attributes)) {
+    if (earlier.some((one) => one.attributes[name] === value)) attribute(slur, name)
   }
 }
 
