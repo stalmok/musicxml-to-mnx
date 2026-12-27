@@ -527,6 +527,18 @@ describe('dynamics', () => {
     },
   )
 
+  test.each(['', ' '])('writes no text for a dynamic of "%s"', (text) => {
+    const { measure, warnings } = read(
+      inMeasure(
+        direction(`<dynamics><other-dynamics>${text}</other-dynamics></dynamics>`) + note('C'),
+      ),
+    )
+
+    expect(measure?.dynamics).toEqual([])
+    expect(measure?.texts).toEqual([])
+    expect(warnings).toEqual([])
+  })
+
   // MusicXML has an element for only some accents, so a source spells the
   // rest as text. Text spelling a mark is read as that mark.
   test.each([

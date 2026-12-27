@@ -86,6 +86,13 @@ describe('a name that changes at a system', () => {
     expect(lost).toEqual([])
   })
 
+  test('keeps the short name where only the full name changes', () => {
+    const { mnx, lost } = convert(FLUTE, ['', print(name('Piccolo'), SYSTEM)])
+
+    expect(mnx.layouts).toBeUndefined()
+    expect(lost).toEqual([['unrepresentable:element', 'part-name-display', 2]])
+  })
+
   test('waits for the next system, and gives way to the change after it', () => {
     const { systems, lost } = convert(FLUTE, [
       '',

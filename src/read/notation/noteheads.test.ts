@@ -587,6 +587,17 @@ describe('a notehead MusicXML does not define, with a SMuFL name', () => {
     ])
   })
 
+  test('reports its color apart from its name', () => {
+    const { warnings } = convert(
+      note('<notehead smufl="noteheadX" color="#FF0000">wobbly</notehead>'),
+    )
+
+    expect(warnings.map(({ code, attribute }) => ({ code, attribute }))).toEqual([
+      { code: 'unresolved:element-value', attribute: undefined },
+      { code: 'unrepresentable:attribute', attribute: 'color' },
+    ])
+  })
+
   test('is drawn with the glyph it names, and reported', () => {
     const { events, warnings } = convert(note('<notehead smufl="noteheadX">wobbly</notehead>'))
 

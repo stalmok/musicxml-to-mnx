@@ -857,6 +857,17 @@ describe('a part that changes instrument inside a measure', () => {
     ).toEqual([[false, true], [false]])
   })
 
+  test('keeps the hidden rests that end a measure played on one instrument', () => {
+    const { mnx, losses } = convert(
+      HALF +
+        HALF.replace('<note>', '<note print-object="no">').replace(/<pitch>.*<\/pitch>/, '<rest/>'),
+      attributes(IN_B_FLAT) + note('D'),
+    )
+
+    expect(content(mnx, 0)).toEqual([['G5', 'space 1/2']])
+    expect(losses).toEqual([])
+  })
+
   test('gives the grace notes before a note to its instrument', () => {
     const { mnx, losses } = convert(HALF + attributes(IN_B_FLAT) + GRACE + HALF)
 
@@ -871,6 +882,22 @@ describe('a part that changes instrument inside a measure', () => {
     const { mnx, losses } = convert(HALF + GRACE + attributes(IN_B_FLAT) + HALF)
 
     expect(content(mnx, 0)).toEqual([['G5', 'grace']])
+    expect(mnx.performers?.[0]?.instrumentChanges?.[1].location).toEqual({
+      measure: 'm1',
+      position: { fraction: [1, 2], graceIndex: 0 },
+    })
+    expect(losses).toEqual([])
+  })
+
+  test('changes after the grace note that ends a tuplet of the first instrument', () => {
+    const stop = '<notations><tuplet type="stop"/></notations>'
+    const { mnx, losses } = convert(
+      triplet().replace(stop, '') +
+        GRACE.replace('</note>', `${stop}</note>`) +
+        attributes(IN_B_FLAT) +
+        HALF,
+    )
+
     expect(mnx.performers?.[0]?.instrumentChanges?.[1].location).toEqual({
       measure: 'm1',
       position: { fraction: [1, 2], graceIndex: 0 },

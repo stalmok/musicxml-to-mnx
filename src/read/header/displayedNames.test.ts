@@ -65,6 +65,7 @@ describe('the displayed name of a part', () => {
 
   test('is written on one line', () => {
     expect(drawn(text(' Clarinet\n  I ')).name).toBe('Clarinet I')
+    expect(drawn(text('Clarinet  I')).name).toBe('Clarinet I')
   })
 
   test('is not drawn where it is hidden or blank', () => {

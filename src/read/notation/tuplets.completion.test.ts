@@ -1143,6 +1143,24 @@ describe('a bracket completed by the rest written after it', () => {
     expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:tuplet-ratio'])
   })
 
+  // A quarter rest is shorter than the silence a 3:2 bracket of quarters misses.
+  test('leaves such a rest where it stands where the silence past it would complete the bracket', () => {
+    const { content } = read(
+      measures(
+        '<attributes><divisions>12</divisions></attributes>' +
+          shortQuarter.replace('<normal-type>eighth</normal-type>', '') +
+          rest(12, 'quarter') +
+          gap +
+          quarter,
+      ),
+    )
+
+    expect(shape(content).slice(0, 2)).toEqual([
+      [expect.any(Number), expect.any(Number), ['event']],
+      'event',
+    ])
+  })
+
   test('leaves output the schema takes', () => {
     const source = measures(TIMED + shortQuarter + tripletRest + quarter)
 

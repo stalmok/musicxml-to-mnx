@@ -293,6 +293,7 @@ describe('a UTF-16 document', () => {
   // A character outside the basic plane is two units in both byte orders.
   test('keeps a character written as a surrogate pair', () => {
     expect(readMusicXML(utf16('<x>𝄞</x>', true))).toBe('<x>𝄞</x>')
+    expect(readMusicXML(utf16('<x>𝄞</x>', false))).toBe('<x>𝄞</x>')
   })
 
   // One byte of a mark, or two bytes in neither order, is not a mark. It is

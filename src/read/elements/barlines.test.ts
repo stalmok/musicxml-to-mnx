@@ -813,6 +813,17 @@ describe('first and second time endings', () => {
     expect(warnings.map((w) => w.attribute)).toEqual(lost)
   })
 
+  test('takes a stop with no number after one that gives it as the same stop', () => {
+    const { warnings } = read(
+      left('<ending number="1" type="start"/>') +
+        NOTE +
+        right('<ending number="1" type="stop"/>') +
+        right('<ending number="" type="stop"/>'),
+    )
+
+    expect(warnings).toEqual([])
+  })
+
   test('reports a third stop that gives another number than the second', () => {
     const { warnings } = read(
       left('<ending number="1" type="start"/>') +
