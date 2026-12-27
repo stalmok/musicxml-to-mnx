@@ -688,6 +688,36 @@ describe('the end of a span among the grace notes of two voices', () => {
     }
   })
 
+  test('does not lengthen a hairpin that a voice with none starts at that beat', () => {
+    const [, start, stop] = SPANS[0]
+    const graced = note() + grace() + grace() + stop + note()
+    const plain = inSecond(note() + start + note())
+
+    for (const body of [graced + back(2) + plain, plain + back(2) + graced]) {
+      expect(spanOf(body)).toEqual({ ends: [], lost: [['unclosed:spanner', 'wedge']] })
+    }
+  })
+
+  test('is that of the newest hairpin where the stop names no voice', () => {
+    const [, start, stop] = SPANS[0]
+    const named = (body: string) => body.replace('</direction>', '<voice>2</voice></direction>')
+    const body = start + note() + named(start) + note() + stop + note() + named(stop) + note()
+
+    expect(spanOf(body)).toEqual({ ends: [place(3, 4), place(1, 2)], lost: [] })
+  })
+
+  test('states its wording once where another voice restates the stop', () => {
+    const [, start] = SPANS[0]
+    const stop = direction(
+      '<wedge type="stop"/><dynamics><other-dynamics>dim.</other-dynamics></dynamics>',
+    )
+    const { mnx } = convert(start + note() + stop + note() + back(2) + inSecond(note() + stop))
+    const [measure] = mnx.parts[0]?.measures ?? []
+
+    expect(measure?.dynamics).toMatchObject([{ type: 'gradual', suffix: 'dim.' }])
+    expect(measure?.text).toBeUndefined()
+  })
+
   test('is its own where two voices end a hairpin on different grace notes', () => {
     const [, start, stop] = SPANS[0]
     const first = start + note() + grace() + stop + grace() + note()
