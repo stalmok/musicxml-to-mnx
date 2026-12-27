@@ -214,6 +214,7 @@ warning.
 
 Important limits include:
 
+- The converter keeps the notation, not the exact look of the page. Fonts and the exact positions of elements are omitted with no warning. Page size, margins and the distances between systems produce `unrepresentable:` warnings.
 - Pedal marks and ornaments have no home in MNX, apart from the tremolo. They produce `unrepresentable:` warnings. A text direction keeps its words, staff and placement. A text, a dynamic or an octave shift keeps the voice its direction names only where two voices each state a mark of the same kind (two levels, two hairpins, two texts or two octave shifts) at one point on a staff. A rehearsal mark converts the same way. Their color, enclosure and text decoration produce `unrepresentable:` warnings. MNX has no box for a rehearsal mark. Words beside a jump or a Fine that the direction's `<sound>` states are that mark's drawing. They are reported, not written as text.
 - Chord symbols and figured bass have no home in MNX. They produce `unrepresentable:` warnings.
 - MNX states a color on a key signature, a clef, a segno, a coda, a Fine, an ending and a grace group. A color on a note, a time signature, a lyric or a slur produces an `unrepresentable:` warning.
@@ -223,7 +224,7 @@ Important limits include:
 - Playback-only `<sound>` tempo is omitted with a warning unless a matching metronome mark already carries it.
 - A tie stated by `<tie>` with no `<tied>` on either note is not drawn in the source. It is omitted with a warning.
 - A score with a transposing part is written as a written-pitch score (`useWritten`), as MusicXML draws it, unless the source states `<concert-score>`.
-- A part that changes instrument becomes one MNX part for each instrument, joined by a performer. The change can be inside a measure. A tie over it is left out, and a beam, a hairpin or an octave shift is cut there, each with a warning. A part whose instruments play at once is not split and produces a warning, as do differing staff transpositions.
+- A part that changes instrument becomes one MNX part for each instrument, joined by a performer. The change can be inside a measure. A tie over it is left out, and a beam, a hairpin or an octave shift is cut there, each with a warning. A part that cannot be split, such as one whose instruments play at once, produces a warning. So do differing staff transpositions.
 - Grace-note time amounts produce warnings. Grace notes with an unbracketed tuplet ratio cause a refusal.
 - A note, cue note or rest with no `<duration>` causes a refusal, unless it is a grace note. MusicXML requires one.
 - Composite meters such as `3+2/8` cause a refusal.
@@ -249,7 +250,7 @@ These comparisons run in the test suite. The library does not run them
 during conversion. The CLI's `--validate` option checks schema validity only.
 
 The following are previously recorded results, not results from a fresh run.
-Counts are from November 2026.
+Counts are from December 2026.
 A converted file can still have warnings.
 
 | Corpus                                                                             | Files  | Converted |
