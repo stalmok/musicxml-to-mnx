@@ -15,7 +15,6 @@ import type { Beam, NoteValueBase } from '../../model/score.js'
 import type { XmlElement } from '../../xml/parse.js'
 import { attribute, trimmedText } from '../../xml/tree.js'
 import type { WarningCollector, WrittenAt } from '../shared/collector.js'
-import type { ElementReader } from '../shared/element.js'
 import { parseWholeNumber } from '../shared/numbers.js'
 import { attributeLoss } from '../shared/unrepresentable.js'
 import { entriesOf, recogniser } from '../shared/tables.js'
@@ -472,16 +471,16 @@ function beamRuns(
 }
 
 /**
- * What a note says about its beams, by level. A note carries one <beam> per
- * level it is beamed at, so all of them are read: level 1 is the eighth-note
- * beam, level 2 the sixteenth, and so on.
+ * What the <beam>s of an event say, by level. An event has one for each level
+ * it is beamed at: level 1 is the eighth-note beam, level 2 the sixteenth, and
+ * so on.
  */
 export function beamMarkers(
-  element: ElementReader,
+  beams: readonly XmlElement[],
   context: ReadingContext,
 ): ReadonlyMap<number, BeamMarker> {
   const markers = new Map<number, BeamMarker>()
-  for (const beam of element.children('beam')) {
+  for (const beam of beams) {
     // Read before the marker is checked, so the fan and the text of a
     // dropped marker are not reported apart from it.
     attribute(beam, 'fan')

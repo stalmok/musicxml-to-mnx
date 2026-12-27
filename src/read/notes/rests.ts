@@ -500,7 +500,7 @@ export function dropRedundantRest(
   // The voice rests the measure, so no bracket is open around the rest, and a
   // ratio on it scales it alone. One counting no note value scales nothing.
   const ratio = element.child('time-modification')
-  const rated = ratio && readCountedRatio(ratio, element, context.path)
+  const rated = ratio && readCountedRatio(ratio, note.written, context.path)
   const scale: NoteScale = rated
     ? { factor: fraction(rated.outer.multiple, rated.inner.multiple), by: 'tuplet' }
     : { factor: fraction(1), by: undefined }
