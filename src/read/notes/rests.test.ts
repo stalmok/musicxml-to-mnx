@@ -3241,3 +3241,115 @@ describe('a rest in a part stating no time signature', () => {
     ])
   })
 })
+
+// The mark says that the rest fills the measure, so a <duration> past the time
+// signature does not make the measure longer.
+describe('a rest marked as the measure’s and longer than the time signature', () => {
+  const GRACE =
+    '<note><grace/><pitch><step>C</step><octave>4</octave></pitch><type>eighth</type></note>'
+  const NOTE =
+    '<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration>' +
+    '<type>quarter</type></note>'
+  const LYRIC = '<lyric><text>la</text></lyric>'
+  const ACCENT = '<notations><articulations><accent/></articulations></notations>'
+  const SLUR = '<notations><slur type="start"/></notations>'
+  const FORWARD = '<forward><duration>1</duration></forward>'
+  const DOTTED_HALF = { duration: { base: 'half', dots: 1 }, rest: {} }
+  const ANY = expect.any(Object) as unknown
+  const GRACE_GROUP = expect.objectContaining({ type: 'grace' }) as unknown
+
+  const rest = (carried = '', duration = 4, attributes = '') =>
+    `<note${attributes}><rest measure="yes"/><duration>${String(duration)}</duration>` +
+    `${carried}</note>`
+  const measureOf = (body: string, beats = 3) =>
+    '<score-partwise><part id="P1"><measure number="1"><attributes><divisions>1</divisions>' +
+    `<time><beats>${String(beats)}</beats><beat-type>4</beat-type></time></attributes>` +
+    `${body}</measure></part></score-partwise>`
+  const read = (body: string, beats?: number) => {
+    const { mnx, warnings } = convertValid(measureOf(body, beats))
+    return { sequences: mnx.parts[0]?.measures[0]?.sequences, warnings }
+  }
+
+  describe('with no value stated', () => {
+    test('writes one alone in its voice on the sequence, and reports nothing', () => {
+      const { sequences, warnings } = read(rest())
+
+      expect(sequences).toEqual([{ content: [], fullMeasure: {} }])
+      expect(warnings).toEqual([])
+    })
+
+    test.each([
+      ['a lyric', rest(LYRIC), { lyrics: ANY }],
+      ['a lyric, where no note value writes its length', rest(LYRIC, 5), { lyrics: ANY }],
+      ['an accent', rest(ACCENT), { markings: { accent: {} } }],
+    ])('writes one that carries %s as an event of the measure', (_, body, carried) => {
+      const { sequences, warnings } = read(body)
+
+      expect(sequences).toEqual([{ content: [{ ...DOTTED_HALF, ...carried }] }])
+      expect(warnings.map((w) => [w.code, w.element])).toEqual([
+        ['unrepresentable:rest-length', 'rest'],
+      ])
+      expect(warnings[0]?.message).toContain('so the rest is converted as long as the measure')
+    })
+
+    test('keeps a slur end on an event of the measure', () => {
+      const { sequences, warnings } = read(rest(SLUR))
+
+      expect(sequences).toEqual([{ content: [DOTTED_HALF] }])
+      expect(warnings.map((w) => w.code)).toEqual([
+        'unrepresentable:rest-length',
+        'unclosed:spanner',
+      ])
+    })
+
+    test('writes one before a grace note as an event of the measure', () => {
+      const { sequences, warnings } = read(rest() + GRACE)
+
+      expect(sequences).toEqual([{ content: [DOTTED_HALF, GRACE_GROUP] }])
+      expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:rest-length'])
+    })
+
+    test('writes one after a grace note as an event of the measure', () => {
+      const { sequences, warnings } = read(GRACE + rest())
+
+      expect(sequences).toEqual([{ content: [GRACE_GROUP, DOTTED_HALF] }])
+      expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:rest-length'])
+    })
+
+    // No note value writes 5/4, so there is no event to hold the lyric.
+    test('reports the lyric in 5/4, which no note value writes', () => {
+      const { sequences, warnings } = read(rest(LYRIC, 6), 5)
+
+      expect(sequences).toEqual([{ content: [], fullMeasure: {} }])
+      expect(warnings.map((w) => [w.code, w.element])).toEqual([
+        ['unrepresentable:element', 'lyric'],
+      ])
+    })
+
+    test('writes one beside a grace note in 5/4 as a space of the measure', () => {
+      const { sequences, warnings } = read(GRACE + rest('', 6), 5)
+
+      expect(sequences).toEqual([{ content: [GRACE_GROUP, { type: 'space', duration: [5, 4] }] }])
+      expect(warnings.map((w) => w.code)).toEqual([
+        'unrepresentable:grace-beside-rest',
+        'unrepresentable:rest-length',
+      ])
+    })
+
+    test.each([
+      ['a note after it', rest() + NOTE],
+      ['a lyric and a note after it', rest(LYRIC) + NOTE],
+      ['a grace note before it and a note after it', GRACE + rest() + NOTE],
+      ['a note before it', NOTE + rest()],
+    ])('refuses one with %s', (_, body) => {
+      expect(readFailure(measureOf(body)).detail).toContain(
+        'both a rest that fills the measure and notes in it',
+      )
+    })
+
+    // The silence before the rest is part of the measure too.
+    test('refuses one with a lyric after silence', () => {
+      expect(readFailure(measureOf(FORWARD + rest(LYRIC))).detail).toContain('past the 3/4')
+    })
+  })
+})

@@ -85,6 +85,8 @@ export type RestReading =
       unwritableLength: Fraction | undefined
       /** The time signature in force, where the rest is longer than it says. */
       longerThan: TimeSignature | undefined
+      /** Whether the source marks the rest as the measure's. */
+      marked: boolean
     }
 
 export type FillsMeasure = Extract<RestReading, { kind: 'fills' }>
@@ -149,15 +151,14 @@ export function readRest(note: RestNote, state: PartState, builder: MeasureBuild
   // source never says. A rest with no written value can last longer than that
   // where the parts disagree, or where the measure is unmetered. It is the
   // voice's silence through the measure, as a length no note value writes is,
-  // whatever the measure's length is in the score.
+  // whatever the measure's length is in the score. A rest marked as the
+  // measure's lasts the measure in any part, whatever length and value it states.
   const { time } = state
   const longerThan =
     rest !== undefined &&
-    !markedAsTheMeasure &&
-    written === undefined &&
+    (markedAsTheMeasure || (written === undefined && state.ownTime === undefined)) &&
     duration !== undefined &&
     time !== undefined &&
-    state.ownTime === undefined &&
     !state.divisions?.assumed &&
     compareFractions(duration, lengthOfTime(time)) > 0 &&
     !builder.restsTheMeasure(voice) &&
@@ -193,7 +194,7 @@ export function readRest(note: RestNote, state: PartState, builder: MeasureBuild
     ((markedAsTheMeasure && !markedCandidate) ||
       drawnToTheMeasure ||
       unwritableLength !== undefined ||
-      longerThan !== undefined)
+      (longerThan !== undefined && !markedAsTheMeasure))
 
   // A bar of silence is drawn with a whole rest whatever the meter, so a rest
   // opening a voice can state a written value shorter than the measure it
@@ -230,6 +231,7 @@ export function readRest(note: RestNote, state: PartState, builder: MeasureBuild
       needsEvent: carriesLyric || carriesSlurEnd,
       unwritableLength,
       longerThan,
+      marked: markedAsTheMeasure,
     }
   }
   if (isCandidate) return { kind: 'candidate', written, duration }
@@ -255,10 +257,10 @@ function reportRestLength(
 /**
  * Whether the rest fills the measure only where nothing follows it in its voice.
  * A note value writes how long it lasts, so with more after it the source can
- * mean a longer measure.
+ * mean a longer measure. A rest marked as the measure's fills it whatever follows.
  */
-export function restsAlone({ longerThan, unwritableLength }: FillsMeasure): boolean {
-  return longerThan !== undefined && unwritableLength === undefined
+export function restsAlone({ longerThan, unwritableLength, marked }: FillsMeasure): boolean {
+  return longerThan !== undefined && unwritableLength === undefined && !marked
 }
 
 const longerThanMeasure = ({ count, unit }: TimeSignature): string =>
@@ -410,7 +412,7 @@ export function setMeasureRest(
               : 'this measure, and no note value can write that length. ',
             context,
           )
-        } else if (longerThan && duration) {
+        } else if (longerThan && duration && !fills.marked) {
           reportRestLength(fills.rest, duration, longerThanMeasure(longerThan), context)
         }
       },

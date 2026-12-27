@@ -149,7 +149,8 @@ export const WARNING_CODES = Object.freeze([
   // longer than the time signature in force where its part states none. MNX
   // states such a rest on the sequence, which carries no length, or as an event
   // or a space no longer than the measure. The length the source drew is not
-  // converted.
+  // converted. A rest marked as the measure's that is too long is reported only
+  // as an event or a space, because on the sequence it says no more than its mark.
   'unrepresentable:rest-length',
   // A rest the source marks as the measure's, or that lasts the measure, kept
   // as an event and drawn as a value other than the one it lasts, as a whole
