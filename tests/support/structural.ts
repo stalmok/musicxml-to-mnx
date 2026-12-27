@@ -204,19 +204,33 @@ interface SourceTranspose {
 }
 
 /**
+ * The staff steps of the usual interval for 0 to 11 half steps: 5 is a fourth,
+ * so 3 steps. The converter reads a tritone as a fourth, with a warning.
+ */
+const USUAL_STEPS = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6]
+
+function usualSteps(semitones: number): number {
+  const size = Math.abs(semitones)
+  const steps = (USUAL_STEPS[size % 12] ?? 0) + 7 * Math.floor(size / 12)
+  return semitones < 0 ? -steps : steps
+}
+
+/**
  * The first <transpose> an <attributes> states. A part can change instrument
- * partway through a measure, so this is read as the measure is walked.
+ * partway through a measure, so this is read as the measure is walked. MusicXML
+ * does not require <diatonic>.
  */
 function statedTranspose(attributes: XmlElement): SourceTranspose | undefined {
   for (const transpose of attributes.children.filter((c) => c.name === 'transpose')) {
     const number = (name: string) => {
       const text = transpose.children.find((c) => c.name === name)?.rawText.trim() ?? ''
-      return text === '' ? 0 : Number(text)
+      return text === '' ? undefined : Number(text)
     }
-    const octaves = number('octave-change')
+    const octaves = number('octave-change') ?? 0
+    const semitones = number('chromatic') ?? 0
     return {
-      steps: number('diatonic') + 7 * octaves,
-      semitones: number('chromatic') + 12 * octaves,
+      steps: (number('diatonic') ?? usualSteps(semitones)) + 7 * octaves,
+      semitones: semitones + 12 * octaves,
     }
   }
   return undefined

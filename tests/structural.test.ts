@@ -278,6 +278,33 @@ test('a transposing part is compared at the pitch it sounds', () => {
   expect(pitchesOf(mnx)).toEqual(inSource)
 })
 
+// MusicXML does not require <diatonic>. The usual interval of the half steps
+// gives the letter: a written C sounds an F a fourth up, not a C with five sharps.
+test.each([
+  [-14, 'B2(-1)'],
+  [-12, 'C3'],
+  [-3, 'A3'],
+  [-2, 'B3(-1)'],
+  [2, 'D4'],
+  [5, 'F4'],
+  [6, 'F4(1)'],
+  [7, 'G4'],
+])('a transposition of %i half steps with no <diatonic> sounds a C4 as %s', (chromatic, sounds) => {
+  const source =
+    '<score-partwise><part-list><score-part id="P1"><part-name>Music</part-name></score-part>' +
+    '</part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions>' +
+    '<time><beats>4</beats><beat-type>4</beat-type></time>' +
+    `<transpose><chromatic>${String(chromatic)}</chromatic></transpose></attributes>` +
+    '<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration>' +
+    '<type>whole</type></note></measure></part></score-partwise>'
+  const { mnx } = convertValid(source)
+
+  const inSource = sourcePitches(parseXmlRoot(source), flipLetters(mnx))
+
+  expect(inSource).toEqual([`part 1 measure 1: ${sounds}`])
+  expect(pitchesOf(mnx)).toEqual(inSource)
+})
+
 test('a change of transposition is compared by its place in time', () => {
   const note = (step: string, voice: number, grace = '') =>
     `<note>${grace}<pitch><step>${step}</step><octave>5</octave></pitch>` +
