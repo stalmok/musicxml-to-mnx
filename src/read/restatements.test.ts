@@ -89,6 +89,24 @@ describe('the end of a tuplet bracket', () => {
   })
 })
 
+describe('the start of a tuplet bracket', () => {
+  test('reports a line shape, which MNX cannot state', () => {
+    const third = (type: string) =>
+      note(
+        'C',
+        notations(`<tuplet type="${type}"${type === 'start' ? ' line-shape="curved"' : ''}/>`),
+      ).replace(
+        '<type>quarter</type>',
+        '<type>eighth</type>' +
+          '<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes>' +
+          '</time-modification>',
+      )
+    expect(
+      lost('<attributes><divisions>3</divisions></attributes>' + third('start') + third('stop')),
+    ).toContainEqual(['unrepresentable:attribute', 'tuplet', 'line-shape'])
+  })
+})
+
 describe('the wings of a repeat', () => {
   const repeated = (winged: string) =>
     note('C') +
@@ -460,6 +478,19 @@ describe('a slur written on a note of a chord', () => {
     expect(lostOnChord(type, own, other, other)).toEqual([redrawn])
     expect(lostOnChord(type, '', other, other)).toEqual([redrawn])
     expect(lostOnChord(type, own, other, own)).toEqual([redrawn])
+  })
+
+  test('passes over the side of a slur that runs on', () => {
+    expect(lostOnChord('continue', 'placement="below"', 'placement="above"')).toEqual([])
+  })
+
+  test('is drawn once where one later note writes it twice', () => {
+    const twice = notations(slur('start') + slur('start'))
+
+    expect(slursOf(note('C') + member('E', twice) + note('D', notations(slur('stop'))))).toEqual({
+      lost: [],
+      slurs: [[1], []],
+    })
   })
 
   test('reports a line and a side that two later notes draw another way', () => {

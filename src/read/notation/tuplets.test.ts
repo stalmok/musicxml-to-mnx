@@ -572,6 +572,23 @@ describe('crossing tuplet numbers', () => {
       expect(apart).toEqual(together)
     })
 
+    // The start opens nothing, so it says nothing of which tuplet stops here.
+    test('nest by the stops alone where a later note states a start', () => {
+      const start = (number: string) =>
+        `<tuplet type="start" number="${number}">${threeInTwoEighths}</tuplet>`
+      const { warnings } = convertValid(
+        score(
+          note('C', 2, 9, 4, start('1') + start('2')) +
+            note('D', 2, 9, 4) +
+            note('E', 2, 9, 4, stop('1')) +
+            joining('G', '<tuplet type="start" number="2"/>') +
+            note('A', 3, 3, 2, stop('2')),
+        ),
+      )
+
+      expect(warnings.map((w) => w.code)).toEqual(['unsupported:element'])
+    })
+
     test('are reported once, at the stop that names a tuplet that runs on', () => {
       const start = (number: string) =>
         `<tuplet type="start" number="${number}">${threeInTwoEighths}</tuplet>`

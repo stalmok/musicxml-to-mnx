@@ -20,7 +20,7 @@ import { multiNoteTremoloOf } from '../notation/tremolos.js'
 import type { TremoloMarker } from '../notation/tremolos.js'
 import type { TupletDisplaySettings } from '../notation/tuplets.js'
 import type { MeasureBuilder } from '../measure/voices.js'
-import type { PlacedEvent, VoiceLine } from '../measure/voiceLine.js'
+import type { VoiceLine } from '../measure/voiceLine.js'
 import type { ReadingContext } from '../shared/readingContext.js'
 
 /** The tuplet markers and the tremolo a note carries, which close once it is placed. */
@@ -314,18 +314,16 @@ export function openTupletsAndTremolo(
 }
 
 /**
- * Closes the two-note tremolo a note stops, once `placed`, its event, stands in
- * the voice. A grace note takes none of the pair's time, so it closes none.
+ * Closes the two-note tremolo a note stops, once its event stands in the voice.
+ * Not for a grace note, which takes none of the pair's time.
  */
 export function closeTremolo(
   { tremolo }: OpenedAround,
-  placed: PlacedEvent,
   voice: VoiceLine,
   context: ReadingContext,
   line: number,
 ): void {
-  const grace = placed.duration === undefined
-  if (!grace && tremolo?.type === 'stop') voice.closeTremolo(tremolo, context, line)
+  if (tremolo?.type === 'stop') voice.closeTremolo(tremolo, context, line)
 }
 
 /**
