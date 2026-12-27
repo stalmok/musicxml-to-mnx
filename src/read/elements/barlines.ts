@@ -97,6 +97,8 @@ export interface BarlineReading {
   segno: Stated<ReadSign> | undefined
   /** A coda drawn on the barline, the same sign a direction can carry. */
   coda: Stated<ReadSign> | undefined
+  /** Whether it is the right barline and draws one of the two. */
+  signsTheEnd: boolean
 }
 
 const NOTHING: BarlineReading = {
@@ -109,6 +111,7 @@ const NOTHING: BarlineReading = {
   fermata: undefined,
   segno: undefined,
   coda: undefined,
+  signsTheEnd: false,
 }
 
 export function readBarline(
@@ -142,10 +145,8 @@ export function readBarline(
   const repeat = readRepeat(element, atStart, neighbors, context)
   const fermatas = element.children('fermata')
   const fermata = fermatas[0]
-  const place: SignPlace = {
-    location: position,
-    ...(atStart ? {} : { barlineAt: { location: position } }),
-  }
+  const segno = readSegno(element, position, context)
+  const coda = readCoda(element, position, context)
 
   return {
     ...NOTHING,
@@ -155,12 +156,11 @@ export function readBarline(
     fermata: atStart
       ? reportOpeningFermata(element, context)
       : fermata && stated(readFermataAt(fermatas, context), fermata),
-    segno: readSegno(element, place, context),
-    coda: readCoda(element, place, context),
+    segno,
+    coda,
+    signsTheEnd: !atStart && (segno !== undefined || coda !== undefined),
   }
 }
-
-type SignPlace = Pick<ReadSign, 'location' | 'barlineAt'>
 
 /**
  * A segno drawn on the barline rather than between the notes as a direction.
@@ -172,7 +172,7 @@ type SignPlace = Pick<ReadSign, 'location' | 'barlineAt'>
  */
 function readSegno(
   element: ElementReader,
-  place: SignPlace,
+  position: Fraction,
   context: ReadingContext,
 ): Stated<ReadSign> | undefined {
   const segno = element.child('segno')
@@ -180,7 +180,7 @@ function readSegno(
 
   return {
     value: {
-      ...place,
+      location: position,
       glyph: attribute(segno, 'smufl'),
       color: readColor(segno, context),
     },
@@ -195,14 +195,14 @@ function readSegno(
  */
 function readCoda(
   element: ElementReader,
-  place: SignPlace,
+  position: Fraction,
   context: ReadingContext,
 ): Stated<ReadSign> | undefined {
   const coda = element.child('coda')
   if (!coda) return undefined
   return {
     value: {
-      ...place,
+      location: position,
       glyph: attribute(coda, 'smufl'),
       color: readColor(coda, context),
     },

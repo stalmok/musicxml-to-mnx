@@ -96,11 +96,7 @@ import type {
 } from './part/globalMeasures.js'
 import { settleJumps } from './score/jumps.js'
 import { mergeGlobalMeasures } from './score/mergeMeasures.js'
-import {
-  joinSignsAtBarlines,
-  signsAtMeasureEnd,
-  signsAtScoreEnds,
-} from './score/signsAtBarlines.js'
+import { MarksAtBarline, joinSignsAtBarlines, marksAtScoreEnds } from './score/signsAtBarlines.js'
 import { writtenLengthOf } from './notation/tuplets.js'
 import { MeasureRepeats } from './elements/measureRepeats.js'
 import { MultimeasureRests, settleMultimeasureRests } from './score/multimeasureRests.js'
@@ -358,7 +354,7 @@ function settleGlobalMeasures(
     longest(readings.map((reading) => reading.ends[index] as Fraction)),
   )
   readings.forEach(({ element, globals: read, part, ends: partEnds }, index) => {
-    const globals = signsAtScoreEnds(read, partEnds, ends)
+    const globals = marksAtScoreEnds(read, partEnds, ends)
     const times = timeDifferences(merged, globals)
     mergeGlobalMeasures(
       merged,
@@ -957,6 +953,7 @@ function readMeasure(
   // The notes read so far of the chord a note marked <chord> joins.
   let chord: ChordNotes | undefined
   const graceMarks = new GraceMarks()
+  const atBarline = new MarksAtBarline()
   const takeMarks = (
     reading: Pick<DirectionReading, 'dynamics' | 'texts' | 'voice'>,
     drawnIn: number,
@@ -1018,6 +1015,7 @@ function readMeasure(
           chord.push(found)
         }
         state.instruments.reach(state.transposition.inForce)
+        atBarline.move()
         readNote(reader, state, builder, context)
         const lasts = subtractFractions(builder.position(), noteStart)
         // An early rest that no time signature measures leaves the cursor where it is.
@@ -1035,6 +1033,7 @@ function readMeasure(
       case 'direction': {
         const reading = readDirection(reader, (offset) => builder.markedAt(offset), state, context)
         graceMarks.addBeforeNext(reading.atCursor, reading.staff)
+        atBarline.add(reading.atCursor)
         for (const stop of reading.wedgeStops) stop.graceNotesBefore = graceMarks.written
         takeMarks(reading, reading.measure)
         const marks = state.marks.of(reading.measure)
@@ -1091,9 +1090,10 @@ function readMeasure(
         // twice over is settled in one place for both forms.
         if (reading.segno) segnos.push(reading.segno)
         if (reading.coda) codas.push(reading.coda)
-        for (const sign of [reading.segno, reading.coda]) {
-          if (sign) graceMarks.addBeforeNext([sign.value.barlineAt ?? sign.value], undefined)
-        }
+        const signs = [reading.segno, reading.coda].flatMap((sign) => sign?.value ?? [])
+        graceMarks.addBeforeNext(signs, undefined)
+        atBarline.add(signs)
+        if (reading.signsTheEnd) atBarline.drawSign()
         break
       }
 
@@ -1112,10 +1112,9 @@ function readMeasure(
       case 'sound': {
         const position = builder.markedAt()
         const reading = readSound(reader, position, state.instruments, context)
-        graceMarks.addBeforeNext(
-          reading.fine ? [reading.fine, ...reading.jumps] : reading.jumps,
-          undefined,
-        )
+        const marks = reading.fine ? [reading.fine, ...reading.jumps] : reading.jumps
+        graceMarks.addBeforeNext(marks, undefined)
+        atBarline.add(marks)
         if (reading.fine) fines.push({ value: reading.fine, element: found })
         jumps.push(...reading.jumps.map((jump) => ({ value: jump, element: found })))
         if (reading.tempo) soundTempos.push(reading.tempo)
@@ -1131,6 +1130,7 @@ function readMeasure(
         reader.skip('voice', 'staff')
         const by = requireDuration(reader, state, context)
         graceMarks.move()
+        atBarline.move()
         builder.shift(found.name === 'backup' ? negate(by) : by, context, found)
         break
       }
@@ -1149,25 +1149,27 @@ function readMeasure(
   state.hiddenStaves.endMeasure(index, builder.end())
   state.instruments.endMeasure(state.transposition.inForce, element, context.location)
   const { key, lateKeys, time } = signatures.settle(builder.furthest(), scoreTime)
+  atBarline.move()
+  const end: NavigationMark = {
+    location: builder.end(),
+    ...(builder.hasGraceNotesAt(builder.end()) ? { graceIndex: 0 } : {}),
+  }
+  const jumpsRead = atBarline.settle(jumps, end)
   const jump = onePerMeasure(
-    jumps,
+    jumpsRead,
     'jump',
     (found) => found.sound,
     context,
     (first, other) => first.sound !== other.sound,
   )
-  const end: NavigationMark = {
-    location: builder.end(),
-    ...(builder.hasGraceNotesAt(builder.end()) ? { graceIndex: 0 } : {}),
-  }
   // A segno beside a D.S. and a coda beside a to-coda jump draw the jump,
   // and go with it. Where the measure has no other sign, the kept jump's
   // drawing stays, for the score to settle once its jumps are known.
   const oneSign = (kind: UndrawnSign['kind'], read: readonly Stated<ReadSign>[]) => {
-    const found = signsAtMeasureEnd(read, end)
+    const found = atBarline.settle(read, end)
     const draws = (jumped: ReadJump | undefined, sign: ReadSign) =>
       jumped !== undefined && drawingOf(jumped, kind, sign) === 'jump'
-    const own = found.filter(({ value }) => !jumps.some((each) => draws(each.value, value)))
+    const own = found.filter(({ value }) => !jumpsRead.some((each) => draws(each.value, value)))
     const kept = own.length > 0 ? own : found.filter(({ value }) => draws(jump?.value, value))
     const sign = onePerMeasure(kept, kind, undefined, context, drawnDifferently)
     return sign && { ...sign, context: context.location, others: [] }
@@ -1231,7 +1233,7 @@ function readMeasure(
       segno: oneSign('segno', segnos),
       coda: oneSign('coda', codas),
       fine: onePerMeasure(
-        fines,
+        atBarline.settle(fines, end),
         'fine',
         'fine',
         context,

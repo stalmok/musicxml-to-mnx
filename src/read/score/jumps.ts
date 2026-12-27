@@ -125,9 +125,7 @@ export function settleJumps(
     const sign = written(kind, index, type)
     const first = measures[index]?.[kind]
     if (first) reportOtherSigns(kind, first, sign !== undefined, warnings)
-    if (!sign) return undefined
-    const { worded: _, barlineAt: _at, ...drawing } = sign
-    return settledPlace(drawing)
+    return sign && settledPlace(sign)
   }
 
   return measures.map(

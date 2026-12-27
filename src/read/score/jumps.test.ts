@@ -1244,6 +1244,8 @@ describe('a sign on the right barline of a measure', () => {
       types: measures.map(({ jump }) => jump?.type),
       segnos: measures.map(({ segno }) => segno?.location),
       codas: measures.map(({ coda }) => coda?.location),
+      jumps: measures.map(({ jump }) => jump?.location),
+      fines: measures.map(({ fine }) => fine?.location),
       warnings: warnings.map(({ message }) => message),
     }
   }
@@ -1302,12 +1304,72 @@ describe('a sign on the right barline of a measure', () => {
     expect(warnings).toEqual([])
   })
 
-  test('is another sign than a direction before the end of a shorter voice', () => {
-    const body = NOTE_1 + NOTE_1 + back(2) + drawn('<segno/>') + NOTE_2 + right('<segno/>')
-    const { segnos, warnings } = convert([body])
+  // Each direction stands at the time where the barline is written, but not beside it.
+  test.each([
+    [
+      'before the end of a shorter voice',
+      NOTE_1 + NOTE_1 + back(2) + drawn('<segno/>') + NOTE_2,
+      at(0, 1),
+    ],
+    [
+      'in a longer voice, where the shorter one ends',
+      NOTE_1 + drawn('<segno/>') + NOTE_1 + back(2) + NOTE_2,
+      at(1, 4),
+    ],
+    ['where a <backup> returns to', drawn('<segno/>') + NOTE_1 + back(1), at(0, 1)],
+    [
+      'where a <forward> starts',
+      NOTE_1 + NOTE_1 + back(2) + drawn('<segno/>') + '<forward><duration>4</duration></forward>',
+      at(0, 1),
+    ],
+  ])('is another sign than a direction %s', (_, body, location) => {
+    const { segnos, warnings } = convert([body + right('<segno/>')])
 
-    expect(segnos).toStrictEqual([at(0, 1)])
+    expect(segnos).toStrictEqual([location])
     expect(warnings).toEqual([expect.stringContaining('more than one segno')])
+  })
+
+  test('draws no to-coda jump that stands in a longer voice where the shorter one ends', () => {
+    const { types, jumps, codas } = convert([
+      NOTE_1 + TO_CODA + NOTE_1 + back(2) + NOTE_2 + right('<coda/>'),
+      NOTE_1 + DA_CAPO,
+    ])
+
+    expect(types).toEqual(['toCoda', 'dcAlCoda'])
+    expect(jumps[0]).toStrictEqual(at(1, 4))
+    expect(codas).toStrictEqual([at(1, 2), undefined])
+  })
+
+  test('is one sign over the barline after a Fine in a longer voice where the shorter one ends', () => {
+    const { segnos, fines, warnings } = convert([
+      NOTE_1 + '<sound fine="yes"/>' + NOTE_1 + back(2) + NOTE_2 + right('<segno/>'),
+      SEGNO + NOTE_1,
+      NOTE_1 + DAL_SEGNO,
+    ])
+
+    expect(segnos).toStrictEqual([undefined, at(0, 1), undefined])
+    expect(fines[0]).toStrictEqual(at(1, 4))
+    expect(warnings).toEqual([])
+  })
+
+  test.each<[string, ...string[][]]>([
+    ['a shorter voice', [SHORT_LAST + DA_CAPO + right('<coda/>')]],
+    ['a shorter part', [NOTE_1 + DA_CAPO + right('<coda/>')], [NOTE_1 + NOTE_1]],
+  ])('takes a jump beside it to the end after %s', (_, ...bodies) => {
+    const { jumps, codas } = convert(...bodies)
+
+    expect(jumps).toStrictEqual([at(1, 2)])
+    expect(codas).toStrictEqual([at(1, 2)])
+  })
+
+  test.each<[string, ...string[][]]>([
+    ['a shorter voice', [SHORT_LAST + right('<coda/>') + '<sound fine="yes"/>']],
+    ['a shorter part', [NOTE_1 + right('<coda/>') + '<sound fine="yes"/>'], [NOTE_1 + NOTE_1]],
+  ])('takes a Fine beside it to the end after %s', (_, ...bodies) => {
+    const { fines, codas } = convert(...bodies)
+
+    expect(fines).toStrictEqual([at(1, 2)])
+    expect(codas).toStrictEqual([at(1, 2)])
   })
 
   test('does not count the grace notes of a part that ends before the measure does', () => {

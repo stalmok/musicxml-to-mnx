@@ -9,44 +9,67 @@ import { compareFractions, fraction } from '../../fraction.js'
 import type { Fraction } from '../../fraction.js'
 import { compareMarks, drawingOf, sameSign } from '../part/globalMeasures.js'
 import type { Stated } from '../shared/element.js'
-import type { ReadSign } from '../shared/unfinished.js'
+import type { GracedMark } from '../shared/unfinished.js'
 import type {
   NavigationMark,
   ReadGlobalMeasure,
+  StatedMark,
   StatedSign,
   UndrawnSign,
 } from '../part/globalMeasures.js'
 
 type SignKind = UndrawnSign['kind']
 
-/** The sign at the end of its measure, where it is drawn on the right barline. */
-function signAtEnd<Sign extends Stated<ReadSign>>(sign: Sign, end: NavigationMark): Sign {
-  if (!sign.value.barlineAt) return sign
-  const { graceIndex: _, ...drawing } = sign.value
-  return { ...sign, value: { ...drawing, ...end } }
-}
-
-/**
- * The segnos or the codas of a measure, with each one on the right barline at the end of
- * the measure. A direction written beside that barline draws the same sign, so it is there
- * too, though its voice can end earlier.
- */
-export function signsAtMeasureEnd(
-  signs: readonly Stated<ReadSign>[],
+/** The mark at the end of its measure. */
+function atEnd<Mark extends NavigationMark>(
+  mark: StatedMark<Mark>,
   end: NavigationMark,
-): Stated<ReadSign>[] {
-  const barlines = signs.flatMap(({ value }) => value.barlineAt ?? [])
-  return signs.map((sign) => {
-    const barlineAt = barlines.find((at) => compareMarks(sign.value, at) === 0)
-    return signAtEnd(barlineAt ? { ...sign, value: { ...sign.value, barlineAt } } : sign, end)
-  })
+): StatedMark<Mark> {
+  const { graceIndex: _, ...drawing } = mark.value
+  return { ...mark, value: { ...drawing, ...end } as Mark, atBarline: true }
 }
 
 /**
- * The measures of a part with each sign on a right barline at the end of the score's
+ * The marks of a measure that are at its right barline, where that barline draws a segno or
+ * a coda. They are the signs on the barline, and each mark written beside it with no note,
+ * <backup> or <forward> between the two. The voice written last can end before the measure
+ * does, so where the cursor stands does not say it.
+ */
+export class MarksAtBarline {
+  #beside: GracedMark[] = []
+  #drawsSign = false
+  readonly #atBarline = new Set<GracedMark>()
+
+  add(marks: readonly GracedMark[]): void {
+    this.#beside.push(...marks)
+  }
+
+  /** Takes in that the right barline draws a sign where the cursor stands. */
+  drawSign(): void {
+    this.#drawsSign = true
+  }
+
+  /** Takes in that the cursor moves, or that the measure ends. */
+  move(): void {
+    if (this.#drawsSign) for (const mark of this.#beside) this.#atBarline.add(mark)
+    this.#beside = []
+    this.#drawsSign = false
+  }
+
+  /** The marks, with each one at the barline at the `end` of the measure. */
+  settle<Mark extends NavigationMark>(
+    marks: readonly Stated<Mark>[],
+    end: NavigationMark,
+  ): StatedMark<Mark>[] {
+    return marks.map((mark) => (this.#atBarline.has(mark.value) ? atEnd(mark, end) : mark))
+  }
+}
+
+/**
+ * The measures of a part with each mark at a right barline at the end of the score's
  * measure, where the part ends before it.
  */
-export function signsAtScoreEnds(
+export function marksAtScoreEnds(
   measures: readonly ReadGlobalMeasure[],
   partEnds: readonly Fraction[],
   ends: readonly Fraction[],
@@ -54,11 +77,15 @@ export function signsAtScoreEnds(
   return measures.map((measure, index) => {
     const location = ends[index] as Fraction
     if (compareFractions(partEnds[index] as Fraction, location) === 0) return measure
-    const { segno, coda } = measure
+    const moved = <Mark extends NavigationMark>(mark: StatedMark<Mark> | undefined) =>
+      mark?.atBarline ? atEnd(mark, { location }) : mark
+    const sign = (each: StatedSign | undefined) => each && { ...each, ...moved(each) }
     return {
       ...measure,
-      segno: segno && signAtEnd(segno, { location }),
-      coda: coda && signAtEnd(coda, { location }),
+      segno: sign(measure.segno),
+      coda: sign(measure.coda),
+      fine: moved(measure.fine),
+      jump: moved(measure.jump),
     }
   })
 }
@@ -116,14 +143,11 @@ function hasOther(measures: readonly ReadGlobalMeasure[], kind: SignKind, opened
 /**
  * Whether the music always goes from the end of a measure on to the next one. A
  * backward repeat, a jump or a Fine there can send the player elsewhere or stop the
- * music. One written beside the right barline is there, though the voice before it can
- * end earlier. An ending that starts the next measure is passed over on another time.
+ * music. An ending that starts the next measure is passed over on another time.
  */
 function runsOn(before: ReadGlobalMeasure, end: Fraction, after: ReadGlobalMeasure): boolean {
-  const barlines = [before.segno, before.coda].flatMap((sign) => sign?.value.barlineAt ?? [])
-  const places = [end, ...barlines.map(({ location }) => location)]
   const atEnd = (mark: ReadGlobalMeasure['jump'] | ReadGlobalMeasure['fine']) =>
-    mark !== undefined && places.some((at) => compareFractions(mark.value.location, at) === 0)
+    mark !== undefined && compareFractions(mark.value.location, end) === 0
   return !before.repeatEnd && !after.ending && !atEnd(before.jump) && !atEnd(before.fine)
 }
 
@@ -144,11 +168,8 @@ function signOver(
   const atEnd = ({ value }: StatedSign) => compareMarks(value, barline) === 0
   if (!atEnd(before) || compareMarks(after.value, start) !== 0) return undefined
 
-  const moved = (sign: StatedSign): StatedSign => {
-    if (!atEnd(sign)) return sign
-    const { barlineAt: _, ...drawing } = sign.value
-    return { ...sign, value: { ...drawing, ...start } }
-  }
+  const moved = (sign: StatedSign): StatedSign =>
+    atEnd(sign) ? { ...sign, value: { ...sign.value, ...start } } : sign
   const [first, second] =
     before.element.offset < after.element.offset ? [moved(before), after] : [after, moved(before)]
   const others = [second, ...before.others.map(moved), ...after.others]

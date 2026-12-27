@@ -33,8 +33,14 @@ export interface ReadJump extends NavigationMark {
   readonly sound: 'dacapo' | 'dalsegno' | 'tocoda'
 }
 
+/** A navigation mark with the element that states it. */
+export interface StatedMark<Mark extends NavigationMark> extends Stated<Mark> {
+  /** Set where the mark is at the right barline, and so at the end of its measure. */
+  readonly atBarline?: true
+}
+
 /** A segno or a coda, and where it is written. */
-export interface StatedSign extends Stated<ReadSign> {
+export interface StatedSign extends StatedMark<ReadSign> {
   readonly context: ReportContext
   /**
    * The signs of later parts on the measure that differ from this one. They are
@@ -54,8 +60,6 @@ interface ReadMarks {
   // Filled in once the part has met the ending's stop.
   ending: NonNullable<GlobalMeasure['ending']>
   readonly fermata: NonNullable<GlobalMeasure['fermata']>
-  readonly fine: ReadFine
-  readonly jump: ReadJump
   // Dropped once the part is read where its own measures contradict it.
   multimeasureRest: NonNullable<GlobalMeasure['multimeasureRest']>
 }
@@ -67,10 +71,12 @@ interface ReadMarks {
  */
 export type ReadGlobalMeasure = Omit<
   GlobalMeasure,
-  keyof ReadMarks | UndrawnSign['kind'] | 'tempos' | 'repeatStart'
+  keyof ReadMarks | UndrawnSign['kind'] | 'fine' | 'jump' | 'tempos' | 'repeatStart'
 > & {
   [K in keyof ReadMarks]: Stated<ReadMarks[K]> | undefined
 } & {
+  readonly fine: StatedMark<ReadFine> | undefined
+  readonly jump: StatedMark<ReadJump> | undefined
   readonly segno: StatedSign | undefined
   readonly coda: StatedSign | undefined
   readonly tempos: readonly StatedTempo[]
@@ -127,13 +133,10 @@ export function drawingOf(
   kind: UndrawnSign['kind'],
   sign: ReadSign,
 ): 'jump' | 'either' | undefined {
-  const place = [sign, sign.barlineAt].find(
-    (each) => each && compareFractions(jump.location, each.location) === 0,
-  )
-  if (!place) return undefined
+  if (compareFractions(jump.location, sign.location) !== 0) return undefined
   if (kind === 'segno' && jump.sound !== 'dalsegno') return undefined
   if (kind === 'coda' && jump.sound !== 'tocoda') return 'either'
-  return compareMarks(jump, place) === 0 ? 'jump' : 'either'
+  return compareMarks(jump, sign) === 0 ? 'jump' : 'either'
 }
 
 /** Whether two signs sit at one point with the same glyph and color. */
