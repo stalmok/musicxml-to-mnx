@@ -16,12 +16,14 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { basename, dirname, extname, join, resolve, sep } from 'node:path'
+import { basename, dirname, extname, join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { parseArgs } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { convertMusicXML, MusicXMLError } from '../src/index.js'
 import type { ConversionWarning } from '../src/index.js'
+import { KnownFiles } from './known-files.js'
+import { directoryAt, entriesOn, entryAt, sameEntry } from './paths.js'
 import { schemaErrors } from './validate.js'
 
 /** Where the command's lines go. The tests inject their own. */
@@ -60,22 +62,6 @@ Options:
   -h, --help          show this help
   -v, --version       show the version`
 
-/**
- * The device and inode of the file at path, or undefined when nothing is
- * there. Two paths name one file when these match, through links, other
- * path forms and letter case. Each check compares with a file that exists: an
- * input, or an output written earlier in the run. A bigint keeps a 64-bit
- * Windows file id exact.
- */
-function fileId(path: string): string | undefined {
-  try {
-    const stats = statSync(path, { bigint: true })
-    return `${String(stats.dev)}:${String(stats.ino)}`
-  } catch {
-    return undefined
-  }
-}
-
 function isDirectory(path: string): boolean {
   try {
     return statSync(path).isDirectory()
@@ -86,9 +72,10 @@ function isDirectory(path: string): boolean {
 
 /**
  * Writes text to path through a new temporary file beside it, then renames it
- * into place. A write that fails part way leaves no temporary file behind. The
- * temporary file must not exist yet, so the write never replaces or follows
- * another file. The rename replaces a link at path and does not follow it.
+ * into place. A write that fails part way removes the temporary file and throws
+ * the first failure. The temporary file must not exist yet, so the write never
+ * replaces or follows another file. The rename replaces a link at path and does
+ * not follow it.
  * The temporary name has a fixed length of 21 characters, so a long output
  * name does not make it too long for the file system.
  */
@@ -101,13 +88,25 @@ function writeSafely(path: string, text: string): void {
   try {
     try {
       writeFileSync(fd, text)
-    } finally {
-      closeSync(fd)
+    } catch (error) {
+      cleanUp(() => closeSync(fd))
+      throw error
     }
+    // Some file systems report a failed write only here.
+    closeSync(fd)
     renameSync(partial, path)
   } catch (error) {
-    rmSync(partial, { force: true })
+    cleanUp(() => rmSync(partial))
     throw error
+  }
+}
+
+/** Runs a step after a failure. Its own failure must not hide the first. */
+function cleanUp(step: () => void): void {
+  try {
+    step()
+  } catch {
+    // The caller throws the first failure.
   }
 }
 
@@ -182,50 +181,54 @@ export async function run(
   }
   const out = values.out?.[0]
   const reportPath = values.report?.[0]
-
-  const outputOf = (file: string) =>
-    join(out ?? dirname(file), `${basename(file, extname(file))}.mnx`)
-  // Each input's id, mapped to the first name it was given by.
-  const inputs = new Map<string, string>()
-  for (const file of files) {
-    const id = fileId(file)
-    if (id !== undefined && !inputs.has(id)) inputs.set(id, file)
-  }
-
-  /** The name of the input at path, if there is one. */
-  const inputAt = (path: string) => {
-    const id = fileId(path)
-    return id === undefined ? undefined : inputs.get(id)
-  }
+  // Every path is worked out once, before the first write, so each check and
+  // the write after it use the same one.
+  const reportTo =
+    reportPath === undefined
+      ? undefined
+      : { given: reportPath, path: join(directoryAt(dirname(reportPath)), basename(reportPath)) }
+  const outputs = files.map((file) => ({
+    file,
+    outPath: join(directoryAt(out ?? dirname(file)), `${basename(file, extname(file))}.mnx`),
+  }))
+  // Each check compares with a file that exists: an input, or an output
+  // written earlier in the run.
+  const inputs = new KnownFiles()
+  for (const file of files) inputs.add(file, file)
 
   // The report is written last, so these are refused before any output is
   // written. The .json name keeps the report off every output and off a
   // score taken as the report's file name.
-  if (reportPath !== undefined) {
-    // The report is checked and written at this path, which has no `..` left
-    // in it, so the check and the write reach the same file. Outputs get the
-    // same from join().
-    const reportFile = resolve(reportPath)
-    if (!/\.json$/i.test(reportPath)) {
-      io.log(`--report ${reportPath} must end in .json.`)
+  if (reportTo !== undefined) {
+    if (!/\.json$/i.test(reportTo.given)) {
+      io.log(`--report ${reportTo.given} must end in .json.`)
       return 2
     }
-    if (isDirectory(reportFile)) {
-      io.log(`--report ${reportPath} is a directory.`)
+    if (isDirectory(reportTo.path)) {
+      io.log(`--report ${reportTo.given} is a directory.`)
       return 2
     }
     // The outputs make --out and every directory above it.
-    const outDir = out === undefined ? undefined : resolve(out)
-    if (
-      outDir !== undefined &&
-      (outDir === reportFile || outDir.startsWith(`${reportFile}${sep}`))
-    ) {
-      io.log(`--report ${reportPath} names the --out directory or one above it.`)
+    const made = out === undefined ? [] : entriesOn(out)
+    const reportEntry = entryAt(reportTo.path)
+    if (made.some((path) => sameEntry(path, reportEntry))) {
+      const inCase = made.includes(reportEntry) ? '' : ', in another letter case'
+      io.log(`--report ${reportTo.given} names the --out directory or one above it${inCase}.`)
       return 2
     }
-    const named = inputAt(reportFile)
+    // An output is a file, so the report cannot go below it.
+    const above = entriesOn(dirname(reportTo.path))
+    const crossed = outputs.find(({ outPath }) => {
+      const output = entryAt(outPath)
+      return above.some((path) => sameEntry(path, output))
+    })
+    if (crossed !== undefined) {
+      io.log(`--report ${reportTo.given} runs through the output ${crossed.outPath}.`)
+      return 2
+    }
+    const named = inputs.nameAt(reportTo.path)
     if (named !== undefined) {
-      io.log(`--report ${reportPath} would overwrite the input ${named}.`)
+      io.log(`--report ${reportTo.given} would overwrite the input ${named}.`)
       return 2
     }
   }
@@ -235,24 +238,22 @@ export async function run(
   const report = new Map<string, readonly ConversionWarning[]>()
   // Catches two inputs with the same name written into one --out directory,
   // and one input named twice.
-  // Each written output's id, mapped to the input it was written from.
-  const written = new Map<string, string>()
+  // Each output is named by the input it was written from.
+  const written = new KnownFiles()
   let failed = 0
   let skipped = 0
   let unwritten = 0
   let lossy = 0
   let invalid = 0
 
-  for (const file of files) {
-    const outPath = outputOf(file)
-    const output = fileId(outPath)
-    const input = output === undefined ? undefined : inputs.get(output)
+  for (const { file, outPath } of outputs) {
+    const input = inputs.nameAt(outPath)
     if (input !== undefined) {
       io.log(`${file}: would overwrite the input ${input}; skipped.`)
       skipped += 1
       continue
     }
-    const already = output === undefined ? undefined : written.get(output)
+    const already = written.nameAt(outPath)
     if (already !== undefined) {
       io.log(`${file}: would overwrite ${outPath}, already written from ${already}; skipped.`)
       skipped += 1
@@ -278,10 +279,7 @@ export async function run(
       unwritten += 1
       continue
     }
-    // An output whose id cannot be read is left out, or every later output
-    // that does not exist yet would match it.
-    const id = fileId(outPath)
-    if (id !== undefined) written.set(id, file)
+    written.add(outPath, file)
 
     report.set(file, warnings)
     if (warnings.length > 0) lossy += 1
@@ -299,21 +297,20 @@ export async function run(
   }
 
   let reportFailed = false
-  if (reportPath !== undefined) {
-    const reportFile = resolve(reportPath)
+  if (reportTo !== undefined) {
     // The outputs make directories, and a link in the report path can lead
     // through one of them to an input, so the check is made again.
-    const named = inputAt(reportFile)
+    const named = inputs.nameAt(reportTo.path)
     if (named !== undefined) {
-      io.log(`could not write the report ${reportPath}: it would overwrite the input ${named}.`)
+      io.log(`could not write the report ${reportTo.given}: it would overwrite the input ${named}.`)
       reportFailed = true
     } else {
       // Creates the report's directory, so --report into a new path does not
       // fail after the outputs are written.
       try {
-        writeSafely(reportFile, `${JSON.stringify(Object.fromEntries(report), null, 2)}\n`)
+        writeSafely(reportTo.path, `${JSON.stringify(Object.fromEntries(report), null, 2)}\n`)
       } catch (error) {
-        io.log(`could not write the report ${reportPath}: ${String(error)}`)
+        io.log(`could not write the report ${reportTo.given}: ${String(error)}`)
         reportFailed = true
       }
     }

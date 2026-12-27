@@ -1,12 +1,10 @@
 // Writes the score model out as an MNX document. Everything this
-// converter knows about MNX's encoding lives at or above this file.
+// converter knows about MNX's encoding lives in this directory.
 //
 // The reader has already resolved MusicXML's ambiguities, so this is a walk
 // with a few shape decisions. Optional keys are omitted, not set to null,
 // because MNX distinguishes an absent key from a present one.
 
-import type { Fraction } from '../fraction.js'
-import { LAYOUT_ID, countedId } from '../ids.js'
 import type {
   AccidentalDisplay,
   Arpeggio,
@@ -14,12 +12,15 @@ import type {
   Clef,
   Dynamic,
   Lyric,
+  Key,
   KitComponent,
   KitNote,
   Marking,
   Markings,
   Ending,
+  Enclosure,
   Event,
+  EventRest,
   Fermata,
   FullMeasureRest,
   GlobalMeasure,
@@ -30,17 +31,18 @@ import type {
   NoteValue,
   Coda,
   Fine,
-  GroupingItem,
   Jump,
   Part,
   Pitch,
   Score,
   Segno,
   StaffConfig,
+  StringConfig,
   NoteValueQuantity,
   Sequence,
   SequenceItem,
   Tempo,
+  TextChunk,
   Tie,
 } from '../model/score.js'
 import type {
@@ -56,6 +58,7 @@ import type {
   MNXPitch,
   MNXPositionedClef,
   MNXPositionedStaffConfig,
+  MNXPositionedStringConfig,
   MNXNoteValueQuantity,
   MNXSequence,
   MNXSequenceItem,
@@ -63,8 +66,10 @@ import type {
   MNXLyricLine,
   MNXLyrics,
   MNXAccidentalDisplay,
+  MNXBracketEnclosure,
   MNXDynamic,
   MNXEventMarkings,
+  MNXKey,
   MNXKitComponent,
   MNXKitNote,
   MNXMarking,
@@ -75,18 +80,16 @@ import type {
   MNXFullMeasureRest,
   MNXGlobal,
   MNXJump,
-  MNXMeasureRhythmicPosition,
-  MNXLabelRefType,
-  MNXLayoutStaff,
-  MNXPage,
-  MNXRhythmicPosition,
+  MNXRest,
   MNXSegno,
-  MNXStaffGroup,
-  MNXSystem,
-  MNXSystemLayout,
   MNXTempo,
+  MNXTextChunkSmufl,
+  MNXTextChunkText,
   MNXTie,
 } from '../types/mnx.js'
+import { writeLayouts } from './layouts.js'
+import { MeasureNames, opensMeasure, writeMeasurePosition, writePosition } from './positions.js'
+import { movesPitches, writePerformers, writeScores } from './scores.js'
 
 /** The MNX version this converter emits. */
 const MNX_VERSION = 1
@@ -98,33 +101,6 @@ const DEFAULT_SCORE_NAME = 'Score'
 export interface WriterOptions {
   /** See `ConversionOptions.scoreName`. */
   scoreName?: string
-}
-
-/**
- * The measure ids. MNX states a measure's id on the global measure, and a
- * multi-measure rest, a system, a hairpin or an octave shift points at it.
- * Asking for an id with `of` marks it, and the global block writes only the
- * marked ids.
- */
-class MeasureNames {
-  readonly #named = new Set<number>()
-
-  /** What a measure at this index goes under, named or not. */
-  #id(index: number): string {
-    return countedId('measure', index + 1)
-  }
-
-  /** The id of the measure at this index, which is written out for it. */
-  of(index: number): string {
-    this.#named.add(index)
-    return this.#id(index)
-  }
-
-  /** The id to write on this measure, where anything named it. It does not
-   * add to the record, so the global block must be written last. */
-  written(index: number): string | undefined {
-    return this.#named.has(index) ? this.#id(index) : undefined
-  }
 }
 
 export function writeMnx(score: Score, options: WriterOptions = {}): MNXDocument {
@@ -146,14 +122,10 @@ export function writeMnx(score: Score, options: WriterOptions = {}): MNXDocument
   // staff sources have something to point at. The id is written verbatim:
   // the reader renames any part id MNX's id pattern cannot state.
   const parts = score.parts.map((part) =>
-    writePart(part, survey.referenced, names, layouts !== undefined, score.musicFont),
+    writePart(part, survey.referenced, names, layouts !== undefined, score),
   )
-  const scores = writeScores(
-    score,
-    names,
-    layouts?.[0]?.id,
-    options.scoreName ?? DEFAULT_SCORE_NAME,
-  )
+  const scores = writeScores(score, names, layouts, options.scoreName ?? DEFAULT_SCORE_NAME)
+  const performers = writePerformers(score, names)
   const measures = score.globalMeasures.map((measure, index) =>
     writeGlobalMeasure(measure, names.written(index)),
   )
@@ -173,175 +145,14 @@ export function writeMnx(score: Score, options: WriterOptions = {}): MNXDocument
     },
     global: {
       measures,
-      ...writeLyricLines(score.lyricLines),
+      ...writeLyricLines(score),
       ...writeSounds(score),
     },
-    ...(layouts ? { layouts } : {}),
+    ...(layouts ? { layouts: layouts.written } : {}),
     parts,
+    ...performers,
     ...scores,
   }
-}
-
-/**
- * The scores object: one score, written when the source draws a
- * multi-measure rest or states a system or page break, or when the document
- * has a layout. Those are the only things this converter states on it.
- *
- * A score is the only thing that can name a layout, so a document with a
- * layout needs one even with nothing else to say.
- */
-function writeScores(
-  score: Score,
-  names: MeasureNames,
-  layout: string | undefined,
-  name: string,
-): Pick<MNXDocument, 'scores'> {
-  const rests = score.globalMeasures.flatMap((measure, index) => {
-    if (measure.multimeasureRest === undefined) return []
-    return [{ start: names.of(index), duration: measure.multimeasureRest }]
-  })
-
-  // Any break writes the whole page structure: the first system of the score
-  // is implicit in MusicXML and stated in MNX, so it opens the first page. A
-  // page break starts a system of its own, stated or not.
-  const pages: MNXPage[] = []
-  if (score.globalMeasures.some((measure) => measure.systemBreak || measure.pageBreak)) {
-    let systems: MNXSystem[] = []
-    score.globalMeasures.forEach((measure, index) => {
-      if (measure.pageBreak && systems.length > 0) {
-        pages.push({ systems })
-        systems = []
-      }
-      if (index === 0 || measure.systemBreak || measure.pageBreak) {
-        systems.push({ measure: names.of(index) })
-      }
-    })
-    pages.push({ systems })
-  }
-
-  if (rests.length === 0 && pages.length === 0 && layout === undefined) return {}
-
-  // MNX requires a score name. A work's title names the work, not a score of
-  // it, so the caller's name is used, else a placeholder.
-  return {
-    scores: [
-      {
-        name,
-        ...(layout !== undefined ? { layout } : {}),
-        ...(rests.length > 0 ? { multimeasureRests: rests } : {}),
-        ...(pages.length > 0 ? { pages } : {}),
-      },
-    ],
-  }
-}
-
-/**
- * The instrument grouping as a layout: one system layout whose content nests
- * staff groups around staves. Written when the source draws groups, or when
- * any part has more than one staff: parts[i].staves says two staves, but only
- * a layout says they are one braced instrument with connected barlines. A
- * score with neither gets no layout.
- *
- * A score names the layout by its id. One layout is written, so one fixed id
- * names it.
- */
-function writeLayouts(score: Score): MNXSystemLayout[] | undefined {
-  const grouping: readonly GroupingItem[] =
-    score.grouping.length > 0
-      ? score.grouping
-      : score.parts.some((part) => part.staves > 1)
-        ? score.parts.map((part) => ({ kind: 'part', part: part.id }))
-        : []
-  if (grouping.length === 0) return undefined
-  const parts = new Map(score.parts.map((part) => [part.id, part]))
-  return [{ id: LAYOUT_ID, content: grouping.flatMap((item) => writeGroupingItem(item, parts)) }]
-}
-
-/**
- * Which of a part's names labels its staves. A renderer reads staff labels
- * from the layout, so a staff that names none draws none. MusicXML draws the
- * full name on the first system and the short name after it, which MNX calls
- * auto. The ref is stated even where it is auto.
- */
-function labelRefType(part: Part): MNXLabelRefType | undefined {
-  if (part.name !== undefined) return part.shortName !== undefined ? 'auto' : 'name'
-  return part.shortName !== undefined ? 'shortName' : undefined
-}
-
-/**
- * The braced group a multi-staff part draws. MusicXML leaves the grand staff
- * implicit; MNX states it, as a braced group labelled with the part's name.
- * The barline style is stated because the schema declares no default for it.
- * "instrument" connects the staves of one part. The label's target is stated
- * because a group has no part of its own to fall back on.
- */
-function writeGrandStaff(part: Part, id: string): MNXStaffGroup {
-  const ref = labelRefType(part)
-  return {
-    type: 'group',
-    symbol: 'brace',
-    barlineStyle: 'instrument',
-    ...(ref !== undefined ? { labelRef: { ref, target: id } } : {}),
-    content: Array.from({ length: part.staves }, (_, index) => ({
-      type: 'staff',
-      sources: [{ part: id, staff: index + 1 }],
-    })),
-  }
-}
-
-function writeGroupingItem(
-  item: GroupingItem,
-  parts: ReadonlyMap<string, Part>,
-): (MNXStaffGroup | MNXLayoutStaff)[] {
-  if (item.kind === 'part') {
-    const part = parts.get(item.part)
-    /* v8 ignore next 2 -- the reader prunes every grouping part the score
-       does not write, so the map covers the whole grouping. */
-    if (part === undefined) throw new Error('A layout staff points at a part the score lacks.')
-    if (part.staves > 1) return [writeGrandStaff(part, item.part)]
-
-    const ref = labelRefType(part)
-    return [
-      {
-        type: 'staff',
-        ...(ref !== undefined ? { labelRef: { ref } } : {}),
-        sources: [{ part: item.part }],
-      },
-    ]
-  }
-  // A brace group holding one multi-staff part restates the part's own grand
-  // staff, and nested, a renderer draws two braces. The two fold into one
-  // group, with the source group's label and barline style where it states
-  // them. A renderer draws both a label and a labelRef, so the group's own
-  // label replaces the part's.
-  const only = item.content.length === 1 ? item.content[0] : undefined
-  if (item.symbol === 'brace' && only?.kind === 'part') {
-    const part = parts.get(only.part)
-    if (part !== undefined && part.staves > 1) {
-      const { labelRef, ...unlabelled } = writeGrandStaff(part, only.part)
-      return [
-        {
-          ...unlabelled,
-          ...(item.label !== undefined
-            ? { label: item.label }
-            : labelRef !== undefined
-              ? { labelRef }
-              : {}),
-          ...(item.barlineStyle !== undefined ? { barlineStyle: item.barlineStyle } : {}),
-        },
-      ]
-    }
-  }
-
-  return [
-    {
-      type: 'group',
-      ...(item.symbol !== undefined ? { symbol: item.symbol } : {}),
-      ...(item.label !== undefined ? { label: item.label } : {}),
-      ...(item.barlineStyle !== undefined ? { barlineStyle: item.barlineStyle } : {}),
-      content: item.content.flatMap((inner) => writeGroupingItem(inner, parts)),
-    },
-  ]
 }
 
 /**
@@ -366,7 +177,11 @@ function surveyScore(score: Score): {
         continue
       }
       if (item.kind !== 'event') continue
-      for (const slur of item.slurs) referenced.add(slur.target)
+      for (const slur of item.slurs) {
+        for (const id of [slur.target, slur.startNote, slur.endNote]) {
+          if (id !== undefined) referenced.add(id)
+        }
+      }
       for (const lyric of item.lyrics.values()) {
         if (lyric.extender?.target !== undefined) referenced.add(lyric.extender.target)
       }
@@ -408,11 +223,18 @@ function surveyScore(score: Score): {
   return { referenced, drawsAccidentals, writesBeams }
 }
 
-/** The verse lines in order, written only when there is more than one. */
-function writeLyricLines(lines: readonly string[]): Partial<Pick<MNXGlobal, 'lyrics'>> {
-  const [first, ...rest] = lines
-  if (first === undefined || rest.length === 0) return {}
-  return { lyrics: { lineOrder: [first, ...rest] } }
+/** The verse lines, written only for more than one of them, or one with metadata. */
+function writeLyricLines({
+  lyricLines: [first, ...rest],
+  lyricLineMetadata: metadata = new Map(),
+}: Score): Partial<Pick<MNXGlobal, 'lyrics'>> {
+  if (first === undefined || (rest.length === 0 && metadata.size === 0)) return {}
+  return {
+    lyrics: {
+      lineOrder: [first, ...rest],
+      ...(metadata.size > 0 ? { lineMetadata: Object.fromEntries(metadata) } : {}),
+    },
+  }
 }
 
 /**
@@ -440,7 +262,7 @@ function writeGlobalMeasure(measure: GlobalMeasure, id: string | undefined): MNX
     // does.
     ...(id !== undefined ? { id } : {}),
     ...(measure.number !== undefined ? { number: measure.number } : {}),
-    ...(measure.key ? { key: { fifths: measure.key.fifths } } : {}),
+    ...(measure.key ? { key: writeKey(measure.key) } : {}),
     ...(measure.time
       ? {
           time: {
@@ -472,7 +294,7 @@ function writeGlobalMeasure(measure: GlobalMeasure, id: string | undefined): MNX
 function writeSegno(segno: Segno): MNXSegno {
   return {
     // MNX requires a segno to say where it sits, even at the measure's start.
-    location: writePosition(segno.location),
+    location: writePosition(segno.location, segno.graceIndex),
     ...(segno.glyph !== undefined ? { glyph: segno.glyph } : {}),
     ...(segno.color !== undefined ? { color: segno.color } : {}),
   }
@@ -480,18 +302,21 @@ function writeSegno(segno: Segno): MNXSegno {
 
 function writeCoda(coda: Coda): MNXCoda {
   return {
-    location: writePosition(coda.location),
+    location: writePosition(coda.location, coda.graceIndex),
     ...(coda.glyph !== undefined ? { glyph: coda.glyph } : {}),
     ...(coda.color !== undefined ? { color: coda.color } : {}),
   }
 }
 
 function writeFine(fine: Fine): MNXFine {
-  return { location: writePosition(fine.location) }
+  return {
+    location: writePosition(fine.location, fine.graceIndex),
+    ...(fine.color !== undefined ? { color: fine.color } : {}),
+  }
 }
 
 function writeJump(jump: Jump): MNXJump {
-  return { location: writePosition(jump.location), type: jump.type }
+  return { location: writePosition(jump.location, jump.graceIndex), type: jump.type }
 }
 
 function writeEnding(ending: Ending): MNXEnding {
@@ -500,6 +325,7 @@ function writeEnding(ending: Ending): MNXEnding {
     ...(ending.numbers.length > 0 ? { numbers: [...ending.numbers] } : {}),
     // A closed bracket is the ordinary one, so only an open one is stated.
     ...(ending.open ? { open: true } : {}),
+    ...(ending.color !== undefined ? { color: ending.color } : {}),
   }
 }
 
@@ -507,13 +333,8 @@ function writeTempo(tempo: Tempo): MNXTempo {
   return {
     value: writeNoteValue(tempo.value),
     bpm: tempo.bpm,
-    // A tempo at the start of the measure needs no position.
-    ...(tempo.position.num === 0 ? {} : { location: writePosition(tempo.position) }),
+    ...(opensMeasure(tempo) ? {} : { location: writePosition(tempo.position, tempo.graceIndex) }),
   }
-}
-
-function writePosition(position: Fraction): MNXRhythmicPosition {
-  return { fraction: [position.num, position.den] }
 }
 
 function writePart(
@@ -521,7 +342,7 @@ function writePart(
   referenced: ReadonlySet<string>,
   names: MeasureNames,
   withId: boolean,
-  musicFont: string | undefined,
+  { musicFont, concertPitch }: Score,
 ): MNXPart {
   return {
     ...(withId ? { id: part.id } : {}),
@@ -544,6 +365,8 @@ function writePart(
             ...(part.transposition.keyFifthsFlipAt !== undefined
               ? { keyFifthsFlipAt: part.transposition.keyFifthsFlipAt }
               : {}),
+            // A concert score can still write a part an octave from where it sounds.
+            ...(concertPitch === true && movesPitches(part) ? { prefersWrittenPitches: true } : {}),
           },
         }
       : {}),
@@ -580,6 +403,9 @@ function writeMeasure(
     ...(measure.staffConfigs.length > 0
       ? { staffConfigs: measure.staffConfigs.map(writeStaffConfig) }
       : {}),
+    ...(measure.stringConfigs.length > 0
+      ? { stringConfigs: measure.stringConfigs.map(writeStringConfig) }
+      : {}),
     ...(measure.beams.length > 0 ? { beams: measure.beams.map(writeBeam) } : {}),
     ...(measure.dynamics.length > 0
       ? { dynamics: measure.dynamics.map((dynamic) => writeDynamic(dynamic, names)) }
@@ -593,11 +419,12 @@ function writeMeasure(
     ...(measure.ottavas.length > 0
       ? {
           ottavas: measure.ottavas.map((ottava) => ({
-            position: writePosition(ottava.position),
-            end: writeSpanEnd(ottava.end, names),
+            position: writePosition(ottava.position, ottava.graceIndex),
+            end: writeMeasurePosition(names, ottava.end),
             value: ottava.value,
             ...(ottava.staff !== undefined ? { staff: ottava.staff } : {}),
             ...(ottava.placement !== undefined ? { placement: ottava.placement } : {}),
+            ...(ottava.voice !== undefined ? { voice: ottava.voice } : {}),
           })),
         }
       : {}),
@@ -609,12 +436,17 @@ function writeMeasure(
 function writeText(text: MeasureText): MNXPositionedText {
   const [first, ...rest] = text.chunks
   return {
-    text: [{ text: first }, ...rest.map((chunk) => ({ text: chunk }))],
-    position: writePosition(text.position),
+    text: [writeTextChunk(first), ...rest.map(writeTextChunk)],
+    ...(text.type !== undefined ? { type: text.type } : {}),
+    position: writePosition(text.position, text.graceIndex),
     ...(text.staff !== undefined ? { staff: text.staff } : {}),
     ...(text.placement !== undefined ? { placement: text.placement } : {}),
     ...(text.voice !== undefined ? { voice: text.voice } : {}),
   }
+}
+
+function writeTextChunk(chunk: TextChunk): MNXTextChunkText | MNXTextChunkSmufl {
+  return typeof chunk === 'string' ? { text: chunk } : { type: 'smufl', glyphs: [chunk.glyph] }
 }
 
 function writeArpeggios(
@@ -654,7 +486,7 @@ function writeArpeggios(
  * only a letter that differs is written.
  */
 function writeDynamic(dynamic: Dynamic, names: MeasureNames): MNXDynamic {
-  const position = writePosition(dynamic.position)
+  const position = writePosition(dynamic.position, dynamic.graceIndex)
   const wording = {
     ...(dynamic.prefix !== undefined ? { prefix: dynamic.prefix } : {}),
     ...(dynamic.suffix !== undefined ? { suffix: dynamic.suffix } : {}),
@@ -691,7 +523,7 @@ function writeDynamic(dynamic: Dynamic, names: MeasureNames): MNXDynamic {
         ...wording,
         wedgeType: dynamic.wedge,
         ...(dynamic.value !== undefined ? { value: dynamic.value } : {}),
-        end: writeSpanEnd(dynamic.end, names),
+        end: writeMeasurePosition(names, dynamic.end),
         ...where,
         ...(dynamic.staffEnd !== undefined ? { staffEnd: dynamic.staffEnd } : {}),
       }
@@ -710,27 +542,16 @@ function writeDynamic(dynamic: Dynamic, names: MeasureNames): MNXDynamic {
   }
 }
 
-function writeSpanEnd(
-  end: { measure: number; position: Fraction; graceIndex?: number },
-  names: MeasureNames,
-): MNXMeasureRhythmicPosition {
-  const measure = names.of(end.measure)
-
-  return {
-    measure,
-    position: {
-      ...writePosition(end.position),
-      ...(end.graceIndex !== undefined ? { graceIndex: end.graceIndex } : {}),
-    },
-  }
-}
-
 function writeBeam(beam: Beam): MNXBeam {
   return {
     events: [...beam.events],
     ...(beam.beams.length > 0 ? { beams: beam.beams.map(writeBeam) } : {}),
     ...(beam.direction ? { direction: beam.direction } : {}),
   }
+}
+
+function writeKey({ fifths, color }: Key): MNXKey {
+  return { fifths, ...(color !== undefined ? { color } : {}) }
 }
 
 function writeClef(clef: Clef): MNXPositionedClef {
@@ -744,9 +565,9 @@ function writeClef(clef: Clef): MNXPositionedClef {
         ? { octave: clef.octave.amount, showOctave: clef.octave.shown }
         : {}),
       ...(clef.hide ? { hide: true } : {}),
+      ...(clef.color !== undefined ? { color: clef.color } : {}),
     },
-    // A clef at the start of the measure needs no position.
-    ...(clef.position.num === 0 ? {} : { position: writePosition(clef.position) }),
+    ...(opensMeasure(clef) ? {} : { position: writePosition(clef.position, clef.graceIndex) }),
     ...(clef.staff !== undefined ? { staff: clef.staff } : {}),
   }
 }
@@ -754,9 +575,21 @@ function writeClef(clef: Clef): MNXPositionedClef {
 function writeStaffConfig(config: StaffConfig): MNXPositionedStaffConfig {
   return {
     config: { lines: config.lines },
-    // A config taking effect at the start of the measure needs no position.
-    ...(config.position.num === 0 ? {} : { position: writePosition(config.position) }),
+    ...(opensMeasure(config)
+      ? {}
+      : { position: writePosition(config.position, config.graceIndex) }),
     ...(config.staff !== undefined ? { staff: config.staff } : {}),
+  }
+}
+
+function writeStringConfig(config: StringConfig): MNXPositionedStringConfig {
+  const [top, ...rest] = config.strings
+  const tuned = (pitch: Pitch) => ({ pitch: writePitch(pitch) })
+  return {
+    config: { strings: [tuned(top), ...rest.map(tuned)] },
+    ...(opensMeasure(config)
+      ? {}
+      : { position: writePosition(config.position, config.graceIndex) }),
   }
 }
 
@@ -775,8 +608,20 @@ function writeFullMeasure(rest: FullMeasureRest): MNXFullMeasureRest {
   return {
     ...(rest.visualDuration ? { visualDuration: writeNoteValue(rest.visualDuration) } : {}),
     ...(rest.fermata ? { fermata: writeFermata(rest.fermata) } : {}),
-    ...(rest.staffPosition !== undefined ? { staffPosition: rest.staffPosition } : {}),
+    ...writeRest(rest),
   }
+}
+
+/** What a rest states whether it is an event or fills its measure. */
+function writeRest({ staffPosition, enclosure }: EventRest | FullMeasureRest): MNXRest {
+  return {
+    ...(staffPosition !== undefined ? { staffPosition } : {}),
+    ...(enclosure ? { markings: writeEnclosure(enclosure) } : {}),
+  }
+}
+
+function writeEnclosure(symbol: Enclosure): { enclosure: MNXBracketEnclosure } {
+  return { enclosure: { symbol } }
 }
 
 function writeItem(item: SequenceItem, referenced: ReadonlySet<string>): MNXSequenceItem {
@@ -807,6 +652,7 @@ function writeItem(item: SequenceItem, referenced: ReadonlySet<string>): MNXSequ
         // taking its time from the note before, its default. MusicXML states
         // no default of its own.
         ...(item.graceType !== undefined ? { graceType: item.graceType } : {}),
+        ...(item.color !== undefined ? { color: item.color } : {}),
         content: item.content.map((event) => writeEvent(event, referenced)),
       }
 
@@ -838,7 +684,7 @@ function writeEvent(event: Event, referenced: ReadonlySet<string>): MNXEvent {
     // kit components, or both at once, which is a chord struck across a
     // pitched staff and a kit.
     ...(body.kind === 'rest'
-      ? { rest: body.staffPosition !== undefined ? { staffPosition: body.staffPosition } : {} }
+      ? { rest: writeRest(body) }
       : {
           ...(body.kitNotes.length === 0 || body.notes.length > 0
             ? { notes: body.notes.map((note) => writeNote(note, referenced)) }
@@ -851,6 +697,8 @@ function writeEvent(event: Event, referenced: ReadonlySet<string>): MNXEvent {
       ? {
           slurs: event.slurs.map((slur) => ({
             target: slur.target,
+            ...(slur.startNote !== undefined ? { startNote: slur.startNote } : {}),
+            ...(slur.endNote !== undefined ? { endNote: slur.endNote } : {}),
             ...(slur.side ? { side: slur.side } : {}),
             ...(slur.sideEnd ? { sideEnd: slur.sideEnd } : {}),
             ...(slur.lineType ? { lineType: slur.lineType } : {}),
@@ -964,6 +812,7 @@ function writeKitNote(note: KitNote, referenced: ReadonlySet<string>): MNXKitNot
     ...(note.staff !== undefined ? { staff: note.staff } : {}),
     ...(note.ties.length > 0 ? { ties: writeTies(note.ties) } : {}),
     ...(note.notehead ? { notehead: { ...note.notehead } } : {}),
+    ...(note.enclosure ? { markings: writeEnclosure(note.enclosure) } : {}),
   }
 }
 
@@ -979,11 +828,13 @@ function writeNote(note: Note, referenced: ReadonlySet<string>): MNXNote {
     ...(note.diatonicDelta !== undefined ? { written: { diatonicDelta: note.diatonicDelta } } : {}),
     ...(note.markings ? { markings: writeNoteMarkings(note.markings) } : {}),
     ...(note.notehead ? { notehead: { ...note.notehead } } : {}),
+    ...(note.tablature ? { tab: { ...note.tablature } } : {}),
   }
 }
 
-function writeNoteMarkings({ slideIn, slideOut }: NoteMarkings): MNXNoteMarkings {
+function writeNoteMarkings({ enclosure, slideIn, slideOut }: NoteMarkings): MNXNoteMarkings {
   return {
+    ...(enclosure ? writeEnclosure(enclosure) : {}),
     ...(slideIn ? { slideIn: { type: slideIn } } : {}),
     ...(slideOut ? { slideOut: { type: slideOut } } : {}),
   }
@@ -994,9 +845,17 @@ function writeTies(ties: readonly Tie[]): MNXTie[] {
     ...(tie.kind === 'target'
       ? {
           target: tie.target,
-          // Left unsaid for the ordinary tie, whose target is the same voice's
-          // next note.
-          ...(tie.crossVoice ? { targetType: 'crossVoice' as const } : {}),
+          // Left unsaid for a tie past a rest or another event, which MNX has
+          // no type for.
+          ...(tie.crossJump
+            ? { targetType: 'crossJump' as const }
+            : tie.crossVoice
+              ? { targetType: 'crossVoice' as const }
+              : tie.nextNote
+                ? { targetType: 'nextNote' as const }
+                : tie.arpeggio
+                  ? { targetType: 'arpeggio' as const }
+                  : {}),
         }
       : // A let-ring tie has no target: it rings out with no ending note.
         { lv: true }),
@@ -1007,7 +866,7 @@ function writeTies(ties: readonly Tie[]): MNXTie[] {
 function writeAccidental(display: AccidentalDisplay): MNXAccidentalDisplay {
   return {
     show: display.show,
-    ...(display.enclosure ? { enclosure: { symbol: display.enclosure } } : {}),
+    ...(display.enclosure ? writeEnclosure(display.enclosure) : {}),
     ...(display.force ? { force: true } : {}),
   }
 }

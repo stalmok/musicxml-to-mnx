@@ -1,5 +1,6 @@
 // The ids the converter writes into an MNX document. The reader names events,
-// notes and kit components, and the writer names measures and the layout.
+// notes and kit components, and the writer names measures, layouts and their
+// staves.
 // A part or instrument id from the source can clash with a generated one. The
 // reader then renames it with renamedId, which GENERATED_ID_PATTERN never
 // matches.
@@ -16,6 +17,8 @@ const PREFIXES = {
   note: 'note',
   kitComponent: 'kit',
   measure: 'm',
+  layoutStaff: 'layoutstaff',
+  layout: 'layout',
 } as const
 
 export type CountedId = keyof typeof PREFIXES
@@ -37,21 +40,17 @@ export function renamedId(kind: RenamedId, n: number): string {
   return `${RENAME_PREFIXES[kind]}${String(n)}`
 }
 
-/** The id of the one layout the writer states. */
-export const LAYOUT_ID = 'layout1'
-
-const NAMES: Record<CountedId | 'layout', string> = {
+const NAMES: Record<CountedId, string> = {
   event: 'events',
   note: 'notes',
   kitComponent: 'kit components',
   measure: 'measures',
-  layout: 'the layout',
+  layoutStaff: 'layout staves',
+  layout: 'layouts',
 }
 
 /** The things GENERATED_ID_PATTERN names, as a warning message lists them. */
 export const GENERATED_ID_KINDS = `${Object.values(NAMES).slice(0, -1).join(', ')} and ${NAMES.layout}`
 
-/** Every id countedId and LAYOUT_ID can give. */
-export const GENERATED_ID_PATTERN = new RegExp(
-  `^(?:${Object.values(PREFIXES).join('|')})\\d+$|^${LAYOUT_ID}$`,
-)
+/** Every id countedId can give. */
+export const GENERATED_ID_PATTERN = new RegExp(`^(?:${Object.values(PREFIXES).join('|')})\\d+$`)

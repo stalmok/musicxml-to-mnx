@@ -99,6 +99,11 @@ Each `ConversionWarning` has these fields:
 The measure position counts measures within the part. A pickup labelled `0`
 can therefore have warning position `1`.
 
+Warnings are in the order of their elements in the source file. A warning
+without an element of its own takes the position of the closest element known.
+For example, parts in different keys are reported at the measure of the part
+that differs.
+
 Warning prefixes identify three categories:
 
 | Prefix                                                                | Meaning                                    | Helper                  |
@@ -141,8 +146,10 @@ npx musicxml-to-mnx scores/*.mxl --fail-on-loss
 
 The command reads `.musicxml`, `.xml`, and `.mxl` files.
 It writes `<basename>.mnx` beside each input, or into the directory set by `-o`.
-Output and report paths have each `..` removed by text, before any link in
-them is followed.
+Input, output and report paths follow the file system: a link is followed
+before a `..` after it is applied. Windows removes each `..` first. A `..` after
+an output or report directory that does not exist yet goes back to its parent,
+and that directory is not made.
 `musicxml-to-mnx to-mnx` is equivalent to `musicxml-to-mnx`.
 
 | Option                    | Effect                                                           |
@@ -158,13 +165,22 @@ Input-read, conversion and output-write errors are reported per file.
 Processing then continues with the remaining inputs. The report is written
 after every output, and a report that cannot be written fails the run.
 The command never overwrites an input. An output that would overwrite an input
-or an earlier output is skipped, and the run fails. These are usage errors,
-and nothing is written: a report whose name does not end in `.json`, or that
-names an input, a directory, the `--out` directory or a directory above it;
-an empty `--out` or `--report`; and either option given twice. An output
-replaces a file or link at its path, unless it is an input. A glob such as
-`scores/*` also matches earlier outputs, which then count as inputs. Name the
-score extensions, as in `scores/*.mxl`.
+or an earlier output is skipped, and the run fails. An output replaces a file
+or link at its path, unless it is an input. A glob such as `scores/*` also
+matches earlier outputs, which then count as inputs. Name the score extensions,
+as in `scores/*.mxl`.
+
+These are usage errors, and nothing is written:
+
+- An empty `--out` or `--report`, or either option given twice.
+- A report whose name does not end in `.json`.
+- A report that names an input, a directory, the `--out` directory or a
+  directory above it.
+- A report whose path runs through an output, as in `song.mnx/report.json`.
+
+Where the file system ignores letter case, two names that differ only in case
+count as one name. They also do in a directory where no entry shows whether it
+ignores case, such as an empty one.
 
 | Exit code | Meaning                                                                         |
 | --------- | ------------------------------------------------------------------------------- |
@@ -181,27 +197,35 @@ Check the exit code and command output as well.
 Support includes the following notation. Some forms require warnings or
 cause the converter to reject a document.
 
-| Area                 | Supported notation                                                                                                                                                         |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Notes and rhythm     | Notes, rests, chords, dots, multiple voices, tuplets, nested tuplets, grace groups, and tremolos.                                                                          |
-| Staff notation       | Clefs and clef changes, staff line counts, key signatures, time signatures, accidentals, noteheads, and stem directions.                                                   |
-| Connections          | Beams, secondary beams, hooks, ties, slurs, and octave shifts.                                                                                                             |
-| Expression           | Dynamics, più and meno marks, hairpins, metronome marks, articulations, bow marks, breath marks, caesuras, fermatas, rolled chords, and scoops, plops, doits and falloffs. |
-| Structure            | Barlines, repeats, endings, segno and coda signs, Fine, D.C., D.S. and to-coda jumps, measure repeats, and multi-measure rests.                                            |
-| Parts and layout     | Part names, staff groups, multiple staves, cross-staff events, system breaks, and page breaks.                                                                             |
-| Instruments and text | Transposing instruments, instrument names, percussion kits, lyrics by verse with extender lines, text directions, and rehearsal marks.                                     |
+| Area                 | Supported notation                                                                                                                                                                                                                            |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Notes and rhythm     | Notes, rests, chords, dots, multiple voices, tuplets, nested tuplets, grace groups, and tremolos.                                                                                                                                             |
+| Staff notation       | Clefs and clef changes, staff line counts, key signatures, the color of a clef or a key, time signatures, accidentals, noteheads, parentheses around notes and rests, and stem directions.                                                    |
+| Connections          | Beams, secondary beams, hooks, ties, slurs, and octave shifts.                                                                                                                                                                                |
+| Expression           | Dynamics, più and meno marks, hairpins, metronome marks, articulations, bow marks, breath marks, caesuras, fermatas, rolled chords, and scoops, plops, doits and falloffs.                                                                    |
+| Structure            | Barlines, repeats, endings, segno and coda signs, Fine, D.C., D.S. and to-coda jumps, measure repeats, and multi-measure rests.                                                                                                               |
+| Parts and layout     | Part names and group names as displayed, part names that change at a system, staff groups, multiple staves, staves hidden in a system, cross-staff events, system breaks, and page breaks.                                                    |
+| Instruments and text | Transposing instruments, instrument changes, instrument names, percussion kits, string tunings, strings and frets, lyrics by verse with extender lines, the label and language of a verse, text directions with symbols, and rehearsal marks. |
 
 Durations use exact fractions. The reader follows MusicXML's `<backup>` and
-`<forward>` cursor movements. Gaps in a voice become MNX spaces.
+`<forward>` cursor movements. Gaps in a voice and hidden rests become MNX
+spaces. A hidden rest that carries a mark, such as a fermata, is drawn, with a
+warning.
 
 Important limits include:
 
-- Pedal marks and unsupported ornaments produce warnings. A text direction keeps its words, staff and placement. A text or a dynamic keeps the voice its direction names only where two voices each state a mark of the same kind (two levels, two hairpins or two texts) at one point on a staff. A rehearsal mark converts the same way. Their color, enclosure and text decoration produce `unrepresentable:` warnings. MNX has no box for a rehearsal mark. Words beside a jump or a Fine that the direction's `<sound>` states are that mark's drawing. They are reported, not written as text.
+- Pedal marks and ornaments have no home in MNX, apart from the tremolo. They produce `unrepresentable:` warnings. A text direction keeps its words, staff and placement. A text, a dynamic or an octave shift keeps the voice its direction names only where two voices each state a mark of the same kind (two levels, two hairpins, two texts or two octave shifts) at one point on a staff. A rehearsal mark converts the same way. Their color, enclosure and text decoration produce `unrepresentable:` warnings. MNX has no box for a rehearsal mark. Words beside a jump or a Fine that the direction's `<sound>` states are that mark's drawing. They are reported, not written as text.
 - Chord symbols and figured bass have no home in MNX. They produce `unrepresentable:` warnings.
+- MNX states a color on a key signature, a clef, a segno, a coda, a Fine, an ending and a grace group. A color on a note, a time signature, a lyric or a slur produces an `unrepresentable:` warning.
+- A dynamic, text, tempo or hairpin that an `<offset>` carries over a barline goes into the measure it is drawn in, up to two measures away. A jump, a segno, a coda, a Fine and a rehearsal mark stay in the measure they are written in, with a warning. So does a mark carried over a break between two systems.
+- A staff hidden or dropped through a whole system is left out of the layout of that system. A staff hidden or dropped through part of a system is drawn, with a warning.
+- A part name that changes labels the staves from the next system on. Where the source states no system after the change, the name is not converted, with a warning.
 - Playback-only `<sound>` tempo is omitted with a warning unless a matching metronome mark already carries it.
 - A tie stated by `<tie>` with no `<tied>` on either note is not drawn in the source. It is omitted with a warning.
-- Transposition changes within a part and differing staff transpositions produce warnings.
+- A score with a transposing part is written as a written-pitch score (`useWritten`), as MusicXML draws it, unless the source states `<concert-score>`.
+- A part that changes instrument becomes one MNX part for each instrument, joined by a performer. The change can be inside a measure. A tie over it is left out, and a beam, a hairpin or an octave shift is cut there, each with a warning. A part whose instruments play at once is not split and produces a warning, as do differing staff transpositions.
 - Grace-note time amounts produce warnings. Grace notes with an unbracketed tuplet ratio cause a refusal.
+- A note, cue note or rest with no `<duration>` causes a refusal, unless it is a grace note. MusicXML requires one.
 - Composite meters such as `3+2/8` cause a refusal.
 - A part with a different number of measures from the other parts causes a refusal.
 - A measure that lasts longer than its time signature causes a refusal. MNX treats one as an error.
@@ -213,7 +237,9 @@ Important limits include:
 
 The corpus tests check schema validity, pitches by measure and voice, and
 measure lengths against the source. They distinguish conversion refusals
-from crashes and failed output checks.
+from crashes and failed output checks. Another test takes content out of the
+vendored scores piece by piece, and fails where neither the output nor the
+warnings change and the test does not list the reason.
 
 Where a note has `inconsistent:duration`, the tests skip the measure-length
 comparison for its voice in that measure. The note keeps a written value that

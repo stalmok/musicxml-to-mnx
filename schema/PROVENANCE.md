@@ -5,9 +5,9 @@
 |                |                                                                                                                                                                                                      |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Source         | https://github.com/w3c-cg/mnx, `docs/mnx-schema.json`                                                                                                                                                |
-| Pinned commit  | `72d6668efd0f965229b9f90caca9bba5220a69fc` ("Replaced labelref string with a labelRef object", 2026-11-25)                                                                                           |
-| Retrieved      | 2026-11-29                                                                                                                                                                                           |
-| SHA-256        | `d806ca4f265f97512a7b8a04e19098840af6d42012b407aeaebd7a095b0e8008`                                                                                                                                   |
+| Pinned commit  | `4b3b68c42ab95255d0f1877e3d670316fbc567a7` ("Added performers for instrument doublings and multi-percussion (#578)", 2026-12-19)                                                                     |
+| Retrieved      | 2026-12-21                                                                                                                                                                                           |
+| SHA-256        | `59f3ca82216fd97b02cd88d67113db54054643cdd4d8767805d6aad8036d148d`                                                                                                                                   |
 | Schema dialect | JSON Schema draft 2020-12                                                                                                                                                                            |
 | Licence        | The MNX specification is a draft published by the W3C Music Notation Community Group under the [W3C Community Contributor License Agreement (CLA)](https://www.w3.org/community/about/process/cla/). |
 
@@ -37,7 +37,7 @@ Moving to a newer spec snapshot is a release:
 2. Run `pnpm exec vitest run tests/schema-conformance.test.ts`. It holds the
    places that state something about MNX by hand to this file: the types in
    `src/types/mnx.ts`, the registry of what MNX cannot hold in
-   `src/read/unrepresentable.ts`, the id pattern in `src/ids.ts`, the
+   `src/read/shared/unrepresentable.ts`, the id pattern in `src/ids.ts`, the
    numeric limits the reader keeps to, and the schema fact each
    `unrepresentable:*` warning code rests on.
    Each failure names the decision to make.
@@ -49,7 +49,7 @@ Moving to a newer spec snapshot is a release:
    enum, carry each new value into the model, or record the difference as
    deliberate. A whole enum MNX has gained is reported the same way: pair it
    with a model enum, or state why the model does not restate it.
-5. Move any entry the test reported out of `src/read/unrepresentable.ts` and
+5. Move any entry the test reported out of `src/read/shared/unrepresentable.ts` and
    into whatever now carries it. An element MNX can now hold is a gap in this
    converter, not a limit of the format. Treat an `unrepresentable:*` code
    whose schema fact no longer holds the same way: convert what it reports,

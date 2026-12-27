@@ -1,0 +1,124 @@
+// Where a change of transposition stands in a measure, found before the
+// measure is read, and the walk that finds it held to the measure builder.
+
+import { expect, test } from 'vitest'
+import { recordingPositions, walkDisagreements } from '../../../tests/support/cursors.js'
+import { measure } from '../../../tests/support/musicxml.js'
+import { readValid } from '../../../tests/support/read.js'
+import { parseXmlRoot } from '../../xml/parse.js'
+import { children } from '../../xml/tree.js'
+import { placeAttributes } from './measureWalk.js'
+
+const TRANSPOSE = '<attributes><transpose><chromatic>-2</chromatic></transpose></attributes>'
+const RATIO =
+  '<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>'
+const SIXTHS =
+  '<attributes><divisions>6</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>'
+
+const quarter = (notations = '', ratio = '', duration = 6, voice = 1) =>
+  `<note><rest/><duration>${String(duration)}</duration><voice>${String(voice)}</voice>` +
+  `<type>quarter</type>${ratio}<notations>${notations}</notations></note>`
+const tuplet = (type: string) => `<tuplet type="${type}"/>`
+const tremolo = (type: string) => `<ornaments><tremolo type="${type}">3</tremolo></ornaments>`
+const back = (duration: number) => `<backup><duration>${String(duration)}</duration></backup>`
+
+test('a note marked as a chord with no note before it moves nothing', () => {
+  const alone = '<note><chord/><duration>6</duration></note>'
+  const [part] = children(parseXmlRoot(measure(SIXTHS + alone + quarter() + TRANSPOSE)), 'part')
+  const placed = placeAttributes(part!).flat()
+
+  expect(placed.map(({ position: { num, den } }) => [num, den])).toEqual([[1, 4]])
+})
+
+const MULTI_REST =
+  '<attributes><measure-style><multiple-rest>2</multiple-rest></measure-style></attributes>'
+const HALF_REST = '<note><rest/><duration>12</duration><voice>1</voice><type>half</type></note>'
+const untyped = (duration: number) =>
+  `<note><rest/><duration>${String(duration)}</duration><voice>1</voice></note>`
+const MARKED =
+  '<note><rest measure="yes"/><duration>24</duration><voice>1</voice><type>whole</type></note>'
+const SLUR = '<notations><slur type="start"/></notations>'
+test.each([
+  ['a rest that fills the measure', MARKED, '1/1'],
+  ['a grace note that states a <duration>', quarter().replace('<rest/>', '<grace/><rest/>'), '0/1'],
+  [
+    'a note after a <backup> past the measure start',
+    quarter() + back(12) + quarter() + quarter(),
+    '1/2',
+  ],
+  [
+    'divisions that change in the measure',
+    quarter() + '<attributes><divisions>12</divisions></attributes>' + quarter(),
+    '3/8',
+  ],
+  ['a rest that repeats the rest before it', MULTI_REST + HALF_REST + untyped(12), '1/2'],
+  [
+    'a rest that repeats two rests before it',
+    MULTI_REST + quarter() + quarter() + untyped(12),
+    '1/2',
+  ],
+  ['a marked rest and one that repeats it', MULTI_REST + MARKED + untyped(24), '1/1'],
+  [
+    'what follows a rest that repeats the rest before it',
+    MULTI_REST + HALF_REST + untyped(12) + back(24) + quarter('', '', 6, 2) + TRANSPOSE,
+    '1/2',
+  ],
+  [
+    'a <forward> after a rest that repeats the rest before it',
+    MULTI_REST + HALF_REST + untyped(12) + '<forward><duration>6</duration></forward>',
+    '5/4',
+  ],
+  [
+    'a grace note and an <attributes> after a rest that repeats the rest before it',
+    MULTI_REST +
+      HALF_REST +
+      untyped(12) +
+      '<note><grace/><rest/><voice>2</voice><type>eighth</type></note>' +
+      TRANSPOSE,
+    '1/2',
+  ],
+  [
+    'a rest after rests in a tuplet with no bracket',
+    MULTI_REST + quarter('', RATIO, 4).repeat(3) + untyped(12),
+    '1/1',
+  ],
+  [
+    'a rest after rests in a tuplet that states no ratio',
+    MULTI_REST +
+      quarter(tuplet('start'), '', 4) +
+      quarter('', '', 4) +
+      quarter(tuplet('stop'), '', 4) +
+      untyped(12),
+    '1/1',
+  ],
+  [
+    'a rest after a two-note tremolo of rests',
+    MULTI_REST + quarter(tremolo('start'), '', 3) + quarter(tremolo('stop'), '', 3) + untyped(6),
+    '1/2',
+  ],
+  [
+    'a rest that repeats one with a single-note tremolo',
+    MULTI_REST + quarter(tremolo('single')) + untyped(6),
+    '1/4',
+  ],
+  [
+    'a rest that repeats one that starts a slur',
+    MULTI_REST + quarter('<slur type="start"/>') + untyped(6),
+    '1/4',
+  ],
+  ['a second rest in a measure that opens no multi-measure rest', HALF_REST + untyped(12), '1/1'],
+  ['a second rest that states its value', MULTI_REST + HALF_REST + HALF_REST, '1/1'],
+  [
+    'a rest that repeats one marked as the measure that starts a slur',
+    MULTI_REST + MARKED.replace('</note>', `${SLUR}</note>`) + untyped(24),
+    '1/1',
+  ],
+])('the walk lasts as long as the measure builder over %s', (_, notes, furthest) => {
+  const source = measure(SIXTHS + notes)
+  const { built } = recordingPositions(() => readValid(source))
+
+  expect(walkDisagreements(parseXmlRoot(source), built)).toEqual([])
+  expect(built.map(({ furthest: { num, den } }) => `${String(num)}/${String(den)}`)).toEqual([
+    furthest,
+  ])
+})

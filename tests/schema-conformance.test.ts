@@ -2,11 +2,11 @@
 // schema. tests/support/schema.ts checks only the emitted documents. These
 // places state MNX facts by hand:
 //
-//   src/types/mnx.ts             these are MNX's fields and enums
-//   src/read/unrepresentable.ts  these elements have no home in MNX
-//   src/ids.ts                   an MNX id looks like this
-//   the reader's numeric limits  MNX counts this far
-//   src/warnings.ts              these losses have no home in MNX
+//   src/types/mnx.ts                    these are MNX's fields and enums
+//   src/read/shared/unrepresentable.ts  these elements have no home in MNX
+//   src/ids.ts                          an MNX id looks like this
+//   the reader's numeric limits         MNX counts this far
+//   src/warnings.ts                     these losses have no home in MNX
 //
 // Another, the model's enums in src/model/score.ts, copies the types, because
 // the model uses MNX's spelling. It is compared with the types at the end of
@@ -24,15 +24,15 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { describe, expect, test } from 'vitest'
-import { CLEF_OCTAVES, LONGEST_MNX_REPEAT } from '../src/read/attributes.js'
-import { FEWEST_REPEAT_TIMES } from '../src/read/barlines.js'
-import { BASE_VALUES } from '../src/read/duration.js'
+import { CLEF_OCTAVES, LONGEST_MNX_REPEAT } from '../src/read/elements/attributes.js'
+import { FEWEST_REPEAT_TIMES } from '../src/read/elements/barlines.js'
+import { BASE_VALUES } from '../src/read/shared/duration.js'
 import { MNX_ID_PATTERN } from '../src/ids.js'
-import { TREMOLO_MARKS } from '../src/read/tremolos.js'
-import { MIDI_NUMBERS } from '../src/read/partList.js'
-import { NO_HOME_ATTRIBUTES, NO_HOME_IN_MNX } from '../src/read/unrepresentable.js'
+import { TREMOLO_MARKS } from '../src/read/notation/tremolos.js'
+import { MIDI_NUMBERS } from '../src/read/header/partList.js'
+import { NO_HOME_ATTRIBUTES, NO_HOME_IN_MNX } from '../src/read/shared/unrepresentable.js'
 import type { FormatLimit } from '../src/warnings.js'
-import { FOLLOWED_REFERENCES, READ_AT, STAFF_NUMBERS } from './support/references.js'
+import { FOLLOWED_KEYS, FOLLOWED_REFERENCES, READ_AT, STAFF_NUMBERS } from './support/references.js'
 import { resolveRef, schemaDefs } from './support/schema.js'
 import type { SchemaNode } from './support/schema.js'
 
@@ -229,6 +229,7 @@ const DEFINITION_OF: Readonly<Record<string, string | undefined>> = {
   MNXGraceGroup: 'grace',
   MNXLayoutStaff: 'staff',
   MNXLyricLine: 'event-lyric-line',
+  MNXLyricLineMetadata: 'lyric-line-metadata',
   MNXLyricLineExtender: 'event-lyric-line-extender',
   MNXSingleNoteTremolo: 'tremolo-single',
   MNXPartTransposition: 'part-transposition',
@@ -259,17 +260,9 @@ const NOT_MODELLED: Readonly<Record<string, { properties: readonly string[]; why
     properties: ['perform'],
     why: 'Playback.',
   },
-  MNXSlur: {
-    properties: ['endNote', 'startNote'],
-    why: 'A slur pinned to particular notes of the two chords it joins.',
-  },
   MNXTuplet: {
     properties: ['staff'],
     why: 'A tuplet drawn on a staff other than the one its voice sits on.',
-  },
-  MNXGraceGroup: {
-    properties: ['color'],
-    why: 'The colour a grace group is drawn in.',
   },
   MNXMultiNoteTremolo: {
     properties: ['individualDuration'],
@@ -280,14 +273,13 @@ const NOT_MODELLED: Readonly<Record<string, { properties: readonly string[]; why
     why: 'Whether a voice is the upper or the lower one. MusicXML states no such thing.',
   },
   MNXClef: {
-    properties: ['color', 'glyph'],
-    why: 'The colour a clef is drawn in, and a glyph in place of its sign.',
+    properties: ['glyph'],
+    why: 'A glyph in place of its sign.',
   },
   MNXImmediateDynamic: { properties: ['visuallyContinues', 'voice'], why: DYNAMIC_NOT_MODELLED },
   MNXGradualDynamic: { properties: ['visuallyContinues', 'voice'], why: DYNAMIC_NOT_MODELLED },
   MNXRelativeDynamic: { properties: ['visuallyContinues', 'voice'], why: DYNAMIC_NOT_MODELLED },
   MNXAccentDynamic: { properties: ['visuallyContinues', 'voice'], why: DYNAMIC_NOT_MODELLED },
-  MNXOttava: { properties: ['voice'], why: 'The voice an octave shift applies to.' },
   MNXMeasureRepeat: {
     properties: ['counter', 'displayNumber', 'staffPosition'],
     why: 'How a simile sign is drawn and counted.',
@@ -299,17 +291,6 @@ const NOT_MODELLED: Readonly<Record<string, { properties: readonly string[]; why
   MNXStaffSource: {
     properties: ['stem', 'voice'],
     why: 'Drawing one voice of a part on a staff, with its stems forced one way.',
-  },
-  MNXKey: { properties: ['color'], why: 'The colour a key signature is drawn in.' },
-  MNXFine: { properties: ['color'], why: 'The colour a Fine is drawn in.' },
-  MNXEnding: { properties: ['color'], why: 'The colour an ending bracket is drawn in.' },
-  MNXLyricsGlobal: {
-    properties: ['lineMetadata'],
-    why: 'A label and language for each verse line.',
-  },
-  MNXSystem: {
-    properties: ['layout', 'layoutChanges'],
-    why: 'A system taking its own layout, or changing layout partway.',
   },
   MNXPage: { properties: ['layout'], why: 'A page taking its own layout.' },
 }
@@ -618,7 +599,10 @@ function placesOf(target: string): string[] {
 describe('the id references the output check follows, against the schema', () => {
   const references = idReferenceProperties()
   const followed: readonly string[] = FOLLOWED_REFERENCES
-  const holders = [...new Set(followed.map((one) => one.slice(0, one.indexOf('.'))))].sort()
+  const keys: readonly string[] = FOLLOWED_KEYS
+  const holders = [
+    ...new Set([...followed, ...keys].map((one) => one.slice(0, one.indexOf('.')))),
+  ].sort()
 
   test('follows every reference the MNX types model', () => {
     expect(references.filter((one) => typesModel(one) && !followed.includes(one))).toEqual([])
@@ -627,6 +611,15 @@ describe('the id references the output check follows, against the schema', () =>
   test('follows only references the schema states and the MNX types model', () => {
     expect(followed.filter((one) => !references.includes(one))).toEqual([])
     expect(followed.filter((one) => !typesModel(one))).toEqual([])
+  })
+
+  test('follows only keys the schema states as text and the MNX types model', () => {
+    const texts = keys.filter((one) => {
+      const [definition = '', property = ''] = one.split('.')
+      return schemaDefs[definition]?.properties?.[property]?.$ref === '#/$defs/string'
+    })
+    expect(texts).toEqual(keys)
+    expect(keys.filter((one) => !typesModel(one))).toEqual([])
   })
 
   test('says where it reads each definition that holds a reference', () => {
@@ -764,15 +757,12 @@ function conceptFound({ words, homes }: Concept): string[] {
  */
 const ELEMENT_COLLISIONS: Readonly<Record<string, readonly string[]>> = {
   // MusicXML's <bracket> is a line drawn over a passage. The schema's brackets
-  // are a staff symbol and the one a tuplet is drawn with, and neither spans a
-  // passage.
+  // are a staff symbol, the one a tuplet is drawn with, and a pair around one
+  // note, rest or accidental, and none of them spans a passage.
   bracket: ['staff-symbol', 'tuplet'],
   // MusicXML's <system-layout> is page spacing. MNX's system-layout is the
   // arrangement of staves in a system.
   'system-layout': ['system-layout'],
-  // MusicXML's <string> is the string a note is played on. The schema's
-  // string is the JSON text type every other definition is built from.
-  string: ['string'],
   // MusicXML's <arrow> is an arrow drawn on a note to show how it is played.
   // The schema's arrow says whether a rolled chord is drawn with an
   // arrowhead.
@@ -780,6 +770,9 @@ const ELEMENT_COLLISIONS: Readonly<Record<string, readonly string[]>> = {
   // MusicXML's <open> is an open string, or an open valve or hole. The
   // schema's open says whether a repeat ending is left unclosed.
   open: ['ending'],
+  // MusicXML's <slash> starts slash notation over a passage. The schema's
+  // slashes are a grace note's and a notehead.
+  slash: ['grace', 'notehead-shape'],
 }
 
 /**
@@ -804,10 +797,23 @@ const ELEMENT_CONCEPTS: readonly (Concept & { readonly elements: readonly string
       'inverted-mordent',
       'wavy-line',
       'accidental-mark',
+      'delayed-turn',
+      'delayed-inverted-turn',
+      'vertical-turn',
+      'inverted-vertical-turn',
+      'shake',
+      'schleifer',
+      'haydn',
+      'other-ornament',
     ],
     words: ['ornament', 'ornaments', 'trill', 'turn', 'mordent', 'wavyLine', 'vibrato'],
   },
-  { elements: ['slide'], words: ['slide', 'glissando', 'portamento'] },
+  {
+    elements: ['other-articulation', 'other-notation'],
+    words: ['other', 'custom', 'text', 'glyph', 'glyphs', 'smufl'],
+    homes: ['event-markings', 'note-markings', 'event', 'note'],
+  },
+  { elements: ['slide', 'glissando'], words: ['slide', 'glissando', 'portamento'] },
   {
     elements: ['figured-bass'],
     words: ['figure', 'figures', 'figured', 'continuo', 'thoroughbass'],
@@ -824,8 +830,6 @@ const ELEMENT_CONCEPTS: readonly (Concept & { readonly elements: readonly string
       'triple-tongue',
       'stopped',
       'snap-pizzicato',
-      'fret',
-      'string',
       'hammer-on',
       'pull-off',
       'bend',
@@ -852,7 +856,6 @@ const ELEMENT_CONCEPTS: readonly (Concept & { readonly elements: readonly string
       'harmonic',
       'pluck',
       'pizzicato',
-      'fret',
       'mute',
       'muted',
       'tongue',
@@ -872,9 +875,9 @@ const ELEMENT_CONCEPTS: readonly (Concept & { readonly elements: readonly string
     words: ['work', 'movement', 'title', 'composer', 'opus'],
   },
   {
-    elements: ['staff-type', 'line-detail', 'staff-tuning', 'capo', 'staff-size'],
-    words: ['ossia', 'cue', 'size', 'scale', 'tuning', 'capo', 'detail', 'details'],
-    homes: ['staff-config', 'staff'],
+    elements: ['staff-type', 'line-detail', 'capo', 'staff-size'],
+    words: ['ossia', 'cue', 'size', 'scale', 'capo', 'detail', 'details'],
+    homes: ['staff-config', 'staff', 'string-config', 'string-info', 'part-measure'],
   },
   {
     elements: ['credit'],
@@ -895,7 +898,7 @@ const ELEMENT_CONCEPTS: readonly (Concept & { readonly elements: readonly string
       'measure-numbering',
     ],
     words: ['width', 'height', 'margin', 'margins', 'scaling', 'spacing', 'distance', 'numbering'],
-    homes: ['score', 'page', 'system', 'system-layout', 'staff', 'layout-change'],
+    homes: ['score', 'page', 'system', 'system-layout', 'staff', 'staff-change'],
   },
   {
     elements: [
@@ -923,6 +926,60 @@ const ELEMENT_CONCEPTS: readonly (Concept & { readonly elements: readonly string
       'virtualInstrument',
     ],
     homes: ['sound', 'part', 'kit-component'],
+  },
+  {
+    elements: ['solo', 'ensemble'],
+    words: ['solo', 'ensemble', 'section', 'count', 'players'],
+    homes: ['sound', 'part', 'performer', 'kit-component'],
+  },
+  {
+    elements: ['play', 'swing', 'listen', 'listening'],
+    words: ['play', 'playback', 'swing', 'swung', 'mute', 'semiPitched', 'listen', 'listening'],
+  },
+  {
+    elements: ['group', 'part-link'],
+    words: ['file', 'href', 'url', 'link', 'print'],
+    homes: ['part', 'score', 'performer'],
+  },
+  {
+    elements: ['group-abbreviation', 'group-abbreviation-display'],
+    words: ['abbreviation', 'shortLabel', 'shortName'],
+    homes: ['staff-group'],
+  },
+  {
+    elements: [
+      'accordion-registration',
+      'damp',
+      'damp-all',
+      'eyeglasses',
+      'harp-pedals',
+      'image',
+      'other-direction',
+      'percussion',
+      'principal-voice',
+      'staff-divide',
+      'string-mute',
+    ],
+    words: ['image', 'picture', 'pictogram', 'symbol', 'symbols', 'directions', 'marks', 'signs'],
+    homes: ['measure-global', 'part-measure'],
+  },
+  {
+    elements: ['footnote', 'level'],
+    words: ['footnote', 'editorial', 'editor', 'comment', 'annotation', 'level'],
+  },
+  {
+    elements: ['end-line', 'end-paragraph', 'humming', 'laughing'],
+    words: ['line', 'paragraph', 'humming', 'laughing', 'vocal'],
+    homes: ['event-lyric-line'],
+  },
+  {
+    elements: ['beat-repeat', 'slash'],
+    words: ['slashes', 'slash', 'beatRepeat', 'rhythmic'],
+    homes: ['part-measure', 'measure-repeat', 'sequence'],
+  },
+  {
+    elements: ['grouping', 'link', 'bookmark'],
+    words: ['grouping', 'analysis', 'feature', 'link', 'bookmark', 'href', 'url'],
   },
 ]
 
@@ -960,13 +1017,22 @@ const ATTRIBUTE_CONCEPTS: Readonly<Record<string, Concept>> = {
   'time print-object': { words: HIDING, homes: ['time'] },
   'ending print-object': { words: HIDING, homes: ['ending'] },
   'lyric print-object': { words: HIDING, homes: ['event-lyric-line', 'lyrics'] },
+  'staff-details print-spacing': {
+    words: ['spacing', 'space', 'distance', 'cutaway'],
+    homes: ['system', 'system-layout', 'staff', 'staff-group', 'staff-config'],
+  },
   'sound pizzicato': { words: ['pizzicato', 'pluck', 'plucked'] },
   'sound segno': { words: ['name', 'label'], homes: ['segno'] },
   'sound coda': { words: ['name', 'label'], homes: ['coda'] },
   'barline segno': { words: ['name', 'label'], homes: ['segno'] },
   'barline coda': { words: ['name', 'label'], homes: ['coda'] },
-  // The same fact <staff-tuning>, <capo> and <fret> rest on: no tablature.
-  'staff-details show-frets': { words: ['tablature', 'tuning', 'fret', 'frets', 'capo'] },
+  'staff-details show-frets': {
+    words: ['show', 'letter', 'number', 'display'],
+    homes: ['note-tablature', 'string-config', 'staff-config'],
+  },
+  'string placement': { words: ['placement', 'side'], homes: ['note-tablature'] },
+  'string color': { words: ['color', 'colour'], homes: ['note-tablature'] },
+  'fret color': { words: ['color', 'colour'], homes: ['note-tablature'] },
   'caesura placement': { words: ['placement', 'side'], homes: ['caesura'] },
   'clef after-barline': {
     words: ['afterBarline', 'barline', 'side'],
@@ -974,11 +1040,10 @@ const ATTRIBUTE_CONCEPTS: Readonly<Record<string, Concept>> = {
   },
   'tied line-type': { words: ['lineType', 'dashed', 'dotted', 'style'], homes: ['tie'] },
   'notehead filled': { words: ['filled', 'fill', 'open', 'hollow'], homes: ['notehead'] },
-  'notehead parentheses': {
-    words: ['parentheses', 'enclosure', 'bracket'],
-    homes: ['notehead', 'note', 'kit-note'],
+  'notehead color': {
+    words: ['color', 'colour'],
+    homes: ['notehead', 'note', 'note-markings', 'kit-note', 'kit-note-markings'],
   },
-  'notehead color': { words: ['color', 'colour'], homes: ['notehead', 'note', 'kit-note'] },
   ...Object.fromEntries(
     (
       [
@@ -1012,9 +1077,10 @@ const ATTRIBUTE_CONCEPTS: Readonly<Record<string, Concept>> = {
         ['xml:lang', ['lang', 'language', 'locale']],
       ] as const
     ).flatMap(([name, words]) =>
-      ['words', 'rehearsal'].map((element) => [
+      // MusicXML states no language on a symbol.
+      ['words', 'rehearsal', ...(name === 'xml:lang' ? [] : ['symbol'])].map((element) => [
         `${element} ${name}`,
-        { words, homes: ['positioned-text', 'text-chunk-text'] },
+        { words, homes: ['positioned-text', 'text-chunk-text', 'text-chunk-smufl'] },
       ]),
     ),
   ),
@@ -1026,6 +1092,102 @@ const ATTRIBUTE_CONCEPTS: Readonly<Record<string, Concept>> = {
     words: ['system', 'systems', 'top'],
     homes: ['tempo', 'segno', 'ottava', 'dynamic-group-immediate', 'dynamic-group-gradual'],
   },
+  ...Object.fromEntries(
+    Object.entries({
+      accent: ['accent'],
+      accidental: ['accidental-display', 'note'],
+      arpeggiate: ['arpeggio'],
+      beam: ['beam'],
+      'breath-mark': ['breath-mark'],
+      caesura: ['caesura'],
+      'detached-legato': ['staccato', 'tenuto'],
+      dot: ['note-value'],
+      'down-bow': ['bow-direction'],
+      dynamics: [
+        'dynamic-group-accent',
+        'dynamic-group-gradual',
+        'dynamic-group-immediate',
+        'dynamic-group-relative',
+      ],
+      fermata: ['fermata'],
+      'group-name': ['staff-group'],
+      'group-symbol': ['staff-group'],
+      lyric: ['event-lyric-line', 'lyric-line-metadata'],
+      metronome: ['tempo'],
+      'non-arpeggiate': ['non-arpeggio'],
+      note: ['event', 'note', 'notehead', 'kit-note'],
+      'octave-shift': ['ottava'],
+      'part-abbreviation': ['part', 'staff'],
+      'part-name': ['part', 'staff'],
+      slur: ['slur'],
+      'soft-accent': ['soft-accent'],
+      spiccato: ['spiccato'],
+      staccatissimo: ['staccatissimo'],
+      staccato: ['staccato'],
+      stem: ['event'],
+      stress: ['stress-marking'],
+      'strong-accent': ['strong-accent'],
+      tenuto: ['tenuto'],
+      text: ['event-lyric-line'],
+      tied: ['tie'],
+      time: ['time'],
+      tremolo: ['tremolo-single', 'multi-note-tremolo'],
+      'tuplet-dot': ['tuplet'],
+      'tuplet-number': ['tuplet'],
+      'tuplet-type': ['tuplet'],
+      unstress: ['unstress-marking'],
+      'up-bow': ['bow-direction'],
+      wedge: ['dynamic-group-gradual'],
+    }).map(([element, homes]) => [`${element} color`, { words: ['color', 'colour'], homes }]),
+  ),
+  'sound tempo': { words: [...HIDING, 'playback', 'drawn'], homes: ['tempo'] },
+  'sound forward-repeat': { words: [...HIDING, 'playback', 'drawn'], homes: ['repeat-start'] },
+  'sound divisions': { words: ['divisions', 'ticks', 'ppq', 'resolution'] },
+  'sound time-only': { words: ['timeOnly', 'pass', 'passes', 'timesThrough'] },
+  'note attack': { words: ['attack', 'offset', 'delay'], homes: ['note', 'perform-options'] },
+  'note release': { words: ['release', 'offset', 'delay'], homes: ['note', 'perform-options'] },
+  'note end-dynamics': {
+    words: ['dynamics', 'velocity', 'volume'],
+    homes: ['note', 'perform-options'],
+  },
+  'note time-only': { words: ['timeOnly', 'pass', 'passes', 'timesThrough'] },
+  'note pizzicato': { words: ['pizzicato', 'pluck', 'plucked'] },
+  'note print-lyric': { words: HIDING, homes: ['event', 'event-lyric-line', 'lyrics'] },
+  'note print-dot': { words: HIDING, homes: ['note-value', 'event'] },
+  'note print-spacing': { words: [...HIDING, 'spacing', 'width'], homes: ['note', 'event'] },
+  'accidental size': { words: ['cue', 'size', 'small', 'large'], homes: ['accidental-display'] },
+  'accidental editorial': { words: ['editorial', 'editor'], homes: ['accidental-display'] },
+  'lyric placement': {
+    words: ['placement', 'side', 'position'],
+    homes: ['event-lyric-line', 'lyric-line-metadata', 'lyrics-global'],
+  },
+  'repeat winged': { words: ['wing', 'wings', 'winged'], homes: ['repeat-start', 'repeat-end'] },
+  'direction directive': {
+    words: ['directive', 'align', 'alignment'],
+    homes: ['positioned-text', 'tempo', 'dynamic-group-immediate'],
+  },
+  'ending end-length': { words: ['length', 'hook', 'jog', 'height'], homes: ['ending'] },
+  'ending system': { words: ['system', 'systems', 'top'], homes: ['ending'] },
+  'staff-size scaling': {
+    words: ['size', 'scale', 'scaling'],
+    homes: ['staff-config', 'staff', 'staff-group', 'part-measure'],
+  },
+  ...Object.fromEntries(
+    (
+      [
+        ['slur', 'slur'],
+        ['octave-shift', 'ottava'],
+        ['tied', 'tie'],
+        ['wedge', 'dynamic-group-gradual'],
+      ] as const
+    ).flatMap(([line, home]) =>
+      ['dash', 'space'].map((part) => [
+        `${line} ${part}-length`,
+        { words: ['dash', 'space', 'gap', 'length'], homes: [home] },
+      ]),
+    ),
+  ),
+  'tuplet line-shape': { words: ['shape', 'curve', 'curved', 'slur'], homes: ['tuplet'] },
   'measure implicit': {
     words: ['implicit', 'numbered', 'unnumbered', 'pickup', 'anacrusis'],
     homes: ['measure-global'],
@@ -1186,8 +1348,6 @@ const FORMAT_LIMITS: Readonly<Record<FormatLimit, () => boolean>> = {
   'unrepresentable:per-staff-key': () => !has('key', 'staff') && !has('part-measure', 'key'),
   'unrepresentable:per-staff-transposition': () =>
     !has('part-transposition', 'staff') && !isList('part', 'transposition'),
-  'unrepresentable:transposition-change': () =>
-    !has('part-measure', 'transposition') && !has('measure-global', 'transposition'),
   'unrepresentable:per-staff-time': () => !has('time', 'staff') && !has('part-measure', 'time'),
   'unrepresentable:cross-part-key': () =>
     has('measure-global', 'key') && !has('part-measure', 'key'),
@@ -1214,6 +1374,18 @@ const FORMAT_LIMITS: Readonly<Record<FormatLimit, () => boolean>> = {
     refers('repeat-end', 'times', 'repeat-times') &&
     schemaDefs['repeat-times']?.minimum === FEWEST_REPEAT_TIMES,
   'unrepresentable:stem-direction': () => valuesOf('stem-direction').join() === 'down,up',
+  // A tie, a beam and an octave shift state no part.
+  'unrepresentable:instrument-change': () =>
+    propertiesOf('tie').join() === 'lv,side,target,targetType' &&
+    propertiesOf('beam').join() === 'beams,direction,events' &&
+    propertiesOf('ottava').join() === 'end,placement,position,staff,value,voice',
+  // A staff change draws one source at least, and nothing hides a staff.
+  'unrepresentable:hidden-staff': () =>
+    propertiesOf('system').join() === 'layout,measure,staffChanges' &&
+    propertiesOf('staff-change').join() === 'end,sources,staff,start' &&
+    definitionNamed('staff-change').properties?.['sources']?.minItems === 1 &&
+    propertiesOf('staff-config').join() === 'lines' &&
+    propertiesOf('staff').join() === 'label,labelRef,sources,symbol,type',
   'unrepresentable:tempo': () =>
     propertiesOf('tempo').join() === 'bpm,location,value' &&
     (schemaDefs['tempo']?.required ?? []).includes('bpm') &&
@@ -1242,6 +1414,11 @@ const FORMAT_LIMITS: Readonly<Record<FormatLimit, () => boolean>> = {
   // Nothing orders two clefs, or two staff configs, at one point.
   'unrepresentable:clef': () => propertiesOf('rhythmic-position').join() === 'fraction,graceIndex',
   'unrepresentable:staff-config': () =>
+    propertiesOf('rhythmic-position').join() === 'fraction,graceIndex',
+  // A part has one tuning, and nothing orders two of them at one point.
+  'unrepresentable:string-config': () =>
+    propertiesOf('positioned-string-config').join() === 'config,position' &&
+    propertiesOf('string-config').join() === 'strings' &&
     propertiesOf('rhythmic-position').join() === 'fraction,graceIndex',
   'unrepresentable:senza-misura': () =>
     (schemaDefs['time']?.required ?? []).includes('count') &&
@@ -1299,15 +1476,6 @@ const FORMAT_LIMITS: Readonly<Record<FormatLimit, () => boolean>> = {
         .filter((property) => /glyph/i.test(property))
         .every((property) => property === 'glyphs'),
     ),
-  // Every kind of dynamic states a mark, a hairpin or a change, beside any
-  // wording.
-  'unrepresentable:dynamic-wording': () =>
-    itemsOf('dynamic-groups').every(
-      (group) =>
-        (schemaDefs[group]?.required ?? []).filter(
-          (property) => !['end', 'position', 'type'].includes(property),
-        ).length > 0,
-    ),
   'unrepresentable:jump-wording': () =>
     propertiesOf('jump').join() === 'location,type' &&
     propertiesOf('fine').join() === 'color,location',
@@ -1330,7 +1498,7 @@ const FORMAT_LIMITS: Readonly<Record<FormatLimit, () => boolean>> = {
     ) && schemaDefs['positive-integer']?.minimum === 1,
   'unrepresentable:print-detail': () =>
     propertiesOf('page').join() === 'layout,systems' &&
-    propertiesOf('system').join() === 'layout,layoutChanges,measure',
+    propertiesOf('system').join() === 'layout,measure,staffChanges',
   'unrepresentable:microtone': () => schemaDefs['alter']?.type === 'integer',
 }
 
@@ -1342,10 +1510,51 @@ const FORMAT_LIMITS: Readonly<Record<FormatLimit, () => boolean>> = {
 const CALL_SITE_LIMITS: Readonly<
   Record<string, readonly { readonly says: string; readonly holds: () => boolean }[]>
 > = {
-  'src/read/directions.ts': [
+  'src/read/elements/barlines.ts': [
+    {
+      says: 'an ending states one color for its whole bracket',
+      holds: () => propertiesOf('ending').join() === 'color,duration,numbers,open',
+    },
+  ],
+  'src/read/notation/beams.ts': [
+    {
+      says: 'a beam states no level but the beam it is nested in',
+      holds: () => propertiesOf('beam').join() === 'beams,direction,events',
+    },
+  ],
+  'src/read/directions/directionPlace.ts': [
+    {
+      says: 'a position in a part names a measure of the score',
+      holds: () => propertiesOf('measure-rhythmic-position').join() === 'measure,position',
+    },
+    {
+      says: 'a system starts at a measure, and a mark of its measures names no other system',
+      holds: () =>
+        has('system', 'measure') &&
+        ['positioned-text', 'dynamic-group-immediate', 'tempo'].every(
+          (mark) => !has(mark, 'system'),
+        ),
+    },
+    {
+      says: 'a text names no measure beside the one that holds it',
+      holds: () => !has('positioned-text', 'measure'),
+    },
+  ],
+  'src/read/directions/directions.ts': [
+    {
+      says: 'a jump, a sign, a Fine and a string tuning state one place, where they take effect',
+      holds: () =>
+        ['jump', 'segno', 'coda', 'fine'].every(
+          (mark) => has(mark, 'location') && !has(mark, 'position'),
+        ) && propertiesOf('positioned-string-config').includes('position'),
+    },
     {
       says: 'a segno, a coda or a tempo states no side',
       holds: () => ['segno', 'coda', 'tempo'].every((mark) => !has(mark, 'placement')),
+    },
+    {
+      says: 'a jump or a Fine states no side',
+      holds: () => ['jump', 'fine'].every((mark) => !has(mark, 'placement')),
     },
     {
       says: 'a text states no enclosure, so a rehearsal mark loses its square',
@@ -1354,13 +1563,34 @@ const CALL_SITE_LIMITS: Readonly<
         propertiesOf('text-chunk-text').join() === 'text,type',
     },
   ],
-  'src/read/jumps.ts': [
+  'src/read/score/jumps.ts': [
     {
       says: 'a jump names no coda, so a to-coda jump goes to the score’s one coda',
       holds: () => propertiesOf('jump').join() === 'location,type',
     },
+    {
+      says: 'a measure states one segno and one coda',
+      holds: () => !isList('measure-global', 'segno') && !isList('measure-global', 'coda'),
+    },
   ],
-  'src/read/marks.ts': [
+  'src/read/notation/lyricLines.ts': [
+    {
+      says: 'a verse line has one label, over the whole score',
+      holds: () =>
+        has('lyric-line-metadata', 'label') &&
+        !isList('lyric-line-metadata', 'label') &&
+        heldOnlyAt('lyric-lines-metadata', 'lyrics-global.lineMetadata') &&
+        heldOnlyAt('lyrics-global', 'global.lyrics'),
+    },
+    {
+      says: 'a verse line has one language, over the whole score, and its words state none',
+      holds: () =>
+        !isList('lyric-line-metadata', 'lang') &&
+        heldOnlyAt('lyric-lines-metadata', 'lyrics-global.lineMetadata') &&
+        !has('event-lyric-line', 'lang'),
+    },
+  ],
+  'src/read/notation/marks.ts': [
     {
       says: 'a tremolo is a count of beams',
       holds: () =>
@@ -1372,24 +1602,57 @@ const CALL_SITE_LIMITS: Readonly<
       holds: () => schemaDefs['tremolo-single']?.properties?.['marks']?.minimum === 1,
     },
     {
-      says: 'a slide is stated on a pitched note, and a rest and a kit note carry none',
+      says: 'a slide and tablature are stated on a pitched note alone',
       holds: () =>
         refers('note', 'markings', 'note-markings') &&
-        !propertiesOf('rest').includes('markings') &&
-        !propertiesOf('kit-note').includes('markings'),
+        heldOnlyAt('note-tablature', 'note.tab') &&
+        ['rest-markings', 'kit-note-markings'].every(
+          (marks) => propertiesOf(marks).join() === 'enclosure',
+        ),
+    },
+    {
+      says: 'tablature states a string',
+      holds: () => schemaDefs['note-tablature']?.required?.join() === 'string',
     },
   ],
-  'src/read/pitches.ts': [
+  'src/read/score/mergeMeasures.ts': [
+    {
+      says: 'the score states one key at a measure, in one color',
+      holds: () =>
+        !isList('measure-global', 'key') && !has('part-measure', 'key') && !isList('key', 'color'),
+    },
+    {
+      says: 'the score states one time signature at a measure, drawn one way',
+      holds: () =>
+        has('time', 'display') &&
+        !isList('measure-global', 'time') &&
+        !has('part-measure', 'time') &&
+        !isList('time', 'display'),
+    },
+  ],
+  'src/read/part/nameChanges.ts': [
+    {
+      says: 'a part has one name, and only a system layout labels a staff otherwise',
+      holds: () =>
+        !isList('part', 'name') &&
+        !has('part-measure', 'name') &&
+        ['staff', 'staff-group'].every((item) => has(item, 'label')) &&
+        has('system', 'layout'),
+    },
+  ],
+  'src/read/notes/pitches.ts': [
     {
       says: 'a kit note strikes one component',
       holds: () => propertiesOf('kit-note').every((property) => !isList('kit-note', property)),
     },
   ],
-  'src/read/rests.ts': [
+  'src/read/notes/rests.ts': [
     {
-      says: 'neither a measure rest nor a space carries a mark',
+      says: 'a measure rest carries no mark but an enclosure, and a space carries none',
       holds: () =>
-        propertiesOf('full-measure-rest').join() === 'fermata,staffPosition,visualDuration' &&
+        propertiesOf('full-measure-rest').join() ===
+          'fermata,markings,staffPosition,visualDuration' &&
+        propertiesOf('rest-markings').join() === 'enclosure' &&
         propertiesOf('space').join() === 'duration,type',
     },
   ],
@@ -1399,7 +1662,35 @@ const CALL_SITE_LIMITS: Readonly<
       holds: () => GLOBAL_MARKS.every((mark) => !isList('measure-global', mark)),
     },
   ],
-  'src/read/spanners.ts': [
+  'src/read/elements/signatures.ts': [
+    {
+      says: 'a key names no staff, so the staves share its color',
+      holds: () => propertiesOf('key').join() === 'color,fifths',
+    },
+    {
+      says: 'a key stands where a measure begins, so its color changes nowhere else',
+      holds: () =>
+        propertiesOf('key').join() === 'color,fifths' && heldOnlyAt('key', 'measure-global.key'),
+    },
+    {
+      says: 'a time signature names no staff, so the staves share how it is drawn',
+      holds: () =>
+        !isList('time', 'display') &&
+        propertiesOf('time').join() === 'count,display,unit' &&
+        heldOnlyAt('time', 'measure-global.time'),
+    },
+  ],
+  'src/read/part/spanners.ts': [
+    {
+      says: 'a hairpin and an octave shift each state one side',
+      holds: () =>
+        ['dynamic-group-gradual', 'ottava'].every(
+          (def) =>
+            has(def, 'placement') &&
+            !isList(def, 'placement') &&
+            !propertiesOf(def).some((name) => /placement(End|Start)|side/i.test(name)),
+        ),
+    },
     {
       says: 'a hairpin states only the level it starts from',
       holds: () =>
@@ -1407,13 +1698,17 @@ const CALL_SITE_LIMITS: Readonly<
         'end,glyphs,placement,position,prefix,staff,staffEnd,suffix,type,value,visuallyContinues,voice,wedgeType',
     },
   ],
-  'src/read/ties.ts': [
+  'src/read/part/ties.ts': [
     {
       says: 'a tie is always drawn',
       holds: () => propertiesOf('tie').join() === 'lv,side,target,targetType',
     },
+    {
+      says: 'a tie states one side for its whole length',
+      holds: () => has('tie', 'side') && !isList('tie', 'side') && !has('tie', 'sideEnd'),
+    },
   ],
-  'src/read/tremolos.ts': [
+  'src/read/notation/tremolos.ts': [
     {
       says: 'a two-note tremolo states no side',
       holds: () => !has('multi-note-tremolo', 'placement'),
@@ -1431,7 +1726,7 @@ const CALL_SITE_LIMITS: Readonly<
  */
 function callSites(): Map<string, number> {
   const root = fileURLToPath(new URL('../', import.meta.url))
-  const skipped = ['src/read/unrepresentable.ts', 'src/warnings.ts']
+  const skipped = ['src/read/shared/unrepresentable.ts', 'src/warnings.ts']
   const found = new Map<string, number>()
   for (const entry of readdirSync(`${root}src`, { recursive: true, encoding: 'utf8' })) {
     const file = `src/${entry}`
@@ -1526,7 +1821,7 @@ const MNX_SPELLING: Readonly<Record<string, string>> = {
   TimeUnit: 'MNXTimeSignatureUnit',
   BarlineType: 'MNXBarlineType',
   JumpType: 'MNXJumpType',
-  'AccidentalDisplay.enclosure': 'MNXAccidentalEnclosureSymbol',
+  Enclosure: 'MNXBracketEnclosureSymbol',
   'Event.stemDirection': 'MNXEvent.stemDirection',
   'PartGroup.symbol': 'MNXStaffSymbol',
   'PartGroup.barlineStyle': 'MNXStaffGroupBarlineStyle',
@@ -1546,7 +1841,8 @@ const MNX_SPELLING: Readonly<Record<string, string>> = {
   'Tuplet.bracket': 'MNXTuplet.bracket',
   'DynamicBase.placement': 'MNXMultiStaffPlacement',
   'Ottava.placement': 'MNXPlacement',
-  'MeasureText.placement': 'MNXPlacement',
+  'MeasureText.placement': 'MNXMultiStaffPlacement',
+  'MeasureText.type': 'MNXTextType',
   'RolledArpeggio.direction': 'MNXArpeggio.direction',
   'Beam.direction': 'MNXBeamHookDirection',
   NoteheadShape: 'MNXNoteheadShape',
@@ -1594,7 +1890,14 @@ const NARROWER: Readonly<Record<string, { missing: readonly string[]; why: strin
   'Fermata.placement': { missing: ['auto'], why: UNSTATED_IS_UNDEFINED },
   'Tuplet.placement': { missing: ['auto'], why: UNSTATED_IS_UNDEFINED },
   'Ottava.placement': { missing: ['auto'], why: UNSTATED_IS_UNDEFINED },
-  'MeasureText.placement': { missing: ['auto'], why: UNSTATED_IS_UNDEFINED },
+  'MeasureText.placement': {
+    missing: ['auto', 'between'],
+    why: `${UNSTATED_IS_UNDEFINED} A text written between two staves of one part is not read.`,
+  },
+  'MeasureText.type': {
+    missing: ['general'],
+    why: "MusicXML's <words>, <symbol> and <rehearsal> say nothing of what kind of text they are, so the type is left out, which means general.",
+  },
   'StrongAccentMarking.pointing': { missing: ['auto'], why: UNSTATED_IS_UNDEFINED },
   'Fermata.pointing': { missing: ['auto'], why: UNSTATED_IS_UNDEFINED },
   'Tuplet.bracket': { missing: ['auto'], why: UNSTATED_IS_UNDEFINED },
@@ -1682,15 +1985,14 @@ const mnxUnions = readUnions('../src/types/mnx.ts')
  * unpaired enum not listed here fails.
  */
 const NOT_RESTATED: Readonly<Record<string, string>> = {
-  MNXTieTargetType: `The model states a tie's crossVoice as a boolean, and the writer spells the one member it can produce from that. A tie into an arpeggio or across a jump is not read.`,
+  MNXTieTargetType: `The model states where a tie ends as booleans, and the writer spells the member each stands for.`,
   MNXFermataDuration: `MusicXML's <fermata> states a shape and a side, and says nothing about how long the pause holds, so there is nothing to read.`,
   MNXLabelRefType:
     "The writer picks which of a part's names its staff draws, from the names the part has. No source value decides it.",
-  MNXTextType:
-    "MusicXML's <words> and <rehearsal> say nothing of what kind of text they are, so the writer leaves the type out, which means general.",
   'MNXTextChunkText.type':
     'The writer leaves a text chunk untyped, which means text. Every chunk it writes is text.',
-  'MNXTextChunkSmufl.type': 'A <symbol> direction is not converted yet, so no chunk is a glyph.',
+  'MNXTextChunkSmufl.type':
+    'The writer sets it on the chunk of a <symbol>. The model tells a glyph from words by its shape.',
   'MNXImmediateDynamic.type': DYNAMIC_TAG,
   'MNXGradualDynamic.type': DYNAMIC_TAG,
   'MNXAccentDynamic.type': DYNAMIC_TAG,

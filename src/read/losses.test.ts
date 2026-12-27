@@ -3,7 +3,7 @@
 
 import { readValid } from '../../tests/support/read.js'
 import { describe, expect, test } from 'vitest'
-import { WarningCollector } from './collector.js'
+import { WarningCollector } from './shared/collector.js'
 
 function measure(body: string, attributes = '<divisions>4</divisions>'): string {
   return (
@@ -48,8 +48,10 @@ describe('a note that joins the chord before it', () => {
     expect(lost(chord('<lyric number="1"><text>sung</text></lyric>'))).toEqual([])
   })
 
-  test('reports a slur starting on it, which is not carried over', () => {
-    expect(lost(chord('<notations><slur type="start" number="1"/></notations>'))).toContain('slur')
+  test('reads a slur starting on it, and reports that nothing ends it', () => {
+    const { warnings } = read(chord('<notations><slur type="start" number="1"/></notations>'))
+
+    expect(warnings.map((w) => [w.code, w.element])).toEqual([['unclosed:spanner', 'slur']])
   })
 
   test('says nothing about its stem or beams, which are the chord it joins', () => {
@@ -212,12 +214,12 @@ describe('an element hidden with print-object="no"', () => {
   })
 
   // A hidden rest is time with nothing drawn in it, which a space holds.
-  test('reports a hidden rest as not converted yet', () => {
+  test('says nothing about a hidden rest', () => {
     expect(
       hidden(
         measure('<note print-object="no"><rest/><duration>4</duration><type>quarter</type></note>'),
       ),
-    ).toEqual([['unsupported:attribute', 'note']])
+    ).toEqual([])
   })
 
   test.each([
@@ -523,10 +525,10 @@ describe('a note stating both kinds of tie', () => {
 })
 
 describe('a cursor move', () => {
-  test('reports the voice it names, which the model cannot yet express', () => {
+  test('says nothing about the voice it names', () => {
     const source = measure(note('') + '<backup><duration>4</duration><voice>1</voice></backup>')
 
-    expect(lost(source)).toEqual(['voice'])
+    expect(lost(source)).toEqual([])
   })
 })
 
@@ -629,6 +631,15 @@ describe('a loss the schema has no home for', () => {
     ).toEqual(['unrepresentable:element <staff-size> cannot be expressed in MNX.'])
   })
 
+  // The schema's string config holds a tuning and no capo.
+  test('reports <capo> as unrepresentable', () => {
+    expect(
+      codes(
+        measure(note(''), '<divisions>4</divisions><staff-details><capo>2</capo></staff-details>'),
+      ),
+    ).toEqual(['unrepresentable:element <capo> cannot be expressed in MNX.'])
+  })
+
   // A size is a percentage of the work's own scaling, so a hundred percent is
   // the staff MNX draws anyway. The value is a decimal, so a fraction of
   // nothing and a leading zero state the same hundred.
@@ -673,7 +684,7 @@ describe('a loss the schema has no home for', () => {
         ),
       ),
     ).toEqual([
-      'unsupported:attribute The "scaling" attribute of a <staff-size> is not converted yet.',
+      'unrepresentable:attribute The "scaling" attribute of a <staff-size> cannot be expressed in MNX.',
     ])
   })
 
@@ -691,20 +702,19 @@ describe('a loss the schema has no home for', () => {
     ).toEqual([])
   })
 
-  // Hiding a staff is score structure, and a layout omitting the staff can
-  // state it, so the hiding is a converter gap rather than a format limit.
-  test('reports hiding a staff as a gap, apart from the appearance', () => {
+  // A system that draws no staff is not built.
+  test('reports hiding the only staff as a gap', () => {
     expect(
       codes(
         measure(
           note(''),
           '<divisions>4</divisions>' +
-            '<staff-details print-object="no" print-spacing="yes" number="1"/>',
+            '<staff-details print-object="no" print-spacing="no" number="1"/>',
         ),
       ),
     ).toEqual([
       'unsupported:element Hiding a staff with <staff-details print-object="no"> is not ' +
-        'converted yet.',
+        'converted yet where the part changes instrument or the system has no other staff.',
     ])
   })
 
@@ -721,7 +731,7 @@ describe('a loss the schema has no home for', () => {
       ),
     ).toEqual([
       'unsupported:element Hiding a staff with <staff-details print-object="no"> is not ' +
-        'converted yet.',
+        'converted yet where the part changes instrument or the system has no other staff.',
       'unrepresentable:element <staff-size> cannot be expressed in MNX.',
     ])
   })
@@ -772,4 +782,13 @@ describe('the part list', () => {
     const reported = warnings.list()
     expect(reported.map((w) => w.element)).toEqual(['part-group'])
   })
+})
+
+// MNX states a color on a grace group and on no other note.
+test('reports the color of a note', () => {
+  const { warnings } = read(measure(note('').replace('<note>', '<note color="#FF0000">')))
+
+  expect(warnings.map((w) => [w.code, w.element, w.attribute])).toEqual([
+    ['unrepresentable:attribute', 'note', 'color'],
+  ])
 })

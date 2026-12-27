@@ -7,7 +7,9 @@ import type {
   MNXEvent,
   MNXPartMeasure,
   MNXSequenceItem,
+  MNXStaffSource,
   MNXSystemLayoutContent,
+  MNXTie,
 } from '../../src/index.js'
 
 /**
@@ -19,19 +21,30 @@ export const FOLLOWED_REFERENCES = [
   'arpeggio.span',
   'beam.events',
   'event-lyric-line-extender.target',
+  'instrument-change.part',
   'kit-component.sound',
-  'kit-note.kitComponent',
   'label-ref.target',
   'lyrics-global.lineOrder',
   'measure-rhythmic-position.measure',
   'multimeasure-rest.start',
   'non-arpeggio.span',
+  'performer.parts',
   'score.layout',
+  'slur.endNote',
+  'slur.startNote',
   'slur.target',
+  'staff-change.staff',
   'staff-source.part',
+  'system.layout',
   'system.measure',
   'tie.target',
 ] as const
+
+/**
+ * The properties danglingReferences follows that the schema types as plain
+ * text, because they name an object by its key and not by its id.
+ */
+export const FOLLOWED_KEYS = ['kit-note.kitComponent'] as const
 
 /**
  * Where danglingReferences reads each definition it follows, as the schema
@@ -47,12 +60,21 @@ export const READ_AT: Readonly<Record<string, readonly string[]>> = {
   'kit-note': ['event.kitNotes'],
   'label-ref': ['staff-group.labelRef', 'staff-source.labelRef', 'staff.labelRef'],
   'lyrics-global': ['global.lyrics'],
-  'measure-rhythmic-position': ['dynamic-group-gradual.end', 'ottava.end'],
+  'instrument-change': ['performer.instrumentChanges'],
+  'measure-rhythmic-position': [
+    'dynamic-group-gradual.end',
+    'instrument-change.location',
+    'ottava.end',
+    'staff-change.end',
+    'staff-change.start',
+  ],
   'multimeasure-rest': ['score.multimeasureRests'],
   'non-arpeggio': ['part-measure.nonArpeggios'],
+  performer: ['root.performers'],
   score: ['root.scores'],
   slur: ['event.slurs'],
-  'staff-source': ['staff.sources'],
+  'staff-change': ['system.staffChanges'],
+  'staff-source': ['staff-change.sources', 'staff.sources'],
   system: ['page.systems'],
   tie: ['kit-note.ties', 'note.ties'],
 }
@@ -69,14 +91,18 @@ function measureEvents(measure: MNXPartMeasure): MNXEvent[] {
   return measure.sequences.flatMap((sequence) => eventsOf(sequence.content))
 }
 
+function notesOf(event: MNXEvent): { id?: string }[] {
+  return [...(event.notes ?? []), ...(event.kitNotes ?? [])]
+}
+
 function idsOf(items: readonly { id?: string }[]): Set<string> {
   return new Set(items.flatMap((item) => item.id ?? []))
 }
 
 /**
  * Every reference in the document that names nothing it may name, as a short
- * description. An arpeggio joins what its measure holds, and a tie or slur
- * what its part holds. A beam starts in its measure and may run on over the
+ * description. An arpeggio joins what its measure holds, a tie what its part
+ * holds, and a slur what the parts of its performer hold. A beam starts in its measure and may run on over the
  * measures after it.
  */
 export function danglingReferences(mnx: MNXDocument): string[] {
@@ -99,7 +125,10 @@ export function danglingReferences(mnx: MNXDocument): string[] {
   for (const [partIndex, part] of mnx.parts.entries()) {
     const kit = new Set(Object.keys(part.kit ?? {}))
     const partEvents = part.measures.flatMap(measureEvents)
-    const events = idsOf(partEvents)
+    const together = mnx.performers?.find(({ parts: own }) => own.includes(part.id ?? ''))?.parts
+    const slurred = mnx.parts
+      .filter((other) => other === part || together?.includes(other.id ?? ''))
+      .flatMap((other) => other.measures.flatMap(measureEvents))
     const notes = idsOf(partEvents.flatMap((event) => event.notes ?? []))
     const kitNotes = idsOf(partEvents.flatMap((event) => event.kitNotes ?? []))
 
@@ -148,7 +177,12 @@ export function danglingReferences(mnx: MNXDocument): string[] {
             check(`${where} lyric extender`, target, anyPartFrom(measureIndex))
           }
         }
-        for (const slur of event.slurs ?? []) check(`${where} slur`, slur.target, events)
+        for (const slur of event.slurs ?? []) {
+          check(`${where} slur`, slur.target, idsOf(slurred))
+          check(`${where} slur start`, slur.startNote, idsOf(notesOf(event)))
+          const end = slurred.filter(({ id }) => id === slur.target).flatMap(notesOf)
+          check(`${where} slur end`, slur.endNote, idsOf(end))
+        }
         for (const note of event.notes ?? []) {
           for (const tie of note.ties ?? []) check(`${where} tie`, tie.target, notes)
         }
@@ -160,21 +194,35 @@ export function danglingReferences(mnx: MNXDocument): string[] {
     }
   }
 
-  const fromLayout = (content: MNXSystemLayoutContent, where: string): void => {
+  const fromSources = (sources: readonly MNXStaffSource[], where: string): void => {
+    for (const source of sources) {
+      check(`${where} staff`, source.part, parts)
+      check(`${where} staff source label`, source.labelRef?.target, parts)
+    }
+  }
+  // The staves of each layout, by the layout's id.
+  const layoutStaves = new Map<string | undefined, Set<string>>()
+  const fromLayout = (
+    content: MNXSystemLayoutContent,
+    where: string,
+    staves: Set<string>,
+  ): void => {
     for (const item of content) {
       if (item.type === 'group') {
         check(`${where} group label`, item.labelRef?.target, parts)
-        fromLayout(item.content, where)
+        fromLayout(item.content, where, staves)
         continue
       }
+      if (item.id !== undefined) staves.add(item.id)
       check(`${where} staff label`, item.labelRef?.target, parts)
-      for (const source of item.sources) {
-        check(`${where} staff`, source.part, parts)
-        check(`${where} staff source label`, source.labelRef?.target, parts)
-      }
+      fromSources(item.sources, where)
     }
   }
-  for (const layout of mnx.layouts ?? []) fromLayout(layout.content, `layout ${layout.id ?? ''}`)
+  for (const layout of mnx.layouts ?? []) {
+    const staves = new Set<string>()
+    layoutStaves.set(layout.id, staves)
+    fromLayout(layout.content, `layout ${layout.id ?? ''}`, staves)
+  }
 
   for (const [scoreIndex, score] of (mnx.scores ?? []).entries()) {
     const where = `score ${String(scoreIndex + 1)}`
@@ -183,7 +231,27 @@ export function danglingReferences(mnx: MNXDocument): string[] {
       check(`${where} multi-measure rest`, rest.start, measures)
     }
     for (const page of score.pages ?? []) {
-      for (const system of page.systems) check(`${where} system`, system.measure, measures)
+      for (const system of page.systems) {
+        check(`${where} system`, system.measure, measures)
+        check(`${where} system layout`, system.layout, layouts)
+        // A staff change draws on a staff of its own system.
+        const staves = layoutStaves.get(system.layout ?? score.layout) ?? new Set()
+        for (const change of system.staffChanges ?? []) {
+          check(`${where} staff change`, change.staff, staves)
+          check(`${where} staff change start`, change.start.measure, measures)
+          check(`${where} staff change end`, change.end?.measure, measures)
+          fromSources(change.sources, `${where} staff change`)
+        }
+      }
+    }
+  }
+
+  for (const [index, performer] of (mnx.performers ?? []).entries()) {
+    const where = `performer ${String(index + 1)}`
+    for (const part of performer.parts) check(`${where} part`, part, parts)
+    for (const change of performer.instrumentChanges ?? []) {
+      check(`${where} change`, change.part, parts)
+      check(`${where} change location`, change.location.measure, measures)
     }
   }
 
@@ -293,4 +361,48 @@ export function jumpsWithoutOneDestination(mnx: MNXDocument): string[] {
     }
   }
   return found
+}
+
+/**
+ * Every tie whose target type does not fit where its target is, as a short
+ * description. MNX states that a nextNote tie ends in the event that directly
+ * follows its own, and that a tie which ends in another sequence is crossVoice.
+ * A rest is an event, and silence is not. The schema checks none of this.
+ */
+export function misstatedTieTargets(mnx: MNXDocument): string[] {
+  const misstated: string[] = []
+  for (const [partIndex, part] of mnx.parts.entries()) {
+    // Each note's voice, and its event's place among the events of that voice.
+    const places = new Map<string, { voice: string | undefined; at: number }>()
+    const ties: { voice: string | undefined; at: number; where: string; tie: MNXTie }[] = []
+    const counts = new Map<string | undefined, number>()
+    for (const [measureIndex, { sequences }] of part.measures.entries()) {
+      const where = `part ${String(partIndex + 1)} measure ${String(measureIndex + 1)}`
+      for (const { voice, content, fullMeasure } of sequences) {
+        let at = counts.get(voice) ?? 0
+        if (fullMeasure) at += 1
+        for (const event of eventsOf(content)) {
+          for (const note of [...(event.notes ?? []), ...(event.kitNotes ?? [])]) {
+            if (note.id !== undefined) places.set(note.id, { voice, at })
+            for (const tie of note.ties ?? []) ties.push({ voice, at, where, tie })
+          }
+          at += 1
+        }
+        counts.set(voice, at)
+      }
+    }
+    for (const { voice, at, where, tie } of ties) {
+      const end = tie.target === undefined ? undefined : places.get(tie.target)
+      if (!end || tie.targetType === 'crossJump') continue
+      const type = tie.targetType ?? 'none'
+      const follows = end.voice === voice && end.at === at + 1
+      if ((end.voice !== voice) !== (type === 'crossVoice') || follows !== (type === 'nextNote')) {
+        misstated.push(
+          `${where} tie to "${tie.target ?? ''}" states ${type}, and ends ` +
+            (end.voice === voice ? `${String(end.at - at)} events on` : 'in another voice'),
+        )
+      }
+    }
+  }
+  return misstated
 }

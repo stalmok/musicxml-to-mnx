@@ -23,20 +23,55 @@ import { run } from './run.js'
 const fixedBytes = vi.hoisted(() => ({ value: undefined as Buffer | undefined }))
 // Set by a test to make a write of the temporary file fail part way.
 const failWrite = vi.hoisted(() => ({ value: false }))
+// Set by a test to make the close of the temporary file fail with this code.
+const failClose = vi.hoisted(() => ({ code: undefined as string | undefined }))
+// Set by a test to make the removal of the temporary file fail with this code.
+const failRemove = vi.hoisted(() => ({ code: undefined as string | undefined }))
 // Set by a test to make a rename fail with this code.
 const failRename = vi.hoisted(() => ({ code: undefined as string | undefined }))
 // Set by a test to make a stat of one path fail.
 const failStat = vi.hoisted(() => ({ path: undefined as string | undefined }))
+// Set by a test to report an inode of 0 for every file, as some network and
+// user-space file systems do.
+const noInode = vi.hoisted(() => ({ value: false }))
+// Set by a test to look names up as a file system that ignores letter case does.
+const ignoreCase = vi.hoisted(() => ({ value: false }))
 vi.mock('node:fs', async (original) => {
   const fs = await original<typeof import('node:fs')>()
+  const { dirname, basename, join } = await import('node:path')
+  /** The entry that path reaches, under its name on disk where one matches. */
+  const onDisk = (path: string): string => {
+    if (!ignoreCase.value || fs.existsSync(path)) return path
+    const parent = onDisk(dirname(path))
+    const name = basename(path).toLowerCase()
+    const names = fs.existsSync(parent) ? fs.readdirSync(parent) : []
+    return join(parent, names.find((entry) => entry.toLowerCase() === name) ?? basename(path))
+  }
   return {
     ...fs,
+    existsSync: (path: string) => fs.existsSync(onDisk(path)),
+    lstatSync: ((path: string, options?: Parameters<typeof fs.lstatSync>[1]) =>
+      fs.lstatSync(onDisk(path), options)) as typeof fs.lstatSync,
     writeFileSync: (...args: Parameters<typeof fs.writeFileSync>) => {
       fs.writeFileSync(...args)
       // The command writes its temporary file through a descriptor.
       if (failWrite.value && typeof args[0] === 'number') {
         throw Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' })
       }
+    },
+    closeSync: (fd: number) => {
+      fs.closeSync(fd)
+      if (failClose.code !== undefined) {
+        throw Object.assign(new Error(`${failClose.code}: close failed`), { code: failClose.code })
+      }
+    },
+    rmSync: (...args: Parameters<typeof fs.rmSync>) => {
+      if (failRemove.code !== undefined) {
+        throw Object.assign(new Error(`${failRemove.code}: remove failed`), {
+          code: failRemove.code,
+        })
+      }
+      fs.rmSync(...args)
     },
     renameSync: (...args: Parameters<typeof fs.renameSync>) => {
       if (failRename.code !== undefined) {
@@ -50,7 +85,10 @@ vi.mock('node:fs', async (original) => {
       if (String(args[0]) === failStat.path) {
         throw Object.assign(new Error('EIO: i/o error'), { code: 'EIO' })
       }
-      return fs.statSync(...args)
+      const stats = fs.statSync(onDisk(String(args[0])), args[1])
+      return noInode.value
+        ? Object.assign(stats as object, { ino: typeof stats?.ino === 'bigint' ? 0n : 0 })
+        : stats
     }) as typeof fs.statSync,
   }
 })
@@ -85,6 +123,10 @@ afterEach(() => {
   failWrite.value = false
   failStat.path = undefined
   failRename.code = undefined
+  failClose.code = undefined
+  failRemove.code = undefined
+  ignoreCase.value = false
+  noInode.value = false
   rmSync(dir, { recursive: true, force: true })
 })
 
@@ -419,6 +461,90 @@ describe('a --report that names a file the run reads or writes', () => {
   })
 })
 
+describe('a --report and an --out that differ only in letter case', () => {
+  const paths = () => ({ out: join(dir, 'X.json', 'out'), report: join(dir, 'x.json') })
+
+  test('are refused where the file system ignores case, and nothing is written', async () => {
+    ignoreCase.value = true
+    const file = input('song.xml', LOSSLESS)
+    const { out, report } = paths()
+    const before = snapshot(dir)
+
+    const code = await run([file, '-o', out, '--report', report], io)
+
+    expect(code).toBe(2)
+    expect(snapshot(dir)).toEqual(before)
+    expect(lines).toEqual([
+      `--report ${report} names the --out directory or one above it, in another letter case.`,
+    ])
+  })
+
+  test('are both written where the file system tells the case apart', async () => {
+    const file = input('song.xml', LOSSLESS)
+    const { out, report } = paths()
+
+    expect(await run([file, '-o', out, '--report', report], io)).toBe(0)
+    expect(readdirSync(out)).toEqual(['song.mnx'])
+    expect(JSON.parse(readFileSync(report, 'utf8'))).toEqual({ [file]: [] })
+  })
+})
+
+describe('a --report whose path runs through an output', () => {
+  test.each([
+    ['beside its input', 'a.mnx/r.json', []],
+    ['with more directories below it', 'a.mnx/new/r.json', []],
+    ['through a link to it', 'link/r.json', []],
+    ['of a later input', 'b.mnx/r.json', []],
+    ['in --out', 'out/a.mnx/r.json', ['-o', 'out']],
+    ['through .. after a directory not made yet', 'new/../a.mnx/r.json', []],
+  ])('is refused, %s, and nothing is written', async (_, given, options) => {
+    const files = [input('a.xml', LOSSLESS), input('b.xml', LOSSLESS)]
+    symlinkSync('a.mnx', join(dir, 'link'))
+    const report = `${dir}/${given}`
+    const before = snapshot(dir)
+
+    const code = await run(
+      [...files, ...options.map((o) => (o === 'out' ? join(dir, o) : o)), '--report', report],
+      io,
+    )
+
+    expect(code).toBe(2)
+    expect(snapshot(dir)).toEqual(before)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatch(/^--report .* runs through the output .*[ab]\.mnx\.$/)
+  })
+
+  // The output replaces the link, so the report's path would then lead nowhere.
+  test('is refused when the output replaces a link on the way', async () => {
+    const file = input('a.xml', LOSSLESS)
+    mkdirSync(join(dir, 'data'))
+    symlinkSync('data', join(dir, 'a.mnx'))
+    const report = join(dir, 'a.mnx', 'r.json')
+
+    expect(await run([file, '--report', report], io)).toBe(2)
+    expect(lines).toEqual([`--report ${report} runs through the output ${join(dir, 'a.mnx')}.`])
+    expect(lstatSync(join(dir, 'a.mnx')).isSymbolicLink()).toBe(true)
+  })
+
+  test('is refused in another letter case where the file system ignores case', async () => {
+    ignoreCase.value = true
+    const file = input('a.xml', LOSSLESS)
+    const before = snapshot(dir)
+
+    expect(await run([file, '--report', join(dir, 'A.mnx', 'r.json')], io)).toBe(2)
+    expect(snapshot(dir)).toEqual(before)
+  })
+
+  test('is written where the path only looks like one', async () => {
+    const file = input('a.xml', LOSSLESS)
+
+    for (const given of ['A.mnx/r.json', 'a.mnx.d/r.json', 'new/a.mnx/r.json', 'a.mnx/../r.json']) {
+      expect(await run([file, '--report', `${dir}/${given}`], io)).toBe(0)
+    }
+    expect(readdirSync(dir).sort()).toEqual(['A.mnx', 'a.mnx', 'a.mnx.d', 'a.xml', 'new', 'r.json'])
+  })
+})
+
 describe('an output that would overwrite an input', () => {
   test('is skipped when it is the input itself', async () => {
     const file = input('song.mnx', LOSSLESS)
@@ -456,6 +582,90 @@ describe('an output that would overwrite an input', () => {
   })
 })
 
+describe('a file system that reports an inode of 0 for every file', () => {
+  beforeEach(() => {
+    noInode.value = true
+  })
+
+  test('does not make a second run skip its outputs', async () => {
+    const files = [input('a.xml', LOSSLESS), input('b.xml', LOSSY)]
+    for (const name of ['a.mnx', 'b.mnx', 'r.json']) writeFileSync(join(dir, name), 'old')
+
+    expect(await run([...files, '--report', join(dir, 'r.json')], io)).toBe(0)
+    for (const name of ['a.mnx', 'b.mnx', 'r.json']) {
+      expect(readFileSync(join(dir, name), 'utf8')).not.toBe('old')
+    }
+  })
+
+  // Each case returns the command line, and the input that it must not write.
+  test.each<[string, () => [string[], string]]>([
+    [
+      'itself',
+      () => {
+        const file = input('song.mnx', LOSSLESS)
+        return [[file], file]
+      },
+    ],
+    [
+      'the second one',
+      () => {
+        const second = input('b.mnx', LOSSY)
+        return [[input('a.xml', LOSSLESS), input('b.xml', LOSSLESS), second], second]
+      },
+    ],
+    [
+      'through a symbolic link',
+      () => {
+        const file = input('song.xml', LOSSLESS)
+        mkdirSync(join(dir, 'out'))
+        symlinkSync(file, join(dir, 'out', 'song.mnx'))
+        return [[file, '-o', join(dir, 'out')], file]
+      },
+    ],
+    [
+      'through a hard link',
+      () => {
+        const file = input('song.xml', LOSSLESS)
+        mkdirSync(join(dir, 'out'))
+        linkSync(file, join(dir, 'out', 'song.mnx'))
+        return [[file, '-o', join(dir, 'out')], file]
+      },
+    ],
+    [
+      'in another letter case',
+      () => {
+        ignoreCase.value = true
+        const file = input('SONG.mnx', LOSSLESS)
+        return [[file, input('song.xml', LOSSLESS)], file]
+      },
+    ],
+  ])('does not let an output replace an input, %s', async (_, setUp) => {
+    const [argv, kept] = setUp()
+    const before = snapshot(dir)
+
+    expect(await run(argv, io)).toBe(1)
+    expect(lines.some((line) => line.endsWith(`would overwrite the input ${kept}; skipped.`))).toBe(
+      true,
+    )
+    for (const [path, text] of before) expect(readFileSync(path, 'latin1')).toBe(text)
+  })
+
+  test('does not let a report replace an input', async () => {
+    const file = input('song.json', LOSSLESS)
+    symlinkSync(file, join(dir, 'link.json'))
+
+    expect(await run([file, '--report', join(dir, 'link.json')], io)).toBe(2)
+    expect(readFileSync(file, 'utf8')).toBe(LOSSLESS)
+  })
+
+  test('does not let an output replace an earlier one', async () => {
+    const files = [input('one/song.xml', LOSSLESS), input('two/song.xml', LOSSY)]
+
+    expect(await run([...files, '-o', join(dir, 'out')], io)).toBe(1)
+    expect(lines.at(-1)).toBe('Converted 1 of 2, 1 skipped.')
+  })
+})
+
 describe('a --report that reaches an input only once the outputs are written', () => {
   // The link dangles until the run makes the --out directory, and then leads
   // to the input's directory.
@@ -476,30 +686,93 @@ describe('a --report that reaches an input only once the outputs are written', (
   })
 })
 
-describe('a --report path with .. in it', () => {
-  // A `..` is removed by text, before any link is followed, so the run checks
-  // the same path that it writes.
-  test.each([
-    ['after a link', 'other/link/../song.json', 'other/song.json'],
-    [
-      'after a link and a directory not made yet',
-      'other/link/../new/../song.json',
-      'other/song.json',
-    ],
-    [
-      'after a directory not made yet and then a link',
-      'other/new/../link/../song.json',
-      'other/song.json',
-    ],
-  ])('%s is written at the path left by text, not over the input', async (_, given, written) => {
-    const file = input('real/song.json', LOSSLESS)
-    mkdirSync(join(dir, 'real', 'deeper'))
+describe('a path with .. in it', () => {
+  // other/link leads to real/deeper, so other/link/.. is real.
+  beforeEach(() => {
+    mkdirSync(join(dir, 'real', 'deeper'), { recursive: true })
     mkdirSync(join(dir, 'other'))
     symlinkSync(join(dir, 'real', 'deeper'), join(dir, 'other', 'link'))
+  })
 
-    expect(await run([file, '--report', `${dir}/${given}`], io)).toBe(0)
+  test('after a link puts the output beside the input that was read', async () => {
+    input('real/song.xml', LOSSLESS)
+    const old = input('other/song.mnx', 'old')
+    const file = `${dir}/other/link/../song.xml`
+
+    expect(await run([file], io)).toBe(0)
+    expect(lines[0]).toBe(`${file} -> ${join(dir, 'real', 'song.mnx')}`)
+    expect(readdirSync(join(dir, 'real')).sort()).toEqual(['deeper', 'song.mnx', 'song.xml'])
+    expect(readFileSync(old, 'utf8')).toBe('old')
+  })
+
+  test('after a link does not let an output overwrite an input', async () => {
+    const file = input('real/song.mnx', LOSSLESS)
+
+    expect(await run([`${dir}/other/link/../song.mnx`], io)).toBe(1)
     expect(readFileSync(file, 'utf8')).toBe(LOSSLESS)
-    expect(JSON.parse(readFileSync(join(dir, written), 'utf8'))).toEqual({ [file]: [] })
+    expect(lines[0]).toMatch(/would overwrite the input/)
+  })
+
+  test('after a link in --out selects the directory above the link target', async () => {
+    const file = input('song.xml', LOSSLESS)
+
+    expect(await run([file, '-o', `${dir}/other/link/../out`], io)).toBe(0)
+    expect(readdirSync(join(dir, 'real', 'out'))).toEqual(['song.mnx'])
+    expect(readdirSync(join(dir, 'other'))).toEqual(['link'])
+  })
+
+  test('after a directory not made yet in --out does not make that directory', async () => {
+    const file = input('song.xml', LOSSLESS)
+
+    expect(await run([file, '-o', `${dir}/new/../out`], io)).toBe(0)
+    expect(lines[0]).toBe(`${file} -> ${join(dir, 'out', 'song.mnx')}`)
+    expect(readdirSync(dir).sort()).toEqual(['other', 'out', 'real', 'song.xml'])
+  })
+
+  const reports = [
+    ['after a link', 'other/link/../'],
+    ['after a link and a directory not made yet', 'other/link/../new/../'],
+    ['after a directory not made yet and then a link', 'other/new/../link/../'],
+  ] as const
+
+  test.each(reports)('in --report, %s, writes above the link target', async (_, given) => {
+    const file = input('real/song.json', LOSSLESS)
+
+    expect(await run([file, '--report', `${dir}/${given}report.json`], io)).toBe(0)
+    expect(JSON.parse(readFileSync(join(dir, 'real', 'report.json'), 'utf8'))).toEqual({
+      [file]: [],
+    })
+    expect(readdirSync(join(dir, 'other'))).toEqual(['link'])
+  })
+
+  test.each(reports)('in --report, %s, is refused when it names an input', async (_, given) => {
+    const file = input('real/song.json', LOSSLESS)
+    const before = snapshot(dir)
+
+    expect(await run([file, '--report', `${dir}/${given}song.json`], io)).toBe(2)
+    expect(snapshot(dir)).toEqual(before)
+    expect(lines[0]).toMatch(/would overwrite the input/)
+  })
+
+  test('is refused in --out after a link that the report would replace', async () => {
+    const file = input('song.xml', LOSSLESS)
+    symlinkSync('gone', join(dir, 'link.json'))
+    const report = join(dir, 'link.json')
+
+    expect(await run([file, '-o', `${report}/out`, '--report', report], io)).toBe(2)
+    expect(lines[0]).toBe(`--report ${report} names the --out directory or one above it.`)
+  })
+
+  test('is compared by the directories it leads to', async () => {
+    const file = input('song.xml', LOSSLESS)
+    const report = join(dir, 'real', 'x.json')
+    const before = snapshot(dir)
+
+    const code = await run([file, '-o', `${dir}/other/link/../x.json/out`, '--report', report], io)
+
+    expect(code).toBe(2)
+    expect(snapshot(dir)).toEqual(before)
+    expect(lines[0]).toBe(`--report ${report} names the --out directory or one above it.`)
   })
 })
 
@@ -538,6 +811,15 @@ describe('the temporary file a write goes through', () => {
     expect(open()).toBe(before)
   })
 
+  test.skipIf(!existsSync('/proc/self/fd'))('is closed when the write fails', async () => {
+    failWrite.value = true
+    const file = input('song.xml', LOSSLESS)
+    const before = readdirSync('/proc/self/fd').length
+
+    expect(await run([file], io)).toBe(1)
+    expect(readdirSync('/proc/self/fd')).toHaveLength(before)
+  })
+
   test('is removed when the rename fails, whatever the error', async () => {
     failRename.code = 'EEXIST'
     const file = input('song.xml', LOSSLESS)
@@ -558,6 +840,41 @@ describe('the temporary file a write goes through', () => {
     expect(code).toBe(1)
     expect(lines[0]).toMatch(/could not write .*ENOSPC/)
     expect(readdirSync(dir)).toEqual(['song.xml'])
+  })
+
+  test('is removed, and nothing is written, when the close fails', async () => {
+    failClose.code = 'EIO'
+    const file = input('song.xml', LOSSLESS)
+
+    expect(await run([file], io)).toBe(1)
+    expect(lines[0]).toMatch(/could not write .*EIO: close failed/)
+    expect(readdirSync(dir)).toEqual(['song.xml'])
+  })
+
+  test('reports the write that failed, not the close after it', async () => {
+    failWrite.value = true
+    failClose.code = 'EIO'
+    const file = input('song.xml', LOSSLESS)
+
+    expect(await run([file], io)).toBe(1)
+    expect(lines[0]).toMatch(/could not write .*ENOSPC/)
+    expect(readdirSync(dir)).toEqual(['song.xml'])
+  })
+
+  test('reports the write that failed, not the removal after it', async () => {
+    failWrite.value = true
+    failRemove.code = 'EACCES'
+
+    expect(await run([input('song.xml', LOSSLESS)], io)).toBe(1)
+    expect(lines[0]).toMatch(/could not write .*ENOSPC/)
+  })
+
+  test('reports the rename that failed, not the removal after it', async () => {
+    failRename.code = 'EBUSY'
+    failRemove.code = 'EPERM'
+
+    expect(await run([input('song.xml', LOSSLESS)], io)).toBe(1)
+    expect(lines[0]).toMatch(/could not write .*EBUSY/)
   })
 
   test('reports why it could not be made', async () => {

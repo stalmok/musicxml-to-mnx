@@ -1,5 +1,5 @@
 // The XML layer: parse a document into a small, immutable element tree that
-// carries source line numbers, and turn anything malformed into a
+// carries source lines and offsets, and turn anything malformed into a
 // MusicXMLError. Nothing above this layer touches the XML parser directly.
 
 import { parseXml, XmlNode } from '@rgrove/parse-xml'
@@ -24,6 +24,11 @@ export interface XmlElement {
   readonly rawText: string
   /** 1-based line in the source document. */
   readonly line: number
+  /**
+   * Where the start tag begins, counted in characters from the start of the
+   * document. A copy of an element keeps the offset of the original.
+   */
+  readonly offset: number
 }
 
 /**
@@ -80,6 +85,7 @@ function convertElement(element: SourceElement, starts: readonly number[]): XmlE
     children,
     rawText: text,
     line,
+    offset: element.start,
   }
 }
 

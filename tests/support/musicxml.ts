@@ -10,7 +10,11 @@ export function measure(body: string): string {
   return score(`<part id="P1"><measure number="1">${body}</measure></part>`)
 }
 
-export const NOTE = '<note><pitch><step>C</step><octave>4</octave></pitch><type>whole</type></note>'
+/** A whole note, after the divisions its <duration> counts in. */
+export const NOTE =
+  '<attributes><divisions>2</divisions></attributes>' +
+  '<note><pitch><step>C</step><octave>4</octave></pitch>' +
+  '<duration>8</duration><type>whole</type></note>'
 
 /** A note that takes time, for a mark whose point in the measure is the subject. */
 export const QUARTER =

@@ -7,7 +7,7 @@ import type { DocumentPath } from '../errors.js'
 import type { XmlElement } from './parse.js'
 
 // The elements read through child(), children() and requireChild(). The
-// sweep in read/element.ts reports the elements below a plainly read child
+// sweep in read/shared/element.ts reports the elements below a plainly read child
 // that nothing read. descendants() and a walk over `children` record nothing.
 const elementsRead = new WeakSet<XmlElement>()
 
@@ -43,7 +43,7 @@ export function wasRead(element: XmlElement): boolean {
   return elementsRead.has(element)
 }
 
-// The elements whose text something read. The sweep in read/element.ts
+// The elements whose text something read. The sweep in read/shared/element.ts
 // reports text that nothing read.
 const textRead = new WeakSet<XmlElement>()
 
@@ -90,7 +90,7 @@ export function requireChild(element: XmlElement, name: string, path: DocumentPa
 }
 
 // The attributes read off each element. Reading an attribute records it, as
-// ElementReader records children. The sweep in read/element.ts reports the
+// ElementReader records children. The sweep in read/shared/element.ts reports the
 // notation-bearing attributes that nothing read.
 const attributesRead = new WeakMap<XmlElement, Set<string>>()
 

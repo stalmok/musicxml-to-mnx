@@ -7,6 +7,7 @@ import { convertValid } from './support/convert.js'
 import type { ConversionWarning, MNXDocument, MNXEvent, MNXSequenceItem } from '../src/index.js'
 import { parseXmlRoot } from '../src/xml/parse.js'
 import type { XmlElement } from '../src/xml/parse.js'
+import { sounding } from './support/noteLengths.js'
 import {
   collectStarts,
   crowdedMeasureRests,
@@ -20,7 +21,6 @@ import {
   flipLetters,
   pitchesOf,
   retimedVoices,
-  sounding,
   sourceLyricPlaces,
   sourceMeasureLengths,
   sourceMicrotones,
@@ -276,6 +276,26 @@ test('a transposing part is compared at the pitch it sounds', () => {
   expect(inSource).toEqual(['part 1 measure 1: B4(-1) D5(-1)'])
 
   expect(pitchesOf(mnx)).toEqual(inSource)
+})
+
+test('a change of transposition is compared by its place in time', () => {
+  const note = (step: string, voice: number, grace = '') =>
+    `<note>${grace}<pitch><step>${step}</step><octave>5</octave></pitch>` +
+    `${grace ? '' : '<duration>2</duration>'}<voice>${String(voice)}</voice><type>half</type></note>`
+  const source =
+    '<score-partwise><part id="P1"><measure number="1">' +
+    '<attributes><divisions>1</divisions></attributes>' +
+    `${note('C', 1)}${note('A', 1, '<grace/>')}` +
+    '<attributes><transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose>' +
+    `</attributes>${note('D', 1)}<backup><duration>4</duration></backup>` +
+    `${note('E', 2)}${note('G', 2)}</measure></part></score-partwise>`
+  const { mnx } = convertValid(source)
+
+  // The part is split, so the pitches are read from the source alone.
+  expect(sourcePitches(parseXmlRoot(source), () => 0)).toEqual([
+    'part 1 measure 1: C5 A5 C5 | E5 F5',
+  ])
+  expect(mnx.parts).toHaveLength(2)
 })
 
 // A B-flat clarinet in a score of five sharps writes five flats rather than
@@ -948,6 +968,62 @@ describe('a syllable where the voice lines and the cursor differ', () => {
 
     expect(lyricPlaces(mnx).sort()).toEqual(places.map((at) => `part 1 measure 1 ${at}`))
     expect(sourceLyricPlaces(parseXmlRoot(xml)).sort()).toEqual(lyricPlaces(mnx).sort())
+  })
+})
+
+// Each note of a chord can state an <extend>, and the order of the notes says
+// nothing about the lines.
+describe('a melisma line at a chord', () => {
+  const sung = (text: string, extend = '') => `<lyric><text>${text}</text>${extend}</lyric>`
+  const extend = (type: string) => `<extend type="${type}"/>`
+  const held = (type: string) => `<lyric>${extend(type)}</lyric>`
+  const note = (step: string, lyrics: string, chord = '') =>
+    `<note>${chord}<pitch><step>${step}</step><octave>4</octave></pitch>` +
+    `<duration>1</duration><voice>1</voice><type>quarter</type>${lyrics}</note>`
+  const source = (chord: readonly string[]) =>
+    '<score-partwise version="3.0"><part-list><score-part id="P1"><part-name>Music</part-name>' +
+    '</score-part></part-list><part id="P1"><measure number="1"><attributes>' +
+    '<divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time>' +
+    '<clef><sign>G</sign><line>2</line></clef></attributes>' +
+    note('C', sung('la', extend('start'))) +
+    note('D', '') +
+    chord.map((lyrics, at) => note('EGB'.charAt(at), lyrics, at === 0 ? '' : '<chord/>')).join('') +
+    note('F', held('stop')) +
+    '</measure></part></score-partwise>'
+  const at = (beat: number) => `part 1 measure 1 at 0.${String(beat * 25).padEnd(9, '0')}`
+
+  test.each([
+    [
+      'whose syllable starts a line that another note restates',
+      [sung('lo', extend('start')), held('continue')],
+      ['line 1: la with a line', `line 1: lo with a line to ${at(3)}`],
+    ],
+    [
+      'where a copy of the syllable starts the line',
+      [sung('lo'), sung('lo', extend('start')), held('continue')],
+      ['line 1: la with a line', `line 1: lo with a line to ${at(3)}`],
+    ],
+    [
+      'where another note stops the line before it',
+      [sung('lo', extend('start')), held('stop')],
+      [`line 1: la with a line to ${at(2)}`, `line 1: lo with a line to ${at(3)}`],
+    ],
+    [
+      'whose syllable starts no line',
+      [sung('lo'), held('continue')],
+      [`line 1: la with a line to ${at(2)}`, 'line 1: lo'],
+    ],
+  ])('runs where the converter runs it, %s', (_, chord, [la, lo]) => {
+    for (const notes of [chord, [...chord].reverse()]) {
+      const xml = source(notes)
+      const { mnx } = convertValid(xml)
+
+      expect(lyricPlaces(mnx).sort()).toEqual([
+        `part 1 measure 1 at 0.000000000 ${String(la)}`,
+        `${at(2)} ${String(lo)}`,
+      ])
+      expect(sourceLyricPlaces(parseXmlRoot(xml)).sort()).toEqual(lyricPlaces(mnx).sort())
+    }
   })
 })
 

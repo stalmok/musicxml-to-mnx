@@ -6,10 +6,11 @@
 import { describe, expect, test } from 'vitest'
 import { NO_BARLINE, readFailure, readValid } from '../../tests/support/read.js'
 import { NOTE, QUARTER, score } from '../../tests/support/musicxml.js'
-import { WarningCollector } from './collector.js'
+import { convertValid } from '../../tests/support/convert.js'
+import { WarningCollector } from './shared/collector.js'
 
 // A note short enough for any time signature these tests state.
-const SHORT = NOTE.replace('whole', 'eighth')
+const SHORT = NOTE.replace('>8<', '>1<').replace('whole', 'eighth')
 
 function read(source: string) {
   const warnings = new WarningCollector()
@@ -52,6 +53,24 @@ describe('several parts', () => {
     expect(result.globalMeasures[0]?.key).toEqual({ fifths: 0 })
     expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:cross-part-key'])
     expect(warnings[0]?.context).toEqual({ part: 'P2', measure: 1 })
+  })
+
+  // No element of the measure need state the key in force, so the measure is
+  // the closest element. It comes after the parts before it, and before what it
+  // holds, although parts are compared once all of them are read.
+  test('puts a difference between the parts at the measure of the part that differs', () => {
+    const pedal = '<direction><direction-type><pedal type="start"/></direction-type></direction>'
+    const part = (id: string, fifths: number) =>
+      `<part id="${id}"><measure number="1"><attributes><key><fifths>${String(fifths)}</fifths>` +
+      `</key></attributes>${pedal}${NOTE}</measure></part>`
+    const { warnings } = read(score(part('P1', 0) + part('P2', 2) + part('P3', 0)))
+
+    expect(warnings.map((w) => [w.context.part, w.element])).toEqual([
+      ['P1', 'pedal'],
+      ['P2', 'key'],
+      ['P2', 'pedal'],
+      ['P3', 'pedal'],
+    ])
   })
 
   // A repeat sign belongs to the score and is usually written into one part
@@ -120,21 +139,120 @@ describe('several parts', () => {
     expect(warnings[0]?.context).toEqual({ part: 'P2', measure: 2 })
   })
 
-  // The C glyph and the numbers write the same meter, so they are not a
-  // disagreement.
-  test('says nothing where the parts differ only in how the meter is drawn', () => {
-    const { warnings } = read(
+  describe('a part written senza misura', () => {
+    const unmetered = (metered: string) =>
       score(
-        '<part id="P1"><measure number="1">' +
-          '<attributes><time symbol="common"><beats>4</beats><beat-type>4</beat-type></time>' +
-          `</attributes>${NOTE}</measure></part>` +
-          '<part id="P2"><measure number="1">' +
-          '<attributes><time><beats>4</beats><beat-type>4</beat-type></time></attributes>' +
-          `${NOTE}</measure></part>`,
-      ),
-    )
+        `<part id="P1"><measure number="1"><attributes><divisions>1</divisions>${metered}` +
+          '</attributes><note><pitch><step>C</step><octave>4</octave></pitch>' +
+          '<duration>3</duration><type>half</type><dot/></note></measure></part>' +
+          '<part id="P2"><measure number="1"><attributes><divisions>1</divisions>' +
+          '<time><senza-misura/></time></attributes>' +
+          '<note><rest/><duration>5</duration></note></measure></part>',
+      )
 
-    expect(warnings).toEqual([])
+    // The measure is the score's, so it has the time signature another part states.
+    test('is converted with the time signature another part states', () => {
+      const { score: result, warnings } = read(
+        unmetered('<time><beats>3</beats><beat-type>4</beat-type></time>'),
+      )
+
+      expect(result.globalMeasures[0]?.time).toEqual({ count: 3, unit: 4 })
+      expect(warnings.map((w) => w.code)).toEqual([
+        'unrepresentable:senza-misura',
+        'unrepresentable:rest-length',
+      ])
+      expect(warnings[0]?.message).toContain('converted with the time signature in force')
+    })
+
+    test('is converted with no time signature where no part states one', () => {
+      const { score: result, warnings } = read(unmetered(''))
+
+      expect(result.globalMeasures[0]?.time).toBeUndefined()
+      expect(warnings[0]?.message).toContain('converted with no time signature')
+    })
+  })
+
+  describe('the symbol of a time signature', () => {
+    const time = (symbol = '', beats = 4) =>
+      `<attributes><time${symbol && ` symbol="${symbol}"`}><beats>${String(beats)}</beats>` +
+      '<beat-type>4</beat-type></time></attributes>'
+    const parts = (...measures: string[][]) =>
+      score(
+        measures
+          .map(
+            (contents, part) =>
+              `<part id="P${String(part + 1)}">` +
+              contents
+                .map((held, at) => `<measure number="${String(at + 1)}">${held}${SHORT}</measure>`)
+                .join('') +
+              '</part>',
+          )
+          .join(''),
+      )
+    const DIFFERENT_SYMBOL = {
+      code: 'unrepresentable:attribute',
+      message:
+        'The parts of this score draw the time signature with different symbols, and MNX ' +
+        'states one for the score. The first stated is the one converted.',
+      element: 'time',
+      attribute: 'symbol',
+    }
+
+    test.each([
+      ['common', 'cut'],
+      ['common', ''],
+      ['common', 'normal'],
+      ['', 'common'],
+      ['cut', 'common'],
+    ])('keeps "%s" from the first part and reports "%s" from another', (first, second) => {
+      const { score: result, warnings } = read(parts([time(first)], [time(second)]))
+
+      expect(result.globalMeasures[0]?.time).toEqual({
+        count: 4,
+        unit: 4,
+        display: first === '' ? undefined : first,
+      })
+      expect(warnings).toEqual([{ ...DIFFERENT_SYMBOL, context: { part: 'P2', measure: 1 } }])
+    })
+
+    test.each([
+      ['common', 'common'],
+      ['', 'normal'],
+    ])('says nothing of "%s" beside "%s"', (first, second) => {
+      const { warnings } = read(parts([time(first)], [time(second)]))
+
+      expect(warnings).toEqual([])
+    })
+
+    // It draws no symbol, and is reported as hidden.
+    test('says nothing of the symbol of a hidden time signature', () => {
+      const hidden = time().replace('<time', '<time print-object="no"')
+      const { warnings } = read(parts([time('common')], [hidden]))
+
+      expect(warnings.map((w) => w.attribute)).toEqual(['print-object'])
+    })
+
+    test('reports only the time signature where that differs too', () => {
+      const { warnings } = read(parts([time('common')], [time('', 3)]))
+
+      expect(warnings.map((w) => w.code)).toEqual(['unrepresentable:cross-part-time'])
+    })
+
+    // A symbol stays in force until the next one, as the time signature does.
+    test('reports a part that keeps its symbol where another changes it', () => {
+      const { score: result, warnings } = read(
+        parts([time('common'), time('cut'), ''], [time('common'), '', '']),
+      )
+
+      expect(result.globalMeasures[1]?.time?.display).toBe('cut')
+      expect(warnings).toEqual([{ ...DIFFERENT_SYMBOL, context: { part: 'P2', measure: 2 } }])
+    })
+
+    test('says nothing of a part that states no time signature', () => {
+      const { warnings } = read(parts([time('common')], ['']))
+
+      expect(warnings).toEqual([])
+    })
   })
 
   test('says nothing where the parts restate the same key', () => {
@@ -248,17 +366,42 @@ describe('several parts', () => {
     expect(warnings[0]?.message).toContain('numbered 0 by an earlier part and 5 by this one')
   })
 
-  // A part labelling the measure by its position states no label, so
-  // there is nothing for it to disagree with.
-  test('says nothing where one part labels the measure by its position', () => {
+  // MNX numbers a measure with no label by its position, so a part labelling it
+  // that way states a number like any other.
+  test.each([
+    ['the first', '2', '5', undefined],
+    ['the second', '5', '2', 5],
+  ])(
+    'reports parts numbering a measure differently where %s gives its position',
+    (_, a, b, kept) => {
+      const part = (id: string, label: string) =>
+        `<part id="${id}"><measure number="1">${NOTE}</measure>` +
+        `<measure number="${label}">${NOTE}</measure></part>`
+      const { score: result, warnings } = read(score(part('P1', a) + part('P2', b)))
+
+      expect(result.globalMeasures.map(({ number }) => number)).toEqual([undefined, kept])
+      expect(warnings).toMatchObject([
+        {
+          code: 'inconsistent:measure-number',
+          attribute: 'number',
+          context: { part: 'P2', measure: 2 },
+          message:
+            `This measure is numbered ${a} by an earlier part and ${b} by this one. ` +
+            'The first is the one converted.',
+        },
+      ])
+    },
+  )
+
+  test('takes the number of a later part where the first gives none', () => {
     const { score: result, warnings } = read(
       score(
-        `<part id="P1"><measure number="0">${NOTE}</measure></part>` +
-          `<part id="P2"><measure number="1">${NOTE}</measure></part>`,
+        `<part id="P1"><measure>${NOTE}</measure></part>` +
+          `<part id="P2"><measure number="5">${NOTE}</measure></part>`,
       ),
     )
 
-    expect(result.globalMeasures[0]?.number).toBe(0)
+    expect(result.globalMeasures[0]?.number).toBe(5)
     expect(warnings).toEqual([])
   })
 
@@ -309,6 +452,103 @@ describe('several parts', () => {
     ])
     expect(warnings[0]?.element).toBe('ending')
     expect(warnings[0]?.context.line).toBe(2)
+  })
+
+  describe('endings over measures of which only some are the same', () => {
+    // Each part has a bracket from the first measure to the second it names.
+    const read = (...parts: (readonly [number, number])[][]) => {
+      const { mnx, warnings } = convertValid(
+        score(
+          parts
+            .map((brackets, part) => {
+              const edge = (at: number, side: 0 | 1, type: string) =>
+                brackets.some((bracket) => bracket[side] === at)
+                  ? `<barline location="${side === 0 ? 'left' : 'right'}">` +
+                    `<ending number="1" type="${type}"/></barline>`
+                  : ''
+              const measures = [1, 2, 3, 4].map(
+                (at) =>
+                  `<measure number="${String(at)}">` +
+                  `${edge(at, 0, 'start')}${NOTE}${edge(at, 1, 'stop')}</measure>`,
+              )
+              return `<part id="P${String(part + 1)}">${measures.join('')}</part>`
+            })
+            .join(''),
+        ),
+      )
+      return {
+        durations: mnx.global.measures.map(({ ending }) => ending?.duration ?? 0),
+        warnings,
+      }
+    }
+
+    test('keeps the first stated and reports the other', () => {
+      const { durations, warnings } = read([[2, 3]], [[3, 3]])
+
+      expect(durations).toEqual([0, 2, 0, 0])
+      expect(warnings).toMatchObject([
+        {
+          code: 'unrepresentable:cross-part-mark',
+          element: 'ending',
+          context: { part: 'P2', measure: 3 },
+          message:
+            'The parts of this score state endings that overlap, and MNX states one over ' +
+            'a measure. The first stated is the one converted.',
+        },
+      ])
+    })
+
+    test.each([
+      ['starts before the first and runs into it', [[3, 4]], [[2, 3]], [0, 0, 2, 0], [2]],
+      ['starts before the first and runs past it', [[3, 3]], [[2, 4]], [0, 0, 1, 0], [2]],
+      [
+        'meets two of the first',
+        [
+          [1, 2],
+          [3, 4],
+        ],
+        [[2, 3]],
+        [2, 0, 2, 0],
+        [2],
+      ],
+      [
+        'starts with one and runs into the next',
+        [
+          [1, 1],
+          [2, 2],
+        ],
+        [[1, 2]],
+        [1, 1, 0, 0],
+        [1],
+      ],
+      [
+        'starts with one that runs on',
+        [[1, 2]],
+        [
+          [1, 1],
+          [2, 2],
+        ],
+        [2, 0, 0, 0],
+        [1, 2],
+      ],
+    ] as [string, [number, number][], [number, number][], number[], number[]][])(
+      'reports one that %s',
+      (_, first, second, kept, reported) => {
+        const { durations, warnings } = read(first, second)
+
+        expect(durations).toEqual(kept)
+        expect(warnings.map(({ context }) => [context.part, context.measure])).toEqual(
+          reported.map((measure) => ['P2', measure]),
+        )
+      },
+    )
+
+    test('keeps those that stand side by side', () => {
+      const { durations, warnings } = read([[2, 2]], [[1, 1]], [[3, 4]])
+
+      expect(durations).toEqual([1, 1, 2, 0])
+      expect(warnings).toEqual([])
+    })
   })
 
   test('reports parts holding different fermatas over the same barline', () => {

@@ -13,8 +13,7 @@
     "stem": 1,
     "cue": 6,
     "notehead": 1,
-    "sound@dynamics": 5,
-    "note@print-object": 11
+    "sound@dynamics": 5
   },
   "abbott-think-of-today": {
     "midi-device": 2,
@@ -126,8 +125,7 @@
     "sound@dynamics": 4,
     "extend": 7,
     "wedge": 2,
-    "staff-layout": 16,
-    "note@print-object": 1
+    "staff-layout": 16
   },
   "arne-celia-s-complaint": {
     "midi-device": 2,
@@ -199,7 +197,6 @@
     "direction@system": 2,
     "sound@dynamics": 6,
     "extend": 52,
-    "staff-details": 5,
     "staff-layout": 14
   },
   "arne-the-family-quarrel": {
@@ -249,8 +246,7 @@
     "direction@system": 4,
     "sound@dynamics": 27,
     "extend": 21,
-    "pedal": 30,
-    "note@print-object": 1
+    "pedal": 30
   },
   "bantock-2-the-ghost-road": {
     "midi-device": 2,
@@ -291,8 +287,7 @@
     "sound@dynamics": 18,
     "extend": 11,
     "cue": 1,
-    "type@size": 1,
-    "note@print-object": 5
+    "type@size": 1
   },
   "bantock-4-the-celestial-weaver": {
     "midi-device": 2,
@@ -310,9 +305,7 @@
     "sound@dynamics": 57,
     "extend": 35,
     "cue": 1,
-    "pedal": 2,
-    "note@print-object": 4,
-    "notehead@parentheses": 1
+    "pedal": 2
   },
   "bantock-5-return-of-spring": {
     "midi-device": 2,
@@ -328,8 +321,7 @@
     "sound@tempo": 1,
     "direction@system": 8,
     "sound@dynamics": 28,
-    "extend": 30,
-    "note@print-object": 9
+    "extend": 30
   },
   "barnard-farewell-to-erin": {
     "midi-device": 3,
@@ -346,8 +338,7 @@
     "extend": 5,
     "other-notation": 2,
     "cue": 7,
-    "staff-size": 1,
-    "note@print-object": 20
+    "staff-size": 1
   },
   "barnard-five-o-clock-in-the-morning": {
     "midi-device": 2,
@@ -429,7 +420,7 @@
     "extend": 4,
     "sound@dynamics": 17,
     "pedal": 26,
-    "note@print-object": 3
+    "note@print-object": 2
   },
   "barnby-to-england": {
     "midi-device": 2,
@@ -479,8 +470,7 @@
     "direction@system": 1,
     "sound@dynamics": 21,
     "extend": 10,
-    "pedal": 50,
-    "note@print-object": 10
+    "pedal": 50
   },
   "beach-1-o-mistress-mine": {
     "midi-device": 2,
@@ -499,8 +489,7 @@
     "extend": 22,
     "dashes": 8,
     "cue": 2,
-    "pedal": 20,
-    "note@print-object": 1
+    "pedal": 20
   },
   "beach-1-the-year-s-at-the-spring": {
     "midi-device": 2,
@@ -518,8 +507,7 @@
     "sound@dynamics": 11,
     "extend": 17,
     "dashes": 2,
-    "pedal": 38,
-    "note@print-object": 2
+    "pedal": 38
   },
   "beach-2-ah-love-but-a-day": {
     "midi-device": 2,
@@ -537,7 +525,7 @@
     "sound@dynamics": 21,
     "extend": 22,
     "pedal": 42,
-    "note@print-object": 6
+    "note@print-object": 1
   },
   "beach-2-take-o-take-those-lips-away": {
     "midi-device": 2,
@@ -556,8 +544,7 @@
     "extend": 11,
     "type@size": 1,
     "cue": 3,
-    "pedal": 42,
-    "note@print-object": 1
+    "pedal": 42
   },
   "beach-2-wir-drei": {
     "midi-device": 2,
@@ -575,8 +562,7 @@
     "sound@dynamics": 36,
     "extend": 41,
     "cue": 6,
-    "dot@placement": 8,
-    "note@print-object": 35
+    "dot@placement": 8
   },
   "beach-3-fairy-lullaby": {
     "midi-device": 2,
@@ -594,8 +580,7 @@
     "sound@dynamics": 22,
     "extend": 15,
     "cue": 8,
-    "pedal": 6,
-    "note@print-object": 36
+    "pedal": 6
   },
   "beach-3-i-send-my-heart-up-to-thee": {
     "midi-device": 3,
@@ -619,8 +604,7 @@
     "cue": 7,
     "dot@placement": 2,
     "pedal": 52,
-    "staff-size": 1,
-    "note@print-object": 67
+    "staff-size": 1
   },
   "beethoven-1-bitten": {
     "midi-device": 2,
@@ -636,8 +620,7 @@
     "measure@implicit": 2,
     "sound@tempo": 1,
     "direction@system": 1,
-    "sound@dynamics": 8,
-    "note@print-object": 1
+    "sound@dynamics": 8
   },
   "beethoven-1-urians-reise-um-die-welt": {
     "midi-device": 2,
@@ -720,7 +703,6 @@
     "direction@system": 1,
     "other-notation": 1,
     "extend": 2,
-    "other-direction": 4,
     "sound@dynamics": 11
   },
   "beethoven-4-die-ehre-gottes-aus-der-natur": {
@@ -737,8 +719,7 @@
     "measure@implicit": 2,
     "sound@tempo": 1,
     "direction@system": 1,
-    "sound@dynamics": 25,
-    "note@print-object": 4
+    "sound@dynamics": 25
   },
   "beethoven-5-gottes-macht-und-vorsehung": {
     "midi-device": 2,
@@ -771,8 +752,7 @@
     "direction@system": 4,
     "extend": 2,
     "sound@dynamics": 56,
-    "dashes": 2,
-    "note@print-object": 3
+    "dashes": 2
   },
   "berg-1-nacht": {
     "midi-device": 2,
@@ -799,8 +779,7 @@
     "staff-layout": 44,
     "pedal": 36,
     "notehead": 3,
-    "type@size": 1,
-    "note@print-object": 3
+    "type@size": 1
   },
   "berlioz-1-villanelle": {
     "midi-device": 2,
@@ -890,12 +869,11 @@
     "measure@implicit": 2,
     "sound@tempo": 4,
     "direction@system": 4,
-    "extend": 2,
-    "note@print-object": 6
+    "extend": 2
   },
   "bishop-home-sweet-home": {
     "midi-device": 3,
-    "instrument-sound": 3,
+    "instrument-sound": 4,
     "midi-channel": 3,
     "midi-program": 3,
     "volume": 3,
@@ -910,11 +888,8 @@
     "trill-mark": 9,
     "extend": 3,
     "sound@dynamics": 14,
-    "instruments": 2,
-    "instrument": 891,
     "part-name-display": 1,
     "part-abbreviation-display": 1,
-    "instrument-change": 1,
     "tie": 1,
     "words@enclosure": 1
   },
@@ -952,8 +927,7 @@
     "extend": 18,
     "dashes": 12,
     "sound@tempo": 2,
-    "pedal": 12,
-    "note@print-object": 3
+    "pedal": 12
   },
   "bizet-10-serenade": {
     "midi-device": 2,
@@ -991,8 +965,7 @@
     "extend": 5,
     "sound@tempo": 2,
     "harmony": 1,
-    "pedal": 10,
-    "note@print-object": 32
+    "pedal": 10
   },
   "bizet-12-la-chanson-du-fou": {
     "midi-device": 2,
@@ -1011,8 +984,7 @@
     "sound@tempo": 1,
     "extend": 2,
     "dashes": 4,
-    "pedal": 70,
-    "note@print-object": 32
+    "pedal": 70
   },
   "bizet-13-absence": {
     "midi-device": 2,
@@ -1032,8 +1004,7 @@
     "sound@tempo": 10,
     "dashes": 38,
     "cue": 6,
-    "pedal": 12,
-    "note@print-object": 3
+    "pedal": 12
   },
   "bizet-14-douce-mer": {
     "midi-device": 2,
@@ -1053,7 +1024,6 @@
     "dashes": 10,
     "sound@tempo": 1,
     "pedal": 34,
-    "note@print-object": 4,
     "direction@placement": 1
   },
   "bizet-15-apres-l-hiver": {
@@ -1092,8 +1062,7 @@
     "extend": 19,
     "dashes": 24,
     "sound@tempo": 1,
-    "pedal": 102,
-    "note@print-object": 9
+    "pedal": 102
   },
   "bonis-allons-prier": {
     "midi-device": 2,
@@ -1109,7 +1078,6 @@
     "direction@system": 3,
     "sound@dynamics": 9,
     "extend": 2,
-    "note@print-object": 1,
     "accidental": 1
   },
   "bonis-le-chat-sur-le-toit-op-93": {
@@ -1134,9 +1102,7 @@
     "trill-mark": 1,
     "stem": 16,
     "type@size": 15,
-    "non-arpeggiate": 1,
-    "note@print-object": 16,
-    "notehead@parentheses": 1
+    "non-arpeggiate": 1
   },
   "boulanger-1-elle-etait-descendue-au-bas-de-la-prairie": {
     "midi-device": 2,
@@ -1158,7 +1124,7 @@
     "pedal": 4,
     "stem": 2,
     "notehead": 4,
-    "note@print-object": 26
+    "note@print-object": 1
   },
   "boulanger-10-deux-ancolies": {
     "midi-device": 2,
@@ -1179,8 +1145,7 @@
     "clef@after-barline": 1,
     "pedal": 6,
     "clef": 1,
-    "bracket": 4,
-    "note@print-object": 33
+    "bracket": 4
   },
   "boulanger-11-par-ce-que-j-ai-souffert": {
     "midi-device": 2,
@@ -1205,9 +1170,7 @@
     "clef": 1,
     "type@size": 2,
     "pedal": 8,
-    "bracket": 2,
-    "note@print-object": 18,
-    "notehead@parentheses": 1
+    "bracket": 2
   },
   "boulanger-12-je-garde-une-medaille-d-elle": {
     "midi-device": 2,
@@ -1226,8 +1189,7 @@
     "extend": 7,
     "stem": 1,
     "type@size": 1,
-    "notehead": 1,
-    "note@print-object": 5
+    "notehead": 1
   },
   "boulanger-13-demain-fera-un-an": {
     "midi-device": 2,
@@ -1251,7 +1213,7 @@
     "stem": 2,
     "type@size": 4,
     "non-arpeggiate": 1,
-    "note@print-object": 29,
+    "note@print-object": 1,
     "notehead@filled": 5
   },
   "boulanger-attente": {
@@ -1268,8 +1230,7 @@
     "sound@dynamics": 12,
     "extend": 6,
     "dashes": 8,
-    "pedal": 2,
-    "note@print-object": 16
+    "pedal": 2
   },
   "boulanger-dans-l-immense-tristesse": {
     "midi-device": 2,
@@ -1286,8 +1247,7 @@
     "extend": 19,
     "bracket": 4,
     "dashes": 16,
-    "pedal": 10,
-    "note@print-object": 4
+    "pedal": 10
   },
   "boulanger-reflets": {
     "midi-device": 2,
@@ -1308,7 +1268,6 @@
     "notehead": 3,
     "dashes": 2,
     "pedal": 4,
-    "note@print-object": 51,
     "tie": 2
   },
   "boulton-1-constancy": {
@@ -1325,8 +1284,7 @@
     "extend": 9,
     "sound@dynamics": 12,
     "pedal": 76,
-    "dot@placement": 10,
-    "note@print-object": 46
+    "dot@placement": 10
   },
   "boulton-11-to-welcome-you": {
     "midi-device": 2,
@@ -1343,8 +1301,7 @@
     "direction@system": 1,
     "sound@dynamics": 12,
     "extend": 16,
-    "dashes": 2,
-    "note@print-object": 2
+    "dashes": 2
   },
   "boulton-12-the-windflower": {
     "midi-device": 2,
@@ -1363,8 +1320,7 @@
     "dashes": 34,
     "sound@dynamics": 23,
     "extend": 5,
-    "pedal": 6,
-    "note@print-object": 27
+    "pedal": 6
   },
   "boulton-2-cradle-song": {
     "midi-device": 2,
@@ -1381,8 +1337,7 @@
     "direction@system": 1,
     "extend": 2,
     "sound@dynamics": 5,
-    "dot@placement": 1,
-    "note@print-object": 1
+    "dot@placement": 1
   },
   "boulton-3-love-s-journey": {
     "midi-device": 2,
@@ -1404,7 +1359,6 @@
     "dashes": 6,
     "pedal": 76,
     "notehead": 3,
-    "note@print-object": 6,
     "notehead@filled": 4
   },
   "boulton-4-truant-wings": {
@@ -1422,8 +1376,7 @@
     "direction@system": 1,
     "sound@dynamics": 25,
     "extend": 28,
-    "pedal": 78,
-    "note@print-object": 89
+    "pedal": 78
   },
   "boulton-5-in-summer-weather": {
     "midi-device": 2,
@@ -1459,8 +1412,7 @@
     "direction@system": 1,
     "sound@dynamics": 64,
     "extend": 3,
-    "dot@placement": 1,
-    "note@print-object": 15
+    "dot@placement": 1
   },
   "brahms-1-denn-es-gehet-dem-menschen-wie-dem-vieh": {
     "midi-device": 2,
@@ -1478,8 +1430,7 @@
     "extend": 9,
     "clef@after-barline": 1,
     "sound@dynamics": 28,
-    "clef": 1,
-    "note@print-object": 5
+    "clef": 1
   },
   "brahms-1-die-kranze": {
     "midi-device": 2,
@@ -1496,7 +1447,6 @@
     "direction@system": 3,
     "sound@dynamics": 10,
     "pedal": 16,
-    "note@print-object": 12,
     "tie": 1
   },
   "brahms-1-gestillte-sehnsucht": {
@@ -1516,9 +1466,7 @@
     "extend": 16,
     "sound@dynamics": 28,
     "open": 1,
-    "staff-size": 1,
-    "note@print-object": 67,
-    "other-dynamics": 3
+    "staff-size": 1
   },
   "brahms-2-geistliches-wiegenlied": {
     "midi-device": 3,
@@ -1539,9 +1487,7 @@
     "dashes": 2,
     "pedal": 12,
     "stem": 8,
-    "staff-size": 1,
-    "note@print-object": 9,
-    "other-dynamics": 10
+    "staff-size": 1
   },
   "brahms-2-ich-wandte-mich-und-sahe": {
     "midi-device": 2,
@@ -1575,8 +1521,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "extend": 3,
-    "sound@dynamics": 8,
-    "note@print-object": 1
+    "sound@dynamics": 8
   },
   "brahms-3-die-schale-der-vergessenheit": {
     "midi-device": 2,
@@ -1592,8 +1537,7 @@
     "sound@tempo": 2,
     "direction@system": 2,
     "extend": 2,
-    "sound@dynamics": 12,
-    "note@print-object": 36
+    "sound@dynamics": 12
   },
   "brahms-4-an-die-nachtigall": {
     "midi-device": 2,
@@ -1612,8 +1556,6 @@
     "sound@dynamics": 9,
     "stem": 24,
     "notehead": 24,
-    "other-direction": 24,
-    "note@print-object": 57,
     "tie": 24
   },
   "brahms-4-wiegenlied": {
@@ -1678,8 +1620,7 @@
     "extend": 36,
     "wedge": 3,
     "staff-layout": 43,
-    "pedal": 4,
-    "note@print-object": 2
+    "pedal": 4
   },
   "bridge-adoration-h-57": {
     "midi-device": 2,
@@ -1695,8 +1636,7 @@
     "sound@dynamics": 20,
     "extend": 5,
     "pedal": 2,
-    "wedge": 1,
-    "note@print-object": 7
+    "wedge": 1
   },
   "bridge-blow-blow-thou-winter-wind-h-33": {
     "midi-device": 2,
@@ -1738,7 +1678,7 @@
     "cue": 1,
     "pedal": 34,
     "dashes": 2,
-    "note@print-object": 20
+    "note@print-object": 1
   },
   "bridge-fair-daffodils-h-51": {
     "midi-device": 2,
@@ -1756,7 +1696,7 @@
     "type@size": 4,
     "wedge": 1,
     "pedal": 14,
-    "note@print-object": 21,
+    "note@print-object": 2,
     "notehead@filled": 4
   },
   "bridge-love-went-a-riding-h-114": {
@@ -1777,7 +1717,6 @@
     "dot@placement": 7,
     "trill-mark": 1,
     "wavy-line": 2,
-    "note@print-object": 5,
     "key@print-object": 4
   },
   "browne-forever-thine": {
@@ -1837,7 +1776,6 @@
     "trill-mark": 1,
     "dashes": 4,
     "dot@placement": 1,
-    "note@print-object": 10,
     "other-dynamics": 1
   },
   "burleigh-1-worth-while": {
@@ -1856,8 +1794,7 @@
     "sound@dynamics": 20,
     "extend": 7,
     "type@size": 2,
-    "offset": 1,
-    "note@print-object": 6
+    "offset": 1
   },
   "burleigh-2-the-jungle-flower": {
     "midi-device": 2,
@@ -1875,8 +1812,7 @@
     "sound@dynamics": 22,
     "extend": 16,
     "dot@placement": 2,
-    "fermata": 1,
-    "note@print-object": 5
+    "fermata": 1
   },
   "burleigh-3-kashmiri-song": {
     "midi-device": 2,
@@ -1894,8 +1830,7 @@
     "sound@dynamics": 26,
     "extend": 11,
     "type@size": 7,
-    "offset": 2,
-    "note@print-object": 8
+    "offset": 2
   },
   "burleigh-4-among-the-fuchsias": {
     "midi-device": 2,
@@ -1913,8 +1848,7 @@
     "sound@dynamics": 29,
     "extend": 8,
     "notehead": 1,
-    "pedal": 2,
-    "note@print-object": 6
+    "pedal": 2
   },
   "burleigh-5-till-i-wake": {
     "midi-device": 2,
@@ -1936,8 +1870,7 @@
     "dot@placement": 1,
     "trill-mark": 1,
     "notehead": 1,
-    "wedge": 1,
-    "note@print-object": 20
+    "wedge": 1
   },
   "burleigh-ethiopia-saluting-the-colors": {
     "midi-device": 2,
@@ -1954,8 +1887,7 @@
     "extend": 22,
     "sound@tempo": 3,
     "dot@placement": 2,
-    "dashes": 2,
-    "note@print-object": 3
+    "dashes": 2
   },
   "burleigh-go-down-moses": {
     "midi-device": 2,
@@ -1969,8 +1901,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "extend": 8,
-    "sound@dynamics": 6,
-    "note@print-object": 3
+    "sound@dynamics": 6
   },
   "burleigh-nobody-knows-de-trouble-i-ve-seen": {
     "midi-device": 2,
@@ -1984,8 +1915,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "sound@dynamics": 13,
-    "dot@placement": 6,
-    "note@print-object": 1
+    "dot@placement": 6
   },
   "butterworth-1-bredon-hill": {
     "midi-device": 2,
@@ -2004,8 +1934,7 @@
     "sound@dynamics": 45,
     "extend": 18,
     "dot@placement": 12,
-    "pedal": 8,
-    "note@print-object": 17
+    "pedal": 8
   },
   "butterworth-1-loveliest-of-trees-the-cherry-now": {
     "midi-device": 2,
@@ -2023,8 +1952,7 @@
     "sound@dynamics": 23,
     "extend": 8,
     "dashes": 22,
-    "pedal": 6,
-    "note@print-object": 7
+    "pedal": 6
   },
   "butterworth-2-oh-fair-enough-are-sky-and-plain": {
     "midi-device": 2,
@@ -2041,8 +1969,7 @@
     "direction@system": 2,
     "sound@dynamics": 20,
     "extend": 8,
-    "pedal": 14,
-    "note@print-object": 3
+    "pedal": 14
   },
   "butterworth-2-when-i-was-one-and-twenty": {
     "midi-device": 2,
@@ -2077,8 +2004,7 @@
     "direction@system": 1,
     "sound@dynamics": 13,
     "extend": 10,
-    "pedal": 2,
-    "note@print-object": 3
+    "pedal": 2
   },
   "butterworth-4-think-no-more-lad": {
     "midi-device": 2,
@@ -2099,9 +2025,7 @@
     "clef@after-barline": 1,
     "clef": 1,
     "pedal": 4,
-    "key": 1,
-    "note@print-object": 8,
-    "notehead@parentheses": 1
+    "key": 1
   },
   "butterworth-5-the-lads-in-their-hundreds": {
     "midi-device": 2,
@@ -2155,9 +2079,7 @@
     "cue": 1,
     "dashes": 2,
     "measure@implicit": 2,
-    "dot@placement": 6,
-    "note@print-object": 11,
-    "notehead@parentheses": 3
+    "dot@placement": 6
   },
   "cellier-oh-woman-sweet-woman": {
     "midi-device": 2,
@@ -2173,8 +2095,7 @@
     "direction@system": 1,
     "measure": 4,
     "extend": 1,
-    "sound@dynamics": 7,
-    "note@print-object": 2
+    "sound@dynamics": 7
   },
   "chabrier-chanson-pour-jeanne": {
     "midi-device": 2,
@@ -2190,7 +2111,6 @@
     "stem": 2,
     "cue": 2,
     "notehead": 1,
-    "note@print-object": 2,
     "notehead@filled": 1
   },
   "chabrier-villanelle-des-petits-canards": {
@@ -2237,8 +2157,7 @@
     "metronome@parentheses": 1,
     "direction@system": 1,
     "sound@dynamics": 25,
-    "extend": 11,
-    "note@print-object": 2
+    "extend": 11
   },
   "chaminade-amoroso": {
     "midi-device": 2,
@@ -2254,8 +2173,7 @@
     "sound@dynamics": 30,
     "extend": 18,
     "dashes": 2,
-    "sound@tempo": 5,
-    "note@print-object": 13
+    "sound@tempo": 5
   },
   "chaminade-amour-d-automne": {
     "midi-device": 2,
@@ -2276,8 +2194,7 @@
     "stem": 1,
     "notehead": 1,
     "staccato": 6,
-    "pedal": 2,
-    "note@print-object": 40
+    "pedal": 2
   },
   "chaminade-au-pays-bleu": {
     "midi-device": 2,
@@ -2294,8 +2211,7 @@
     "direction@system": 1,
     "sound@dynamics": 43,
     "extend": 15,
-    "tie": 2,
-    "note@print-object": 13
+    "tie": 2
   },
   "chaminade-aubade": {
     "midi-device": 2,
@@ -2316,8 +2232,7 @@
     "trill-mark": 2,
     "wavy-line": 4,
     "accidental-mark": 1,
-    "bracket": 2,
-    "note@print-object": 1
+    "bracket": 2
   },
   "chaminade-aupres-de-ma-mie": {
     "midi-device": 2,
@@ -2333,8 +2248,7 @@
     "sound@dynamics": 26,
     "sound@tempo": 9,
     "extend": 2,
-    "slide": 2,
-    "note@print-object": 3
+    "slide": 2
   },
   "chaminade-avril-s-eveille": {
     "midi-device": 2,
@@ -2367,8 +2281,7 @@
     "direction@system": 6,
     "sound@dynamics": 18,
     "extend": 8,
-    "dot@placement": 2,
-    "note@print-object": 15
+    "dot@placement": 2
   },
   "chausson-1-serre-chaude": {
     "midi-device": 2,
@@ -2405,7 +2318,6 @@
     "sound@tempo": 3,
     "direction@system": 3,
     "extend": 1,
-    "note@print-object": 11,
     "notehead@filled": 1
   },
   "chausson-2-serre-d-ennui": {
@@ -2422,8 +2334,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "sound@dynamics": 17,
-    "extend": 5,
-    "note@print-object": 4
+    "extend": 5
   },
   "chausson-3-les-papillons": {
     "midi-device": 2,
@@ -2440,8 +2351,7 @@
     "direction@system": 7,
     "sound@dynamics": 13,
     "extend": 4,
-    "pedal": 4,
-    "note@print-object": 70
+    "pedal": 4
   },
   "chausson-4-la-derniere-feuille": {
     "midi-device": 2,
@@ -2457,8 +2367,7 @@
     "sound@tempo": 5,
     "direction@system": 5,
     "sound@dynamics": 11,
-    "extend": 8,
-    "note@print-object": 2
+    "extend": 8
   },
   "chausson-5-serenade-italienne": {
     "midi-device": 2,
@@ -2475,8 +2384,7 @@
     "direction@system": 2,
     "sound@dynamics": 22,
     "extend": 10,
-    "dot@placement": 4,
-    "note@print-object": 43
+    "dot@placement": 4
   },
   "chausson-6-hebe": {
     "midi-device": 2,
@@ -2494,8 +2402,7 @@
     "sound@dynamics": 18,
     "extend": 10,
     "dot@placement": 4,
-    "notehead": 6,
-    "note@print-object": 10
+    "notehead": 6
   },
   "chausson-7-le-colibri": {
     "midi-device": 2,
@@ -2511,8 +2418,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "extend": 15,
-    "sound@dynamics": 14,
-    "note@print-object": 5
+    "sound@dynamics": 14
   },
   "chopin-1-zyczenie": {
     "midi-device": 2,
@@ -2540,8 +2446,7 @@
     "trill-mark": 6,
     "pedal": 54,
     "sound@tempo": 1,
-    "time@print-object": 2,
-    "note@print-object": 2
+    "time@print-object": 2
   },
   "chopin-2-wiosna": {
     "midi-device": 2,
@@ -2582,8 +2487,7 @@
     "extend": 11,
     "pedal": 2,
     "dot@placement": 17,
-    "tuplet": 1,
-    "note@print-object": 3
+    "tuplet": 1
   },
   "coleridge-taylor-2-when-i-am-dead-my-dearest": {
     "midi-device": 2,
@@ -2599,8 +2503,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "sound@dynamics": 16,
-    "extend": 16,
-    "note@print-object": 1
+    "extend": 16
   },
   "coleridge-taylor-3-oh-roses-for-the-flush-of-youth": {
     "midi-device": 2,
@@ -2618,8 +2521,7 @@
     "sound@dynamics": 12,
     "extend": 9,
     "dashes": 14,
-    "pedal": 8,
-    "note@print-object": 28
+    "pedal": 8
   },
   "coleridge-taylor-4-she-sat-and-sang-alway": {
     "midi-device": 2,
@@ -2637,8 +2539,7 @@
     "sound@dynamics": 14,
     "extend": 13,
     "dashes": 10,
-    "wedge": 1,
-    "note@print-object": 8
+    "wedge": 1
   },
   "coleridge-taylor-5-unmindful-of-the-roses": {
     "midi-device": 2,
@@ -2655,8 +2556,7 @@
     "direction@system": 1,
     "sound@dynamics": 11,
     "dashes": 4,
-    "extend": 5,
-    "note@print-object": 10
+    "extend": 5
   },
   "coleridge-taylor-6-too-late-for-love": {
     "midi-device": 2,
@@ -2676,8 +2576,7 @@
     "wedge": 5,
     "clef@after-barline": 2,
     "clef": 1,
-    "dashes": 2,
-    "note@print-object": 24
+    "dashes": 2
   },
   "coleridge-taylor-oh-the-summer": {
     "midi-device": 3,
@@ -2691,9 +2590,7 @@
     "metronome@parentheses": 1,
     "direction@system": 1,
     "sound@dynamics": 29,
-    "extend": 21,
-    "other-direction": 1,
-    "note@print-object": 1
+    "extend": 21
   },
   "coleridge-taylor-viking-song": {
     "midi-device": 3,
@@ -2722,7 +2619,6 @@
     "note": 9,
     "extend": 5,
     "sound@dynamics": 2,
-    "other-direction": 2,
     "time": 1,
     "note@print-object": 3
   },
@@ -2741,7 +2637,7 @@
     "direction@system": 14,
     "sound@dynamics": 10,
     "extend": 8,
-    "note@print-object": 5
+    "note@print-object": 1
   },
   "cornelius-1-in-lust-und-schmerzen": {
     "midi-device": 2,
@@ -2756,8 +2652,7 @@
     "identification": 1,
     "direction@system": 1,
     "sound@dynamics": 15,
-    "extend": 26,
-    "note@print-object": 284
+    "extend": 26
   },
   "cornelius-1-untreu": {
     "midi-device": 2,
@@ -2774,8 +2669,7 @@
     "direction@system": 1,
     "dashes": 4,
     "sound@dynamics": 8,
-    "pedal": 12,
-    "note@print-object": 7
+    "pedal": 12
   },
   "cornelius-2-auf-ein-schlummerndes-kind": {
     "midi-device": 2,
@@ -2808,7 +2702,6 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "pedal": 14,
-    "note@print-object": 1,
     "notehead@filled": 1
   },
   "cornelius-3-wiegenlied": {
@@ -2827,7 +2720,6 @@
     "direction@system": 1,
     "extend": 19,
     "dashes": 2,
-    "note@print-object": 4,
     "ending": 1
   },
   "cornelius-4-schmetterling": {
@@ -2845,8 +2737,7 @@
     "direction@system": 1,
     "sound@dynamics": 3,
     "dashes": 2,
-    "extend": 1,
-    "note@print-object": 5
+    "extend": 1
   },
   "cornelius-5-nachts": {
     "midi-device": 2,
@@ -2934,8 +2825,7 @@
     "clef@after-barline": 3,
     "clef": 1,
     "pedal": 6,
-    "dashes": 4,
-    "note@print-object": 2
+    "dashes": 4
   },
   "davies-1-the-apology": {
     "midi-device": 5,
@@ -2952,8 +2842,7 @@
     "metronome@parentheses": 2,
     "direction@system": 1,
     "sound@dynamics": 25,
-    "extend": 12,
-    "note@print-object": 4
+    "extend": 12
   },
   "davies-2-old-woman": {
     "midi-device": 5,
@@ -2972,8 +2861,7 @@
     "sound@dynamics": 20,
     "extend": 13,
     "clef@after-barline": 1,
-    "pedal": 2,
-    "note@print-object": 8
+    "pedal": 2
   },
   "davies-3-a-tragedy": {
     "midi-device": 5,
@@ -3030,8 +2918,7 @@
     "sound@dynamics": 64,
     "type@size": 7,
     "extend": 11,
-    "pedal": 2,
-    "note@print-object": 10
+    "pedal": 2
   },
   "davies-6-bless-you": {
     "midi-device": 5,
@@ -3071,8 +2958,7 @@
     "sound@dynamics": 10,
     "extend": 27,
     "pedal": 2,
-    "clef@after-barline": 1,
-    "note@print-object": 12
+    "clef@after-barline": 1
   },
   "davies-8-o-my-little-sixpence": {
     "midi-device": 5,
@@ -3089,8 +2975,7 @@
     "direction@system": 5,
     "sound@dynamics": 49,
     "extend": 15,
-    "sound@tempo": 2,
-    "note@print-object": 11
+    "sound@tempo": 2
   },
   "debussy-1-c-est-l-extase-langoureuse": {
     "midi-device": 2,
@@ -3108,7 +2993,6 @@
     "sound@dynamics": 34,
     "extend": 3,
     "dashes": 10,
-    "note@print-object": 4,
     "words@enclosure": 1
   },
   "debussy-1-l-ame-evaporee": {
@@ -3127,8 +3011,7 @@
     "sound@dynamics": 17,
     "extend": 2,
     "cue": 2,
-    "type@size": 1,
-    "note@print-object": 16
+    "type@size": 1
   },
   "debussy-1-rondel-le-temps-a-laisse-son-manteau": {
     "midi-device": 2,
@@ -3150,8 +3033,7 @@
     "direction@system": 5,
     "dashes": 6,
     "staff-layout": 22,
-    "sound@dynamics": 13,
-    "note@print-object": 9
+    "sound@dynamics": 13
   },
   "debussy-2-il-pleure-dans-mon-coeur": {
     "midi-device": 2,
@@ -3169,8 +3051,7 @@
     "sound@dynamics": 60,
     "extend": 7,
     "notehead": 17,
-    "dot@placement": 13,
-    "note@print-object": 10
+    "dot@placement": 13
   },
   "debussy-2-la-grotte-aupres-de-cette-grotte-sombre": {
     "midi-device": 2,
@@ -3192,9 +3073,7 @@
     "extend": 1,
     "staff-layout": 22,
     "sound@dynamics": 16,
-    "stem": 1,
-    "note@print-object": 19,
-    "notehead@parentheses": 1
+    "stem": 1
   },
   "debussy-2-les-cloches": {
     "midi-device": 2,
@@ -3211,7 +3090,6 @@
     "direction@system": 2,
     "sound@dynamics": 12,
     "dashes": 2,
-    "note@print-object": 2,
     "notehead@filled": 5
   },
   "debussy-3-rondel-pour-ce-que-plaisance-est-morte": {
@@ -3232,8 +3110,7 @@
     "direction@system": 1,
     "staff-layout": 22,
     "sound@dynamics": 18,
-    "dashes": 2,
-    "note@print-object": 21
+    "dashes": 2
   },
   "debussy-mandoline": {
     "midi-device": 2,
@@ -3254,8 +3131,7 @@
     "extend": 19,
     "wedge": 2,
     "staff-layout": 38,
-    "pedal": 2,
-    "note@print-object": 8
+    "pedal": 2
   },
   "delius-1-il-pleure-dans-mon-cœur": {
     "midi-device": 2,
@@ -3275,7 +3151,6 @@
     "extend": 1,
     "dot@placement": 3,
     "stem": 1,
-    "note@print-object": 5,
     "notehead@filled": 1
   },
   "delius-1-it-was-a-lover-and-his-lass": {
@@ -3290,8 +3165,7 @@
     "movement-title": 1,
     "identification": 1,
     "sound@dynamics": 39,
-    "extend": 17,
-    "note@print-object": 1
+    "extend": 17
   },
   "delius-2-le-ciel-est-par-dessus-le-toit": {
     "midi-device": 2,
@@ -3308,8 +3182,7 @@
     "direction@system": 1,
     "sound@dynamics": 16,
     "extend": 1,
-    "dot@placement": 2,
-    "note@print-object": 3
+    "dot@placement": 2
   },
   "delius-2-so-white-so-soft-so-sweet-is-she": {
     "midi-device": 2,
@@ -3342,8 +3215,7 @@
     "sound@dynamics": 26,
     "extend": 12,
     "trill-mark": 2,
-    "wavy-line": 4,
-    "note@print-object": 2
+    "wavy-line": 4
   },
   "delius-4-to-daffodils": {
     "midi-device": 2,
@@ -3377,8 +3249,7 @@
     "measure@implicit": 2,
     "sound@tempo": 1,
     "direction@system": 1,
-    "sound@dynamics": 1,
-    "note@print-object": 3
+    "sound@dynamics": 1
   },
   "dickson-drifting": {
     "midi-device": 2,
@@ -3393,8 +3264,7 @@
     "identification": 1,
     "sound@dynamics": 26,
     "dashes": 8,
-    "extend": 2,
-    "note@print-object": 13
+    "extend": 2
   },
   "dickson-the-brook": {
     "midi-device": 2,
@@ -3430,8 +3300,7 @@
     "measure": 12,
     "sound@dynamics": 22,
     "extend": 3,
-    "dashes": 8,
-    "note@print-object": 4
+    "dashes": 8
   },
   "donaudy-10-spirate-pur-spirate": {
     "midi-device": 2,
@@ -3541,7 +3410,6 @@
     "stem": 1,
     "pedal": 4,
     "fingering": 4,
-    "note@print-object": 9,
     "words@color": 1
   },
   "elgar-1-the-torch": {
@@ -3562,7 +3430,7 @@
     "dashes": 4,
     "type@size": 4,
     "pedal": 14,
-    "note@print-object": 3
+    "note@print-object": 1
   },
   "elgar-2-queen-mary-s-song": {
     "midi-device": 2,
@@ -3580,8 +3448,7 @@
     "sound@dynamics": 18,
     "extend": 27,
     "type@size": 3,
-    "pedal": 42,
-    "note@print-object": 24
+    "pedal": 42
   },
   "elgar-2-the-river": {
     "midi-device": 2,
@@ -3600,8 +3467,7 @@
     "extend": 8,
     "cue": 2,
     "pedal": 10,
-    "fermata": 1,
-    "note@print-object": 3
+    "fermata": 1
   },
   "elgar-3-a-song-of-autumn": {
     "midi-device": 2,
@@ -3621,8 +3487,7 @@
     "extend": 22,
     "cue": 7,
     "pedal": 10,
-    "type@size": 5,
-    "note@print-object": 1
+    "type@size": 5
   },
   "elgar-4-the-poet-s-life": {
     "midi-device": 2,
@@ -3640,8 +3505,7 @@
     "sound@dynamics": 29,
     "extend": 41,
     "cue": 22,
-    "pedal": 62,
-    "note@print-object": 1
+    "pedal": 62
   },
   "elgar-5-through-the-long-days": {
     "midi-device": 2,
@@ -3658,8 +3522,7 @@
     "direction@system": 1,
     "sound@dynamics": 25,
     "extend": 10,
-    "pedal": 18,
-    "note@print-object": 11
+    "pedal": 18
   },
   "elgar-6-rondel": {
     "midi-device": 2,
@@ -3679,8 +3542,7 @@
     "cue": 8,
     "type@size": 34,
     "non-arpeggiate": 3,
-    "pedal": 4,
-    "note@print-object": 10
+    "pedal": 4
   },
   "elgar-is-she-not-passing-fair": {
     "midi-device": 2,
@@ -3697,8 +3559,7 @@
     "extend": 19,
     "dashes": 10,
     "cue": 4,
-    "pedal": 8,
-    "note@print-object": 25
+    "pedal": 8
   },
   "faisst-1-altdeutsches-lied": {
     "midi-device": 2,
@@ -3739,8 +3600,7 @@
     "direction@system": 2,
     "sound@dynamics": 34,
     "extend": 2,
-    "dashes": 8,
-    "note@print-object": 16
+    "dashes": 8
   },
   "faisst-1-stimme-eines-seligen-geistes": {
     "midi-device": 2,
@@ -3758,8 +3618,7 @@
     "sound@dynamics": 12,
     "extend": 4,
     "beam@fan": 1,
-    "dashes": 4,
-    "note@print-object": 7
+    "dashes": 4
   },
   "faisst-1-unsern-getreuen": {
     "midi-device": 2,
@@ -3778,8 +3637,7 @@
     "type@size": 6,
     "cue": 3,
     "sound@dynamics": 15,
-    "dashes": 2,
-    "note@print-object": 17
+    "dashes": 2
   },
   "faisst-2-das-brunnlein": {
     "midi-device": 2,
@@ -3794,8 +3652,7 @@
     "identification": 1,
     "sound@tempo": 1,
     "direction@system": 1,
-    "sound@dynamics": 28,
-    "note@print-object": 13
+    "sound@dynamics": 28
   },
   "faisst-2-das-mitleidige-madel": {
     "midi-device": 2,
@@ -3813,10 +3670,8 @@
     "extend": 6,
     "sound@dynamics": 26,
     "dashes": 6,
-    "other-direction": 1,
     "dot@placement": 2,
-    "pedal": 2,
-    "note@print-object": 10
+    "pedal": 2
   },
   "faisst-2-niederlandisches-wiegenlied": {
     "midi-device": 2,
@@ -3845,13 +3700,11 @@
     "identification": 1,
     "measure@implicit": 2,
     "sound@dynamics": 74,
-    "other-direction": 3,
     "cue": 2,
     "type@size": 5,
     "other-notation": 1,
     "dashes": 2,
-    "scoop": 1,
-    "note@print-object": 8
+    "scoop": 1
   },
   "faltis-1-unklarheit": {
     "midi-device": 2,
@@ -3872,8 +3725,7 @@
     "sound@tempo": 1,
     "pedal": 100,
     "bracket": 4,
-    "non-arpeggiate": 1,
-    "note@print-object": 33
+    "non-arpeggiate": 1
   },
   "faltis-2-zeig-mir-dein-wahres-bild": {
     "midi-device": 2,
@@ -3891,8 +3743,7 @@
     "direction@system": 1,
     "sound@dynamics": 3,
     "extend": 6,
-    "pedal": 38,
-    "note@print-object": 8
+    "pedal": 38
   },
   "faltis-3-sprich": {
     "midi-device": 2,
@@ -3912,7 +3763,7 @@
     "dashes": 6,
     "sound@tempo": 2,
     "pedal": 56,
-    "note@print-object": 7
+    "note@print-object": 1
   },
   "farrenc-le-berger-fidele": {
     "midi-device": 2,
@@ -3948,7 +3799,6 @@
     "dashes": 2,
     "wedge": 2,
     "sound@tempo": 1,
-    "note@print-object": 35,
     "notehead@filled": 3
   },
   "faure-2-au-cimetiere": {
@@ -3985,8 +3835,7 @@
     "sound@dynamics": 18,
     "extend": 18,
     "dot@placement": 5,
-    "pedal": 32,
-    "note@print-object": 16
+    "pedal": 32
   },
   "faure-3-barcarolle": {
     "midi-device": 2,
@@ -4041,8 +3890,7 @@
     "sound@dynamics": 20,
     "sound@tempo": 2,
     "notehead": 58,
-    "pedal": 108,
-    "note@print-object": 86
+    "pedal": 108
   },
   "faure-4-la-rose": {
     "midi-device": 2,
@@ -4061,9 +3909,7 @@
     "extend": 7,
     "pedal": 76,
     "notehead": 1,
-    "sound@tempo": 1,
-    "note@print-object": 4,
-    "other-dynamics": 1
+    "sound@tempo": 1
   },
   "faure-vocalise-etude": {
     "midi-device": 2,
@@ -4081,8 +3927,7 @@
     "direction@system": 1,
     "sound@dynamics": 14,
     "wedge": 13,
-    "staff-layout": 22,
-    "note@print-object": 3
+    "staff-layout": 22
   },
   "ferrari-le-sommeil": {
     "midi-device": 2,
@@ -4100,10 +3945,8 @@
     "dashes": 4,
     "non-arpeggiate": 1,
     "dot@placement": 2,
-    "other-direction": 2,
     "stem": 1,
-    "type@size": 1,
-    "note@print-object": 19
+    "type@size": 1
   },
   "ferrari-lontan-dagli-occhi-lontan-dal-cuore-op-17": {
     "midi-device": 2,
@@ -4119,8 +3962,7 @@
     "extend": 31,
     "other-notation": 4,
     "sound@dynamics": 7,
-    "pedal": 26,
-    "note@print-object": 1
+    "pedal": 26
   },
   "flegier-le-cor": {
     "midi-device": 2,
@@ -4158,8 +4000,7 @@
     "sound@tempo": 4,
     "direction@system": 4,
     "sound@dynamics": 26,
-    "pedal": 22,
-    "note@print-object": 8
+    "pedal": 22
   },
   "franz-10-schlummerlied": {
     "midi-device": 2,
@@ -4181,7 +4022,6 @@
     "pedal": 170,
     "fermata": 1,
     "wedge": 1,
-    "note@print-object": 13,
     "accidental": 11
   },
   "franz-11-voglein-wohin-so-schnell": {
@@ -4219,8 +4059,7 @@
     "dashes": 2,
     "pedal": 42,
     "notehead": 1,
-    "fermata": 1,
-    "note@print-object": 5
+    "fermata": 1
   },
   "franz-2-nachtlied": {
     "midi-device": 2,
@@ -4236,8 +4075,7 @@
     "sound@tempo": 13,
     "direction@system": 13,
     "sound@dynamics": 20,
-    "pedal": 130,
-    "note@print-object": 9
+    "pedal": 130
   },
   "franz-3-die-lotosblume": {
     "midi-device": 2,
@@ -4254,8 +4092,7 @@
     "direction@system": 1,
     "sound@dynamics": 9,
     "extend": 9,
-    "pedal": 96,
-    "note@print-object": 39
+    "pedal": 96
   },
   "franz-4-nun-holt-mir-eine-kanne-wein": {
     "midi-device": 2,
@@ -4273,8 +4110,7 @@
     "direction@system": 3,
     "sound@dynamics": 20,
     "extend": 4,
-    "pedal": 34,
-    "note@print-object": 13
+    "pedal": 34
   },
   "freer-1-the-boat-is-chafing-at-our-long-delay": {
     "midi-device": 2,
@@ -4290,8 +4126,7 @@
     "sound@tempo": 2,
     "direction@system": 2,
     "sound@dynamics": 7,
-    "extend": 4,
-    "note@print-object": 1
+    "extend": 4
   },
   "freer-2-daughter-of-egypt-veil-thine-eyes": {
     "midi-device": 2,
@@ -4307,7 +4142,6 @@
     "sound@tempo": 2,
     "direction@system": 2,
     "sound@dynamics": 5,
-    "note@print-object": 9,
     "notehead@filled": 2
   },
   "gabriel-alone": {
@@ -4344,7 +4178,7 @@
     "stem": 1,
     "notehead": 2,
     "staff-size": 1,
-    "note@print-object": 22,
+    "note@print-object": 1,
     "ending": 2
   },
   "gabriel-sacred-vows": {
@@ -4363,8 +4197,7 @@
     "measure": 2,
     "measure@implicit": 2,
     "extend": 6,
-    "sound@dynamics": 5,
-    "note@print-object": 4
+    "sound@dynamics": 5
   },
   "gabriel-the-skipper-and-his-boy": {
     "midi-device": 2,
@@ -4377,8 +4210,7 @@
     "identification": 1,
     "sound@tempo": 2,
     "direction@system": 2,
-    "sound@dynamics": 16,
-    "note@print-object": 6
+    "sound@dynamics": 16
   },
   "gail-le-serment": {
     "midi-device": 3,
@@ -4468,8 +4300,7 @@
     "direction@system": 1,
     "sound@dynamics": 23,
     "extend": 6,
-    "pedal": 54,
-    "note@print-object": 2
+    "pedal": 54
   },
   "german-3-my-song-is-of-the-sturdy-north": {
     "midi-device": 2,
@@ -4490,8 +4321,7 @@
     "sound@tempo": 2,
     "type@size": 6,
     "cue": 1,
-    "pedal": 36,
-    "note@print-object": 4
+    "pedal": 36
   },
   "gonzaga-a-mulatinha": {
     "midi-device": 2,
@@ -4588,7 +4418,6 @@
     "extend": 2,
     "ending": 1,
     "dashes": 2,
-    "note@print-object": 2,
     "words": 1
   },
   "gounod-1-le-premier-jour-de-mai": {
@@ -4606,8 +4435,7 @@
     "direction@system": 11,
     "extend": 7,
     "dashes": 8,
-    "sound@dynamics": 13,
-    "note@print-object": 8
+    "sound@dynamics": 13
   },
   "gounod-2-o-ma-belle-rebelle": {
     "midi-device": 2,
@@ -4642,8 +4470,7 @@
     "extend": 13,
     "sound@dynamics": 17,
     "pedal": 94,
-    "dot@placement": 2,
-    "note@print-object": 18
+    "dot@placement": 2
   },
   "gounod-4-chant-d-automne": {
     "midi-device": 2,
@@ -4659,8 +4486,7 @@
     "extend": 1,
     "sound@dynamics": 16,
     "pedal": 74,
-    "dashes": 2,
-    "note@print-object": 33
+    "dashes": 2
   },
   "gounod-5-le-lever": {
     "midi-device": 2,
@@ -4699,8 +4525,7 @@
     "stem": 2,
     "notehead": 2,
     "dot@placement": 3,
-    "dashes": 2,
-    "note@print-object": 36
+    "dashes": 2
   },
   "gounod-le-soir-cg-441": {
     "midi-device": 2,
@@ -4762,7 +4587,6 @@
     "type@size": 16,
     "ending": 2,
     "turn": 1,
-    "staff-details": 2,
     "note": 12,
     "note@print-object": 5,
     "ending@print-object": 1,
@@ -4830,8 +4654,7 @@
     "sound@dynamics": 32,
     "extend": 23,
     "trill-mark": 3,
-    "wavy-line": 2,
-    "note@print-object": 5
+    "wavy-line": 2
   },
   "grandval-les-lucioles": {
     "midi-device": 2,
@@ -4860,8 +4683,7 @@
     "sound@tempo": 7,
     "direction@system": 7,
     "extend": 16,
-    "sound@dynamics": 18,
-    "note@print-object": 4
+    "sound@dynamics": 18
   },
   "gray-after-so-long": {
     "midi-device": 2,
@@ -4877,8 +4699,7 @@
     "extend": 16,
     "cue": 8,
     "dashes": 8,
-    "sound@dynamics": 2,
-    "note@print-object": 4
+    "sound@dynamics": 2
   },
   "gray-he-doesn-t-love-me": {
     "midi-device": 2,
@@ -4935,8 +4756,7 @@
     "extend": 1,
     "dashes": 12,
     "sound@dynamics": 6,
-    "pedal": 2,
-    "note@print-object": 9
+    "pedal": 2
   },
   "gray-under-the-cliffs": {
     "midi-device": 2,
@@ -4950,8 +4770,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "cue": 8,
-    "sound@dynamics": 2,
-    "note@print-object": 8
+    "sound@dynamics": 2
   },
   "gray-unforgotten": {
     "midi-device": 2,
@@ -4983,8 +4802,7 @@
     "extend": 4,
     "dashes": 10,
     "clef@after-barline": 2,
-    "clef": 1,
-    "note@print-object": 19
+    "clef": 1
   },
   "greger-1-auf-den-schwingen-der-nacht": {
     "midi-device": 2,
@@ -5019,8 +4837,7 @@
     "measure@implicit": 2,
     "extend": 2,
     "sound@dynamics": 7,
-    "pedal": 4,
-    "note@print-object": 14
+    "pedal": 4
   },
   "greger-1-kumm-mit-op-32": {
     "midi-device": 2,
@@ -5039,8 +4856,7 @@
     "extend": 3,
     "sound@dynamics": 3,
     "pedal": 6,
-    "clef@after-barline": 1,
-    "note@print-object": 4
+    "clef@after-barline": 1
   },
   "greger-2-es-duften-suss-die-linden": {
     "midi-device": 2,
@@ -5058,8 +4874,7 @@
     "sound@dynamics": 11,
     "extend": 1,
     "fermata": 2,
-    "pedal": 6,
-    "note@print-object": 5
+    "pedal": 6
   },
   "greger-2-o-geh-nicht-voruber": {
     "midi-device": 2,
@@ -5077,8 +4892,7 @@
     "direction@system": 1,
     "extend": 1,
     "sound@dynamics": 2,
-    "fingering": 11,
-    "note@print-object": 1
+    "fingering": 11
   },
   "greger-3-ihr-gartchen": {
     "midi-device": 2,
@@ -5095,8 +4909,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "sound@dynamics": 3,
-    "dashes": 2,
-    "note@print-object": 1
+    "dashes": 2
   },
   "greger-liebeslied": {
     "midi-device": 2,
@@ -5112,8 +4925,7 @@
     "extend": 3,
     "cue": 3,
     "sound@dynamics": 3,
-    "lyric@print-object": 1,
-    "note@print-object": 12
+    "lyric@print-object": 1
   },
   "guest-marion-or-will-ye-gang-to-the-burn-side": {
     "midi-device": 2,
@@ -5131,8 +4943,7 @@
     "turn": 4,
     "measure": 2,
     "measure-layout": 2,
-    "inverted-turn": 2,
-    "note@print-object": 34
+    "inverted-turn": 2
   },
   "guest-the-bonnie-wee-wife": {
     "midi-device": 3,
@@ -5149,8 +4960,6 @@
     "dashes": 2,
     "extend": 2,
     "staff-size": 1,
-    "note@print-object": 13,
-    "other-dynamics": 8,
     "notehead@filled": 5
   },
   "gurney-1-orpheus": {
@@ -5169,8 +4978,7 @@
     "sound@dynamics": 33,
     "extend": 11,
     "dashes": 2,
-    "pedal": 6,
-    "note@print-object": 4
+    "pedal": 6
   },
   "gurney-2-tears": {
     "midi-device": 2,
@@ -5186,8 +4994,7 @@
     "sound@tempo": 3,
     "direction@system": 3,
     "sound@dynamics": 36,
-    "extend": 8,
-    "note@print-object": 2
+    "extend": 8
   },
   "gurney-3-under-the-greenwood-tree": {
     "midi-device": 2,
@@ -5221,8 +5028,7 @@
     "direction@system": 1,
     "sound@dynamics": 22,
     "extend": 11,
-    "pedal": 14,
-    "note@print-object": 2
+    "pedal": 14
   },
   "gurney-5-spring": {
     "midi-device": 2,
@@ -5242,7 +5048,6 @@
     "bracket": 2,
     "dot@placement": 3,
     "pedal": 4,
-    "note@print-object": 2,
     "words@color": 1
   },
   "gurney-i-will-go-with-my-father-a-ploughing": {
@@ -5257,8 +5062,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "sound@dynamics": 23,
-    "extend": 6,
-    "note@print-object": 7
+    "extend": 6
   },
   "hahn-5-l-heure-exquise": {
     "midi-device": 2,
@@ -5279,8 +5083,7 @@
     "sound@dynamics": 14,
     "extend": 1,
     "staff-layout": 22,
-    "notehead": 20,
-    "note@print-object": 5
+    "notehead": 20
   },
   "hahn-a-chloris": {
     "midi-device": 2,
@@ -5298,8 +5101,7 @@
     "direction@system": 3,
     "sound@dynamics": 7,
     "extend": 11,
-    "staff-layout": 20,
-    "note@print-object": 2
+    "staff-layout": 20
   },
   "hardelot-afterwards-love": {
     "midi-device": 2,
@@ -5315,8 +5117,7 @@
     "sound@dynamics": 18,
     "extend": 4,
     "pedal": 64,
-    "dot@placement": 9,
-    "note@print-object": 2
+    "dot@placement": 9
   },
   "hardelot-bouquet-de-violettes": {
     "midi-device": 2,
@@ -5353,8 +5154,7 @@
     "dashes": 12,
     "dot@placement": 2,
     "cue": 9,
-    "pedal": 60,
-    "note@print-object": 13
+    "pedal": 60
   },
   "hardelot-i-knew": {
     "midi-device": 2,
@@ -5370,8 +5170,7 @@
     "sound@dynamics": 21,
     "extend": 11,
     "cue": 2,
-    "pedal": 78,
-    "note@print-object": 1
+    "pedal": 78
   },
   "hardelot-i-know-a-lovely-garden": {
     "midi-device": 2,
@@ -5387,8 +5186,7 @@
     "sound@dynamics": 11,
     "extend": 7,
     "cue": 3,
-    "pedal": 58,
-    "note@print-object": 13
+    "pedal": 58
   },
   "hardelot-in-1822": {
     "midi-device": 2,
@@ -5426,8 +5224,7 @@
     "type@size": 11,
     "pedal": 54,
     "dot@placement": 31,
-    "dashes": 2,
-    "note@print-object": 6
+    "dashes": 2
   },
   "hawkins-anglerfish": {
     "defaults": 1,
@@ -5441,9 +5238,7 @@
     "credit": 3,
     "system-layout": 20,
     "staff-layout": 140,
-    "instruments": 1,
     "metronome@parentheses": 2,
-    "instrument": 933,
     "harmony": 10,
     "rehearsal": 1,
     "sound@dynamics": 78,
@@ -5454,13 +5249,9 @@
     "sound@tempo": 1,
     "backup": 1,
     "clef": 2,
-    "staff-tuning": 10,
-    "string": 1084,
-    "fret": 1084,
     "slide": 28,
     "slur": 6,
     "wedge": 6,
-    "note@print-object": 1,
     "key": 4
   },
   "haydn-1-despair-hob-xxvia28": {
@@ -5483,8 +5274,7 @@
     "stem": 24,
     "type@size": 24,
     "notehead": 24,
-    "dot@placement": 20,
-    "note@print-object": 2
+    "dot@placement": 20
   },
   "haydn-10-recollection-hob-xxvia26": {
     "midi-device": 2,
@@ -5503,8 +5293,7 @@
     "extend": 21,
     "cue": 2,
     "measure": 2,
-    "sound@dynamics": 37,
-    "note@print-object": 8
+    "sound@dynamics": 37
   },
   "haydn-2-fidelity-hob-xxvia30": {
     "midi-device": 2,
@@ -5546,8 +5335,7 @@
     "sound@dynamics": 29,
     "clef": 1,
     "dashes": 6,
-    "trill-mark": 2,
-    "note@print-object": 4
+    "trill-mark": 2
   },
   "haydn-4-sailor-s-song-hob-xxvia31": {
     "midi-device": 2,
@@ -5583,8 +5371,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "extend": 6,
-    "sound@dynamics": 24,
-    "note@print-object": 6
+    "sound@dynamics": 24
   },
   "haydn-6-a-pastoral-song-hob-xxvia27": {
     "midi-device": 2,
@@ -5603,8 +5390,7 @@
     "measure": 4,
     "extend": 2,
     "sound@dynamics": 12,
-    "notehead": 1,
-    "note@print-object": 7
+    "notehead": 1
   },
   "haydn-7-the-mermaid-s-song-hob-xxvia25": {
     "midi-device": 2,
@@ -5620,8 +5406,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "extend": 16,
-    "sound@dynamics": 18,
-    "note@print-object": 6
+    "sound@dynamics": 18
   },
   "hensel-1-das-heimweh": {
     "midi-device": 2,
@@ -5654,8 +5439,7 @@
     "sound@tempo": 2,
     "direction@system": 2,
     "sound@dynamics": 17,
-    "pedal": 16,
-    "note@print-object": 10
+    "pedal": 16
   },
   "hensel-1-sehnsucht": {
     "midi-device": 2,
@@ -5671,8 +5455,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "sound@dynamics": 6,
-    "extend": 14,
-    "note@print-object": 1
+    "extend": 14
   },
   "hensel-2-italien": {
     "midi-device": 2,
@@ -5706,8 +5489,7 @@
     "sound@dynamics": 25,
     "dashes": 10,
     "extend": 1,
-    "dot@placement": 4,
-    "note@print-object": 1
+    "dot@placement": 4
   },
   "hensel-3-die-nonne": {
     "midi-device": 2,
@@ -5722,8 +5504,7 @@
     "identification": 1,
     "sound@tempo": 1,
     "direction@system": 1,
-    "sound@dynamics": 6,
-    "note@print-object": 1
+    "sound@dynamics": 6
   },
   "hensel-3-suleika-und-hatem": {
     "midi-device": 3,
@@ -5796,8 +5577,7 @@
     "extend": 4,
     "dashes": 22,
     "pedal": 14,
-    "trill-mark": 4,
-    "note@print-object": 4
+    "trill-mark": 4
   },
   "holmes-charme-du-jour": {
     "midi-device": 2,
@@ -5814,8 +5594,7 @@
     "extend": 20,
     "dashes": 18,
     "cue": 2,
-    "pedal": 202,
-    "note@print-object": 23
+    "pedal": 202
   },
   "holmes-la-chanson-de-jean-prouvaire": {
     "midi-device": 2,
@@ -5831,8 +5610,7 @@
     "sound@dynamics": 50,
     "extend": 4,
     "cue": 3,
-    "dashes": 6,
-    "note@print-object": 14
+    "dashes": 6
   },
   "holmes-le-ruban-rose": {
     "midi-device": 2,
@@ -5873,8 +5651,7 @@
     "dashes": 12,
     "pedal": 76,
     "dot@placement": 3,
-    "tie": 4,
-    "note@print-object": 16
+    "tie": 4
   },
   "holmes-ton-nom": {
     "midi-device": 2,
@@ -5937,8 +5714,7 @@
     "sound@dynamics": 24,
     "extend": 14,
     "cue": 1,
-    "notehead": 1,
-    "note@print-object": 16
+    "notehead": 1
   },
   "horrocks-the-blackbird": {
     "midi-device": 3,
@@ -5954,8 +5730,7 @@
     "direction@system": 1,
     "sound@dynamics": 59,
     "extend": 5,
-    "pedal": 2,
-    "note@print-object": 1
+    "pedal": 2
   },
   "horrocks-the-cuckoo": {
     "midi-device": 3,
@@ -5974,8 +5749,7 @@
     "extend": 2,
     "clef@after-barline": 1,
     "clef": 1,
-    "pedal": 2,
-    "note@print-object": 4
+    "pedal": 2
   },
   "ives-108-songs-my-mother-taught-me": {
     "midi-device": 2,
@@ -6033,8 +5807,7 @@
     "sound@dynamics": 15,
     "extend": 12,
     "dashes": 4,
-    "cue": 2,
-    "note@print-object": 4
+    "cue": 2
   },
   "jacobs-bond-3-the-angelus": {
     "midi-device": 2,
@@ -6054,7 +5827,6 @@
     "cue": 3,
     "dashes": 2,
     "pedal": 2,
-    "note@print-object": 11,
     "notehead@filled": 1
   },
   "jacobs-bond-because-i-am-your-friend": {
@@ -6069,8 +5841,7 @@
     "sound@tempo": 2,
     "direction@system": 2,
     "sound@dynamics": 8,
-    "extend": 18,
-    "note@print-object": 4
+    "extend": 18
   },
   "jacobs-bond-do-you-remember": {
     "midi-device": 2,
@@ -6085,8 +5856,7 @@
     "direction@system": 1,
     "extend": 1,
     "sound@dynamics": 5,
-    "pedal": 2,
-    "note@print-object": 1
+    "pedal": 2
   },
   "jaell-1-a-toi": {
     "midi-device": 2,
@@ -6104,7 +5874,7 @@
     "sound@dynamics": 14,
     "pedal": 14,
     "fingering": 12,
-    "note@print-object": 36,
+    "note@print-object": 4,
     "notehead@filled": 2
   },
   "jaell-1-quatre-heures-du-matin": {
@@ -6125,7 +5895,6 @@
     "extend": 6,
     "dashes": 6,
     "pedal": 16,
-    "note@print-object": 4,
     "notehead@filled": 6
   },
   "jaell-2-causeries-de-vagues": {
@@ -6169,7 +5938,7 @@
     "pedal": 2,
     "sound@dynamics": 19,
     "dashes": 8,
-    "note@print-object": 91,
+    "note@print-object": 8,
     "tie": 2,
     "notehead@filled": 1
   },
@@ -6190,7 +5959,6 @@
     "extend": 7,
     "dashes": 18,
     "pedal": 10,
-    "note@print-object": 5,
     "words@color": 1
   },
   "jaell-3-les-petits-oiseaux": {
@@ -6233,8 +6001,7 @@
     "sound@dynamics": 24,
     "pedal": 4,
     "dashes": 2,
-    "fingering": 6,
-    "note@print-object": 28
+    "fingering": 6
   },
   "jaell-5-en-ramant": {
     "midi-device": 2,
@@ -6301,7 +6068,6 @@
     "cue": 5,
     "type@size": 2,
     "pedal": 16,
-    "note@print-object": 4,
     "words@color": 1
   },
   "kinkel-2-die-geisterinsel": {
@@ -6338,8 +6104,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "extend": 8,
-    "sound@dynamics": 8,
-    "note@print-object": 12
+    "sound@dynamics": 8
   },
   "kinkel-2-rheinsage": {
     "midi-device": 2,
@@ -6358,8 +6123,7 @@
     "cue": 9,
     "stem": 4,
     "notehead": 2,
-    "sound@dynamics": 5,
-    "note@print-object": 16
+    "sound@dynamics": 5
   },
   "kinkel-3-der-seejungfern-gesang": {
     "midi-device": 3,
@@ -6416,7 +6180,6 @@
     "sound@dynamics": 9,
     "cue": 1,
     "pedal": 2,
-    "note@print-object": 2,
     "words": 2
   },
   "kralik-0-einleitung": {
@@ -6441,7 +6204,6 @@
     "dashes": 2,
     "other-notation": 4,
     "bracket": 6,
-    "note@print-object": 64,
     "accidental": 2
   },
   "kralik-1-die-sprode": {
@@ -6476,8 +6238,7 @@
     "direction@system": 1,
     "sound@dynamics": 3,
     "cue": 1,
-    "pedal": 2,
-    "note@print-object": 1
+    "pedal": 2
   },
   "kralik-2-himmelschlussel": {
     "midi-device": 2,
@@ -6493,8 +6254,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "sound@dynamics": 13,
-    "pedal": 12,
-    "note@print-object": 10
+    "pedal": 12
   },
   "kralik-3-veilchen": {
     "midi-device": 2,
@@ -6511,8 +6271,7 @@
     "direction@system": 1,
     "cue": 2,
     "sound@dynamics": 9,
-    "pedal": 10,
-    "note@print-object": 7
+    "pedal": 10
   },
   "kralik-5-rosen": {
     "midi-device": 2,
@@ -6531,8 +6290,7 @@
     "extend": 1,
     "cue": 5,
     "pedal": 10,
-    "dot@placement": 2,
-    "note@print-object": 7
+    "dot@placement": 2
   },
   "lang-1-in-welschland": {
     "midi-device": 2,
@@ -6552,8 +6310,7 @@
     "sound@dynamics": 38,
     "notehead": 3,
     "pedal": 20,
-    "dot@placement": 6,
-    "note@print-object": 10
+    "dot@placement": 6
   },
   "lang-1-traumbild": {
     "midi-device": 3,
@@ -6574,7 +6331,7 @@
     "extend": 7,
     "stem": 1,
     "pedal": 2,
-    "note@print-object": 11
+    "note@print-object": 1
   },
   "lang-2-herz-mein-herz-so-schweig-auch-du": {
     "midi-device": 3,
@@ -6592,8 +6349,7 @@
     "sound@dynamics": 42,
     "extend": 15,
     "notehead": 1,
-    "pedal": 4,
-    "note@print-object": 2
+    "pedal": 4
   },
   "lang-2-wenn-du-warst-mein-eigen": {
     "midi-device": 2,
@@ -6612,8 +6368,7 @@
     "sound@dynamics": 9,
     "extend": 5,
     "dashes": 2,
-    "pedal": 2,
-    "note@print-object": 2
+    "pedal": 2
   },
   "lang-3-der-himmel-mit-all-seinen-sonnen-war-mein": {
     "midi-device": 2,
@@ -6648,8 +6403,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "sound@dynamics": 12,
-    "extend": 4,
-    "note@print-object": 4
+    "extend": 4
   },
   "lang-am-bache-op-20": {
     "midi-device": 2,
@@ -6664,7 +6418,7 @@
     "direction@system": 1,
     "sound@dynamics": 16,
     "pedal": 2,
-    "note@print-object": 4
+    "note@print-object": 1
   },
   "lang-auf-der-reise-op-22": {
     "midi-device": 2,
@@ -6676,12 +6430,12 @@
     "work": 1,
     "identification": 1,
     "sound@tempo": 1,
+    "direction@placement": 1,
     "direction@system": 1,
     "sound@dynamics": 35,
     "extend": 6,
     "turn": 1,
     "pedal": 4,
-    "note@print-object": 3,
     "words": 1
   },
   "le-beau-1-fruhlingsanfang": {
@@ -6698,8 +6452,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "sound@dynamics": 28,
-    "pedal": 30,
-    "note@print-object": 1
+    "pedal": 30
   },
   "le-beau-1-gruss-an-die-nacht": {
     "midi-device": 2,
@@ -6731,7 +6484,6 @@
     "direction@system": 1,
     "sound@dynamics": 22,
     "pedal": 136,
-    "note@print-object": 69,
     "words@color": 1
   },
   "le-beau-2-ein-gebet": {
@@ -6817,8 +6569,7 @@
     "cue": 3,
     "extend": 4,
     "dashes": 4,
-    "staff-size": 1,
-    "note@print-object": 11
+    "staff-size": 1
   },
   "lehmann-1-there-s-a-bird-beneath-your-window": {
     "midi-device": 2,
@@ -6837,7 +6588,6 @@
     "sound@dynamics": 6,
     "cue": 5,
     "extend": 3,
-    "note@print-object": 1,
     "words@enclosure": 1
   },
   "lehmann-2-along-the-sunny-lane": {
@@ -6857,8 +6607,7 @@
     "extend": 6,
     "type@size": 8,
     "cue": 4,
-    "pedal": 4,
-    "note@print-object": 4
+    "pedal": 4
   },
   "lehmann-2-you-mustn-t-swim-till-you-re-six-weeks-old": {
     "midi-device": 2,
@@ -6878,8 +6627,7 @@
     "extend": 5,
     "type@size": 1,
     "notehead": 2,
-    "pedal": 2,
-    "note@print-object": 21
+    "pedal": 2
   },
   "lehmann-3-just-a-multitude-of-curls": {
     "midi-device": 2,
@@ -6900,8 +6648,7 @@
     "pedal": 2,
     "non-arpeggiate": 1,
     "type@size": 8,
-    "notehead": 1,
-    "note@print-object": 3
+    "notehead": 1
   },
   "lehmann-4-if-i-were-a-bird-i-would-sing-all-day": {
     "midi-device": 2,
@@ -6925,7 +6672,6 @@
     "bracket": 2,
     "stem": 1,
     "notehead": 1,
-    "note@print-object": 7,
     "words@enclosure": 1
   },
   "lehmann-5-clasp-mine-closer-little-dear-white-hand": {
@@ -6944,8 +6690,6 @@
     "extend": 8,
     "cue": 4,
     "stem": 4,
-    "note@print-object": 6,
-    "other-dynamics": 1,
     "words@color": 1
   },
   "lehmann-bouton-de-rose": {
@@ -6962,8 +6706,7 @@
     "sound@dynamics": 6,
     "extend": 29,
     "cue": 2,
-    "pedal": 156,
-    "note@print-object": 23
+    "pedal": 156
   },
   "lehmann-how-delicious-is-the-winning": {
     "midi-device": 2,
@@ -6979,8 +6722,7 @@
     "direction@system": 1,
     "sound@dynamics": 7,
     "extend": 6,
-    "pedal": 2,
-    "note@print-object": 12
+    "pedal": 2
   },
   "lehmann-the-highland-plaid": {
     "midi-device": 2,
@@ -6996,8 +6738,7 @@
     "direction@system": 3,
     "dot@placement": 22,
     "extend": 4,
-    "sound@dynamics": 3,
-    "note@print-object": 40
+    "sound@dynamics": 3
   },
   "lehmann-when-love-is-kind": {
     "midi-device": 2,
@@ -7028,8 +6769,7 @@
     "cue": 5,
     "extend": 4,
     "trill-mark": 1,
-    "dashes": 2,
-    "note@print-object": 14
+    "dashes": 2
   },
   "leoncavallo-mattinata": {
     "midi-device": 2,
@@ -7080,8 +6820,7 @@
     "direction@system": 1,
     "measure": 5,
     "sound@dynamics": 41,
-    "extend": 10,
-    "note@print-object": 11
+    "extend": 10
   },
   "lindsay-good-night-good-night-beloved": {
     "midi-device": 5,
@@ -7099,7 +6838,6 @@
     "extend": 77,
     "measure": 15,
     "sound@coda": 1,
-    "note@print-object": 93,
     "words": 2
   },
   "liszt-2-pace-non-trovo": {
@@ -7126,8 +6864,8 @@
     "pedal": 100,
     "dashes": 8,
     "notehead": 40,
-    "staff-details": 20,
-    "time@print-object": 6
+    "time@print-object": 6,
+    "staff-details@print-spacing": 18
   },
   "mackenzie-1-the-first-rose": {
     "midi-device": 2,
@@ -7144,8 +6882,7 @@
     "direction@system": 1,
     "sound@dynamics": 22,
     "extend": 9,
-    "pedal": 2,
-    "note@print-object": 5
+    "pedal": 2
   },
   "mackenzie-2-hope": {
     "midi-device": 2,
@@ -7180,7 +6917,6 @@
     "sound@dynamics": 59,
     "extend": 22,
     "dashes": 6,
-    "note@print-object": 8,
     "direction@placement": 1,
     "notehead@filled": 3
   },
@@ -7198,8 +6934,7 @@
     "metronome@parentheses": 1,
     "direction@system": 1,
     "sound@dynamics": 41,
-    "extend": 12,
-    "note@print-object": 9
+    "extend": 12
   },
   "mackenzie-5-april-weather": {
     "midi-device": 2,
@@ -7216,8 +6951,7 @@
     "direction@system": 1,
     "sound@dynamics": 35,
     "extend": 12,
-    "pedal": 4,
-    "note@print-object": 2
+    "pedal": 4
   },
   "mackenzie-6-a-may-song": {
     "midi-device": 2,
@@ -7234,8 +6968,7 @@
     "direction@system": 1,
     "sound@dynamics": 39,
     "extend": 10,
-    "pedal": 8,
-    "note@print-object": 3
+    "pedal": 8
   },
   "mackenzie-7-summer-at-last": {
     "midi-device": 2,
@@ -7255,7 +6988,6 @@
     "dot@placement": 1,
     "pedal": 6,
     "dashes": 2,
-    "note@print-object": 101,
     "notehead@filled": 10
   },
   "mackenzie-one-who-never-turned-his-back": {
@@ -7274,8 +7006,7 @@
     "sound@tempo": 3,
     "pedal": 8,
     "fermata": 2,
-    "non-arpeggiate": 1,
-    "note@print-object": 13
+    "non-arpeggiate": 1
   },
   "mahler-1-nun-will-die-sonn-so-hell-aufgeh-n": {
     "midi-device": 2,
@@ -7292,8 +7023,7 @@
     "direction@system": 3,
     "sound@dynamics": 24,
     "extend": 35,
-    "cue": 2,
-    "note@print-object": 17
+    "cue": 2
   },
   "mahler-2-nun-seh-ich-wohl-warum-so-dunkle-flammen": {
     "midi-device": 2,
@@ -7310,7 +7040,6 @@
     "sound@dynamics": 42,
     "extend": 3,
     "pedal": 2,
-    "note@print-object": 73,
     "notehead@filled": 1
   },
   "mahler-3-wenn-dein-mutterlein": {
@@ -7328,8 +7057,7 @@
     "sound@dynamics": 28,
     "extend": 21,
     "dashes": 2,
-    "dot@placement": 1,
-    "note@print-object": 8
+    "dot@placement": 1
   },
   "mahler-4-oft-denk-ich-sie-sind-nur-ausgegangen": {
     "midi-device": 2,
@@ -7349,7 +7077,7 @@
     "dot@placement": 3,
     "stem": 1,
     "dashes": 4,
-    "note@print-object": 15
+    "note@print-object": 1
   },
   "mahler-7-rheinlegendchen": {
     "midi-device": 2,
@@ -7383,8 +7111,7 @@
     "extend": 12,
     "sound@dynamics": 24,
     "dashes": 6,
-    "pedal": 10,
-    "note@print-object": 23
+    "pedal": 10
   },
   "marshall-behold-the-sun-in-gold-descending": {
     "midi-device": 5,
@@ -7430,8 +7157,7 @@
     "inverted-mordent": 25,
     "trill-mark": 4,
     "wavy-line": 8,
-    "dot@placement": 27,
-    "staff-details": 18
+    "dot@placement": 27
   },
   "massenet-elegie": {
     "midi-device": 2,
@@ -7469,8 +7195,7 @@
     "direction@system": 1,
     "turn": 2,
     "sound@dynamics": 3,
-    "notehead": 1,
-    "note@print-object": 1
+    "notehead": 1
   },
   "mayer-1-du-bist-wie-eine-blume": {
     "midi-device": 2,
@@ -7488,7 +7213,6 @@
     "sound@dynamics": 1,
     "extend": 2,
     "trill-mark": 1,
-    "note@print-object": 8,
     "notehead@filled": 4
   },
   "mayer-2-das-schlusselloch-im-herzen": {
@@ -7509,7 +7233,6 @@
     "sound@dynamics": 7,
     "notehead": 7,
     "trill-mark": 1,
-    "note@print-object": 33,
     "notehead@filled": 3
   },
   "mayer-2-o-lass-mich-dein-gedenken": {
@@ -7530,8 +7253,7 @@
     "turn": 1,
     "extend": 3,
     "inverted-mordent": 4,
-    "trill-mark": 1,
-    "note@print-object": 10
+    "trill-mark": 1
   },
   "mayer-3-wenn-der-abendstern-die-rosen": {
     "midi-device": 2,
@@ -7553,8 +7275,7 @@
     "turn": 3,
     "dashes": 4,
     "trill-mark": 3,
-    "pedal": 2,
-    "note@print-object": 10
+    "pedal": 2
   },
   "mayer-der-erlkonig": {
     "midi-device": 2,
@@ -7569,8 +7290,7 @@
     "direction@system": 2,
     "sound@dynamics": 42,
     "extend": 2,
-    "dashes": 10,
-    "note@print-object": 22
+    "dashes": 10
   },
   "mendelssohn-1-das-fenster-mwv-k-29": {
     "midi-device": 2,
@@ -7588,8 +7308,7 @@
     "notehead": 3,
     "extend": 2,
     "sound@dynamics": 11,
-    "pedal": 2,
-    "note@print-object": 8
+    "pedal": 2
   },
   "mendelssohn-1-ich-wollt-meine-lieb-ergosse-sich-mwv-j-5": {
     "midi-device": 3,
@@ -7622,8 +7341,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "extend": 16,
-    "sound@dynamics": 20,
-    "note@print-object": 14
+    "sound@dynamics": 20
   },
   "mendelssohn-3-gruss-mwv-j-8": {
     "midi-device": 3,
@@ -7671,8 +7389,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "extend": 4,
-    "sound@dynamics": 13,
-    "note@print-object": 4
+    "sound@dynamics": 13
   },
   "mendelssohn-6-maiglockchen-und-die-blumelein-mwv-j-7": {
     "midi-device": 3,
@@ -7690,8 +7407,7 @@
     "direction@system": 6,
     "sound@dynamics": 22,
     "extend": 9,
-    "pedal": 10,
-    "note@print-object": 8
+    "pedal": 10
   },
   "mounsey-bartholomew-1-if-love-be-life-i-long-to-die": {
     "midi-device": 2,
@@ -7706,8 +7422,7 @@
     "identification": 1,
     "sound@tempo": 1,
     "direction@system": 1,
-    "sound@dynamics": 7,
-    "note@print-object": 8
+    "sound@dynamics": 7
   },
   "mounsey-bartholomew-2-the-will-o-the-wisp": {
     "midi-device": 2,
@@ -7723,8 +7438,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "sound@dynamics": 17,
-    "dashes": 6,
-    "notehead@parentheses": 1
+    "dashes": 6
   },
   "mounsey-bartholomew-3-i-can-bid-thee-now-farewell": {
     "midi-device": 2,
@@ -7838,8 +7552,7 @@
     "sound@dynamics": 24,
     "extend": 19,
     "cue": 2,
-    "pedal": 48,
-    "note@print-object": 14
+    "pedal": 48
   },
   "munktell-10-fidelite": {
     "midi-device": 2,
@@ -7857,8 +7570,7 @@
     "extend": 8,
     "sound@dynamics": 12,
     "dashes": 8,
-    "pedal": 2,
-    "note@print-object": 3
+    "pedal": 2
   },
   "munktell-2-dans-le-lointain-des-bois": {
     "midi-device": 2,
@@ -7877,8 +7589,7 @@
     "sound@dynamics": 23,
     "type@size": 2,
     "pedal": 4,
-    "dot@placement": 2,
-    "note@print-object": 8
+    "dot@placement": 2
   },
   "munktell-3-ce-qu-entendent-les-nuits": {
     "midi-device": 2,
@@ -7914,7 +7625,6 @@
     "sound@dynamics": 21,
     "dashes": 8,
     "notehead": 5,
-    "note@print-object": 3,
     "accidental": 1
   },
   "munktell-fjerran-pa-enslig-stig": {
@@ -7930,8 +7640,7 @@
     "direction@system": 1,
     "extend": 2,
     "sound@dynamics": 19,
-    "pedal": 4,
-    "note@print-object": 15
+    "pedal": 4
   },
   "munktell-osterns-natt": {
     "midi-device": 3,
@@ -7947,8 +7656,7 @@
     "sound@dynamics": 43,
     "extend": 17,
     "dashes": 6,
-    "pedal": 136,
-    "note@print-object": 48
+    "pedal": 136
   },
   "netzel-1-lied": {
     "midi-device": 2,
@@ -7962,8 +7670,7 @@
     "movement-title": 1,
     "identification": 1,
     "sound@dynamics": 15,
-    "extend": 4,
-    "note@print-object": 18
+    "extend": 4
   },
   "netzel-1-rappelle-toi": {
     "midi-device": 2,
@@ -7982,8 +7689,7 @@
     "clef@after-barline": 1,
     "clef": 1,
     "pedal": 4,
-    "dashes": 2,
-    "note@print-object": 7
+    "dashes": 2
   },
   "netzel-2-malgre-moi": {
     "midi-device": 2,
@@ -7997,8 +7703,7 @@
     "movement-title": 1,
     "identification": 1,
     "sound@dynamics": 15,
-    "extend": 1,
-    "note@print-object": 11
+    "extend": 1
   },
   "netzel-2-wunsch": {
     "midi-device": 2,
@@ -8014,8 +7719,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "sound@dynamics": 16,
-    "extend": 13,
-    "note@print-object": 23
+    "extend": 13
   },
   "netzel-3-gruss": {
     "midi-device": 2,
@@ -8032,8 +7736,7 @@
     "direction@system": 1,
     "sound@dynamics": 11,
     "extend": 9,
-    "cue": 4,
-    "note@print-object": 2
+    "cue": 4
   },
   "netzel-3-reve-encore": {
     "midi-device": 2,
@@ -8050,8 +7753,7 @@
     "direction@system": 1,
     "sound@dynamics": 15,
     "extend": 15,
-    "pedal": 4,
-    "note@print-object": 9
+    "pedal": 4
   },
   "netzel-4-je-pense-a-toi": {
     "midi-device": 2,
@@ -8067,8 +7769,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "sound@dynamics": 17,
-    "extend": 10,
-    "note@print-object": 39
+    "extend": 10
   },
   "obradors-1-la-mi-sola-laureola": {
     "midi-device": 2,
@@ -8091,8 +7792,7 @@
     "sound@dynamics": 8,
     "dashes": 2,
     "trill-mark": 2,
-    "wavy-line": 2,
-    "note@print-object": 2
+    "wavy-line": 2
   },
   "obradors-6-del-cabello-mas-sutil": {
     "midi-device": 2,
@@ -8117,8 +7817,7 @@
     "trill-mark": 2,
     "wavy-line": 4,
     "pedal": 1,
-    "dashes": 2,
-    "note@print-object": 17
+    "dashes": 2
   },
   "paladilhe-les-roses-d-ispahan": {
     "midi-device": 2,
@@ -8242,8 +7941,7 @@
     "identification": 1,
     "sound@tempo": 1,
     "direction@system": 1,
-    "trill-mark": 1,
-    "note@print-object": 1
+    "trill-mark": 1
   },
   "paradis-3-aus-dem-siegwart-wohl-und-immer-wohl-dem-mann": {
     "midi-device": 2,
@@ -8291,8 +7989,7 @@
     "sound@dynamics": 129,
     "extend": 62,
     "notehead": 1,
-    "play": 1,
-    "note@print-object": 22
+    "play": 1
   },
   "parratt-10-to-her-beneath-whose-stedfast-star": {
     "midi-device": 5,
@@ -8313,8 +8010,6 @@
     "measure": 15,
     "sound@tempo": 1,
     "dot@placement": 2,
-    "other-direction": 1,
-    "note@print-object": 10,
     "direction@placement": 3
   },
   "parratt-11-a-thousand-years-by-sea-and-land": {
@@ -8335,8 +8030,7 @@
     "extend": 64,
     "dashes": 24,
     "measure": 5,
-    "dot@placement": 1,
-    "note@print-object": 4
+    "dot@placement": 1
   },
   "parratt-12-flora-s-queen": {
     "midi-device": 7,
@@ -8354,8 +8048,7 @@
     "sound@dynamics": 237,
     "extend": 72,
     "dashes": 14,
-    "sound@tempo": 1,
-    "note@print-object": 3
+    "sound@tempo": 1
   },
   "parratt-13-the-triumph-of-victoria": {
     "midi-device": 6,
@@ -8375,7 +8068,6 @@
     "extend": 21,
     "dashes": 12,
     "dot@placement": 1,
-    "note@print-object": 18,
     "tie": 1
   },
   "parratt-2-out-in-the-windy-west": {
@@ -8396,7 +8088,6 @@
     "metronome": 3,
     "metronome@parentheses": 3,
     "dot@placement": 4,
-    "note@print-object": 2,
     "words@color": 3
   },
   "parratt-3-hark-the-world-is-full-of-thy-praise": {
@@ -8413,8 +8104,7 @@
     "sound@tempo": 5,
     "direction@system": 5,
     "sound@dynamics": 104,
-    "extend": 61,
-    "note@print-object": 60
+    "extend": 61
   },
   "parratt-4-for-all-the-wonder-of-thy-regal-day": {
     "midi-device": 5,
@@ -8433,8 +8123,7 @@
     "measure": 5,
     "measure@implicit": 5,
     "dashes": 12,
-    "extend": 9,
-    "note@print-object": 9
+    "extend": 9
   },
   "parry-1-my-true-love-hath-my-heart": {
     "midi-device": 2,
@@ -8452,8 +8141,7 @@
     "direction@system": 1,
     "sound@dynamics": 13,
     "extend": 4,
-    "dashes": 4,
-    "note@print-object": 2
+    "dashes": 4
   },
   "parry-1-the-poet-s-song": {
     "midi-device": 2,
@@ -8490,8 +8178,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "sound@dynamics": 10,
-    "extend": 6,
-    "note@print-object": 5
+    "extend": 6
   },
   "parry-2-more-fond-than-cushat-dove": {
     "midi-device": 2,
@@ -8509,8 +8196,7 @@
     "direction@system": 1,
     "sound@dynamics": 12,
     "extend": 7,
-    "cue": 1,
-    "note@print-object": 71
+    "cue": 1
   },
   "parry-3-where-shall-the-lover-rest": {
     "midi-device": 2,
@@ -8529,8 +8215,7 @@
     "sound@dynamics": 31,
     "dashes": 2,
     "extend": 5,
-    "cue": 6,
-    "note@print-object": 23
+    "cue": 6
   },
   "parry-a-hymn-for-aviators": {
     "midi-device": 2,
@@ -8544,8 +8229,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "sound@dynamics": 23,
-    "extend": 10,
-    "note@print-object": 3
+    "extend": 10
   },
   "parry-there-rolls-the-deep": {
     "midi-device": 5,
@@ -8560,8 +8244,7 @@
     "direction@system": 1,
     "sound@dynamics": 81,
     "dashes": 10,
-    "extend": 36,
-    "note@print-object": 4
+    "extend": 36
   },
   "phillips-cushla-machree": {
     "midi-device": 2,
@@ -8592,8 +8275,7 @@
     "movement-title": 1,
     "identification": 1,
     "sound@tempo": 1,
-    "direction@system": 1,
-    "note@print-object": 1
+    "direction@system": 1
   },
   "philp-forgiven": {
     "midi-device": 2,
@@ -8625,9 +8307,7 @@
     "direction@system": 1,
     "sound@dynamics": 23,
     "type@size": 8,
-    "pedal": 8,
-    "note@print-object": 20,
-    "notehead@parentheses": 9
+    "pedal": 8
   },
   "poldowski-l-heure-exquise": {
     "midi-device": 2,
@@ -8643,9 +8323,7 @@
     "extend": 16,
     "sound@dynamics": 8,
     "pedal": 26,
-    "note@print-object": 21,
-    "notehead@filled": 1,
-    "notehead@parentheses": 2
+    "notehead@filled": 1
   },
   "poldowski-sur-l-herbe": {
     "midi-device": 2,
@@ -8662,9 +8340,7 @@
     "sound@dynamics": 34,
     "type@size": 6,
     "dot@placement": 1,
-    "pedal": 2,
-    "note@print-object": 1,
-    "notehead@parentheses": 7
+    "pedal": 2
   },
   "puget-adieu-cousine": {
     "midi-device": 2,
@@ -8682,8 +8358,7 @@
     "sound@dynamics": 12,
     "measure": 6,
     "measure@implicit": 6,
-    "measure-layout": 4,
-    "note@print-object": 10
+    "measure-layout": 4
   },
   "puget-la-dot-d-auvergne": {
     "midi-device": 2,
@@ -8703,8 +8378,7 @@
     "measure-layout": 6,
     "pedal": 16,
     "trill-mark": 7,
-    "wavy-line": 14,
-    "note@print-object": 1
+    "wavy-line": 14
   },
   "puget-le-bon-cure-patience": {
     "midi-device": 2,
@@ -8722,7 +8396,6 @@
     "extend": 3,
     "measure-layout": 6,
     "pedal": 16,
-    "note@print-object": 6,
     "words": 3
   },
   "quilter-1-come-away-death": {
@@ -8746,8 +8419,7 @@
     "sound@tempo": 2,
     "staff-layout": 37,
     "pedal": 21,
-    "wedge": 6,
-    "note@print-object": 2
+    "wedge": 6
   },
   "quilter-1-prelude": {
     "midi-device": 1,
@@ -8918,8 +8590,7 @@
     "identification": 1,
     "sound@tempo": 1,
     "direction@system": 1,
-    "dot@placement": 2,
-    "note@print-object": 15
+    "dot@placement": 2
   },
   "reichardt-11-aus-tiecks-genoveva": {
     "midi-device": 2,
@@ -8933,8 +8604,7 @@
     "movement-title": 1,
     "identification": 1,
     "sound@tempo": 1,
-    "direction@system": 1,
-    "note@print-object": 4
+    "direction@system": 1
   },
   "reichardt-12-heymdal-aus-ariels-offenbarungen": {
     "midi-device": 2,
@@ -8962,13 +8632,11 @@
     "movement-number": 1,
     "movement-title": 1,
     "identification": 1,
-    "staff-details": 1,
     "sound@tempo": 1,
     "direction@system": 1,
     "note": 1,
     "dot@placement": 1,
     "turn": 1,
-    "note@print-object": 6,
     "notehead@filled": 1
   },
   "reichardt-3-durch-die-bunten-rosenhecken": {
@@ -9014,8 +8682,7 @@
     "direction@system": 4,
     "sound@dynamics": 16,
     "extend": 26,
-    "pedal": 2,
-    "note@print-object": 26
+    "pedal": 2
   },
   "rossini-5-l-invito": {
     "midi-device": 2,
@@ -9035,8 +8702,7 @@
     "direction@system": 1,
     "sound@dynamics": 28,
     "extend": 17,
-    "staff-layout": 35,
-    "note@print-object": 4
+    "staff-layout": 35
   },
   "satie-1-elegie": {
     "midi-device": 2,
@@ -9052,8 +8718,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "sound@dynamics": 13,
-    "extend": 2,
-    "note@print-object": 4
+    "extend": 2
   },
   "satie-2-danseuse": {
     "midi-device": 2,
@@ -9087,7 +8752,6 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "sound@dynamics": 3,
-    "note@print-object": 28,
     "ending": 1
   },
   "satie-je-te-veux": {
@@ -9108,7 +8772,6 @@
     "dot@placement": 18,
     "stem": 1,
     "notehead": 1,
-    "note@print-object": 9,
     "ending@print-object": 2,
     "ending": 1,
     "words": 1
@@ -9125,7 +8788,6 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "sound@dynamics": 2,
-    "note@print-object": 6,
     "words": 2
   },
   "satie-la-diva-de-l-empire": {
@@ -9140,8 +8802,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "sound@dynamics": 25,
-    "extend": 16,
-    "note@print-object": 6
+    "extend": 16
   },
   "schoenberg-1-unterm-schutz-von-dichten-blattergrunden": {
     "midi-device": 2,
@@ -9188,8 +8849,7 @@
     "extend": 2,
     "wedge": 8,
     "staff-layout": 19,
-    "sound@dynamics": 9,
-    "note@print-object": 8
+    "sound@dynamics": 9
   },
   "schoenberg-2-hain-in-diesen-paradiesen": {
     "midi-device": 2,
@@ -9266,8 +8926,7 @@
     "wedge": 10,
     "staff-layout": 14,
     "dashes": 3,
-    "time@print-object": 22,
-    "note@print-object": 1
+    "time@print-object": 22
   },
   "schoenberg-5-saget-mir-auf-welchem-pfade": {
     "midi-device": 2,
@@ -9310,12 +8969,12 @@
     "measure@implicit": 2,
     "system-layout": 6,
     "sound@tempo": 3,
+    "direction@placement": 1,
     "direction@system": 3,
     "sound@dynamics": 20,
     "extend": 3,
     "wedge": 5,
-    "staff-layout": 12,
-    "note@print-object": 1
+    "staff-layout": 12
   },
   "schroter-1-lied-der-morgenrote": {
     "midi-device": 2,
@@ -9345,8 +9004,7 @@
     "measure@implicit": 2,
     "sound@tempo": 1,
     "direction@system": 1,
-    "sound@dynamics": 6,
-    "note@print-object": 2
+    "sound@dynamics": 6
   },
   "schroter-11-das-madchen-am-ufer": {
     "midi-device": 2,
@@ -9362,8 +9020,7 @@
     "measure@implicit": 2,
     "sound@tempo": 1,
     "direction@system": 1,
-    "sound@dynamics": 18,
-    "note@print-object": 6
+    "sound@dynamics": 18
   },
   "schroter-12-die-silberquelle": {
     "midi-device": 2,
@@ -9379,8 +9036,7 @@
     "measure@implicit": 2,
     "sound@tempo": 1,
     "direction@system": 1,
-    "sound@dynamics": 11,
-    "note@print-object": 1
+    "sound@dynamics": 11
   },
   "schroter-13-brautlied": {
     "midi-device": 2,
@@ -9445,8 +9101,7 @@
     "extend": 18,
     "sound@dynamics": 22,
     "staccato": 20,
-    "dashes": 2,
-    "note@print-object": 14
+    "dashes": 2
   },
   "schubert-5-der-lindenbaum": {
     "midi-device": 2,
@@ -9466,8 +9121,7 @@
     "direction@system": 1,
     "sound@dynamics": 20,
     "extend": 2,
-    "staff-layout": 34,
-    "note@print-object": 2
+    "staff-layout": 34
   },
   "schubert-an-die-musik-d-547": {
     "midi-device": 2,
@@ -9587,8 +9241,7 @@
     "identification": 1,
     "sound@tempo": 1,
     "direction@system": 1,
-    "sound@dynamics": 2,
-    "note@print-object": 6
+    "sound@dynamics": 2
   },
   "schumann-1-im-wunderschonen-monat-mai": {
     "midi-device": 2,
@@ -9610,8 +9263,7 @@
     "staff-layout": 15,
     "pedal": 4,
     "notehead": 11,
-    "dashes": 4,
-    "note@print-object": 1
+    "dashes": 4
   },
   "schumann-1-sangers-trost": {
     "midi-device": 2,
@@ -9629,8 +9281,7 @@
     "sound@dynamics": 4,
     "extend": 11,
     "cue": 6,
-    "dot@placement": 38,
-    "note@print-object": 4
+    "dot@placement": 38
   },
   "schumann-10-hor-ich-das-liedchen-klingen": {
     "midi-device": 2,
@@ -9647,8 +9298,7 @@
     "direction@system": 1,
     "sound@dynamics": 4,
     "extend": 2,
-    "dashes": 2,
-    "note@print-object": 2
+    "dashes": 2
   },
   "schumann-11-ein-jungling-liebt-ein-madchen": {
     "midi-device": 2,
@@ -9664,8 +9314,7 @@
     "sound@dynamics": 5,
     "dashes": 20,
     "sound@tempo": 1,
-    "direction@system": 1,
-    "note@print-object": 57
+    "direction@system": 1
   },
   "schumann-2-dein-angesicht": {
     "midi-device": 2,
@@ -9681,8 +9330,7 @@
     "sound@tempo": 3,
     "direction@system": 3,
     "extend": 5,
-    "sound@dynamics": 4,
-    "note@print-object": 2
+    "sound@dynamics": 4
   },
   "schumann-2-sie-liebten-sich-beide": {
     "midi-device": 2,
@@ -9700,8 +9348,7 @@
     "direction@system": 3,
     "extend": 3,
     "sound@dynamics": 10,
-    "dot@placement": 4,
-    "note@print-object": 12
+    "dot@placement": 4
   },
   "schumann-3-es-leuchtet-meine-liebe": {
     "midi-device": 2,
@@ -9719,7 +9366,6 @@
     "direction@system": 1,
     "sound@dynamics": 21,
     "extend": 4,
-    "note@print-object": 61,
     "tie": 1
   },
   "schumann-3-liebeszauber": {
@@ -9737,8 +9383,7 @@
     "direction@system": 5,
     "sound@dynamics": 9,
     "dashes": 2,
-    "dot@placement": 1,
-    "note@print-object": 43
+    "dot@placement": 1
   },
   "schumann-4-der-mond-kommt-still-gegangen": {
     "midi-device": 2,
@@ -9755,8 +9400,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "extend": 2,
-    "pedal": 4,
-    "note@print-object": 2
+    "pedal": 4
   },
   "schumann-4-mein-altes-ross": {
     "midi-device": 2,
@@ -9792,8 +9436,7 @@
     "sound@dynamics": 4,
     "extend": 4,
     "clef@after-barline": 1,
-    "pedal": 2,
-    "note@print-object": 14
+    "pedal": 2
   },
   "schumann-5-schlusslied-des-narren": {
     "midi-device": 2,
@@ -9811,8 +9454,7 @@
     "direction@system": 2,
     "cue": 4,
     "dashes": 4,
-    "sound@dynamics": 8,
-    "note@print-object": 12
+    "sound@dynamics": 8
   },
   "schumann-6-die-stille-lotosblume": {
     "midi-device": 2,
@@ -9830,8 +9472,7 @@
     "sound@dynamics": 11,
     "extend": 1,
     "pedal": 4,
-    "dashes": 2,
-    "note@print-object": 8
+    "dashes": 2
   },
   "schumann-die-gute-nacht": {
     "midi-device": 2,
@@ -9845,8 +9486,7 @@
     "sound@tempo": 2,
     "direction@system": 2,
     "sound@dynamics": 13,
-    "lyric@print-object": 1,
-    "note@print-object": 1
+    "lyric@print-object": 1
   },
   "schumann-lorelei": {
     "midi-device": 2,
@@ -9862,8 +9502,7 @@
     "direction@system": 2,
     "pedal": 18,
     "notehead": 1,
-    "beam@fan": 1,
-    "note@print-object": 77
+    "beam@fan": 1
   },
   "shield-the-maid-of-lodi": {
     "midi-device": 2,
@@ -9906,7 +9545,6 @@
     "trill-mark": 3,
     "wavy-line": 6,
     "pedal": 2,
-    "note@print-object": 23,
     "words@color": 1
   },
   "somervell-1-loveliest-of-trees-the-cherry-now": {
@@ -9973,8 +9611,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "sound@dynamics": 9,
-    "extend": 3,
-    "note@print-object": 3
+    "extend": 3
   },
   "somervell-4-in-summer-time-on-bredon": {
     "midi-device": 2,
@@ -10049,8 +9686,7 @@
     "extend": 32,
     "metronome@parentheses": 1,
     "fermata": 1,
-    "pedal": 2,
-    "note@print-object": 38
+    "pedal": 2
   },
   "stanford-1-since-thou-o-fondest-and-truest": {
     "midi-device": 2,
@@ -10067,8 +9703,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "sound@dynamics": 12,
-    "extend": 2,
-    "note@print-object": 1
+    "extend": 2
   },
   "stanford-2-i-praise-the-tender-flower": {
     "midi-device": 2,
@@ -10102,8 +9737,7 @@
     "sound@dynamics": 28,
     "extend": 52,
     "metronome@parentheses": 1,
-    "dot@placement": 22,
-    "note@print-object": 4
+    "dot@placement": 22
   },
   "stanford-3-say-o-say-saith-the-music": {
     "midi-device": 2,
@@ -10120,8 +9754,7 @@
     "direction@system": 1,
     "sound@dynamics": 18,
     "extend": 9,
-    "fermata": 1,
-    "note@print-object": 2
+    "fermata": 1
   },
   "stanford-3-the-splendour-falls": {
     "midi-device": 5,
@@ -10158,8 +9791,7 @@
     "extend": 61,
     "metronome@parentheses": 1,
     "dot@placement": 28,
-    "pedal": 2,
-    "note@print-object": 37
+    "pedal": 2
   },
   "strauss-1-ruhe-meine-seele": {
     "midi-device": 2,
@@ -10214,8 +9846,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "sound@dynamics": 6,
-    "pedal": 72,
-    "note@print-object": 3
+    "pedal": 72
   },
   "sullivan-the-long-day-closes": {
     "midi-device": 5,
@@ -10230,8 +9861,7 @@
     "direction@system": 1,
     "sound@dynamics": 56,
     "extend": 3,
-    "dot@placement": 6,
-    "note@print-object": 8
+    "dot@placement": 6
   },
   "sullivan-the-lost-chord": {
     "midi-device": 2,
@@ -10246,8 +9876,7 @@
     "direction@system": 1,
     "sound@dynamics": 25,
     "extend": 2,
-    "pedal": 56,
-    "note@print-object": 8
+    "pedal": 56
   },
   "tegner-betlehems-stjarna": {
     "midi-device": 2,
@@ -10261,8 +9890,7 @@
     "sound@tempo": 1,
     "direction@system": 1,
     "sound@dynamics": 9,
-    "non-arpeggiate": 1,
-    "note@print-object": 8
+    "non-arpeggiate": 1
   },
   "tegner-walzer": {
     "midi-device": 5,
@@ -10275,9 +9903,7 @@
     "identification": 1,
     "sound@dynamics": 23,
     "extend": 5,
-    "dot@placement": 3,
-    "note@print-object": 1,
-    "notehead@parentheses": 2
+    "dot@placement": 3
   },
   "thys-petit-negre": {
     "midi-device": 2,
@@ -10387,8 +10013,7 @@
     "bracket": 4,
     "dot@placement": 1,
     "pedal": 26,
-    "harmony": 39,
-    "note@print-object": 6
+    "harmony": 39
   },
   "viardot-bonjour-mon-cœur-vwv-1072": {
     "midi-device": 2,
@@ -10404,8 +10029,7 @@
     "sound@dynamics": 13,
     "extend": 6,
     "dashes": 6,
-    "pedal": 40,
-    "note@print-object": 3
+    "pedal": 40
   },
   "viardot-desespoir-vwv-1138": {
     "midi-device": 2,
@@ -10424,7 +10048,6 @@
     "type@size": 9,
     "pedal": 66,
     "dashes": 2,
-    "note@print-object": 12,
     "notehead@filled": 1
   },
   "viardot-lamento-vwv-1139": {
@@ -10442,8 +10065,7 @@
     "extend": 14,
     "dot@placement": 31,
     "dashes": 2,
-    "pedal": 40,
-    "note@print-object": 4
+    "pedal": 40
   },
   "viardot-le-chene-et-le-roseau-vwv-1036": {
     "midi-device": 2,
@@ -10463,8 +10085,7 @@
     "extend": 2,
     "type@size": 7,
     "pedal": 8,
-    "notehead": 7,
-    "note@print-object": 11
+    "notehead": 7
   },
   "viardot-le-reve-de-jesus-vwv-1074": {
     "midi-device": 2,
@@ -10482,8 +10103,7 @@
     "dashes": 12,
     "pedal": 108,
     "notehead": 1,
-    "tie": 2,
-    "note@print-object": 27
+    "tie": 2
   },
   "viardot-les-attraits-vwv-1852": {
     "midi-device": 2,
@@ -10538,7 +10158,6 @@
     "pedal": 38,
     "dot@placement": 3,
     "other-notation": 8,
-    "note@print-object": 22,
     "tie": 4
   },
   "wagner-3-im-treibhaus": {
@@ -10557,8 +10176,7 @@
     "direction@system": 1,
     "sound@dynamics": 37,
     "dashes": 2,
-    "play": 1,
-    "note@print-object": 8
+    "play": 1
   },
   "wagner-4-schmerzen": {
     "midi-device": 2,
@@ -10575,8 +10193,7 @@
     "direction@system": 3,
     "sound@dynamics": 19,
     "dashes": 12,
-    "pedal": 6,
-    "note@print-object": 14
+    "pedal": 6
   },
   "wagner-5-traume": {
     "midi-device": 2,
@@ -10593,8 +10210,7 @@
     "direction@system": 4,
     "sound@dynamics": 27,
     "dashes": 8,
-    "pedal": 10,
-    "note@print-object": 11
+    "pedal": 10
   },
   "warlock-1-along-the-stream": {
     "midi-device": 2,
@@ -10614,7 +10230,7 @@
     "extend": 5,
     "sound@dynamics": 14,
     "pedal": 4,
-    "note@print-object": 34
+    "note@print-object": 1
   },
   "warlock-1-chopcherry": {
     "midi-device": 2,
@@ -10631,8 +10247,7 @@
     "direction@system": 1,
     "extend": 11,
     "sound@dynamics": 10,
-    "pedal": 2,
-    "note@print-object": 3
+    "pedal": 2
   },
   "warlock-1-roister-doister": {
     "midi-device": 2,
@@ -10671,8 +10286,7 @@
     "extend": 9,
     "dashes": 4,
     "sound@dynamics": 4,
-    "dot@placement": 2,
-    "note@print-object": 1
+    "dot@placement": 2
   },
   "warlock-2-spring": {
     "midi-device": 2,
@@ -10691,8 +10305,7 @@
     "sound@dynamics": 10,
     "dot@placement": 7,
     "dashes": 4,
-    "pedal": 14,
-    "note@print-object": 1
+    "pedal": 14
   },
   "warlock-3-lusty-juventus": {
     "midi-device": 2,
@@ -10709,8 +10322,7 @@
     "direction@system": 1,
     "extend": 6,
     "sound@dynamics": 3,
-    "pedal": 4,
-    "note@print-object": 2
+    "pedal": 4
   },
   "warlock-3-rutterkin": {
     "midi-device": 2,
@@ -10731,8 +10343,6 @@
     "sound@dynamics": 2,
     "pedal": 2,
     "dashes": 2,
-    "note@print-object": 1,
-    "notehead@parentheses": 6,
     "words@enclosure": 1
   },
   "webern-1-dies-ist-ein-lied-fur-dich-allein": {
@@ -10751,7 +10361,6 @@
     "sound@dynamics": 21,
     "extend": 2,
     "pedal": 8,
-    "note@print-object": 25,
     "tie": 2
   },
   "webern-1-eingang": {
@@ -10775,8 +10384,7 @@
     "dashes": 14,
     "pedal": 36,
     "offset": 1,
-    "wedge": 6,
-    "note@print-object": 62
+    "wedge": 6
   },
   "webern-2-im-windesweben": {
     "midi-device": 2,
@@ -10795,7 +10403,7 @@
     "pedal": 28,
     "offset": 1,
     "wedge": 5,
-    "note@print-object": 29
+    "note@print-object": 2
   },
   "webern-2-noch-zwingt-mich-treue": {
     "midi-device": 2,
@@ -10818,7 +10426,7 @@
     "sound@dynamics": 50,
     "extend": 1,
     "pedal": 8,
-    "note@print-object": 20
+    "note@print-object": 1
   },
   "webern-3-an-bachesranft": {
     "midi-device": 2,
@@ -10837,8 +10445,7 @@
     "sound@dynamics": 20,
     "extend": 2,
     "pedal": 4,
-    "offset": 1,
-    "note@print-object": 10
+    "offset": 1
   },
   "webern-4-im-morgentaun": {
     "midi-device": 2,
@@ -10861,7 +10468,7 @@
     "pedal": 10,
     "wedge": 2,
     "octave-shift": 2,
-    "note@print-object": 23
+    "note@print-object": 1
   },
   "webern-5-kahl-reckt-der-baum": {
     "midi-device": 2,
@@ -10880,7 +10487,7 @@
     "extend": 1,
     "pedal": 12,
     "non-arpeggiate": 1,
-    "note@print-object": 11
+    "note@print-object": 1
   },
   "white-1-when-the-swallows-homeward-fly": {
     "midi-device": 2,
@@ -10898,7 +10505,7 @@
     "direction@system": 2,
     "extend": 9,
     "sound@dynamics": 9,
-    "note@print-object": 6
+    "note@print-object": 5
   },
   "white-2-a-memory": {
     "midi-device": 2,
@@ -10915,8 +10522,7 @@
     "direction@system": 2,
     "sound@dynamics": 9,
     "extend": 8,
-    "pedal": 2,
-    "note@print-object": 4
+    "pedal": 2
   },
   "white-3-let-us-forget": {
     "midi-device": 2,
@@ -11001,8 +10607,7 @@
     "direction@system": 1,
     "extend": 11,
     "sound@dynamics": 7,
-    "type@size": 5,
-    "note@print-object": 13
+    "type@size": 5
   },
   "wolf-1-der-freund": {
     "midi-device": 2,
@@ -11019,8 +10624,7 @@
     "direction@system": 3,
     "extend": 11,
     "sound@dynamics": 25,
-    "dashes": 4,
-    "note@print-object": 1
+    "dashes": 4
   },
   "wolf-10-der-glucksritter": {
     "midi-device": 2,
@@ -11039,7 +10643,7 @@
     "sound@dynamics": 42,
     "trill-mark": 10,
     "dashes": 6,
-    "note@print-object": 9
+    "note@print-object": 1
   },
   "wolf-11-lieber-alles": {
     "midi-device": 2,
@@ -11056,8 +10660,7 @@
     "sound@tempo": 3,
     "direction@system": 3,
     "dashes": 6,
-    "sound@dynamics": 14,
-    "note@print-object": 9
+    "sound@dynamics": 14
   },
   "wolf-12-heimweh": {
     "midi-device": 2,
@@ -11074,8 +10677,7 @@
     "direction@system": 1,
     "extend": 3,
     "sound@dynamics": 13,
-    "dashes": 2,
-    "note@print-object": 2
+    "dashes": 2
   },
   "wolf-13-der-scholar": {
     "midi-device": 2,
@@ -11092,8 +10694,7 @@
     "direction@system": 4,
     "sound@dynamics": 21,
     "type@size": 2,
-    "dashes": 6,
-    "note@print-object": 10
+    "dashes": 6
   },
   "wolf-14-der-verzweifelte-liebhaber": {
     "midi-device": 2,
@@ -11145,8 +10746,7 @@
     "sound@dynamics": 8,
     "dashes": 2,
     "trill-mark": 2,
-    "wavy-line": 2,
-    "note@print-object": 2
+    "wavy-line": 2
   },
   "zemlinsky-3-fensterlein-nachts-bist-du-zu": {
     "midi-device": 2,
@@ -11201,8 +10801,7 @@
     "beam@fan": 3,
     "sound@dynamics": 7,
     "dot@placement": 10,
-    "pedal": 2,
-    "note@print-object": 2
+    "pedal": 2
   },
   "zumsteeg-2-der-geburtstag": {
     "midi-device": 2,
@@ -11262,10 +10861,10 @@
     "extend": 4,
     "cue": 2,
     "stem": 1,
-    "sound@dynamics": 1,
-    "note@print-object": 7
+    "sound@dynamics": 1
   },
   "23f-Tuplets-DurationButNoBracket": {
+    "beam": 2,
     "identification": 1
   },
   "24d-AfterGrace": {
@@ -11278,7 +10877,6 @@
     "movement-title": 1,
     "mode": 1,
     "accidental-mark": 1,
-    "detached-legato": 1,
     "scoop": 1,
     "plop": 1,
     "doit": 1,
@@ -11298,7 +10896,6 @@
     "stopped": 1,
     "snap-pizzicato": 1,
     "fret": 2,
-    "string": 2,
     "hammer-on": 2,
     "pull-off": 2,
     "bend": 4,

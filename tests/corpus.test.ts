@@ -14,8 +14,8 @@
 import { describe, expect, test } from 'vitest'
 import { MusicXMLError, convertMusicXML } from '../src/index.js'
 import type { ConversionWarning, MNXDocument, MNXSequenceItem, MNXTime } from '../src/index.js'
-import { GLYPH_LETTERS } from '../src/read/dynamics.js'
-import { scoreTimesInForce, timesInForce } from '../src/read/signatures.js'
+import { GLYPH_LETTERS } from '../src/read/directions/dynamics.js'
+import { scoreTimesInForce, timesInForce } from '../src/read/elements/signatures.js'
 import { parseXmlRoot } from '../src/xml/parse.js'
 import type { XmlElement } from '../src/xml/parse.js'
 import {
@@ -24,25 +24,29 @@ import {
   misplacedMultimeasureRests,
   sequencesPastTime,
 } from './support/extents.js'
+import { recordingPositions, walkDisagreements } from './support/cursors.js'
+import { asWritten, performerFaults } from './support/performers.js'
 import {
   danglingReferences,
   jumpsWithoutOneDestination,
+  misstatedTieTargets,
   staffNumbersPastParts,
   unorderedLyricLines,
 } from './support/references.js'
 import { schemaErrors } from './support/schema.js'
 import { songs } from './support/corpus.js'
+import { sounding } from './support/noteLengths.js'
 import {
   collectStarts,
   differingLyricLines,
   drawnKeyDisagreements,
+  drawnStaves,
   layoutLosses,
   measureLengthDisagreements,
   misplacedVoices,
   lyricPlaces,
   pitchesOf,
   retimedVoices,
-  sounding,
   slurSpans,
   sourceMeasureLengths,
   sourceLyricPlaces,
@@ -74,7 +78,8 @@ function refusalText(error: MusicXMLError): string {
 const attempted = songs().map((song) => {
   try {
     // eslint-disable-next-line no-restricted-syntax -- a refusal is an outcome here, and every song is checked against the schema below
-    return { ...song, ...convertMusicXML(song.source), rejected: undefined, crashed: undefined }
+    const { result, built } = recordingPositions(() => convertMusicXML(song.source))
+    return { ...song, ...result, built, rejected: undefined, crashed: undefined }
   } catch (error) {
     if (error instanceof MusicXMLError) {
       return { ...song, rejected: refusalText(error), crashed: undefined }
@@ -140,18 +145,18 @@ test('refuses only the songs it is known to refuse', () => {
   expect(refused.sort()).toEqual([
     'bantock-2-the-ghost-road: This measure converts to 27/8 of a whole note, past the 4/4 its time signature allows. MNX treats a measure that runs past its time signature as an error.',
     'browne-forever-thine: This measure converts to 5/2 of a whole note, past the 4/4 its time signature allows. MNX treats a measure that runs past its time signature as an error.',
-    'corder-o-sun-that-wakenest: This measure converts to a dotted whole, past the 4/4 its time signature allows. MNX treats a measure that runs past its time signature as an error.',
+    'corder-o-sun-that-wakenest: This measure converts to a dotted whole, past the 4/4 in force from measure 1 of part P1. MNX treats a measure that runs past its time signature as an error.',
     'davies-3-a-tragedy: This measure converts to a dotted breve, past the 2/2 its time signature allows. MNX treats a measure that runs past its time signature as an error.',
     'davies-6-bless-you: This measure converts to 13/8 of a whole note, past the 2/4 its time signature allows. MNX treats a measure that runs past its time signature as an error.',
-    'german-1-all-the-world-awakes-today: This measure converts to a dotted half, past the 2/4 its time signature allows. MNX treats a measure that runs past its time signature as an error.',
+    'german-1-all-the-world-awakes-today: This measure converts to a dotted half, past the 2/4 in force from measure 0 of part P1. MNX treats a measure that runs past its time signature as an error.',
     'grandval-1-les-clochettes: This measure converts to a dotted whole, past the 4/4 its time signature allows. MNX treats a measure that runs past its time signature as an error.',
     'hodges-dreams: This measure converts to 5/4 of a whole note, past the 3/4 its time signature allows. MNX treats a measure that runs past its time signature as an error.',
-    'jaell-2-causeries-de-vagues: This measure converts to 9/16 of a whole note, past the 3/8 its time signature allows. MNX treats a measure that runs past its time signature as an error.',
+    'jaell-2-causeries-de-vagues: This measure converts to 9/16 of a whole note, past the 3/8 in force from measure 8 of part P1. MNX treats a measure that runs past its time signature as an error.',
     'jaell-3-les-petits-oiseaux: This measure converts to 29/12 of a whole note, past the 12/8 its time signature allows. MNX treats a measure that runs past its time signature as an error.',
     'kinkel-1-das-lied-der-nachtigall: This measure converts to 31/16 of a whole note, past the 6/8 its time signature allows. MNX treats a measure that runs past its time signature as an error.',
-    'paladilhe-les-roses-d-ispahan: This measure converts to 9/8 of a whole note, past the 3/4 its time signature allows. MNX treats a measure that runs past its time signature as an error.',
+    'paladilhe-les-roses-d-ispahan: This measure converts to 9/8 of a whole note, past the 3/4 in force from measure 41 of part P1. MNX treats a measure that runs past its time signature as an error.',
     'parry-1-the-poet-s-song: This measure converts to a dotted whole, past the 4/4 its time signature allows. MNX treats a measure that runs past its time signature as an error.',
-    'strauss-3-heimliche-aufforderung: This measure converts to a dotted half, past the 2/4 its time signature allows. MNX treats a measure that runs past its time signature as an error.',
+    'strauss-3-heimliche-aufforderung: This measure converts to a dotted half, past the 2/4 in force from measure 71 of part P1. MNX treats a measure that runs past its time signature as an error.',
     'thys-petit-negre: The score has a to-coda jump and draws 3 codas. MNX requires exactly one coda in a score with a to-coda jump.',
     'viardot-les-attraits-vwv-1852: This measure converts to a whole, past the 3/4 its time signature allows. MNX treats a measure that runs past its time signature as an error.',
     'warlock-1-roister-doister: This measure converts to a double-dotted half, past the 6/8 its time signature allows. MNX treats a measure that runs past its time signature as an error.',
@@ -703,11 +708,19 @@ function sourceWords(root: XmlElement): { texts: string[]; jumpWordings: number 
         .filter((measure) => measure.name === 'measure')
         .forEach((measure, index) => {
           for (const direction of measure.children.filter((c) => c.name === 'direction')) {
+            // An <other-direction> draws the glyph it names, where it is shown.
+            const glyphOf = (c: XmlElement) => {
+              const glyph = c.attributes['smufl']
+              const shown = c.attributes['print-object'] !== 'no' && glyph !== 'noSym'
+              return c.name === 'other-direction' && shown ? glyph : undefined
+            }
             const written = (name: string) =>
               direction.children
                 .filter((c) => c.name === 'direction-type')
-                .flatMap((type) => type.children.filter((c) => c.name === name))
-                .map((c) => c.rawText)
+                .flatMap((type) => type.children)
+                .map((c) =>
+                  c.name === name ? c.rawText : ((name === 'words' ? glyphOf(c) : '') ?? ''),
+                )
                 .join('')
                 .trim()
             const at = `${String(partIndex + 1)} ${String(index + 1)}: `
@@ -726,10 +739,51 @@ function sourceWords(root: XmlElement): { texts: string[]; jumpWordings: number 
   return { texts: found.sort(), jumpWordings }
 }
 
+/**
+ * The wording of each <other-dynamics>, and of all in one <dynamics> joined,
+ * as sourceWords spells it. A source can write one word in several pieces.
+ */
+function sourceDynamicWordings(root: XmlElement): Set<string> {
+  const found = new Set<string>()
+  const walk = (element: XmlElement, at: string): void => {
+    const pieces = element.children.filter((child) => child.name === 'other-dynamics')
+    for (const piece of pieces) found.add(at + piece.rawText.trim())
+    found.add(
+      at +
+        pieces
+          .map((piece) => piece.rawText)
+          .join('')
+          .trim(),
+    )
+    for (const child of element.children) walk(child, at)
+  }
+  root.children
+    .filter((part) => part.name === 'part')
+    .forEach((part, partIndex) => {
+      part.children
+        .filter((measure) => measure.name === 'measure')
+        .forEach((measure, index) => {
+          walk(measure, `${String(partIndex + 1)} ${String(index + 1)}: `)
+        })
+    })
+  return found
+}
+
+/** What `all` holds beyond `some`, each as many times as it is left over. */
+function leftOver(all: readonly string[], some: readonly string[]): string[] {
+  const rest = [...some]
+  return all.filter((text) => {
+    const at = rest.indexOf(text)
+    if (at === -1) return true
+    rest.splice(at, 1)
+    return false
+  })
+}
+
 /** The texts of each part's measures, as sourceWords spells them. */
 function outputWords(mnx: MNXDocument): string[] {
-  return mnx.parts
-    .flatMap((part, partIndex) =>
+  return asWritten(mnx)
+    .parts.flatMap((part, partIndex) =>
       part.measures.flatMap((measure, index) =>
         (measure.text ?? []).map(
           (text) =>
@@ -765,18 +819,17 @@ function readAheadTimeDisagreements(
 ): string[] {
   if (warnings.some((warning) => TIME_PARTS_WAYS.has(warning.code))) return []
   const inForce = outputTimesInForce(mnx)
-  return root.children
-    .filter((part) => part.name === 'part')
-    .flatMap((part) =>
-      timesInForce(part).flatMap(({ inForce: opens }, index) => {
-        const output = inForce[index]
-        if (opens === undefined || sameTime(opens, output)) return []
-        return [
-          `${part.attributes['id'] ?? ''} measure ${String(index + 1)}: ` +
-            `${namedTime(opens)}, output ${namedTime(output)}`,
-        ]
-      }),
-    )
+  const parts = root.children.filter((part) => part.name === 'part')
+  return parts.map(timesInForce).flatMap((times, part) =>
+    times.flatMap(({ inForce: opens }, index) => {
+      const output = inForce[index]
+      if (opens === undefined || sameTime(opens, output)) return []
+      return [
+        `${parts[part]?.attributes['id'] ?? ''} measure ${String(index + 1)}: ` +
+          `${namedTime(opens)}, output ${namedTime(output)}`,
+      ]
+    }),
+  )
 }
 
 /**
@@ -789,7 +842,7 @@ function readAheadScoreTimeDisagreements(mnx: MNXDocument, root: XmlElement): st
   const inForce = outputTimesInForce(mnx)
   const parts = root.children.filter((part) => part.name === 'part')
   return scoreTimesInForce(
-    parts.map((part) => timesInForce(part).map(({ stated }) => stated)),
+    parts.map(timesInForce).map((times) => times.map(({ stated }) => stated)),
   ).flatMap((time, index) => {
     const output = inForce[index]
     if (time === undefined ? output === undefined : sameTime(time, output)) return []
@@ -810,7 +863,7 @@ function namedTime(time: { count: number; unit: number } | undefined): string {
   return time ? `${String(time.count)}/${String(time.unit)}` : 'none'
 }
 
-describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
+describe.each(converted)('$name', ({ name, source, mnx, warnings, built }) => {
   test('produces MNX the spec schema accepts', () => {
     expect(schemaErrors(mnx)).toEqual([])
   })
@@ -868,6 +921,12 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
     expect(jumpsWithoutOneDestination(mnx)).toEqual([])
   })
 
+  // MNX states where a tie of each target type ends. The schema does not check
+  // this.
+  test('ends each tie where its target type says', () => {
+    expect(misstatedTieTargets(mnx).slice(0, 5)).toEqual([])
+  })
+
   test('orders exactly the verse lines it sings', () => {
     expect(unorderedLyricLines(mnx)).toEqual([])
   })
@@ -890,6 +949,12 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
     expect(sequencesPastTime(mnx).slice(0, 5)).toEqual([])
   })
 
+  // The rules MNX states for a player who changes instrument. The schema does
+  // not check them.
+  test('breaks no rule of a performer', () => {
+    expect(performerFaults(mnx).slice(0, 5)).toEqual([])
+  })
+
   // A voice may stop before the barline, but it must not run past the end.
   //
   // Measured against the source's own measure, not the time signature.
@@ -902,7 +967,7 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
     const lengths = sourceMeasureLengths(root)
     const overfull: string[] = []
 
-    mnx.parts.forEach((part, partIndex) => {
+    asWritten(mnx).parts.forEach((part, partIndex) => {
       part.measures.forEach((measure, index) => {
         const inSource = lengths[partIndex]?.[index] ?? 0
 
@@ -949,7 +1014,7 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
     })
 
     const converted: string[] = []
-    mnx.parts.forEach((part, partIndex) => {
+    asWritten(mnx).parts.forEach((part, partIndex) => {
       part.measures.forEach((measure, index) => {
         for (const dynamic of measure.dynamics ?? []) {
           if (dynamic.type !== 'gradual') continue
@@ -968,9 +1033,10 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
 
   // The wording around a dynamic becomes that mark's prefix or suffix, and
   // text spelling a mark becomes the mark, as do pieces of one <dynamics>
-  // that spell a mark together. Each other mark element converts. Each
-  // wording in the source must be a mark the elements do not account for, or
-  // be in the output's wording or in a warning. A substring match for the
+  // that spell a mark together. Wording that qualifies no mark becomes text.
+  // Each other mark element converts. Each wording in the source must be a
+  // mark the elements do not account for, or be in the output's wording, in a
+  // text no <words> accounts for or in a warning. A substring match for the
   // wording, because several wordings before one mark are joined into one
   // prefix.
   test('carries or reports every dynamic mark and wording the source writes', () => {
@@ -995,7 +1061,9 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
         }
       }
     }
-    const written = sourceDynamics(parseXmlRoot(source))
+    const root = parseXmlRoot(source)
+    const written = sourceDynamics(root)
+    const texts = leftOver(outputWords(mnx), sourceWords(root).texts)
     for (const name of written.marks) marks.set(name, (marks.get(name) ?? 0) - 1)
     // Only the quoted wording in a warning counts, not the whole message.
     const reported = warnings.flatMap((warning) =>
@@ -1008,7 +1076,7 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
         marks.set(wording, unclaimed - 1)
         return false
       }
-      return ![...carried, ...reported].some((text) => text.includes(wording))
+      return ![...carried, ...texts, ...reported].some((text) => text.includes(wording))
     })
 
     expect(lost).toEqual([])
@@ -1016,11 +1084,16 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
     expect(carried.filter((text) => text === '')).toEqual([])
   })
 
-  // The words beside a jump or a Fine are its drawing, and are reported.
+  // The words beside a jump or a Fine are its drawing, and are reported. Any
+  // other text is the wording of an <other-dynamics> in that measure.
   test('carries every word and rehearsal mark the source writes, in its part and measure', () => {
-    const written = sourceWords(parseXmlRoot(source))
+    const root = parseXmlRoot(source)
+    const written = sourceWords(root)
+    const texts = outputWords(mnx)
+    const wordings = sourceDynamicWordings(root)
 
-    expect(outputWords(mnx)).toEqual(written.texts)
+    expect(leftOver(written.texts, texts)).toEqual([])
+    expect(leftOver(texts, written.texts).filter((text) => !wordings.has(text))).toEqual([])
     expect(warnings.filter((w) => w.code === 'unrepresentable:jump-wording')).toHaveLength(
       written.jumpWordings,
     )
@@ -1036,7 +1109,7 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
     })
 
     const converted: string[] = []
-    mnx.parts.forEach((part, partIndex) => {
+    asWritten(mnx).parts.forEach((part, partIndex) => {
       part.measures.forEach((measure, index) => {
         for (const ottava of measure.ottavas ?? []) {
           const endsIn = named.get(ottava.end.measure)
@@ -1065,7 +1138,7 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
     })
 
     const wrong: string[] = []
-    mnx.parts.forEach((part, partIndex) => {
+    asWritten(mnx).parts.forEach((part, partIndex) => {
       part.measures.forEach((measure, index) => {
         for (const ottava of measure.ottavas ?? []) {
           const where = `part ${String(partIndex + 1)} measure ${String(index + 1)}`
@@ -1102,7 +1175,7 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
     const misplaced = misplacedVoices(parseXmlRoot(source), warnings)
     const stray: string[] = []
 
-    mnx.parts.forEach((part, partIndex) => {
+    asWritten(mnx).parts.forEach((part, partIndex) => {
       part.measures.forEach((measure, index) => {
         if ((measure.ottavas ?? []).length === 0) return
         if (misplaced.measure(partIndex, index)) return
@@ -1136,7 +1209,7 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
     })
 
     const stray: string[] = []
-    mnx.parts.forEach((part, partIndex) => {
+    asWritten(mnx).parts.forEach((part, partIndex) => {
       part.measures.forEach((measure, index) => {
         for (const ottava of measure.ottavas ?? []) {
           const endsIn = named.get(ottava.end.measure)
@@ -1165,7 +1238,15 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
   // with no label reference hides its part's name, and a multi-staff part
   // written as bare sibling staves loses its grand staff.
   test('keeps part names and grand staves stated in the layout', () => {
-    expect(layoutLosses(mnx)).toEqual([])
+    const { hiddenThroughout } = drawnStaves(parseXmlRoot(source), mnx)
+
+    expect(layoutLosses(mnx, hiddenThroughout)).toEqual([])
+  })
+
+  test('draws the staves in each system that the source draws there', () => {
+    const drawn = drawnStaves(parseXmlRoot(source), mnx)
+
+    expect(drawn.output).toEqual(drawn.source)
   })
 
   // The schema types a staff number as a bare integer, so it cannot check
@@ -1173,7 +1254,7 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
   test('never names a staff the part does not have', () => {
     const stray: string[] = []
 
-    mnx.parts.forEach((part, partIndex) => {
+    asWritten(mnx).parts.forEach((part, partIndex) => {
       const staves = part.staves ?? 1
       const check = (staff: number | undefined, where: string): void => {
         if (staff !== undefined && (staff < 1 || staff > staves)) {
@@ -1269,7 +1350,7 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
     const lengths = sourceMeasureLengths(parseXmlRoot(source))
     let time = { count: 4, unit: 4 }
 
-    mnx.parts.forEach((part, partIndex) => {
+    asWritten(mnx).parts.forEach((part, partIndex) => {
       part.measures.forEach((measure, index) => {
         time = mnx.global.measures[index]?.time ?? time
         // A direction is at a cursor position, which advances by the notes'
@@ -1311,6 +1392,12 @@ describe.each(converted)('$name', ({ name, source, mnx, warnings }) => {
 
   test("states the score's time signature the read-ahead found", () => {
     expect(readAheadScoreTimeDisagreements(mnx, parseXmlRoot(source)).slice(0, 5)).toEqual([])
+  })
+
+  // The reader places time signatures and changes of transposition, and
+  // measures pickups, by the walk, before the builder reads the notes.
+  test('walks each measure ahead of the reader as the reader then reads it', () => {
+    expect(walkDisagreements(parseXmlRoot(source), built).slice(0, 5)).toEqual([])
   })
 
   test('fills every tuplet it writes', () => {

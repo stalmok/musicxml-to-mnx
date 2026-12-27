@@ -1,0 +1,160 @@
+// Collects the loss report while the reader walks the source.
+//
+// A warning about an element takes its name and its line from the element
+// itself, so the two cannot disagree. The context says only which part and
+// measure the warning is in.
+//
+// The report is in source order: warnings are sorted by the offset of their
+// element in the source file. A warning with no element of its own takes the
+// offset of the most specific element known:
+//
+// - A <divisions> the source leaves out: the element that needs it.
+// - A key or time signature in force on a measure: the <measure> of its part.
+//
+// Warnings at one offset keep the order they were added in. So the reader can
+// report a loss at any time, such as once every part is read.
+
+import type { ConversionWarning, WarningCode, WarningContext } from '../../warnings.js'
+import type { XmlElement } from '../../xml/parse.js'
+import { attribute as readAttribute, readWholeElement, trimmedText } from '../../xml/tree.js'
+
+/** Where a warning is, apart from its line, which comes from an element. */
+export type ReportContext = Omit<WarningContext, 'line'> & { readonly line?: never }
+
+export class WarningCollector {
+  readonly #warnings: { offset: number; warning: ConversionWarning }[] = []
+
+  /**
+   * Reports a loss about found, which gives the warning its element and its
+   * line. A named attribute is the part of found the loss is about, and
+   * counts as read, so the sweep does not report it a second time.
+   */
+  add(
+    code: WarningCode,
+    message: string,
+    context: ReportContext,
+    found: XmlElement,
+    attribute?: string,
+  ): void {
+    if (attribute !== undefined) readAttribute(found, attribute)
+    const at = { ...context, line: found.line }
+    this.#push(found.offset, { code, message, element: found.name, attribute, context: at })
+  }
+
+  /**
+   * Reports found as not converted at all. Every attribute on it and every
+   * element below it counts as read, so the sweep does not report them a
+   * second time.
+   */
+  addWhole(code: WarningCode, message: string, context: ReportContext, found: XmlElement): void {
+    readWholeElement(found)
+    this.add(code, message, context, found)
+  }
+
+  /**
+   * Reports an attribute of found whose value MusicXML does not define, or a
+   * required one the source leaves out. The consequence finishes the
+   * sentence, as in "and is not carried over."
+   */
+  addUndefinedAttribute(
+    found: XmlElement,
+    name: string,
+    consequence: string,
+    context: ReportContext,
+  ): void {
+    const written = readAttribute(found, name)
+    const article = articleFor(found)
+    if (written === undefined) {
+      this.add(
+        'missing:attribute',
+        `${article} <${found.name}> states no ${name}, ${consequence}`,
+        context,
+        found,
+      )
+      return
+    }
+    this.add(
+      'unresolved:attribute-value',
+      `${article} <${found.name}> of ${name} "${written}" is not one MusicXML defines, ${consequence}`,
+      context,
+      found,
+      name,
+    )
+  }
+
+  /**
+   * Reports found, whose text is not a value MusicXML defines for it. The
+   * consequence finishes the sentence, as in "and is not carried over." A
+   * whole report also accounts for every attribute on found, as addWhole does.
+   */
+  addUndefinedText(
+    found: XmlElement,
+    consequence: string,
+    context: ReportContext,
+    { whole = false } = {},
+  ): void {
+    const message =
+      `${articleFor(found)} <${found.name}> of "${trimmedText(found)}" is not one MusicXML ` +
+      `defines, ${consequence}`
+    if (whole) this.addWhole('unresolved:element-value', message, context, found)
+    else this.add('unresolved:element-value', message, context, found)
+  }
+
+  /**
+   * Reports a <divisions> the source leaves out. at is where it is needed,
+   * and gives the warning its line.
+   */
+  addMissing(
+    code: 'missing:divisions',
+    message: string,
+    context: ReportContext,
+    at: XmlElement,
+  ): void {
+    this.#push(at.offset, {
+      code,
+      message,
+      element: 'divisions',
+      attribute: undefined,
+      context: { ...context, line: at.line },
+    })
+  }
+
+  /**
+   * Reports parts that disagree about the key or time signature in force on a
+   * measure. A part may carry it over from an earlier measure, so no element
+   * in this measure need state it. The warning names the kind of element and
+   * gives no line. measure is the <measure> of the part.
+   */
+  addForMeasure(
+    code: WarningCode,
+    message: string,
+    context: ReportContext,
+    measure: XmlElement,
+    element: 'key' | 'time',
+    attribute?: string,
+  ): void {
+    this.#push(measure.offset, { code, message, element, attribute, context })
+  }
+
+  #push(offset: number, warning: ConversionWarning): void {
+    this.#warnings.push({ offset, warning })
+  }
+
+  /** A copy of the report, in source order. */
+  list(): readonly ConversionWarning[] {
+    return [...this.#warnings].sort((a, b) => a.offset - b.offset).map((entry) => entry.warning)
+  }
+}
+
+export function articleFor(found: XmlElement): 'A' | 'An' {
+  return /^[aeiou]/.test(found.name) ? 'An' : 'A'
+}
+
+/**
+ * The element something is written with, and the part and measure it sits in.
+ * Something reported after its element is read carries both.
+ */
+export interface WrittenAt {
+  context: ReportContext
+  element: XmlElement
+}

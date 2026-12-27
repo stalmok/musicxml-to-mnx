@@ -91,6 +91,7 @@ function measureOf(...events: Event[]): Measure {
   return {
     clefs: [],
     staffConfigs: [],
+    stringConfigs: [],
     beams: [],
     dynamics: [],
     arpeggios: [],
@@ -170,6 +171,7 @@ test.each([
           },
         ],
         staffConfigs: [],
+        stringConfigs: [],
         beams: [],
         dynamics: [],
         arpeggios: [],
@@ -484,6 +486,7 @@ describe('measures', () => {
         },
       ],
       staffConfigs: [],
+      stringConfigs: [],
       beams: [],
       dynamics: [],
       arpeggios: [],
@@ -523,6 +526,7 @@ describe('measures', () => {
         },
       ],
       staffConfigs: [],
+      stringConfigs: [],
       beams: [],
       dynamics: [],
       arpeggios: [],
@@ -558,6 +562,7 @@ describe('measures', () => {
         },
       ],
       staffConfigs: [],
+      stringConfigs: [],
       beams: [],
       dynamics: [],
       arpeggios: [],
@@ -633,6 +638,7 @@ describe('ties and slurs', () => {
     return scoreOf({
       clefs: [],
       staffConfigs: [],
+      stringConfigs: [],
       beams: [],
       dynamics: [],
       arpeggios: [],
@@ -658,9 +664,7 @@ describe('ties and slurs', () => {
     expect(firstEvent(score)?.notes?.[0]?.ties).toStrictEqual([{ lv: true }])
   })
 
-  // A tie to the same voice's next note is the ordinary one and states no
-  // target type.
-  test('says nothing about the target type of a tie within one voice', () => {
+  test('states no target type where the model gives a tie none', () => {
     const note = writeValid(joined()).parts[0]?.measures[0]?.sequences[0]?.content[0]
 
     expect(JSON.stringify(note)).not.toContain('targetType')
@@ -678,6 +682,7 @@ describe('ties and slurs', () => {
     const score = scoreOf({
       clefs: [],
       staffConfigs: [],
+      stringConfigs: [],
       beams: [],
       dynamics: [],
       arpeggios: [],
@@ -705,11 +710,14 @@ describe('ties and slurs', () => {
   // An S-shaped slur ends bending the other way, which the model carries as
   // sideEnd.
   test('writes the side a slur ends on where it differs from its side', () => {
-    const bending = structuredClone(start)
-    bending.slurs = [{ target: 'ev-target', side: 'up', sideEnd: 'down' }]
+    const bending = {
+      ...start,
+      slurs: [{ target: 'ev-target', side: 'up', sideEnd: 'down' } as const],
+    }
     const score = scoreOf({
       clefs: [],
       staffConfigs: [],
+      stringConfigs: [],
       beams: [],
       dynamics: [],
       arpeggios: [],
@@ -752,6 +760,7 @@ describe('beams', () => {
     return scoreOf({
       clefs: [],
       staffConfigs: [],
+      stringConfigs: [],
       beams: [{ events: ['ev1', 'ev2'], beams: [], direction: undefined }],
       dynamics: [],
       arpeggios: [],
@@ -779,6 +788,7 @@ describe('beams', () => {
     const score = scoreOf({
       clefs: [],
       staffConfigs: [],
+      stringConfigs: [],
       beams: [
         {
           events: ['ev1', 'ev2'],
@@ -821,6 +831,7 @@ describe('voices and spaces', () => {
     return scoreOf({
       clefs: [],
       staffConfigs: [],
+      stringConfigs: [],
       beams: [],
       dynamics: [],
       arpeggios: [],
@@ -898,6 +909,7 @@ describe('tuplets and grace groups', () => {
     return scoreOf({
       clefs: [],
       staffConfigs: [],
+      stringConfigs: [],
       beams: [],
       dynamics: [],
       arpeggios: [],
@@ -995,6 +1007,7 @@ describe('full-measure rests', () => {
     return scoreOf({
       clefs: [],
       staffConfigs: [],
+      stringConfigs: [],
       beams: [],
       dynamics: [],
       arpeggios: [],

@@ -18,9 +18,11 @@ import {
   misplacedMultimeasureRests,
   sequencesPastTime,
 } from './extents.js'
+import { performerFaults } from './performers.js'
 import {
   danglingReferences,
   jumpsWithoutOneDestination,
+  misstatedTieTargets,
   staffNumbersPastParts,
   unorderedLyricLines,
 } from './references.js'
@@ -31,10 +33,11 @@ import { unsourcedLosses } from './structural.js'
  * Converts the source and fails the test if the output breaks the schema, if
  * a reference in it leads nowhere, if a staff number in it is past its part,
  * if its verse lines and their order part ways, if a jump goes to an object
- * it holds none or several of, if two objects hold one id, if an ending or a
- * multi-measure rest runs past the score or into another, if a sequence runs
- * past its time signature, or if a warning names an element or attribute the
- * source does not hold.
+ * it holds none or several of, if a tie misstates where it ends, if two
+ * objects hold one id, if an ending or a multi-measure rest runs past the
+ * score or into another, if a sequence runs past its time signature, if a
+ * performer breaks a rule of MNX, or if a warning names an element or
+ * attribute the source does not hold.
  */
 export function convertValid(
   source: string | Uint8Array,
@@ -56,6 +59,8 @@ export function convertValid(
     'a multi-measure rest runs past the score or into another',
   ).toEqual([])
   expect(sequencesPastTime(result.mnx), 'a sequence runs past its time signature').toEqual([])
+  expect(misstatedTieTargets(result.mnx), 'a tie misstates where it ends').toEqual([])
+  expect(performerFaults(result.mnx), 'a performer breaks a rule of MNX').toEqual([])
   const text = typeof source === 'string' ? source : readMusicXML(source)
   expect(
     unsourcedLosses(parseXmlRoot(text), result.warnings),
@@ -69,8 +74,8 @@ export function convertValid(
  * reference in it leads nowhere, if a staff number in it is past its part, if
  * its verse lines and their order part ways, if a jump goes to an object it
  * holds none or several of, if two objects hold one id, if an ending or a
- * multi-measure rest runs past the score or into another, or if a sequence
- * runs past its time signature.
+ * multi-measure rest runs past the score or into another, if a sequence
+ * runs past its time signature, or if a performer breaks a rule of MNX.
  */
 export function writeValid(score: Score, options?: WriterOptions): MNXDocument {
   const mnx = writeMnx(score, options)
@@ -89,5 +94,6 @@ export function writeValid(score: Score, options?: WriterOptions): MNXDocument {
     'a multi-measure rest runs past the score or into another',
   ).toEqual([])
   expect(sequencesPastTime(mnx), 'a sequence runs past its time signature').toEqual([])
+  expect(performerFaults(mnx), 'a performer breaks a rule of MNX').toEqual([])
   return mnx
 }

@@ -2,10 +2,11 @@
 // document names each kind of reference; each case breaks one of them.
 
 import { describe, expect, test } from 'vitest'
-import type { MNXDocument, MNXLyricsGlobal } from '../src/index.js'
+import type { MNXDocument, MNXLyricsGlobal, MNXSequence, MNXTieTargetType } from '../src/index.js'
 import {
   danglingReferences,
   jumpsWithoutOneDestination,
+  misstatedTieTargets,
   staffNumbersPastParts,
   unorderedLyricLines,
 } from './support/references.js'
@@ -505,5 +506,50 @@ describe('the objects the jumps of a document go to', () => {
       'the dsAlFine jump in measure 3 goes to a fine, and the document holds 2',
       'the toCoda jump in measure 4 goes to a coda, and the document holds 0',
     ])
+  })
+})
+
+describe('where the ties of a document end', () => {
+  const pitch = { step: 'C' as const, octave: 4 }
+  const rest = { duration: quarter, rest: {} }
+  const start = (target: string, targetType?: MNXTieTargetType) => ({
+    duration: quarter,
+    notes: [{ pitch, ties: [{ target, ...(targetType ? { targetType } : {}) }] }],
+  })
+  const stop = { duration: quarter, notes: [{ id: 'end', pitch }] }
+  const documentOf = (...sequences: MNXSequence[]): MNXDocument => ({
+    mnx: { version: 1 },
+    global: { measures: [{}] },
+    parts: [{ measures: [{ sequences }] }],
+  })
+
+  test('says nothing where each type fits', () => {
+    expect(misstatedTieTargets(documentOf({ content: [start('end', 'nextNote'), stop] }))).toEqual(
+      [],
+    )
+    expect(misstatedTieTargets(documentOf({ content: [start('end'), rest, stop] }))).toEqual([])
+    expect(
+      misstatedTieTargets(
+        documentOf(
+          { voice: '1', content: [start('end', 'crossVoice')] },
+          { voice: '2', content: [rest, stop] },
+        ),
+      ),
+    ).toEqual([])
+  })
+
+  test('reports each type that does not fit', () => {
+    const where = 'part 1 measure 1 tie to "end" states'
+    expect(misstatedTieTargets(documentOf({ content: [start('end'), stop] }))).toEqual([
+      `${where} none, and ends 1 events on`,
+    ])
+    expect(
+      misstatedTieTargets(documentOf({ content: [start('end', 'nextNote'), rest, stop] })),
+    ).toEqual([`${where} nextNote, and ends 2 events on`])
+    expect(
+      misstatedTieTargets(
+        documentOf({ voice: '1', content: [start('end')] }, { voice: '2', content: [stop] }),
+      ),
+    ).toEqual([`${where} none, and ends in another voice`])
   })
 })

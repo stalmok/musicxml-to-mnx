@@ -6,6 +6,30 @@
 // also catch what a per-file linter cannot: cycles, files nothing imports, and
 // a dev-only dependency in the shipped library.
 
+// The directories of the reader, and the other directories of it that each may
+// import. Rules made from this table hold every module by its directory.
+const READER_IMPORTS = {
+  shared: [],
+  notation: ['shared'],
+  part: ['shared', 'notation'],
+  measure: ['shared', 'notation', 'part'],
+  notes: ['shared', 'notation', 'part', 'measure'],
+  directions: ['shared', 'notation', 'part'],
+  elements: ['shared', 'notation', 'part', 'measure', 'notes'],
+  header: ['shared', 'notation', 'part'],
+  score: ['shared', 'part'],
+}
+
+const readerDirectoryRules = Object.entries(READER_IMPORTS).map(([directory, imports]) => ({
+  name: `reader-${directory}-imports`,
+  comment: `A module in src/read/${directory}/ may import its own directory and ${
+    imports.length > 0 ? imports.join(', ') : 'no other directory of the reader'
+  }. READER_IMPORTS above states this for each directory.`,
+  severity: 'error',
+  from: { path: `^src/read/${directory}/`, pathNot: '\\.test\\.ts$' },
+  to: { path: '^src/read/', pathNot: `^src/read/(${[directory, ...imports].join('|')})/` },
+}))
+
 /** @type {import('dependency-cruiser').IConfiguration} */
 export default {
   forbidden: [
@@ -100,43 +124,74 @@ export default {
 
     // === Inside the reader ===
     //
+    // score.ts is the entry to the reader and stays above the directories. The
+    // directories hold every other module, and READER_IMPORTS says which of them
+    // each may import. No two directories import each other.
+    //
     // Tests are exempt, because a test may read one element through the
     // module that reads it.
+    ...readerDirectoryRules,
     {
-      name: 'score-reader-enters-element-readers',
+      name: 'reader-modules-have-a-directory',
       comment:
-        'score.ts walks the document and gives each element to the module that reads it. Those modules do not import each other. A reader that needs one part of another element, such as a fermata or a pitch, imports the module that reads that part.',
+        'A module outside the directories in READER_IMPORTS, or in a directory below one of them, would have no import rule.',
       severity: 'error',
-      from: { path: '^(src|cli)/', pathNot: ['^src/read/score\\.ts$', '\\.(test|bench)\\.ts$'] },
+      from: {},
       to: {
-        path: '^src/read/(barlines|directions|jumps|measureRepeats|notes|partList|print|signatures)\\.ts$',
+        path: '^src/read/',
+        pathNot: [
+          `^src/read/(${Object.keys(READER_IMPORTS).join('|')})/[^/]+$`,
+          '^src/read/score\\.ts$',
+        ],
       },
     },
     {
-      name: 'reader-helpers-stay-leaves',
+      name: 'reader-is-entered-through-score',
       comment:
-        'These modules serve many readers, so they import no reader. They may import each other, the model, and the shared modules outside the reader.',
+        'score.ts is the entry to the reader. The pipeline also makes the collector that takes the warnings.',
       severity: 'error',
-      from: {
-        path: '^src/read/(collector|color|draft|duration|element|idGenerator|noteValues|numbers|spanPairing|steps|tables|timeline|transposition|unrepresentable|wording)\\.ts$',
-      },
+      from: { path: '^(src|cli)/', pathNot: ['^src/read/', '\\.(test|bench)\\.ts$'] },
+      to: { path: '^src/read/', pathNot: '^src/read/(score|shared/collector)\\.ts$' },
+    },
+    {
+      name: 'score-reader-enters-by-the-way-in',
+      comment:
+        'score.ts gives a note to notes.ts, a direction to directions.ts and the building of a measure to voices.ts. It also puts what the notes of a chord state together, reads a <sound> written outside a direction, and makes the RepeatedRests of a measure. The other modules of these directories are their inner parts.',
+      severity: 'error',
+      from: { path: '^src/read/score\\.ts$' },
       to: {
-        path: '^src/read/',
+        path: '^src/read/(measure|notes|directions)/',
         pathNot:
-          '^src/read/(collector|color|draft|duration|element|idGenerator|noteValues|numbers|spanPairing|steps|tables|timeline|transposition|unrepresentable|wording)\\.ts$',
+          '^src/read/(measure/(voices|repeatedRests)|notes/(notes|chordNotes)|directions/(directions|sounds))\\.ts$',
+      },
+    },
+    {
+      name: 'score-reader-enters-element-readers',
+      comment:
+        'score.ts walks the document and gives each element to the module that reads it. Those modules do not import each other. A reader that needs one part of another element, such as a fermata or a pitch, imports the module that reads that part. The modules left out here are such parts of the others in their directory.',
+      severity: 'error',
+      from: { path: '^(src|cli)/', pathNot: ['^src/read/score\\.ts$', '\\.(test|bench)\\.ts$'] },
+      to: {
+        path: '^src/read/((elements|header|score)/|notes/notes\\.ts$|directions/directions\\.ts$)',
+        pathNot:
+          '^src/read/(elements/(attributes|measureWalk)|header/part-groups|score/(cutMarks|stretches))\\.ts$',
       },
     },
     {
       name: 'measure-builder-parts-stay-inside',
       comment:
-        'The cursor, the passes that finish a measure, the tuplet tracker and the measure rest forms are parts of the measure builder in voices.ts. Other readers go through the measure builder.',
+        'The measure builder is voices.ts, and the other modules of its directory are its parts. Other readers go through the measure builder. voiceLine.ts has a rule of its own below, and the walk ahead of the reader also uses repeatedRests.ts.',
       severity: 'error',
       from: {
         path: '^(src|cli)/',
-        pathNot: ['^src/read/(finishedMeasure|voices|voiceLine)\\.ts$', '\\.(test|bench)\\.ts$'],
+        pathNot: [
+          '^src/read/measure/(finishedMeasure|voices|voiceLine)\\.ts$',
+          '\\.(test|bench)\\.ts$',
+        ],
       },
       to: {
-        path: '^src/read/(finishedMeasure|measureCursor|measureRestForms|tupletTracker)\\.ts$',
+        path: '^src/read/measure/',
+        pathNot: '^src/read/measure/(voices|voiceLine|repeatedRests)\\.ts$',
       },
     },
     {
@@ -144,20 +199,35 @@ export default {
       comment:
         'Other readers may name a VoiceLine and the events the measure builder hands back. Only the measure builder reaches the sequence behind a line, or makes a line.',
       severity: 'error',
-      from: { path: '^(src|cli)/', pathNot: ['^src/read/voices\\.ts$', '\\.(test|bench)\\.ts$'] },
-      to: { path: '^src/read/voiceLine\\.ts$', dependencyTypesNot: ['type-only'] },
+      from: {
+        path: '^(src|cli)/',
+        pathNot: ['^src/read/measure/voices\\.ts$', '\\.(test|bench)\\.ts$'],
+      },
+      to: { path: '^src/read/measure/voiceLine\\.ts$', dependencyTypesNot: ['type-only'] },
     },
-
     {
       name: 'direction-reader-parts-stay-inside',
       comment:
-        'These modules read the parts of a <direction> for directions.ts. score.ts also reads a <sound> written outside a direction. Other readers go through directions.ts.',
+        'These modules read the parts of a <direction> for directions.ts. score.ts also reads a <sound> written outside a direction. Other readers go through directions.ts. The parts share directionPlace.ts, which reads where a direction is.',
       severity: 'error',
       from: {
         path: '^(src|cli)/',
-        pathNot: ['^src/read/(directions|score)\\.ts$', '\\.(test|bench)\\.ts$'],
+        pathNot: ['^src/read/(directions/directions|score)\\.ts$', '\\.(test|bench)\\.ts$'],
       },
-      to: { path: '^src/read/(dynamics|hairpins|metronome|octaveShifts|sounds)\\.ts$' },
+      to: {
+        path: '^src/read/directions/',
+        pathNot: '^src/read/directions/directionPlace\\.ts$',
+      },
+    },
+
+    // === Inside the writer ===
+    {
+      name: 'writer-parts-stay-inside',
+      comment:
+        'mnx.ts writes the document, and the other modules write parts of it. The pipeline goes through mnx.ts.',
+      severity: 'error',
+      from: { path: '^(src|cli)/', pathNot: ['^src/write/', '\\.(test|bench)\\.ts$'] },
+      to: { path: '^src/write/', pathNot: '^src/write/mnx\\.ts$' },
     },
 
     // === The isomorphic core ===

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { NO_BARLINE, notesOf, readFailure, readValid } from '../../tests/support/read.js'
 import { measure, NOTE, QUARTER, score } from '../../tests/support/musicxml.js'
 import { convertValid } from '../../tests/support/convert.js'
-import { WarningCollector } from './collector.js'
+import { WarningCollector } from './shared/collector.js'
 import { GENERATED_ID_PATTERN } from '../ids.js'
 
 function read(source: string) {
@@ -46,6 +46,14 @@ describe('the document element', () => {
 })
 
 describe('parts', () => {
+  test('can be none', () => {
+    const { mnx, warnings } = convertValid('<score-partwise><part-list/></score-partwise>')
+
+    expect(mnx.global.measures).toEqual([])
+    expect(mnx.parts).toEqual([])
+    expect(warnings).toEqual([])
+  })
+
   test('takes each part name from the part list', () => {
     const { score: result } = read(
       score(
@@ -600,7 +608,9 @@ describe('measure attributes', () => {
   test('rejects an octave outside the range MusicXML allows', () => {
     expect(
       readFailure(
-        measure('<note><pitch><step>C</step><octave>99</octave></pitch><type>whole</type></note>'),
+        measure(
+          '<note><pitch><step>C</step><octave>99</octave></pitch><duration>4</duration><type>whole</type></note>',
+        ),
       ).message,
     ).toContain('octave')
   })
@@ -618,7 +628,7 @@ describe('notes', () => {
     const { score: result } = read(
       measure(
         '<note><pitch><step>B</step><alter>-1</alter><octave>3</octave></pitch>' +
-          '<type>quarter</type></note>',
+          '<duration>1</duration><type>quarter</type></note>',
       ),
     )
 
@@ -632,7 +642,7 @@ describe('notes', () => {
   test('counts augmentation dots', () => {
     const { score: result } = read(
       measure(
-        '<note><pitch><step>C</step><octave>4</octave></pitch><type>half</type><dot/><dot/></note>',
+        '<note><pitch><step>C</step><octave>4</octave></pitch><duration>3.5</duration><type>half</type><dot/><dot/></note>',
       ),
     )
 
@@ -643,28 +653,50 @@ describe('notes', () => {
   })
 
   test('reads a rest as an event with no notes', () => {
-    const { score: result } = read(measure('<note><rest/><type>whole</type></note>'))
+    const { score: result } = read(
+      measure('<note><rest/><duration>4</duration><type>whole</type></note>'),
+    )
     const event = firstEvent(result)
 
     expect(event?.body).toEqual({ kind: 'rest', staffPosition: undefined })
   })
 
   test("spells MusicXML's long as MNX's longa", () => {
-    const { score: result } = read(measure('<note><rest/><type>long</type></note>'))
+    const { score: result } = read(
+      measure('<note><rest/><duration>16</duration><type>long</type></note>'),
+    )
 
     expect(firstEvent(result)?.value.base).toBe('longa')
   })
 
-  test('refuses to guess a rhythm when the note states no length at all', () => {
-    expect(
-      readFailure(measure('<note><pitch><step>C</step><octave>4</octave></pitch></note>')).message,
-    ).toContain('states neither a <type> nor a <duration>')
+  test.each([
+    ['a note', '<note><pitch><step>C</step><octave>4</octave></pitch><type>quarter</type></note>'],
+    ['a rest that fills the measure', '<note><rest measure="yes"/></note>'],
+    [
+      'a cue note',
+      '<note><cue/><pitch><step>C</step><octave>4</octave></pitch><type>quarter</type></note>',
+    ],
+    [
+      'a later note of a chord',
+      '<note><rest/><duration>1</duration></note>\n' +
+        '<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration></note>\n' +
+        '<note><chord/><pitch><step>E</step><octave>4</octave></pitch><type>quarter</type></note>',
+    ],
+  ])('refuses %s that states no <duration>', (_, notes) => {
+    const failure = readFailure(
+      measure(`<attributes><divisions>1</divisions></attributes>${notes}`),
+    )
+
+    expect(failure.detail).toBe('A <note> states no <duration>.')
+    expect(failure.path).toEqual(['score-partwise', 'part P1', 'measure 1'])
+    expect(failure.line).toBe(notes.split('\n').length)
   })
 
   test('rejects a note type it does not know', () => {
-    expect(readFailure(measure('<note><rest/><type>triangle</type></note>')).message).toContain(
-      'Unknown note type "triangle"',
-    )
+    expect(
+      readFailure(measure('<note><rest/><duration>4</duration><type>triangle</type></note>'))
+        .message,
+    ).toContain('Unknown note type "triangle"')
   })
 
   test('rejects a note that is both a rest and a pitch', () => {
@@ -697,7 +729,9 @@ describe('notes', () => {
   test('rejects a pitch step that is not a note name', () => {
     expect(
       readFailure(
-        measure('<note><pitch><step>H</step><octave>4</octave></pitch><type>whole</type></note>'),
+        measure(
+          '<note><pitch><step>H</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>',
+        ),
       ).message,
     ).toContain('Unknown pitch step "H"')
   })
@@ -733,7 +767,7 @@ describe('durations', () => {
       score(
         '<part id="P1">' +
           '<measure number="1"><attributes><divisions>4</divisions></attributes>' +
-          `${NOTE}</measure>` +
+          '<note><rest/><duration>16</duration></note></measure>' +
           '<measure number="2"><note><rest/><duration>8</duration></note></measure>' +
           '</part>',
       ),
@@ -858,18 +892,10 @@ describe('whole-measure rests', () => {
     })
   })
 
-  // A measure rest need not state how long it lasts, because the time
-  // signature says. Nothing then moves the cursor.
-  test('does not need a duration to be understood', () => {
-    const { score: result } = read(measure('<note><rest measure="yes"/></note>'))
-
-    expect(result.parts[0]?.measures[0]?.sequences[0]?.fullMeasure).toEqual({
-      visualDuration: undefined,
-    })
-  })
-
   test('is not confused with an ordinary rest', () => {
-    const { score: result } = read(measure('<note><rest/><type>whole</type></note>'))
+    const { score: result } = read(
+      measure('<note><rest/><duration>4</duration><type>whole</type></note>'),
+    )
 
     expect(result.parts[0]?.measures[0]?.sequences[0]?.fullMeasure).toBeUndefined()
   })
@@ -930,20 +956,6 @@ describe('whole-measure rests', () => {
     // into the measure and states the space before it.
     expect(second?.content.map((item) => item.kind)).toEqual(['space', 'event'])
     expect(warnings.map((w) => w.code).sort()).toEqual(['inconsistent:backup', 'redundant:rest'])
-  })
-
-  // Without a duration the rest lasts its written value, and the drop is the same.
-  test('drops an extra rest that states no duration', () => {
-    const { score: result, warnings } = read(
-      measure(
-        '<attributes><divisions>4</divisions></attributes>' +
-          '<note><rest measure="yes"/><duration>16</duration><voice>1</voice></note>' +
-          '<note><rest/><voice>1</voice><type>quarter</type></note>',
-      ),
-    )
-
-    expect(result.parts[0]?.measures[0]?.sequences[0]?.content).toEqual([])
-    expect(warnings.map((w) => w.code)).toEqual(['redundant:rest'])
   })
 
   // A voice whose measure rest is one line and whose notes are another is
@@ -1025,8 +1037,8 @@ describe('reporting what is not converted', () => {
 
     expect(warnings).toEqual([
       {
-        code: 'unsupported:element',
-        message: '<grouping> is not converted yet.',
+        code: 'unrepresentable:element',
+        message: '<grouping> cannot be expressed in MNX.',
         // Named as a field, so a report can be grouped by what was lost
         // without parsing the sentence written for a person to read.
         element: 'grouping',
@@ -1090,8 +1102,9 @@ describe('reporting what is not converted', () => {
   test('reports unconverted parts of a note', () => {
     const { warnings } = read(
       measure(
-        '<note><pitch><step>C</step><octave>4</octave></pitch><type>whole</type>' +
-          '<notehead-text><display-text>A</display-text></notehead-text></note>',
+        '<attributes><divisions>1</divisions></attributes>' +
+          '<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration>' +
+          '<type>whole</type><notehead-text><display-text>A</display-text></notehead-text></note>',
       ),
     )
 
@@ -1107,8 +1120,9 @@ describe('reporting what is not converted', () => {
   test('reports what a notations block holds, not the block itself', () => {
     const { warnings } = read(
       measure(
-        '<note><pitch><step>C</step><octave>4</octave></pitch><type>whole</type>' +
-          '<notations><tied type="start"/><technical><harmonic/></technical>' +
+        '<attributes><divisions>1</divisions></attributes>' +
+          '<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration>' +
+          '<type>whole</type><notations><tied type="start"/><technical><harmonic/></technical>' +
           '<ornaments><trill-mark/></ornaments></notations></note>',
       ),
     )
@@ -1116,9 +1130,9 @@ describe('reporting what is not converted', () => {
     // The <tied> start is a tie the measure never ends, reported as such
     // rather than as an unread block.
     expect(warnings.map((w) => w.message)).toEqual([
+      'A tie starts on a note that nothing ties to, and is not carried over.',
       '<harmonic> cannot be expressed in MNX.',
       '<trill-mark> cannot be expressed in MNX.',
-      'A tie starts on a note that nothing ties to, and is not carried over.',
     ])
   })
 
@@ -1332,7 +1346,7 @@ describe('a part id the output cannot carry as it stands', () => {
       // The two reasons a part is renamed read differently, so the report
       // says which one this is.
       expect(warnings[0]?.message).toContain(
-        'the converter gives events, notes, kit components, measures and the layout',
+        'the converter gives events, notes, kit components, measures, layout staves and layouts',
       )
     },
   )
@@ -1351,8 +1365,7 @@ describe('a part id the output cannot carry as it stands', () => {
     expect(warnings).toEqual([])
   })
 
-  // src/ids.ts builds GENERATED_ID_PATTERN from the prefixes countedId and
-  // LAYOUT_ID use. This checks it against every id a conversion writes.
+  // src/ids.ts builds GENERATED_ID_PATTERN from the prefixes countedId uses. This checks it against every id a conversion writes.
   test('states the shape of every id the converter generates', () => {
     const { mnx } = convertValid(
       score(
@@ -1679,6 +1692,71 @@ describe('a measure running past its time signature', () => {
     )
 
     expect(error.path).toEqual(['score-partwise', 'part P2', 'measure 1'])
+  })
+
+  // The refusal says where the time signature the measure runs past comes from.
+  describe('names the time signature the measure runs past', () => {
+    const senzaMisura = '<attributes><time><senza-misura/></time></attributes>'
+    const divisions = '<attributes><divisions>1</divisions></attributes>'
+    const part = (id: string, ...measures: string[]) =>
+      `<part id="${id}">` +
+      measures
+        .map((body, index) => `<measure number="${String(index + 11)}">${body}</measure>`)
+        .join('') +
+      '</part>'
+
+    test.each([
+      [
+        'as the one before an unmetered measure',
+        [part('P1', time(4) + quarter, senzaMisura + quarter.repeat(8))],
+        'a breve, past the 4/4 in force from measure 11.',
+        ['part P1', 'measure 12'],
+      ],
+      [
+        'as another part’s, stated in the same measure',
+        [
+          part('P1', time(4) + quarter, time(2) + quarter),
+          part('P2', time(4) + quarter, quarter.repeat(3)),
+        ],
+        'a dotted half, past the 2/4 in force from measure 12 of part P1.',
+        ['part P2', 'measure 12'],
+      ],
+      [
+        'as another part’s, stated in an earlier measure',
+        [
+          part('P1', divisions + quarter, quarter, quarter.repeat(3), quarter),
+          part('P2', divisions + quarter, time(2) + quarter, quarter, time(4) + quarter),
+        ],
+        'a dotted half, past the 2/4 in force from measure 12 of part P2.',
+        ['part P1', 'measure 13'],
+      ],
+      [
+        'as another part’s, stated after the notes of the measure before',
+        [
+          part('P1', time(4) + quarter + time(2), quarter),
+          part('P2', divisions + quarter, quarter.repeat(3)),
+        ],
+        'a dotted half, past the 2/4 in force from measure 12 of part P1.',
+        ['part P2', 'measure 12'],
+      ],
+      [
+        'as its own, where another part states the same one',
+        [
+          part('P1', time(2) + quarter, time(2) + quarter),
+          part('P2', time(2) + quarter, quarter.repeat(3)),
+        ],
+        'a dotted half, past the 2/4 its time signature allows.',
+        ['part P2', 'measure 12'],
+      ],
+    ])('%s', (_, parts, reason, place) => {
+      const error = readFailure(score(parts.join('')))
+
+      expect(error.detail).toBe(
+        `This measure converts to ${reason} ` +
+          'MNX treats a measure that runs past its time signature as an error.',
+      )
+      expect(error.path).toEqual(['score-partwise', ...place])
+    })
   })
 
   test('reads a measure filling its time signature, or falling short of it', () => {

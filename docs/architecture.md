@@ -98,76 +98,182 @@ The reader tracks durations with exact fractions of the active divisions.
 It assigns events to voices and staves, and carries state between measures.
 It resolves ties, slurs, and other spans across measures.
 
+`score.ts` is the entry to the reader. The other modules are in directories, by the
+phase that uses them. The imports between the directories go one way, so no two
+import each other. `READER_IMPORTS` in the
+[dependency rules](../.dependency-cruiser.js) states which directories each one may
+import. A new directory needs an entry there.
+
 The reader modules are:
 
-| Module                        | Responsibility                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `score.ts`                    | Read parts and walk measures in document order. Refuse parts with different numbers of measures, and a measure that runs past its time signature. Rename a part id MNX cannot state or another part holds. Respell a transposed part past its flip point. Report a `<sound tempo>` no drawn mark echoes, and a part a grouped part list names and the score never writes. Keep the last clef and staff config stated at one point. |
-| `attributes.ts`               | Read divisions, staves, keys, time signatures, clefs, and measure styles.                                                                                                                                                                                                                                                                                                                                                          |
-| `signatures.ts`               | Settle key and time signatures per measure, per part, and across parts. Read ahead the time signatures each measure opens with, for each part and for the score.                                                                                                                                                                                                                                                                   |
-| `readAhead.ts`                | Look ahead of the reader into a part or a measure: its voice names, the voices that sound, and a multi-measure rest. Record nothing read.                                                                                                                                                                                                                                                                                          |
-| `partSignatures.ts`           | Hold the signatures a part carries to the next measure. Compare keys and time signatures. Give the length of a measure in a time signature.                                                                                                                                                                                                                                                                                        |
-| `notes.ts`                    | Read a note, chord member or grace note into its voice.                                                                                                                                                                                                                                                                                                                                                                            |
-| `pitches.ts`                  | Read pitches, accidentals and kit components, and where a rest or kit note sits.                                                                                                                                                                                                                                                                                                                                                   |
-| `noteheads.ts`                | Read a note's notehead shape and SMuFL glyph. Report a shape MNX has none for.                                                                                                                                                                                                                                                                                                                                                     |
-| `marks.ts`                    | Read the marks, single-note tremolo, fermata and stem on an event, and a barline's fermata.                                                                                                                                                                                                                                                                                                                                        |
-| `tremolos.ts`                 | Read a tremolo's beam count, and a two-note tremolo's start and stop.                                                                                                                                                                                                                                                                                                                                                              |
-| `noteStatement.ts`            | Hold what is read from a note once and shared by the modules that place it. Read the voice a note names.                                                                                                                                                                                                                                                                                                                           |
-| `eventNotations.ts`           | Read the notations a note states on its event, and reconcile a chord's notes.                                                                                                                                                                                                                                                                                                                                                      |
-| `voices.ts`                   | Put each note in a line of its voice. Open a line laid over the voice where it still sounds.                                                                                                                                                                                                                                                                                                                                       |
-| `measureCursor.ts`            | Track the cursor through a measure. Report a `<backup>` that reaches before the measure start once something is written there.                                                                                                                                                                                                                                                                                                     |
-| `voiceLine.ts`                | Hold what each line of a voice writes in a measure. Define the `VoiceLine` a note writes through, which closes the tuplets and two-note tremolos open in its line.                                                                                                                                                                                                                                                                 |
-| `finishedMeasure.ts`          | Settle a measure once it is whole. Close what is still open at the barline, settle the brackets and the measure rests, and state each line as a sequence.                                                                                                                                                                                                                                                                          |
-| `lines.ts`                    | Rank the lines of a voice in each measure by height, and give the notes each opens and closes with. Match them to the lines of the part, and name them.                                                                                                                                                                                                                                                                            |
-| `measureRestForms.ts`         | Settle how each voice's measure rest is written once the measure is whole.                                                                                                                                                                                                                                                                                                                                                         |
-| `timeline.ts`                 | Record where each event of a measure begins. Find the event a span's end covers, and the grace notes at a point.                                                                                                                                                                                                                                                                                                                   |
-| `arpeggios.ts`                | Read and gather a measure's rolled and struck chords, and settle the notes each spans.                                                                                                                                                                                                                                                                                                                                             |
-| `rests.ts`                    | Decide whether a rest is its voice's measure rest. Place it, or drop a rest written over it.                                                                                                                                                                                                                                                                                                                                       |
-| `noteTuplets.ts`              | Read the tuplets and two-note tremolos a note opens and closes, and their ratios.                                                                                                                                                                                                                                                                                                                                                  |
-| `tupletTracker.ts`            | Track the tuplets and two-note tremolos open in a voice.                                                                                                                                                                                                                                                                                                                                                                           |
-| `tuplets.ts`                  | Compute tuplet ratios and settle tuplet brackets when the measure is complete.                                                                                                                                                                                                                                                                                                                                                     |
-| `tiesAndSlurs.ts`             | Read the tie and slur starts and stops a note carries.                                                                                                                                                                                                                                                                                                                                                                             |
-| `lyrics.ts`                   | Read lyrics for each verse, and put the verse lines in order.                                                                                                                                                                                                                                                                                                                                                                      |
-| `spanners.ts`                 | Resolve hairpins and octave shifts. Settle the event each stop covers once its measure is whole.                                                                                                                                                                                                                                                                                                                                   |
-| `ties.ts`                     | Resolve ties. Find the line each tie end's note is written in, and join a stop to the start that sounds into it.                                                                                                                                                                                                                                                                                                                   |
-| `slurs.ts`                    | Resolve slurs. Keep each voice's own slurs apart from the slurs that cross into another voice.                                                                                                                                                                                                                                                                                                                                     |
-| `spanPairing.ts`              | Pair the starts and stops of a span in time order, by number, voice and staff.                                                                                                                                                                                                                                                                                                                                                     |
-| `idGenerator.ts`              | Generate event, note, and kit component IDs.                                                                                                                                                                                                                                                                                                                                                                                       |
-| `beams.ts`                    | Read a note's beam markers. Record each line's markers in a measure, and the primary beam it carries on or leaves open. Assemble beam groups.                                                                                                                                                                                                                                                                                      |
-| `directions.ts`               | Read a direction: its staff, placement, offset and voice, its words and rehearsal marks as text, segnos and codas, and the wording that qualifies a dynamic or a hairpin. Give each other part to its reader. Once the part is read, keep a text's or a dynamic's voice only where two voices each state a mark of the same kind at one point.                                                                                     |
-| `dynamics.ts`                 | Read dynamic marks, including accents and marks spelled in letters or glyphs, and the wording before them.                                                                                                                                                                                                                                                                                                                         |
-| `hairpins.ts`                 | Read the start and stop of a hairpin, and its niente circle.                                                                                                                                                                                                                                                                                                                                                                       |
-| `octaveShifts.ts`             | Read the start and stop of an octave shift.                                                                                                                                                                                                                                                                                                                                                                                        |
-| `metronome.ts`                | Read a metronome mark as a tempo.                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `sounds.ts`                   | Read a sound's Fine, jumps and tempo, and report its playback.                                                                                                                                                                                                                                                                                                                                                                     |
-| `globalMeasures.ts`           | Hold the score's measure while the parts are merged, and merge each part into it.                                                                                                                                                                                                                                                                                                                                                  |
-| `measureRepeats.ts`           | Mark each measure a measure repeat sign starts a pattern on, once the part is read.                                                                                                                                                                                                                                                                                                                                                |
-| `multimeasureRests.ts`        | Settle multi-measure rests: cut one past the last measure, drop one that starts inside another or spans a note, and choose one where parts state different spans.                                                                                                                                                                                                                                                                  |
-| `restatedMarks.ts`            | Once the part is read, write a dynamic, octave shift or text stated twice at one place once.                                                                                                                                                                                                                                                                                                                                       |
-| `jumps.ts`                    | Settle each D.C. and D.S. as plain, al Fine or al Coda. Refuse a jump unless the score draws exactly one segno, coda or Fine for it. Read a segno or coda at the point of its jump as part of the jump. Drop a jump to a segno or coda marked only for playback.                                                                                                                                                                   |
-| `barlines.ts`                 | Read barlines and repeats. Join each ending's start and stop across the part.                                                                                                                                                                                                                                                                                                                                                      |
-| `partList.ts`                 | Read the part list: each part's names and instrument setup, and the part group edges.                                                                                                                                                                                                                                                                                                                                              |
-| `part-groups.ts`, `print.ts`  | Read part groups and layout breaks.                                                                                                                                                                                                                                                                                                                                                                                                |
-| `transposition.ts`            | Convert transposing parts to sounding pitch, spelled in the score's key past a flip point.                                                                                                                                                                                                                                                                                                                                         |
-| `partTransposition.ts`        | Hold a part's transposition by staff, and give the pitches and keys it sounds. Fix the one written out at the first pitched note. Report a change, staves that disagree, and a key written in another one before then.                                                                                                                                                                                                             |
-| `steps.ts`                    | Count a pitch's height in diatonic steps and in half steps. Move a pitch by both.                                                                                                                                                                                                                                                                                                                                                  |
-| `divisions.ts`, `duration.ts` | Read durations in divisions. Order what says how long a note lasts. Convert a duration back to a note value.                                                                                                                                                                                                                                                                                                                       |
-| `writtenValues.ts`            | Read a note's written value, or recover it from its duration. Report a mismatch.                                                                                                                                                                                                                                                                                                                                                   |
-| `noteValues.ts`               | Map MusicXML note-type names to model note values.                                                                                                                                                                                                                                                                                                                                                                                 |
-| `numbers.ts`                  | Read whole and decimal numbers strictly, and check ranges.                                                                                                                                                                                                                                                                                                                                                                         |
-| `color.ts`                    | Read MusicXML colors into MNX color strings.                                                                                                                                                                                                                                                                                                                                                                                       |
-| `tables.ts`                   | Provide typed helpers for tables keyed by model unions.                                                                                                                                                                                                                                                                                                                                                                            |
-| `collector.ts`                | Collect warnings in reading order. Take a warning's line and place from its element.                                                                                                                                                                                                                                                                                                                                               |
-| `wording.ts`                  | Define dynamic wording. Hold wording until the mark it qualifies, and report wording that qualifies no mark.                                                                                                                                                                                                                                                                                                                       |
-| `element.ts`                  | Track consumed XML content and report unhandled content.                                                                                                                                                                                                                                                                                                                                                                           |
-| `unrepresentable.ts`          | Record notation that the pinned MNX schema cannot express.                                                                                                                                                                                                                                                                                                                                                                         |
-| `state.ts`                    | Hold state shared across measures in a part.                                                                                                                                                                                                                                                                                                                                                                                       |
-| `partCollector.ts`            | Define what a part gathers across its measures and settles once it is read.                                                                                                                                                                                                                                                                                                                                                        |
-| `draft.ts`                    | Give a model shape without readonly, for a builder to fill.                                                                                                                                                                                                                                                                                                                                                                        |
+| Module     | Responsibility                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `score.ts` | Read parts and walk measures in document order. Refuse parts with different numbers of measures, and a measure that runs past its time signature. Rename a part id MNX cannot state or another part holds. Respell a transposed part past its flip point. Report a `<sound tempo>` no drawn mark echoes, and a part a grouped part list names and the score never writes. Keep the last clef and staff config stated at one point. |
+
+`shared/` holds the values, shapes and checks that many readers use.
+
+| Module                      | Responsibility                                                                                                                                                                                                                                  |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shared/voiceName.ts`       | Read the voice a note or a direction names.                                                                                                                                                                                                     |
+| `shared/timeline.ts`        | Record where each event of a measure begins. Find the event a span's end covers, and the grace notes at a point.                                                                                                                                |
+| `shared/spanPairing.ts`     | Pair the starts and stops of a span in time order, by number, voice and staff. A stop closes a span of another staff only where that span has no stop of its own to wait for. An end that an offset moves keeps the order it is written in.     |
+| `shared/idGenerator.ts`     | Generate event, note, and kit component IDs.                                                                                                                                                                                                    |
+| `shared/transposition.ts`   | Convert transposing parts to sounding pitch, spelled in the score's key past a flip point.                                                                                                                                                      |
+| `shared/sequenceItems.ts`   | Give the time an item of a sequence takes, and the notes it holds. Give sequences with their events, notes or grace groups changed.                                                                                                             |
+| `shared/steps.ts`           | Count a pitch's height in diatonic steps and in half steps. Move a pitch by both. Read a step's name and an alteration in semitones.                                                                                                            |
+| `shared/duration.ts`        | Give how long a note value lasts. Convert a duration back to a note value.                                                                                                                                                                      |
+| `shared/noteValues.ts`      | Map MusicXML note-type names to model note values.                                                                                                                                                                                              |
+| `shared/numbers.ts`         | Read whole and decimal numbers strictly, and check ranges.                                                                                                                                                                                      |
+| `shared/color.ts`           | Read MusicXML colors into MNX color strings.                                                                                                                                                                                                    |
+| `shared/tables.ts`          | Provide typed helpers for tables keyed by model unions.                                                                                                                                                                                         |
+| `shared/collector.ts`       | Collect warnings, and sort them by the offset of their element in the source file.                                                                                                                                                              |
+| `shared/readingContext.ts`  | Say where the reader is, in the score, a part or a measure, and report a loss found there.                                                                                                                                                      |
+| `shared/wording.ts`         | Define dynamic wording. Hold wording until the mark it qualifies, and make text of wording that qualifies no mark.                                                                                                                              |
+| `shared/element.ts`         | Track consumed XML content and report unhandled content.                                                                                                                                                                                        |
+| `shared/unrepresentable.ts` | Record notation that the pinned MNX schema cannot express.                                                                                                                                                                                      |
+| `shared/places.ts`          | Define a place in the score by its measure, its position and which note there, compare places, and settle a place among grace notes as MNX states it.                                                                                           |
+| `shared/unfinished.ts`      | Define the shapes of the model that the reader still fills in: the events, spaces, tuplets and grace groups of a measure, the melisma lines, the marks whose place, voice or wording is open, and the measures, parts and score that hold them. |
+| `shared/draft.ts`           | Give a model shape without readonly, for a builder to fill.                                                                                                                                                                                     |
+
+`notation/` holds one kind of notation in each module: how a note states it, and how a
+measure gathers it. Nothing in it depends on the state of a part.
+
+| Module                       | Responsibility                                                                                                                                                                                         |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `notation/noteheads.ts`      | Read a note's notehead shape, SMuFL glyph and parentheses, and a rest's parentheses. Report a shape MNX has none for, and a fill the note value does not draw.                                         |
+| `notation/marks.ts`          | Read the marks, single-note tremolo, fermata and stem on an event, a note's slides, string and fret, and a barline's fermata.                                                                          |
+| `notation/tremolos.ts`       | Read a tremolo's beam count, and a two-note tremolo's start and stop.                                                                                                                                  |
+| `notation/eventNotations.ts` | Read the notations a note states on its event, and reconcile a chord's notes. Say which tuplet markers of a chord count.                                                                               |
+| `notation/arpeggios.ts`      | Read and gather a measure's rolled and struck chords, and settle the notes each spans.                                                                                                                 |
+| `notation/tuplets.ts`        | Compute tuplet ratios. Nest the tuplets that start on one note by their stops. Match the stops of tuplets that open nothing. Settle tuplet brackets when the measure is complete.                      |
+| `notation/lyricLines.ts`     | Collect the label and the language of each verse line over the score.                                                                                                                                  |
+| `notation/lyrics.ts`         | Read lyrics for each verse, and put the verse lines in order.                                                                                                                                          |
+| `notation/melismaLines.ts`   | Find the event each melisma line of a part runs to, in any order of a chord's notes. Hold each hidden rest a line runs to, and write it as a space where no line ends at it.                           |
+| `notation/beams.ts`          | Read a note's beam markers. Record each line's markers in a measure, and the primary beam it carries on or leaves open. Assemble beam groups. Report an inner beam that runs past the beams around it. |
+
+`part/` holds what a part carries from one measure to the next, and what it settles once
+its last measure is read. It also holds the reads that look ahead over a part.
+
+| Module                      | Responsibility                                                                                                                                                                                                                                                                    |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `part/graceMarks.ts`        | Find which note a mark is on, where it stands or starts among grace notes, and write that on the mark.                                                                                                                                                                            |
+| `part/readAhead.ts`         | Look ahead of the reader into a part or a measure: its voice names, whether it has several staves, the voices that sound, a multi-measure rest, the endings that follow another, and the measures that start a system. Record nothing read.                                       |
+| `part/partSignatures.ts`    | Hold the signatures a part carries to the next measure. Compare keys and time signatures. Give the length of a measure in a time signature.                                                                                                                                       |
+| `part/lines.ts`             | Rank the lines of a voice in each measure by height, and give the notes each opens and closes with. Match them to the lines of the part, and name them.                                                                                                                           |
+| `part/spanners.ts`          | Resolve hairpins and octave shifts. Settle the event each stop covers once its measure is whole.                                                                                                                                                                                  |
+| `part/ties.ts`              | Resolve ties. Find the line each tie end's note is written in, and join a stop to the start that sounds into it, or that jumps to it over an ending. Mark the ties of an arpeggio written out before its chord.                                                                   |
+| `part/slurs.ts`             | Resolve slurs. Keep each voice's own slurs apart from the slurs that cross into another voice.                                                                                                                                                                                    |
+| `part/globalMeasures.ts`    | Hold the score's measure as each part states it and while the parts are merged. Compare two statements of a mark. Say whether a sign draws a jump.                                                                                                                                |
+| `part/restatedMarks.ts`     | Once the part is read, write a dynamic, octave shift or text stated twice at one place once.                                                                                                                                                                                      |
+| `part/graceColors.ts`       | Find the color the notes of each grace group share, once the part is read. Report a color they do not share.                                                                                                                                                                      |
+| `part/hiddenStaves.ts`      | Find the staves the source hides or drops through each system.                                                                                                                                                                                                                    |
+| `part/measureMarks.ts`      | Hold the marks the directions of a part state, by the measure each is drawn in, and find the measure an offset reaches.                                                                                                                                                           |
+| `part/nameChanges.ts`       | Find the names a part changes to, and what labels each system by them.                                                                                                                                                                                                            |
+| `part/systems.ts`           | Find the measure each system starts at.                                                                                                                                                                                                                                           |
+| `part/partTransposition.ts` | Read `<transpose>`. Hold a part's transposition by staff and by place in time, and give the pitches and keys it sounds. Fix the one written out at the first pitched note in time. Report a change, staves that disagree, and a key written in another one before then.           |
+| `part/instrumentChanges.ts` | Record which instrument plays each pitched note, by transposition and by `<instrument>`, and when. Give the stretches the part plays on one instrument each, where no two instruments sound at once. Report what the source states of its instruments and the split parts do not. |
+| `part/stringTunings.ts`     | Read how each staff's strings are tuned, by its details or by a scordatura, in time order, and give the part the tuning of the staff tuned first, at the pitches it sounds.                                                                                                       |
+| `part/divisions.ts`         | Read durations in divisions.                                                                                                                                                                                                                                                      |
+| `part/state.ts`             | Hold state shared across measures in a part.                                                                                                                                                                                                                                      |
+| `part/partCollector.ts`     | Define what a part gathers across its measures and settles once it is read.                                                                                                                                                                                                       |
+
+`measure/` holds the measure builder, which puts each note in a line of its voice and
+settles the measure once it is whole. The way in is `measure/voices.ts`.
+
+| Module                       | Responsibility                                                                                                                                                                          |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `measure/voices.ts`          | Put each note in a line of its voice. Open a line laid over the voice where it still sounds.                                                                                            |
+| `measure/cursor.ts`          | Track the cursor through a measure. Report a `<backup>` that reaches before the measure start once something is written there.                                                          |
+| `measure/voiceLine.ts`       | Hold what each line of a voice writes in a measure. Define the `VoiceLine` a note writes through, which closes the tuplets and two-note tremolos open in its line.                      |
+| `measure/finishedMeasure.ts` | Settle a measure once it is whole. Close what is still open at the barline, settle brackets and measure rests, write or hold hidden rests as spaces, and state each line as a sequence. |
+| `measure/restForms.ts`       | Settle how each voice's measure rest is written once the measure is whole.                                                                                                              |
+| `measure/repeatedRests.ts`   | Find the rest that writes the first measure of a multi-measure rest a second time, for the measure builder and the walk ahead of it.                                                    |
+| `measure/tupletTracker.ts`   | Track the tuplets and two-note tremolos open in a voice.                                                                                                                                |
+
+`notes/` reads a `<note>` into the measure builder. The way in is `notes/notes.ts`.
+
+| Module                   | Responsibility                                                                                                                                |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `notes/notes.ts`         | Read a note, chord member or grace note into its voice.                                                                                       |
+| `notes/pitches.ts`       | Read pitches, accidentals and kit components, and where a rest or kit note sits.                                                              |
+| `notes/chordNotes.ts`    | Give the first note of a chord the stem, beams, value and grace slash that only a later note states. Report what a later note states besides. |
+| `notes/noteStatement.ts` | Hold what is read from a note once and shared by the modules that place it.                                                                   |
+| `notes/rests.ts`         | Decide whether a rest is its voice's measure rest. Place it, or drop a rest written over it.                                                  |
+| `notes/noteTuplets.ts`   | Read the tuplets and two-note tremolos a note opens and closes, and their ratios.                                                             |
+| `notes/tiesAndSlurs.ts`  | Read the tie and slur starts and stops a note carries.                                                                                        |
+| `notes/writtenValues.ts` | Read a note's written value, or recover it from its duration. Report a mismatch.                                                              |
+
+`directions/` reads a `<direction>` or a `<sound>`. The way in is
+`directions/directions.ts`.
+
+| Module                         | Responsibility                                                                                                                                                                                                                                                                                   |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `directions/directions.ts`     | Read a direction: its words, symbols and rehearsal marks as text, segnos and codas, and the wording that qualifies a dynamic or a hairpin. Give each other part to its reader. Once the part is read, keep a mark's voice only where two voices each state a mark of the same kind at one point. |
+| `directions/directionPlace.ts` | Read where a direction is: its offset, its staff, the side of the staff it is on, and the voice it names.                                                                                                                                                                                        |
+| `directions/dynamics.ts`       | Read dynamic marks, including accents and marks spelled in letters or glyphs, and the wording before them.                                                                                                                                                                                       |
+| `directions/hairpins.ts`       | Read the start and stop of a hairpin, a point partway along it, and its niente circle.                                                                                                                                                                                                           |
+| `directions/octaveShifts.ts`   | Read the start and stop of an octave shift, and a point partway along it.                                                                                                                                                                                                                        |
+| `directions/metronome.ts`      | Read a metronome mark as a tempo.                                                                                                                                                                                                                                                                |
+| `directions/sounds.ts`         | Read a sound's Fine, jumps and tempo, and report its playback.                                                                                                                                                                                                                                   |
+
+`elements/` reads the other elements of a measure: `<attributes>`, `<barline>` and
+`<print>`. It also walks a measure ahead of the reader.
+
+| Module                       | Responsibility                                                                                                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `elements/attributes.ts`     | Read divisions, staves, keys, time signatures, clefs, and measure styles.                                                                                                |
+| `elements/signatures.ts`     | Settle key and time signatures per measure, per part, and across parts. Read ahead the time signatures each measure opens with, for each part and for the score.         |
+| `elements/measureWalk.ts`    | Walk the cursor through a measure ahead of the reader. Give where in time each `<attributes>` that can change the transposition stands. Give how long each pickup lasts. |
+| `elements/measureRepeats.ts` | Mark each measure a measure repeat sign starts a pattern on, once the part is read.                                                                                      |
+| `elements/barlines.ts`       | Read barlines and repeats. Move a repeat sign written on the far edge of a measure. Join each ending's start and stop across the part.                                   |
+| `elements/print.ts`          | Read layout breaks.                                                                                                                                                      |
+
+`header/` reads what stands before the first part: the part list, `<defaults>` and
+`<identification>`.
+
+| Module                  | Responsibility                                                                                                                                                   |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `header/scoreHeader.ts` | Read the `<defaults>` and the `<identification>`: the music font, concert pitch, the lyric languages, and whether the source declares its beams and accidentals. |
+| `header/partList.ts`    | Read the part list: each part's names and instrument setup, and the part group edges.                                                                            |
+| `header/part-groups.ts` | Read part groups.                                                                                                                                                |
+
+`score/` settles what the parts share, and divides a part that changes instrument.
+Most of this runs once every part is read. The multi-measure rests of a part are
+settled at the end of that part, before those of the score.
+
+| Module                       | Responsibility                                                                                                                                                                                                                                                                                                            |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `score/nextNotes.ts`         | Mark each tie that ends on the next event of its sequence, once each instrument has its own part.                                                                                                                                                                                                                         |
+| `score/mergeMeasures.ts`     | Merge the measures of each part into the score's, and report where the parts disagree. Keep the segnos and codas that differ for `score/jumps.ts` to report.                                                                                                                                                              |
+| `score/multimeasureRests.ts` | Settle multi-measure rests: cut one past the last measure, drop one that starts inside another or spans a note, and choose one where parts state different spans.                                                                                                                                                         |
+| `score/signsAtBarlines.ts`   | Put a segno or a coda on a right barline, and the marks written beside it, at the end of the measure. Join the segnos and the codas drawn at the end of one measure and at the start of the next, where the music runs on.                                                                                                |
+| `score/jumps.ts`             | Settle each D.C. and D.S. as plain, al Fine or al Coda. Refuse a jump unless the score draws exactly one segno, coda or Fine for it. Read a segno or coda at the point of its jump as part of the jump. Drop a jump to a segno or coda marked only for playback. Report the segnos and codas on which the parts disagree. |
+| `score/splitParts.ts`        | Divide a part that changes instrument into a part for each instrument, joined by a performer. Start an instrument at the tuplet that holds its first note. Refuse a split where a tuplet, a tremolo, a group of grace notes or a measure repeat holds music of two instruments.                                           |
+| `score/cutMarks.ts`          | Cut the beams, hairpins and octave shifts that run over a change of instrument, leave out the ties, and report each.                                                                                                                                                                                                      |
+| `score/stretches.ts`         | Find the stretch on one instrument that a note, an event or a point of a measure is in.                                                                                                                                                                                                                                   |
+
+### Reading context
+
+Most functions of the reader take a `ReadingContext`. It holds the warnings and
+the place being read: the location a warning gives, and the path a refusal
+gives. A `MeasureContext` also holds the index of the measure in its part.
+
+- The score, each part and each measure have a context of their own. A
+  `PartContext` is made from the score's and the part id. A `MeasureContext` is
+  made from the part's, the measure index and the measure's label. Both forms of
+  the place come from these.
+- The part list has contexts of its own. A warning about an entry names its part,
+  and a refusal gives the path of the part list.
+- A context never changes. What changes as the reader goes on is in `PartState`
+  and the measure builder.
+- A context holds only the place and the warnings. A function takes the context
+  and, as parameters of their own, the other things it needs.
+- A mark settled later keeps a `WrittenAt`, the location and the element. The
+  code that settles it takes the warnings.
 
 ### Note assembly order
 
-`notes.ts`, `noteTuplets.ts` and `rests.ts` call `MeasureBuilder` in `voices.ts`.
+`notes/notes.ts`, `notes/noteTuplets.ts` and `notes/rests.ts` call `MeasureBuilder` in `measure/voices.ts`.
 Chord members join an existing event through a separate path before group
 opening. They do not open groups.
 
@@ -185,6 +291,78 @@ For a new event, the call order is:
 Preserve this order when changing note handling. Nested groups and chord
 members depend on it.
 
+### Settling order
+
+Much of a score is known only after the notation that follows it is read. The
+reader settles it in three phases. Each phase uses the result of the one before.
+
+1. **Measure**: `measure/finishedMeasure.ts` settles the rests, tuplets and sequences of
+   a measure once its last element is read. The hairpin and octave shift stops in
+   the measure then learn which event they cover.
+2. **Part**: `settleMeasures` in `score.ts` runs each `PartCollector` once the
+   last measure of the part is read.
+3. **Score**: `readScore` in `score.ts` settles what the parts share once every
+   part is read.
+
+A measure that is still read holds its events, tuplets and grace groups as reader types
+from `shared/unfinished.ts`, which can change. The finished measure holds the model types.
+
+The collectors of a part run in the order of the `settling` list. Part of that
+order is a data dependency:
+
+1. `SpannerResolver` adds the hairpins, the octave shifts, and the wording that
+   qualifies no hairpin to their measures.
+2. `DirectionVoices` drops the voice of each mark that does not need one,
+   including the marks added in step 1.
+3. `RestatedMarks` removes a mark that states what another one states. Two marks
+   that differ only in a dropped voice are the same mark, so it runs after step 2.
+
+`readPart` then writes the ties, the slurs and the colors of the grace groups that
+the collectors settled. It makes new events for them, because the model does not
+change. The ties cut at a change of instrument and the ties that end on the next
+event are written the same way in the score phase.
+
+The order also sets the order of the warnings about one element. The report sorts
+all others by position. See [Errors and warnings](#errors-and-warnings).
+
+The score phase runs in this order:
+
+1. Settle the keys across the parts, and merge the global measures.
+2. Settle the multi-measure rests on the merged measures. Join the signs drawn on both
+   sides of a barline, and settle the jumps. Compare each `<sound tempo>` with the merged
+   tempos.
+3. Rename the part ids. The hidden staves and staff labels name parts, so they
+   are settled after this.
+4. Split each part that changes instrument.
+5. Mark the ties that end on the next event, and settle the grace indexes. A
+   split puts events next to each other, so this runs on the split parts.
+
+A clef, a dynamic, a text or another mark that stands before all the grace notes at its
+position has the grace index `'before all'` in the reader. MNX states no index
+there, so `settleGraceIndex` in `shared/places.ts` leaves it out. The model takes only a
+number, so the compiler rejects a mark that is not settled. A clef, a staff line count
+and a string tuning are settled with their measure, a tempo, a segno, a coda and a Fine
+with the jumps, and the marks of a part in step 5. A hairpin cut at a change of
+instrument needs to know whether it stands before grace notes, so the marks of a part
+keep their reader types until then.
+
+## Writer
+
+The writer turns the finished score model into MNX and collects no warnings. `mnx.ts`
+is its entry point, and the pipeline imports no other module of it.
+
+The writer modules are:
+
+| Module         | Responsibility                                                                                                                                                                                                                      |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mnx.ts`       | Write the document: its support flags, global measures, sounds and lyric lines, and each part with its measures, sequences, events and notes.                                                                                       |
+| `layouts.ts`   | Write the layouts: the staff groups, the brace of a part with several staves, and the staff labels. Write a layout of its own for a system that hides or relabels staves. Say whether a score has pages, and where a system starts. |
+| `scores.ts`    | Write the score with its multi-measure rests, pages, systems and staff changes. Write the performers.                                                                                                                               |
+| `positions.ts` | Write a position in a measure. Give the id of a measure that something points at, and record which measures need one.                                                                                                               |
+
+The global measures are written last, because everything written before them
+decides which measures need an id.
+
 ## Errors and warnings
 
 A `MusicXMLError` stops conversion. Causes include malformed XML, invalid
@@ -199,6 +377,14 @@ source inconsistencies, and corrections made by the reader.
 Each warning has a stable code and the available source context.
 A warning about an element takes its element name and line from that element.
 
+The report is sorted once, by the offset of each element in the source file. So
+the reader can report a loss at any time, such as once every part is read.
+Warnings at one offset keep the order they were added in. A warning with no
+element of its own takes the offset of the most specific element known: a missing
+`<divisions>` takes the element that needs it, and a key or time signature in
+force on a measure takes the `<measure>` of its part. `read/shared/collector.ts` states
+this rule. The offset is not part of the public `ConversionWarning`.
+
 `unsupported:` identifies a converter gap. `unrepresentable:` identifies a
 limitation of the pinned MNX schema. Other prefixes identify source problems
 or reported corrections.
@@ -206,7 +392,7 @@ or reported corrections.
 These categories describe the current result. They do not guarantee that a
 future release will produce the same warnings or refuse the same files.
 
-`read/element.ts` records consumed children. The accessors in `xml/tree.ts`
+`read/shared/element.ts` records consumed children. The accessors in `xml/tree.ts`
 record the attributes, elements and text they read, except inside a
 look-ahead pass. The sweep uses the element record below a child that has no
 reader of its own, and reports text that nothing read. Unhandled content is

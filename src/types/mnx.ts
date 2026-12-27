@@ -69,8 +69,8 @@ export interface MNXLyrics {
   lines?: Record<string, MNXLyricLine>
 }
 
-/** How a tie's target relates to the note it starts from. Absent means the
- * same voice's next note. */
+/** How a tie's target relates to the note it starts from. MNX leaves the
+ * meaning of an absent type undefined. */
 export type MNXTieTargetType = 'nextNote' | 'crossVoice' | 'arpeggio' | 'crossJump'
 
 export interface MNXTie {
@@ -84,6 +84,9 @@ export interface MNXTie {
 
 export interface MNXSlur {
   target: string
+  /** The note of the event it starts from, and the one it ends on. */
+  startNote?: string
+  endNote?: string
   side?: MNXCurveSide
   /** The side at the end of an S-shaped slur that bends the other way. */
   sideEnd?: MNXCurveSide
@@ -93,15 +96,16 @@ export interface MNXSlur {
 /** How a slur or other line is drawn. */
 export type MNXLineType = 'dashed' | 'dotted' | 'solid' | 'wavy'
 
-export type MNXAccidentalEnclosureSymbol = 'parentheses' | 'brackets'
+export type MNXBracketEnclosureSymbol = 'parentheses' | 'brackets'
 
-export interface MNXAccidentalEnclosure {
-  symbol: MNXAccidentalEnclosureSymbol
+/** A pair of parentheses or square brackets around an accidental, note or rest. */
+export interface MNXBracketEnclosure {
+  symbol: MNXBracketEnclosureSymbol
 }
 
 export interface MNXAccidentalDisplay {
   show: boolean
-  enclosure?: MNXAccidentalEnclosure
+  enclosure?: MNXBracketEnclosure
   /** True where the accidental is forced, as a cautionary or editorial one is. */
   force?: boolean
 }
@@ -129,6 +133,15 @@ export interface MNXNote {
   staff?: number
   markings?: MNXNoteMarkings
   notehead?: MNXNotehead
+  tab?: MNXNoteTablature
+}
+
+/** Where a note is played on a string instrument. */
+export interface MNXNoteTablature {
+  /** Counted from 1, the top string, which is normally the highest-pitched. */
+  string: number
+  /** Absent means the fret follows from the string, the pitch and the string config. */
+  fret?: number
 }
 
 export type MNXNoteheadShape =
@@ -153,8 +166,9 @@ export interface MNXNotehead {
   glyph?: string
 }
 
-/** A slide into or out of one note, with no note at its other end. */
+/** What is drawn on or around one note. A slide has no note at its other end. */
 export interface MNXNoteMarkings {
+  enclosure?: MNXBracketEnclosure
   slideIn?: MNXSlideIntoNote
   slideOut?: MNXSlideOutOfNote
 }
@@ -298,12 +312,22 @@ export interface MNXKitNote {
   staff?: number
   /** Absent means the kit component's notehead. */
   notehead?: MNXNotehead
+  markings?: MNXKitNoteMarkings
+}
+
+export interface MNXKitNoteMarkings {
+  enclosure?: MNXBracketEnclosure
+}
+
+export interface MNXRestMarkings {
+  enclosure?: MNXBracketEnclosure
 }
 
 /** A rest, optionally pinned to a height on the staff. */
 export interface MNXRest {
   /** Steps from the middle line, where the source fixed the rest's height. */
   staffPosition?: number
+  markings?: MNXRestMarkings
 }
 
 export interface MNXFullMeasureRest {
@@ -311,6 +335,7 @@ export interface MNXFullMeasureRest {
   fermata?: MNXFermata
   /** Steps from the middle line, where the source fixed the rest's height. */
   staffPosition?: number
+  markings?: MNXRestMarkings
 }
 
 /** Time a voice passes over without sounding. */
@@ -357,6 +382,8 @@ export interface MNXGraceGroup {
   content: MNXEvent[]
   slash?: boolean
   graceType?: MNXGraceType
+  /** The color of the group and everything in it. */
+  color?: string
 }
 
 /** A tremolo written across two notes, played as a rapid alternation. */
@@ -391,6 +418,8 @@ export interface MNXClef {
   showOctave?: boolean
   /** True where the clef is not drawn, and takes no space. */
   hide?: boolean
+  /** Written #rrggbb, in lower case. */
+  color?: string
 }
 
 export interface MNXPositionedClef {
@@ -564,6 +593,25 @@ export interface MNXPositionedStaffConfig {
   staff?: number
 }
 
+/** One string of a string instrument. */
+export interface MNXStringInfo {
+  /** The sounding pitch the string is tuned to. */
+  pitch: MNXPitch
+}
+
+/** How a string instrument is tuned. */
+export interface MNXStringConfig {
+  /** From the top string, which is normally the highest-pitched, to the bottom. */
+  strings: [MNXStringInfo, ...MNXStringInfo[]]
+}
+
+/** A string config, and where the instrument starts being tuned that way. */
+export interface MNXPositionedStringConfig {
+  config: MNXStringConfig
+  /** Absent means the start of the measure. */
+  position?: MNXRhythmicPosition
+}
+
 export interface MNXPartMeasure {
   clefs?: MNXPositionedClef[]
   beams?: MNXBeam[]
@@ -573,6 +621,7 @@ export interface MNXPartMeasure {
   measureRepeat?: MNXMeasureRepeat
   ottavas?: MNXOttava[]
   staffConfigs?: MNXPositionedStaffConfig[]
+  stringConfigs?: MNXPositionedStringConfig[]
   text?: MNXPositionedText[]
   sequences: MNXSequence[]
 }
@@ -603,10 +652,10 @@ export interface MNXPositionedText {
   type?: MNXTextType
   /** Absent means the start of the measure. */
   position?: MNXRhythmicPosition
-  /** Absent means staff 1. */
+  /** Absent means every staff of the part. */
   staff?: number
   /** Absent means auto. */
-  placement?: MNXPlacement
+  placement?: MNXMultiStaffPlacement
   /** Absent means every voice. */
   voice?: string
 }
@@ -660,15 +709,15 @@ export type MNXStaffSymbol = 'bracket' | 'square' | 'brace' | 'noSymbol'
 
 export type MNXStaffGroupBarlineStyle = 'individual' | 'instrument' | 'unified' | 'mensurstrich'
 
-/** Which of a part's names a label draws. Absent means auto. */
+/** Which name of a part or a performer a label draws. Absent means auto. */
 export type MNXLabelRefType = 'auto' | 'name' | 'shortName'
 
-/** A label drawn from a part's name, so the name is written once. */
+/** A label drawn from a part's or a performer's name, so the name is written once. */
 export interface MNXLabelRef {
   ref?: MNXLabelRefType
   /**
-   * The id of the part whose name is drawn. Absent means the source's part on
-   * a staff source, and the first source's part on a staff.
+   * The id of the part or performer whose name is drawn. Absent means the
+   * source's part on a staff source, and the first source's part on a staff.
    */
   target?: string
 }
@@ -683,6 +732,8 @@ export interface MNXStaffSource {
 
 export interface MNXLayoutStaff {
   type: 'staff'
+  /** Written only where a staff change names the staff. */
+  id?: string
   sources: MNXStaffSource[]
   label?: string
   labelRef?: MNXLabelRef
@@ -707,6 +758,7 @@ export interface MNXSystemLayout {
 
 export interface MNXKey {
   fifths: number
+  color?: string
 }
 
 export interface MNXTime {
@@ -732,6 +784,7 @@ export interface MNXSegno {
 /** A Fine on a measure, where a D.S. or D.C. repeat stops. */
 export interface MNXFine {
   location: MNXRhythmicPosition
+  color?: string
 }
 
 /** A coda sign on a measure, where a to-coda jump continues from. */
@@ -779,6 +832,7 @@ export interface MNXEnding {
   numbers?: number[]
   /** True where the bracket has no closing hook. */
   open?: boolean
+  color?: string
 }
 
 export interface MNXGlobalMeasure {
@@ -803,14 +857,22 @@ export interface MNXGlobalMeasure {
   jump?: MNXJump
 }
 
+export interface MNXLyricLineMetadata {
+  label?: string
+  /** A language code. */
+  lang?: string
+}
+
 export interface MNXLyricsGlobal {
   /** The verse lines in the order they stack under the notes. */
   lineOrder: [string, ...string[]]
+  /** Keyed by verse line. */
+  lineMetadata?: Record<string, MNXLyricLineMetadata>
 }
 
 export interface MNXGlobal {
   measures: MNXGlobalMeasure[]
-  /** Written only when the document sings more than one verse line. */
+  /** Written only for more than one verse line, or a line with metadata. */
   lyrics?: MNXLyricsGlobal
   /** Written only when the source states an instrument setup. */
   sounds?: Record<string, MNXSound>
@@ -832,9 +894,22 @@ export interface MNXMultimeasureRest {
   label?: string
 }
 
+/** A staff of the layout that draws other sources for part of a system. */
+export interface MNXStaffChange {
+  /** The id of the staff in the layout. */
+  staff: string
+  start: MNXMeasureRhythmicPosition
+  /** Where the staff goes back to its own sources. Absent means the end of the system. */
+  end?: MNXMeasureRhythmicPosition
+  sources: [MNXStaffSource, ...MNXStaffSource[]]
+}
+
 export interface MNXSystem {
   /** The id of the global measure the system starts at. */
   measure: string
+  /** The id of the layout the system is drawn by, in place of the score's. */
+  layout?: string
+  staffChanges?: MNXStaffChange[]
 }
 
 export interface MNXPage {
@@ -852,7 +927,7 @@ export interface MNXScore {
   layout?: string
   multimeasureRests?: MNXMultimeasureRest[]
   pages?: MNXPage[]
-  /** Whether to draw the written note values rather than the sounding ones. */
+  /** Whether to draw transposing parts at written pitch rather than concert pitch. */
   useWritten?: boolean
 }
 
@@ -876,18 +951,39 @@ export interface MNXFormat {
  * states, except a few the converter never writes, so a document from another
  * tool can carry properties these types do not name. The vendored schema (schema/mnx-schema.json) is the authority.
  */
+/** The point where a performer starts to play one of its parts. */
+export interface MNXInstrumentChange {
+  location: MNXMeasureRhythmicPosition
+  part: string
+}
+
+/** One player, and the parts they play. Each part is one instrument. */
+export interface MNXPerformer {
+  name?: string
+  shortName?: string
+  /** The ids of the parts: two or more, each named once. */
+  parts: [string, string, ...string[]]
+  /**
+   * Which part plays from where, in order. Absent means the parts can sound
+   * at once.
+   */
+  instrumentChanges?: [MNXInstrumentChange, MNXInstrumentChange, ...MNXInstrumentChange[]]
+}
+
 export interface MNXDocument {
   mnx: MNXFormat
   global: MNXGlobal
   /**
-   * Written only when the source draws instrument groups or a part has more
-   * than one staff.
+   * Written only when the source draws instrument groups, or a part has more
+   * than one staff or changes instrument.
    */
   layouts?: MNXSystemLayout[]
   parts: MNXPart[]
+  /** Written only when a part of the source changes instrument. */
+  performers?: MNXPerformer[]
   /**
-   * Written only when the document has a layout, or the source draws a
-   * multi-measure rest or states a system or page break.
+   * Written only when the document has a layout, a part transposes, or the
+   * source draws a multi-measure rest or states a system or page break.
    */
   scores?: MNXScore[]
 }

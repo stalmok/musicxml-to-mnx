@@ -5,18 +5,8 @@
 // Internal: not exported from the package, and scoped to conversion. It is not
 // a general notation model.
 //
-// Two axes say what is still open, and each is read on its own.
-//
-// A `readonly` property is one nothing assigns after the object is made; a
-// mutable one is something a later pass replaces. A `readonly T[]` is a list
-// nothing changes; a plain `T[]` is one something still changes in place. So
-// `readonly ties: readonly Tie[]` is settled, `ties: readonly Tie[]` is
-// replaced whole, and `readonly ottavas: Ottava[]` is added to in place.
-//
-// Every field that is open either way says in its comment what fills it. Most
-// are the passes that run once a whole part is read, because what they
-// resolve is written between the notes and the document's order is not the
-// music's.
+// Every field is readonly, because the model is finished when the reader makes it.
+// The reader fills in the types of src/read/shared/unfinished.ts first.
 
 import type { Fraction } from '../fraction.js'
 
@@ -72,6 +62,12 @@ export interface TargetTie {
   readonly target: string
   /** True where the tie ends in a different sequence's voice from the one it starts in. */
   readonly crossVoice: boolean
+  /** True where the note is reached by a jump, as in a second ending. */
+  readonly crossJump?: true
+  /** True where the note is in the event that directly follows, in the same sequence's voice. */
+  readonly nextNote?: true
+  /** True where the tie runs over other notes of an arpeggio, to the chord they are all tied to. */
+  readonly arpeggio?: true
   /** Which side the tie is drawn on, where the source states it. */
   readonly side?: CurveSide
 }
@@ -109,6 +105,12 @@ export interface LyricExtender {
 /** A slur joining this event to a later one. */
 export interface Slur {
   readonly target: string
+  /**
+   * The notes it joins, where the source writes it on a note that joins a
+   * chord. A slur on the chord's own note is the whole chord's.
+   */
+  readonly startNote?: string
+  readonly endNote?: string
   readonly side: CurveSide | undefined
   /** The side at the end, where the source states one differing from side. */
   readonly sideEnd?: CurveSide
@@ -116,13 +118,16 @@ export interface Slur {
   readonly lineType?: LineType
 }
 
+/** The pair drawn around an accidental, a note or a rest. */
+export type Enclosure = 'parentheses' | 'brackets'
+
 /**
  * Whether a note's accidental is drawn, and how it is enclosed. Set only on
  * the notes whose accidental the source draws.
  */
 export interface AccidentalDisplay {
   readonly show: boolean
-  readonly enclosure: 'parentheses' | 'brackets' | undefined
+  readonly enclosure: Enclosure | undefined
   /** True where the accidental is forced, as a cautionary or editorial one is. */
   readonly force?: boolean
 }
@@ -135,11 +140,7 @@ export interface AccidentalDisplay {
 export interface TieTarget {
   /** Unique in the document. Written out only where something refers to it. */
   readonly id: string
-  /**
-   * Added to as the note is read, and again by the tie resolver, which is
-   * where the two ends of a tie across measures meet.
-   */
-  ties: readonly Tie[]
+  readonly ties: readonly Tie[]
 }
 
 export interface Note extends TieTarget {
@@ -156,10 +157,12 @@ export interface Note extends TieTarget {
    * a chord straddling the two hands of a piano part.
    */
   readonly staff: number | undefined
-  /** Set only where the note slides in or out. */
+  /** Set only where the note is enclosed, or slides in or out. */
   readonly markings?: NoteMarkings
   /** Set only where the source names the notehead's shape. */
   readonly notehead?: Notehead
+  /** Set only where the source states a string. */
+  readonly tablature?: Tablature
 }
 
 export type NoteheadShape =
@@ -193,8 +196,17 @@ export type SlideOut = 'falloff' | 'doit'
 
 /** What a note carries on itself rather than on its event. */
 export interface NoteMarkings {
+  readonly enclosure?: Enclosure
   readonly slideIn?: SlideIn
   readonly slideOut?: SlideOut
+}
+
+/** Where a note is played on a string instrument. */
+export interface Tablature {
+  /** Counted from 1, the top string. */
+  readonly string: number
+  /** Counted from 0, the open string. Absent where the source states none. */
+  readonly fret?: number
 }
 
 /**
@@ -227,6 +239,7 @@ export interface KitNote extends TieTarget {
   readonly staff: number | undefined
   /** Set only where the source names the notehead's shape. */
   readonly notehead?: Notehead
+  readonly enclosure?: Enclosure
 }
 
 /** A mark that states nothing beyond which side of the notes it is drawn on. */
@@ -323,10 +336,9 @@ export interface Event {
    * Set only where this event sits on a staff other than its voice's, which
    * is settled once the measure is whole and the voice's own staff is known.
    */
-  staff: number | undefined
+  readonly staff: number | undefined
   readonly value: NoteValue
-  /** Filled in by the slur resolver, because a slur pairs across measures. */
-  slurs: readonly Slur[]
+  readonly slurs: readonly Slur[]
   /** What the event sings, by the verse line the source numbers it. */
   readonly lyrics: ReadonlyMap<string, Lyric>
   readonly stemDirection: 'up' | 'down' | undefined
@@ -344,24 +356,24 @@ export interface EventRest {
    * at its default height.
    */
   readonly staffPosition: number | undefined
+  readonly enclosure?: Enclosure
 }
 
 /**
  * The notes an event sounds: pitches, notes struck on a percussion kit, or
  * both at once, which is a chord struck across a pitched staff and a kit.
- * More than one note makes it a chord, and each of those joins as the measure
- * walk reaches it.
+ * More than one note makes it a chord.
  */
 export type EventNotes =
   | {
       readonly kind: 'notes'
-      notes: readonly [Note, ...Note[]]
-      kitNotes: readonly KitNote[]
+      readonly notes: readonly [Note, ...Note[]]
+      readonly kitNotes: readonly KitNote[]
     }
   | {
       readonly kind: 'notes'
-      notes: readonly Note[]
-      kitNotes: readonly [KitNote, ...KitNote[]]
+      readonly notes: readonly Note[]
+      readonly kitNotes: readonly [KitNote, ...KitNote[]]
     }
 
 /**
@@ -390,16 +402,11 @@ export type TupletDisplay = 'noNumber' | 'inner' | 'both'
  */
 export interface Tuplet {
   readonly kind: 'tuplet'
-  /**
-   * What is played, for example three eighths. A bracket that states no ratio
-   * of its own opens with the one its first note implies, and states what it
-   * turned out to hold when it closes, so both counts are restated there.
-   */
-  inner: NoteValueQuantity
+  /** What is played, for example three eighths. */
+  readonly inner: NoteValueQuantity
   /** The space they are played in, for example two eighths. */
-  outer: NoteValueQuantity
-  /** Added to as the bracket's notes are read, until it closes. */
-  readonly content: SequenceItem[]
+  readonly outer: NoteValueQuantity
+  readonly content: readonly SequenceItem[]
   /** Whether the bracket is drawn. Absent lets the renderer decide. */
   readonly bracket?: 'yes' | 'no'
   /** Whether the tuplet number is drawn. Absent lets the renderer decide. */
@@ -424,13 +431,13 @@ export type GraceType = 'makeTime' | 'stealFollowing' | 'stealPrevious'
  */
 export interface GraceGroup {
   readonly kind: 'grace'
-  /** Grace notes join the group as the measure walk reaches them. */
-  content: readonly Event[]
-  /** True when the group is drawn with a slash through it, which the last
-   * note to join can be the one to say. */
-  slashed: boolean
+  readonly content: readonly Event[]
+  /** True when the group is drawn with a slash through it. */
+  readonly slashed: boolean
   /** Where its time comes from, where the source says. */
-  graceType: GraceType | undefined
+  readonly graceType: GraceType | undefined
+  /** The color every note of the group is drawn in, as six hex digits with no alpha. */
+  readonly color?: string
 }
 
 /**
@@ -464,6 +471,7 @@ export interface FullMeasureRest {
   readonly fermata: Fermata | undefined
   /** Its height on the staff, in steps from the middle line, where fixed. */
   readonly staffPosition: number | undefined
+  readonly enclosure?: Enclosure
 }
 
 interface SequenceBase {
@@ -499,6 +507,8 @@ export interface Clef {
   readonly staff: number | undefined
   /** Where in the measure it is drawn: zero unless the clef changes partway. */
   readonly position: Fraction
+  /** Which note at the position it is on, where grace notes stand there. See SpanStop. */
+  readonly graceIndex?: number
   /**
    * Octaves the clef is transposed for drawing, as a treble-8 clef sits an
    * octave below a plain treble, and whether the 8 or 15 is drawn. Undefined
@@ -507,6 +517,8 @@ export interface Clef {
   readonly octave: ClefOctave | undefined
   /** True where the clef is not drawn, and takes no space. */
   readonly hide: boolean
+  /** The color it is drawn in, as six lower-case hex digits with no alpha. */
+  readonly color?: string
 }
 
 export interface ClefOctave {
@@ -526,6 +538,21 @@ export interface StaffConfig {
   readonly staff: number | undefined
   /** Where in the measure it takes effect: zero unless it changes partway. */
   readonly position: Fraction
+  /** Which note at the position it is on, where grace notes stand there. See SpanStop. */
+  readonly graceIndex?: number
+}
+
+/**
+ * How the strings of a part are tuned from a point in a measure on. MNX holds
+ * a config in force until another replaces it, so one is carried only where
+ * the tuning changes.
+ */
+export interface StringConfig {
+  /** The pitch each open string sounds, from the top string down. */
+  readonly strings: readonly [Pitch, ...Pitch[]]
+  readonly position: Fraction
+  /** Which note at the position it is on, where grace notes stand there. See SpanStop. */
+  readonly graceIndex?: number
 }
 
 /**
@@ -566,8 +593,8 @@ export type DynamicValue =
 export type WedgeType = 'increasing' | 'decreasing'
 
 /**
- * Where a span stops, which is what a hairpin's or an octave shift's end
- * states: a measure's place in the score and a point in it. Grace notes take
+ * A point in the score, which is what a hairpin's or an octave shift's end
+ * and a change of instrument state: a measure's place in the score and a point in it. Grace notes take
  * none of the measure's time, so a point they sit at needs a grace index to
  * say which of them the span ends on: the note they ornament is 0 and the
  * rightmost grace note is 1. Unset where the point has no grace notes, which
@@ -585,13 +612,8 @@ interface DynamicBase {
   /** The wording drawn before the mark, as in the "più" of "più f", which is
    * read before the mark it belongs to. */
   readonly prefix?: string
-  /**
-   * The wording drawn after the mark, as in the "sub." of "p sub.", which the
-   * direction reader adds once it reaches the words. Wording written at a
-   * hairpin's closing edge is added by the spanner resolver instead, which is
-   * where the two ends meet.
-   */
-  suffix?: string
+  /** The wording drawn after the mark, as in the "sub." of "p sub.". */
+  readonly suffix?: string
   /** Which staff it belongs under, where the part has more than one. */
   readonly staff: number | undefined
   /** Which side of the staff it is drawn on, where the source states it. */
@@ -600,7 +622,9 @@ interface DynamicBase {
    * The voice it is for, where two voices each state a mark of the same kind
    * at the same point on one staff. Absent means every voice.
    */
-  voice?: string
+  readonly voice?: string
+  /** Which note at the position it is on, where grace notes stand there. See SpanStop. */
+  readonly graceIndex?: number
 }
 
 /** A dynamic that states a level from here on, such as f. */
@@ -701,6 +725,8 @@ export type OttavaAmount = 1 | 2 | 3 | -1 | -2 | -3
 
 export interface Ottava {
   readonly position: Fraction
+  /** Which note at the position it starts on, where grace notes stand there. See SpanStop. */
+  readonly graceIndex?: number
   /** Where the shift stops. */
   readonly end: SpanStop
   readonly value: OttavaAmount
@@ -708,13 +734,27 @@ export interface Ottava {
   readonly staff: number | undefined
   /** Which side of the staff it is drawn on, where the source states it. */
   readonly placement?: 'above' | 'below'
+  /**
+   * The voice it moves, where the source narrows it to one. Absent means every
+   * voice.
+   */
+  readonly voice?: string
 }
+
+/** A symbol drawn among the words of a text, by its SMuFL glyph name. */
+export interface GlyphChunk {
+  readonly glyph: string
+}
+
+export type TextChunk = string | GlyphChunk
 
 /** Text drawn at a point in a measure, such as a tempo or expression marking. */
 export interface MeasureText {
   readonly position: Fraction
   /** The pieces drawn one after another, as the source splits them. */
-  readonly chunks: readonly [string, ...string[]]
+  readonly chunks: readonly [TextChunk, ...TextChunk[]]
+  /** Set only on text the source writes as dynamic wording. */
+  readonly type?: 'expression'
   /** Which staff it belongs to, where the part has more than one. */
   readonly staff: number | undefined
   /** Which side of the staff it is drawn on, where the source states it. */
@@ -723,34 +763,28 @@ export interface MeasureText {
    * The voice it is for, where two voices each state a mark of the same kind
    * at the same point on one staff. Absent means every voice.
    */
-  voice?: string
+  readonly voice?: string
+  /** Which note at the position it is on, where grace notes stand there. See SpanStop. */
+  readonly graceIndex?: number
 }
 
 export interface Measure {
   readonly clefs: readonly Clef[]
   /** The staves this measure starts drawing with a line count of their own. */
   readonly staffConfigs: readonly StaffConfig[]
+  /** The string tunings the part changes to in this measure. */
+  readonly stringConfigs: readonly StringConfig[]
   /** Stated over the measure rather than on the notes, as MNX has it. */
   readonly beams: readonly Beam[]
-  /**
-   * The hairpins are added once the whole part is read, because a hairpin
-   * spans measures.
-   */
-  readonly dynamics: Dynamic[]
+  readonly dynamics: readonly Dynamic[]
   readonly arpeggios: readonly Arpeggio[]
-  /** Filled in once the whole part is read, because a shift spans measures. */
-  readonly ottavas: Ottava[]
-  /**
-   * Once the whole part is read, a text, dynamic or shift stated twice at
-   * one place is written once.
-   */
-  readonly texts: MeasureText[]
+  readonly ottavas: readonly Ottava[]
+  readonly texts: readonly MeasureText[]
   /**
    * A simile sign starting here: repeat the previous this-many measures.
-   * A sign spanning several measures sits only on the first of them. Filled
-   * in once the whole part is read, because the sign runs measure to measure.
+   * A sign spanning several measures sits only on the first of them.
    */
-  measureRepeat: number | undefined
+  readonly measureRepeat: number | undefined
   readonly sequences: readonly Sequence[]
 }
 
@@ -819,6 +853,8 @@ export interface PartGroup {
 
 export interface Key {
   readonly fifths: number
+  /** The color it is drawn in, as six hex digits with no alpha. */
+  readonly color?: string
 }
 
 /**
@@ -836,11 +872,15 @@ export interface TimeSignature {
    * Undefined where it is drawn as numbers.
    */
   readonly display: 'common' | 'cut' | undefined
+  /** Whether the source hides it. MNX draws it all the same. */
+  readonly hidden?: true
 }
 
 /** A tempo mark: this many of the given note value per minute. */
 export interface Tempo {
   readonly position: Fraction
+  /** Which note at the position it is on, where grace notes stand there. See SpanStop. */
+  readonly graceIndex?: number
   readonly value: NoteValue
   readonly bpm: number
 }
@@ -876,6 +916,8 @@ export interface Ending {
   readonly numbers: readonly number[]
   /** True where the bracket has no closing hook, as a final ending has none. */
   readonly open: boolean
+  /** The color it is drawn in, as six hex digits with no alpha. */
+  readonly color?: string
 }
 
 /**
@@ -924,6 +966,8 @@ export interface GlobalMeasure {
 export interface Segno {
   /** Where in the measure it is drawn, counting from the start. */
   readonly location: Fraction
+  /** Which note at the location it is on, where grace notes stand there. See SpanStop. */
+  readonly graceIndex?: number
   /** A specific SMuFL glyph, where the source names one. */
   readonly glyph: string | undefined
   /**
@@ -937,6 +981,8 @@ export interface Segno {
 export interface Coda {
   /** Where in the measure it is drawn, counting from the start. */
   readonly location: Fraction
+  /** Which note at the location it is on, where grace notes stand there. See SpanStop. */
+  readonly graceIndex?: number
   /** A specific SMuFL glyph, where the source names one. */
   readonly glyph: string | undefined
   /**
@@ -950,6 +996,10 @@ export interface Coda {
 export interface Fine {
   /** Where in the measure it is taken, counting from the start. */
   readonly location: Fraction
+  /** Which note at the location it is on, where grace notes stand there. See SpanStop. */
+  readonly graceIndex?: number
+  /** The color it is drawn in, as six hex digits with no alpha. */
+  readonly color?: string
 }
 
 /**
@@ -962,6 +1012,8 @@ export type JumpType = 'dc' | 'dcAlCoda' | 'dcAlFine' | 'dsAlCoda' | 'dsAlFine' 
 export interface Jump {
   /** Where in the measure it is taken, counting from the start. */
   readonly location: Fraction
+  /** Which note at the location it is on, where grace notes stand there. See SpanStop. */
+  readonly graceIndex?: number
   readonly type: JumpType
 }
 
@@ -976,14 +1028,51 @@ export interface InstrumentSound {
   readonly midiNumber: number | undefined
 }
 
+/**
+ * A player who changes instrument. Each instrument is a part, and one part
+ * plays at a time.
+ */
+export interface Performer {
+  readonly name: string | undefined
+  readonly shortName: string | undefined
+  /** The ids of the parts. The first part's staves draw every part. */
+  readonly parts: readonly [string, string, ...string[]]
+  /**
+   * The part played from each of these points on. The first is the first part,
+   * from the start of the score.
+   */
+  readonly instrumentChanges: readonly [InstrumentChange, InstrumentChange, ...InstrumentChange[]]
+}
+
+export interface InstrumentChange {
+  readonly part: string
+  readonly at: SpanStop
+}
+
+/** A staff of a part that a system does not draw. */
+export interface HiddenStaff {
+  readonly part: string
+  /** The staff, counted from 1. */
+  readonly staff: number
+}
+
+/** What holds for every lyric of one verse line. */
+export interface LyricLineMetadata {
+  readonly label?: string
+  /** The language the line is sung in, as a language code. */
+  readonly lang?: string
+}
+
 export interface Score {
   readonly globalMeasures: readonly GlobalMeasure[]
   readonly parts: readonly Part[]
+  /** The players who change between two or more of the parts. Absent where there are none. */
+  readonly performers?: readonly Performer[]
   /**
    * The instrument grouping the part list draws, empty where it draws none.
    * Ungrouped parts appear as bare items, so a non-empty grouping holds, in
    * order, every listed part the score writes, then each part the list never
-   * mentions.
+   * mentions. Of a performer's parts it holds the first.
    */
   readonly grouping: readonly GroupingItem[]
   /**
@@ -994,6 +1083,19 @@ export interface Score {
   readonly sounds: ReadonlyMap<string, InstrumentSound>
   /** Every verse line an event sings, sorted by verse number. */
   readonly lyricLines: readonly string[]
+  /** What the source states about those lines, for the lines it does so for. */
+  readonly lyricLineMetadata?: ReadonlyMap<string, LyricLineMetadata>
+  /**
+   * The staves left out of a system, keyed by the measure the system starts at,
+   * counted from zero. A system draws one staff at least.
+   */
+  readonly hiddenStaves?: ReadonlyMap<number, readonly HiddenStaff[]>
+  /**
+   * What labels the staves of a part in place of its name, keyed by the measure
+   * the system starts at and then by the part's id. An empty label draws
+   * nothing. It holds for that one system.
+   */
+  readonly staffLabels?: ReadonlyMap<number, ReadonlyMap<string, string>>
   /** The SMuFL font the score is engraved in, where the source names one. */
   readonly musicFont?: string
   /**
@@ -1012,4 +1114,6 @@ export interface Score {
    * draws none of its own. Absent in a score with no lyrics.
    */
   readonly statesAllLyricExtenders?: boolean
+  /** True where the source draws its transposing parts at concert pitch. */
+  readonly concertPitch?: boolean
 }

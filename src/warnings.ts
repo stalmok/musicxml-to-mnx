@@ -36,6 +36,11 @@ export const WARNING_CODES = Object.freeze([
   // An attribute carrying notation this converter does not convert yet,
   // named with the element it sits on.
   'unsupported:attribute',
+  // A part that changes instrument partway. MNX states one transposition for a
+  // part, and gives each instrument one player changes between a part of its
+  // own. This converter splits the part only where a barline divides the
+  // instruments and no mark runs over the change.
+  'unsupported:transposition-change',
 
   // --- A format limit ---------------------------------------------------
   // An element with no home in MNX.
@@ -46,10 +51,9 @@ export const WARNING_CODES = Object.freeze([
   // The staves of a part are in different keys, or different time signatures,
   // and MNX states one of each for the whole score.
   'unrepresentable:per-staff-key',
-  // A part whose staves are transposed by different intervals, or which
-  // changes instrument partway. MNX states one transposition for the part.
+  // A part whose staves are transposed by different intervals. MNX states one
+  // transposition for the part.
   'unrepresentable:per-staff-transposition',
-  'unrepresentable:transposition-change',
   'unrepresentable:per-staff-time',
   // The parts of the score state different keys, or different time signatures,
   // in the same measure, and MNX states one of each for the whole score.
@@ -66,8 +70,9 @@ export const WARNING_CODES = Object.freeze([
   // converted opaque and the alpha is not.
   'unrepresentable:color',
   // The parts of the score state different repeats, endings, fermatas, codas,
-  // fines, or jumps on the same measure, and MNX states one of each there. The
-  // element field names which mark. Segnos have their own code above.
+  // fines, or jumps on the same measure, and MNX states one of each there. Also
+  // endings of two parts that overlap from different measures. The element field
+  // names which mark. Segnos have their own code above.
   'unrepresentable:cross-part-mark',
   // A D.S. or a to-coda jump that goes to a segno or a coda the source marks
   // only for playback, with <sound segno> or <sound coda>, and does not draw.
@@ -78,6 +83,13 @@ export const WARNING_CODES = Object.freeze([
   'unrepresentable:repeat-times',
   // A stem that neither points up nor down. MNX states only those two.
   'unrepresentable:stem-direction',
+  // A staff hidden through part of a system. MNX draws the staves its layout
+  // names through the whole system, so the staff is drawn there.
+  'unrepresentable:hidden-staff',
+  // A tie, a beam, a hairpin or an octave shift over a change of instrument.
+  // MNX gives each instrument a part of its own, which holds these marks only
+  // while it plays. The tie is left out, and the others are cut at the change.
+  'unrepresentable:instrument-change',
   // A tempo MNX has no value for: one written as one note value equalling
   // another, one whose beat unit is tied to another, one with no
   // beats-per-minute number or a word in its place, and one whose number is
@@ -118,9 +130,14 @@ export const WARNING_CODES = Object.freeze([
   // Two staff line counts written at the same point on the same staff, where
   // MNX draws the staff one way. The last declared is the one drawn.
   'unrepresentable:staff-config',
+  // Two staves of a part whose strings are tuned apart, where MNX states one
+  // tuning for the part. The staff tuned first gives the one converted. Also
+  // two tunings of one staff at the same point, where the last is the one
+  // converted.
+  'unrepresentable:string-config',
   // A measure marked senza misura is unmetered, and MNX states meter as a
   // time signature or nothing. The measure keeps the time signature in force
-  // before it, where there is one.
+  // before it, or takes the one another part states, where there is one.
   'unrepresentable:senza-misura',
   // A key or time signature stated partway through a measure, or after its
   // notes where no next measure takes it. MNX states one only where a measure
@@ -128,9 +145,12 @@ export const WARNING_CODES = Object.freeze([
   // next measure states its own or there is none.
   'unrepresentable:mid-measure-key',
   'unrepresentable:mid-measure-time',
-  // A rest filling a measure that states no time signature, whose length no
-  // note value can write. MNX states such a rest on the sequence, which
-  // carries no length, so the length the source drew is not converted.
+  // A rest filling a measure, whose length no note value can write, or which is
+  // longer than the time signature in force where its part states none. MNX
+  // states such a rest on the sequence, which carries no length, or as an event
+  // or a space no longer than the measure. The length the source drew is not
+  // converted. A rest marked as the measure's that is too long is reported only
+  // as an event or a space, because on the sequence it says no more than its mark.
   'unrepresentable:rest-length',
   // A rest the source marks as the measure's, or that lasts the measure, kept
   // as an event and drawn as a value other than the one it lasts, as a whole
@@ -211,10 +231,6 @@ export const WARNING_CODES = Object.freeze([
   // draw the mark itself, not the words, so the wording goes over as text
   // and the glyph choice is lost.
   'unrepresentable:wording-glyph',
-  // Dynamic wording, such as "dolce", that qualifies no mark. MNX states
-  // wording only as the prefix or suffix of a dynamic mark, and each kind of
-  // mark requires more than its wording, so the words are not converted.
-  'unrepresentable:dynamic-wording',
   // The words drawing a jump or a Fine that the direction's <sound> states,
   // such as "D.C. al Fine". MNX draws a jump and a Fine from what they are,
   // and states no wording for either, so the words are not written as text.
@@ -249,7 +265,10 @@ export const WARNING_CODES = Object.freeze([
   // converted altered by the nearest whole one.
   'unrepresentable:microtone',
   // An attribute with no schema definition to hold it, such as the side an
-  // augmentation dot is drawn on, named with the element it sits on.
+  // augmentation dot is drawn on, named with the element it sits on. Also one
+  // that MNX states once for the score or for a mark, where the source gives
+  // two values, such as the symbol of a time signature in different parts, or
+  // the side of a tie at its two ends or twice at one end.
   'unrepresentable:attribute',
 
   // --- The source disagreeing with itself, or omitting what reading it
@@ -292,9 +311,13 @@ export const WARNING_CODES = Object.freeze([
   // or the other way round. The chord's own note decides, and the member is
   // converted as a note of that chord.
   'inconsistent:grace',
+  // A note of a chord states another stem, beam, note value or grace slash
+  // than the chord already does. MNX states each once for the chord, and the
+  // first stated is the one used. The element field names which.
+  'inconsistent:chord',
   // A note of a chord carries a mark the note it joins does not, or carries
   // it another way. MNX states the marks on the event, and the marks of the
-  // chord's own note are the ones converted.
+  // chord's own note are the ones converted. A slur drawn another way is one.
   'inconsistent:marking',
   // A note of a chord carries a fermata the note it joins does not, or
   // carries it another way. MNX states one fermata on the event, and the
@@ -328,6 +351,8 @@ export const WARNING_CODES = Object.freeze([
   'inconsistent:backup',
   // Two barlines of one measure state different closing styles, repeats,
   // ending starts, ending stops or fermatas. The first is the one converted.
+  // Also an ending numbered otherwise where it stops than where it starts,
+  // where the numbers of the start are the ones converted.
   'inconsistent:barline',
   // A measure states two different key signatures, or two different time
   // signatures, at its start for the same staves. The later one is not
@@ -347,15 +372,25 @@ export const WARNING_CODES = Object.freeze([
   'inconsistent:voice',
   // A chord is rolled upwards by one mark and downwards by another, or marked
   // both as rolled and as struck together. The first is the one converted.
+  // Also a chord that states the ends of more than one bracket over notes
+  // struck together, where which bottom goes with which top is not known. One
+  // bracket is converted, over all of them.
   'inconsistent:arpeggio',
   // A statement about a staff the part does not have: the part says how many
   // staves it is written on, and the statement names one beyond them. There
   // is no staff for it to be about, so it is not carried over.
   'inconsistent:staff',
+  // The <staff-tuning>s of a staff leave a line out, tune one twice, or leave
+  // out the pitch of one. MNX names a string by its place among them, so the
+  // tuning is not converted.
+  'inconsistent:staff-tuning',
   // A tie, slur, hairpin, octave shift or lyric melisma line has only one of
   // its two ends, so there is nothing to join it to. Real scores contain these, so it is
   // reported rather than refused. A hairpin or octave shift with no end is
   // not carried over, because MNX requires one to state where it stops.
+  // Also a bracket over a chord struck together that states only its bottom
+  // or its top. It is converted as running to the end of the chord, or not at
+  // all where only one note is under it.
   'unclosed:spanner',
   // A first or second time bracket with only one of its two ends.
   'unclosed:ending',
@@ -379,6 +414,10 @@ export const WARNING_CODES = Object.freeze([
   // type of a <tie>, so what the element states cannot be read. The element
   // is not converted.
   'missing:attribute',
+  // A <transpose> by a tritone with no <diatonic>, so nothing says whether its
+  // notes move by an augmented fourth or a diminished fifth. It is converted
+  // as a fourth. Any other interval takes its usual number of staff steps.
+  'missing:diatonic',
   // A duration or offset appears before any <divisions> said how long one
   // is. One division per quarter note is assumed; if that is wrong,
   // 'inconsistent:duration' warnings follow.

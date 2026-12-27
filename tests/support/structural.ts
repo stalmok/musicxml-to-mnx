@@ -15,57 +15,13 @@ import type {
   MNXDocument,
   MNXLayoutStaff,
   MNXLyrics,
-  MNXNoteValue,
   MNXSequence,
   MNXSequenceItem,
   MNXStaffGroup,
 } from '../../src/index.js'
 import type { XmlElement } from '../../src/xml/parse.js'
-
-// How long a written note value lasts, as a fraction of a whole note.
-// Independent of the converter's own arithmetic.
-const BASE_LENGTHS: Record<string, number> = {
-  maxima: 8,
-  longa: 4,
-  breve: 2,
-  whole: 1,
-  half: 1 / 2,
-  quarter: 1 / 4,
-  eighth: 1 / 8,
-  '16th': 1 / 16,
-  '32nd': 1 / 32,
-  '64th': 1 / 64,
-  '128th': 1 / 128,
-  '256th': 1 / 256,
-  '512th': 1 / 512,
-  '1024th': 1 / 1024,
-}
-
-export function writtenLength(value: MNXNoteValue): number {
-  const base = BASE_LENGTHS[value.base]
-  if (base === undefined) throw new Error(`Unknown note value base: ${value.base}`)
-  return base * (2 - 2 ** -(value.dots ?? 0))
-}
-
-/** The time an item takes, which can differ from its written value. */
-export function sounding(item: MNXSequenceItem): number {
-  if ('type' in item && item.type === 'space') return item.duration[0] / item.duration[1]
-  // A grace note is squeezed in and takes no time.
-  if ('type' in item && item.type === 'grace') return 0
-  // A two-note tremolo takes its outer duration. Each note is written with
-  // the value of the pair.
-  if ('type' in item && item.type === 'tremolo') {
-    return writtenLength(item.outer.duration) * item.outer.multiple
-  }
-  // A tuplet takes its outer, whatever it holds: MNX advances the sequence
-  // cursor by outer and requires the content to fill inner. Scaling the
-  // content by the ratio would repeat the converter's own arithmetic, so a
-  // tuplet whose content disagrees with its ratio would never show.
-  if ('type' in item && item.type === 'tuplet') {
-    return writtenLength(item.outer.duration) * item.outer.multiple
-  }
-  return writtenLength((item as { duration: MNXNoteValue }).duration)
-}
+import { BASE_LENGTHS, sounding, writtenLength } from './noteLengths.js'
+import { asWritten, partPlaying } from './performers.js'
 
 /**
  * Where each event of a sequence begins, as a fraction of a whole note from
@@ -194,7 +150,8 @@ interface VoiceLines {
  */
 export function pitchesOf(document: MNXDocument): string[] {
   const lines: string[] = []
-  document.parts.forEach((part, partIndex) => {
+  const playing = partPlaying(document)
+  asWritten(document).parts.forEach((part, partIndex) => {
     part.measures.forEach((measure, measureIndex) => {
       const voices = measure.sequences.map((sequence) => {
         const found: string[] = []
@@ -213,7 +170,9 @@ export function pitchesOf(document: MNXDocument): string[] {
                   pitchKey(
                     respelled(
                       { ...note.pitch, alter: note.pitch.alter ?? 0 },
-                      part.transposition ? (note.written?.diatonicDelta ?? 0) : 0,
+                      playing(partIndex, measureIndex)?.transposition
+                        ? (note.written?.diatonicDelta ?? 0)
+                        : 0,
                     ),
                   ),
                 )
@@ -318,8 +277,9 @@ export function flipLetters(document: MNXDocument): (part: number, measure: numb
     inForce = measure.key?.fifths ?? inForce
     concertKeys.push(inForce)
   }
+  const playing = partPlaying(document)
   return (part, measure) => {
-    const transposition = document.parts[part]?.transposition
+    const transposition = playing(part, measure)?.transposition
     const flipAt = transposition?.keyFifthsFlipAt
     if (!transposition || flipAt === undefined) return 0
     const { staffDistance, halfSteps } = transposition.interval
@@ -336,7 +296,7 @@ const KEY_LOSSES: ReadonlySet<string> = new Set([
   'unrepresentable:mid-measure-key',
   'unrepresentable:non-traditional-key',
   'unrepresentable:per-staff-transposition',
-  'unrepresentable:transposition-change',
+  'unsupported:transposition-change',
   'inconsistent:key',
 ])
 
@@ -371,12 +331,12 @@ export function drawnKeyDisagreements(
     concertKeys.push(concert)
   }
   const disagreements: string[] = []
+  const playing = partPlaying(document)
   root.children
     .filter((c) => c.name === 'part')
     .forEach((part, partIndex) => {
       const id = part.attributes['id'] ?? ''
       if (lost.has(id)) return
-      const transposition = document.parts[partIndex]?.transposition
       let stated: number | undefined
       // A key written after a note of its measure, as at the barline before a
       // change, is in force from the next measure.
@@ -399,6 +359,7 @@ export function drawnKeyDisagreements(
               else [stated, states] = [Number(fifths.rawText.trim()), true]
             }
           }
+          const transposition = playing(partIndex, measureIndex)?.transposition
           if (disagreeAt.has(measureIndex)) disagreeing = true
           if (stated === undefined) return
           let drawn = concertKeys[measureIndex] ?? concert
@@ -420,6 +381,43 @@ export function drawnKeyDisagreements(
         })
     })
   return disagreements
+}
+
+/** What an element states as its <duration>, in divisions. */
+function divisionsLasted(item: XmlElement): number {
+  return Number(item.children.find((c) => c.name === 'duration')?.rawText.trim() ?? '0')
+}
+
+/**
+ * The <transpose> statements of a measure in time, which is where MusicXML has
+ * them take effect. The grace notes written just before one at its point sound
+ * by the one before it.
+ */
+function transposesInTime(
+  measure: XmlElement,
+  divisionsBefore: number,
+): { at: number; stated: SourceTranspose; graceNotes: ReadonlySet<XmlElement> }[] {
+  const found: ReturnType<typeof transposesInTime> = []
+  let divisions = divisionsBefore
+  let position = 0
+  let graceNotes = new Set<XmlElement>()
+  for (const item of measure.children) {
+    const has = (name: string) => item.children.some((c) => c.name === name)
+    if (item.name === 'attributes') {
+      const count = item.children.find((c) => c.name === 'divisions')?.rawText.trim()
+      if (count) divisions = Number(count)
+      const stated = statedTranspose(item)
+      if (stated) found.push({ at: Math.max(0, position), stated, graceNotes })
+    } else if (item.name === 'note' && has('grace')) {
+      graceNotes = new Set([...graceNotes, item])
+    } else if (item.name === 'note' || item.name === 'backup' || item.name === 'forward') {
+      graceNotes = new Set()
+      if (has('chord')) continue
+      if (item.name === 'note') position = Math.max(0, position)
+      position += ((item.name === 'backup' ? -1 : 1) * divisionsLasted(item)) / (divisions * 4)
+    }
+  }
+  return found.sort((a, b) => a.at - b.at)
 }
 
 /**
@@ -459,14 +457,15 @@ export function sourcePitches(
           const byVoice = new Map<string, VoiceLines>()
           let voiceInForce = ''
           let position = 0
+          const transposes = transposesInTime(measure, divisions)
+          const opening = transpose
+          transpose = transposes.at(-1)?.stated ?? transpose
+          let noteStart = 0
 
           for (const item of measure.children) {
-            const durationOf = () =>
-              Number(item.children.find((c) => c.name === 'duration')?.rawText.trim() ?? '0') /
-              (divisions * 4)
+            const durationOf = () => divisionsLasted(item) / (divisions * 4)
 
             if (item.name === 'attributes') {
-              transpose = statedTranspose(item) ?? transpose
               const stated = item.children.find((c) => c.name === 'divisions')?.rawText.trim()
               if (stated) divisions = Number(stated)
               continue
@@ -494,6 +493,7 @@ export function sourcePitches(
               // A note written before the measure starts is written at the
               // start, as the converter does.
               position = Math.max(0, position)
+              noteStart = position
               const duration = durationOf()
               const free = (line: SourceLine) => line.end <= position + SETTLED
               const last = held.lines[held.active]
@@ -517,6 +517,7 @@ export function sourcePitches(
               held.active = index
               position += duration
             } else if (isGrace && !isChord) {
+              noteStart = Math.max(0, position)
               // A group taking its time from the note before it is drawn
               // after that note and stays in that note's line.
               const stealsPrevious =
@@ -542,7 +543,11 @@ export function sourcePitches(
                       octave: Number(text('octave')),
                       alter: text('alter') === '' ? 0 : statedAlter(Number(text('alter'))),
                     },
-                    transpose,
+                    transposes
+                      .filter(
+                        ({ at, graceNotes }) => at <= noteStart + SETTLED && !graceNotes.has(item),
+                      )
+                      .at(-1)?.stated ?? opening,
                   ),
                   -letters(partIndex, measureIndex),
                 ),
@@ -847,7 +852,7 @@ export function measureLengthDisagreements(
         ? time.count / time.unit
         : 0
 
-    document.parts.forEach((part, partIndex) => {
+    asWritten(document).parts.forEach((part, partIndex) => {
       const measure = part.measures[measureIndex]
       // A full-measure rest states no length of its own. The time signature
       // does.
@@ -937,7 +942,7 @@ export function holdsUnderfilledTuplet(items: readonly MNXSequenceItem[]): boole
 export function underfilledTuplets(document: MNXDocument): Set<string> {
   const found = new Set<string>()
 
-  document.parts.forEach((part, partIndex) => {
+  asWritten(document).parts.forEach((part, partIndex) => {
     part.measures?.forEach((measure, measureIndex) => {
       for (const sequence of measure.sequences ?? []) {
         if (holdsUnderfilledTuplet(sequence.content)) {
@@ -975,7 +980,7 @@ interface PlacedEvent {
 function placedEvents(document: MNXDocument): PlacedEvent[] {
   const placed: PlacedEvent[] = []
 
-  document.parts.forEach((part, partIndex) => {
+  asWritten(document).parts.forEach((part, partIndex) => {
     part.measures?.forEach((measure, measureIndex) => {
       measure.sequences?.forEach((sequence, line) => {
         const where = { part: partIndex, measure: measureIndex, voice: sequence.voice ?? '', line }
@@ -1136,6 +1141,55 @@ function drawnLength(note: XmlElement): number | undefined {
 }
 
 /**
+ * Every <text> of a lyric, joined by what the source put between them. Two
+ * syllables sung on one note are written as two <text>s. Trimmed at the ends,
+ * with any line break inside dropped, as the reader joins them: whitespace
+ * around a syllable and a line break from a pretty-printer are layout. A
+ * no-break space is not layout and stays.
+ *
+ * The pattern is a copy of the reader's, not an import, so the corpus run fails
+ * when one changes without the other.
+ */
+function sungText(lyric: XmlElement): string {
+  return lyric.children
+    .filter((c) => c.name === 'text' || c.name === 'elision')
+    .map((c) => c.rawText)
+    .join('')
+    .replace(/[ \t\r\n]*[\r\n][ \t\r\n]*/g, '')
+    .trim()
+}
+
+/**
+ * The lyrics the chord of a note states for a verse line, the first text among
+ * them, and whether a lyric with that text starts a melisma line. A note that
+ * is in no chord is read as a chord of one.
+ */
+function chordLyrics(
+  measure: XmlElement,
+  note: XmlElement,
+  line: string,
+): { lyrics: XmlElement[]; text: string | undefined; draws: boolean } {
+  const notes = measure.children.filter((c) => c.name === 'note')
+  const joins = (one: XmlElement | undefined) =>
+    one?.children.some((c) => c.name === 'chord') === true
+  let from = notes.indexOf(note)
+  while (from > 0 && joins(notes[from])) from -= 1
+  let to = from + 1
+  while (joins(notes[to])) to += 1
+  const lyrics = notes
+    .slice(from, to)
+    .flatMap((one) => one.children)
+    .filter((c) => c.name === 'lyric' && String(c.attributes.number ?? '1') === line)
+  const text = lyrics.map(sungText).find((one) => one !== '')
+  const draws = lyrics.some(
+    (lyric) =>
+      sungText(lyric) === text &&
+      lyric.children.some((c) => c.name === 'extend' && c.attributes.type !== 'stop'),
+  )
+  return { lyrics, text, draws }
+}
+
+/**
  * Every lyric syllable in the source, as the place it is sung, the verse
  * line it belongs to and its text. Follows the cursor as sourceSlurSpans and
  * sourceMeasureLengths do, by each <duration>. A note is placed after the
@@ -1149,7 +1203,8 @@ function drawnLength(note: XmlElement): number | undefined {
  * A syllable stating <extend> other than a stop draws a melisma line. The
  * line runs to the last later note of its voice whose lyric for that verse is
  * only an <extend>, before the next syllable of the verse, and a stop ends
- * it. The place it runs to follows the syllable, where the source states
+ * it. In a chord whose syllable starts a line, only a stop reaches the line
+ * before the chord, whichever note comes first. The place it runs to follows the syllable, where the source states
  * one.
  *
  * A place in a voice the converter retimes is named by its order, as
@@ -1194,16 +1249,7 @@ export function sourceLyricPlaces(root: XmlElement, retimed = NOTHING_RETIMED): 
           let at: Place = { part: partIndex, measure: measureIndex, voice: '', line: 0, at: 0 }
           // `notes` are the notes that sing it, and `before` the line open
           // in the verse before it.
-          let sung = new Map<
-            string,
-            {
-              text: string
-              index: number
-              draws: boolean
-              notes: Set<XmlElement>
-              before: number | undefined
-            }
-          >()
+          let sung = new Map<string, { notes: Set<XmlElement>; before: number | undefined }>()
 
           for (const item of measure.children) {
             const durationOf = () =>
@@ -1287,21 +1333,7 @@ export function sourceLyricPlaces(root: XmlElement, retimed = NOTHING_RETIMED): 
               const line = String(lyric.attributes.number ?? '1')
               const extend = lyric.children.find((c) => c.name === 'extend')
               const stops = extend?.attributes.type === 'stop'
-              // Every <text>, joined by what the source put between them.
-              // Two syllables sung on one note are written as two <text>s.
-              // Trimmed at the ends, with any line break inside dropped, as
-              // the reader joins them: whitespace around a syllable and a
-              // line break from a pretty-printer are layout. A no-break space
-              // is not layout and stays.
-              //
-              // The pattern is a copy of the reader's, not an import, so the
-              // corpus run fails when one changes without the other.
-              const text = lyric.children
-                .filter((c) => c.name === 'text' || c.name === 'elision')
-                .map((c) => c.rawText)
-                .join('')
-                .replace(/[ \t\r\n]*[\r\n][ \t\r\n]*/g, '')
-                .trim()
+              const text = sungText(lyric)
               const key = JSON.stringify([voice, line])
               const first = sung.get(line)
               if (text === '') {
@@ -1309,8 +1341,13 @@ export function sourceLyricPlaces(root: XmlElement, retimed = NOTHING_RETIMED): 
                 // sings the syllable reaches the line open before it.
                 const syllable = first && !first.notes.has(item) ? first.before : open.get(key)
                 // An <extend> continuing a line its own event starts restates
-                // the start.
-                const restates = !stops && first?.draws === true
+                // the start, unless its own note sings the syllable after it.
+                const chordSings = chordLyrics(measure, item, line)
+                const after = item.children.slice(item.children.indexOf(lyric) + 1)
+                const ahead = after.some(
+                  (c) => chordSings.lyrics.includes(c) && sungText(c) === chordSings.text,
+                )
+                const restates = !stops && chordSings.draws && (first?.notes.has(item) || !ahead)
                 if (extend && syllable !== undefined && !restates) {
                   ends.set(syllable, at)
                   graceEvent?.ended.push(syllable)
@@ -1318,21 +1355,12 @@ export function sourceLyricPlaces(root: XmlElement, retimed = NOTHING_RETIMED): 
                 }
                 continue
               }
-              const draws = extend !== undefined && !stops
               if (first) {
                 first.notes.add(item)
-                if (first.text === text && draws && !first.draws) {
-                  first.draws = true
-                  open.set(key, first.index)
-                  const syllable = found[first.index]
-                  if (syllable) syllable.sung += ' with a line'
-                }
                 continue
               }
+              const { draws } = chordLyrics(measure, item, line)
               sung.set(line, {
-                text,
-                index: found.length,
-                draws,
                 notes: new Set([item]),
                 before: open.get(key),
               })
@@ -1559,8 +1587,8 @@ function crossesVoicesInAMeasure(ends: readonly SourceSlurEnd[]): ReadonlySet<st
  * the second line is written after the first and sounds with it, so a start
  * and a stop written in sequence may be in different lines.
  *
- * A slur on a chord member is left out, because the converter reports it as
- * a loss. So is a slur with an end in a voice the converter does not place by
+ * A slur on a chord member is left out, because it can restate the chord's
+ * own. So is a slur with an end in a voice the converter does not place by
  * the source's durations, in that measure.
  */
 export function sourceSlurSpans(root: XmlElement, misplaced: MisplacedVoices): Set<string> {
@@ -1684,7 +1712,12 @@ export function sourceSlurSpans(root: XmlElement, misplaced: MisplacedVoices): S
  * and that every multi-staff part it draws is in exactly one braced group of
  * its own staves.
  */
-export function layoutLosses(document: MNXDocument): string[] {
+export function layoutLosses(
+  converted: MNXDocument,
+  hidden: ReadonlySet<string> = new Set(),
+): string[] {
+  // The later parts of a performer are drawn on the staves of the first.
+  const document = asWritten(converted)
   const layouts = document.layouts ?? []
 
   // A multi-staff part needs a layout to state its grand staff. Without this,
@@ -1750,11 +1783,15 @@ export function layoutLosses(document: MNXDocument): string[] {
       }
     }
   }
-  for (const layout of layouts) walk(layout.content, false)
+  // A system that hides a staff names a layout of its own, which drawnStaves
+  // compares.
+  const main = layouts.find(({ id }) => id === document.scores?.[0]?.layout) ?? layouts[0]
+  walk(main?.content ?? [], false)
 
   const losses: string[] = []
   const reached = new Set<string>()
   document.parts.forEach((part, index) => {
+    if (part.id !== undefined && hidden.has(part.id)) return
     if (part.id !== undefined && drawn.has(part.id) && !reached.has(part.id)) {
       reached.add(part.id)
       return
@@ -1773,6 +1810,105 @@ export function layoutLosses(document: MNXDocument): string[] {
     }
   }
   return losses
+}
+
+/**
+ * The staves each system draws, by the source and by the output, as one line
+ * for each system, such as "m5: P1/1 P2/1". A staff is hidden from a
+ * <staff-details print-object="no"> to the next that shows it, and left out of a
+ * system hidden from its first note to its last.
+ */
+export function drawnStaves(
+  root: XmlElement,
+  converted: MNXDocument,
+): { source: string[]; output: string[]; hiddenThroughout: Set<string> } {
+  const document = asWritten(converted)
+  const count = document.global.measures.length
+  const split = new Set((converted.performers ?? []).map(({ parts }) => parts[0]))
+  const sourceParts = root.children.filter((one) => one.name === 'part')
+  const measuresOf = sourceParts.map((part) => part.children.filter((m) => m.name === 'measure'))
+  const starts = Array.from({ length: count }, (_, index) => index).filter(
+    (index) =>
+      index === 0 ||
+      measuresOf.some((measures) =>
+        measures[index]?.children.some(
+          (one) =>
+            one.name === 'print' &&
+            (one.attributes['new-system'] === 'yes' || one.attributes['new-page'] === 'yes'),
+        ),
+      ),
+  )
+
+  // Whether each staff is hidden at each of its notes, or once in a measure
+  // that has none, keyed by "part/staff".
+  const hiddenAt = new Map<string, boolean[]>()
+  const all: string[] = []
+  document.parts.forEach((part, index) => {
+    for (let staff = 1; staff <= (part.staves ?? 1); staff += 1) {
+      const name = `${part.id ?? String(index + 1)}/${String(staff)}`
+      all.push(name)
+      let hidden = false
+      hiddenAt.set(
+        name,
+        (measuresOf[index] ?? []).map((measure) => {
+          const seen: boolean[] = []
+          for (const one of measure.children) {
+            if (one.name === 'note' || one.name === 'forward') seen.push(hidden)
+            if (one.name !== 'attributes') continue
+            for (const details of one.children) {
+              const drawn = details.attributes['print-object']
+              if (details.name !== 'staff-details' || drawn === undefined) continue
+              if (Number(details.attributes['number'] ?? 1) === staff) hidden = drawn === 'no'
+            }
+          }
+          if (seen.length === 0) seen.push(hidden)
+          return !split.has(part.id ?? '') && seen.every(Boolean)
+        }),
+      )
+    }
+  })
+  const source = starts.map((start, index) => {
+    const end = starts[index + 1] ?? count
+    const drawn = all.filter((name) => !hiddenAt.get(name)?.slice(start, end).every(Boolean))
+    return `m${String(start + 1)}: ${(drawn.length > 0 ? drawn : all).join(' ')}`
+  })
+
+  const layouts = new Map(document.layouts?.map(({ id, content }) => [id, content]))
+  const named = new Map(document.global.measures.map(({ id }, index) => [id, index + 1]))
+  const [score] = document.scores ?? []
+  const stavesOf = (layout: string | undefined): string => {
+    const content = layouts.get(layout)
+    if (content === undefined) return all.join(' ')
+    const drawn = new Set<string>()
+    const walk = (items: readonly (MNXStaffGroup | MNXLayoutStaff)[]): void => {
+      for (const item of items) {
+        if (item.type === 'group') walk(item.content)
+        else for (const { part, staff } of item.sources) drawn.add(`${part}/${String(staff ?? 1)}`)
+      }
+    }
+    walk(content)
+    return all.filter((name) => drawn.has(name)).join(' ')
+  }
+  const systems = (score?.pages ?? []).flatMap((page) => page.systems)
+  const output =
+    systems.length === 0
+      ? [`m1: ${stavesOf(score?.layout)}`]
+      : systems.map(
+          ({ measure, layout }) =>
+            `m${String(named.get(measure))}: ${stavesOf(layout ?? score?.layout)}`,
+        )
+  const hiddenThroughout = new Set(
+    document.parts.flatMap(({ id, staves }) =>
+      id !== undefined &&
+      systems.length === 0 &&
+      Array.from({ length: staves ?? 1 }, (_, at) => `${id}/${String(at + 1)}`).every(
+        (name) => !(source[0] ?? '').slice(source[0]?.indexOf(' ')).split(' ').includes(name),
+      )
+        ? [id]
+        : [],
+    ),
+  )
+  return { source, output, hiddenThroughout }
 }
 
 /**
