@@ -10,7 +10,7 @@ import { convertValid } from '../../tests/support/convert.js'
 import { WarningCollector } from './shared/collector.js'
 
 // A note short enough for any time signature these tests state.
-const SHORT = NOTE.replace('whole', 'eighth')
+const SHORT = NOTE.replace('>8<', '>1<').replace('whole', 'eighth')
 
 function read(source: string) {
   const warnings = new WarningCollector()

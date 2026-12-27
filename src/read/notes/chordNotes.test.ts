@@ -3,7 +3,7 @@
 // so a source may state one on a later note only, or state two that differ.
 
 import { describe, expect, test } from 'vitest'
-import { notesOf, readFailure, readValid } from '../../../tests/support/read.js'
+import { notesOf, readValid } from '../../../tests/support/read.js'
 import type { Event, GraceGroup } from '../../model/score.js'
 import { parseXmlRoot } from '../../xml/parse.js'
 import { withChordStatements } from './chordNotes.js'
@@ -495,13 +495,5 @@ describe('the written value of a chord', () => {
       ['inconsistent:grace', 'chord', undefined],
       ['inconsistent:grace', 'chord', undefined],
     ])
-  })
-
-  test('refuses a chord whose first note states neither a value nor a length', () => {
-    const body = chord({}, { rest: '<type>eighth</type>' })
-
-    expect(readFailure(source(body)).message).toContain(
-      'A <note> states neither a <type> nor a <duration>.',
-    )
   })
 })

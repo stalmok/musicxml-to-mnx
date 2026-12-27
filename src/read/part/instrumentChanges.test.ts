@@ -1086,12 +1086,12 @@ describe('a change of instrument in a measure of several voices', () => {
   })
 
   test.each([
-    ['in the chord', '<grace/><chord/>'],
-    ['with no <grace> of its own', '<chord/>'],
-  ])('plays a grace chord written around it on one instrument, a member %s', (_, start) => {
-    const member = note('A')
-      .replace('<note>', `<note>${start}`)
-      .replace('<duration>4</duration>', '')
+    [
+      'in the chord',
+      note('A').replace('<note>', '<note><grace/><chord/>').replace('<duration>4</duration>', ''),
+    ],
+    ['with no <grace> of its own', note('A').replace('<note>', '<note><chord/>')],
+  ])('plays a grace chord written around it on one instrument, a member %s', (_, member) => {
     const { mnx } = convert(
       HALF + GRACE.replace('</note>', '</note>' + attributes(IN_B_FLAT)) + member + HALF,
     )
@@ -1151,13 +1151,7 @@ describe('a change of instrument in a measure of several voices', () => {
     const { sounded } = convertParts(
       `${FLUTE}<score-part id="P2"><part-name>Clarinet</part-name></score-part>`,
       partOf('P1', [time + note('C'), note('C')]),
-      partOf('P2', [
-        inVoice(2, note('D')) +
-          BACK +
-          REST.replace('<duration>4</duration>', '') +
-          attributes(IN_B_FLAT),
-        note('D'),
-      ]),
+      partOf('P2', [inVoice(2, note('D')) + BACK + REST + attributes(IN_B_FLAT), note('D')]),
     )
 
     expect(sounded).toEqual(['C5 C5', 'D5+- -', '- C5'])

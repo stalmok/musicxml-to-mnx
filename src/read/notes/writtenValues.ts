@@ -90,18 +90,11 @@ export function drawnGraceValue(
  */
 export function measuredValue(
   element: ElementReader,
-  duration: Fraction | undefined,
+  duration: Fraction,
   scale: NoteScale,
   state: PartState,
   path: DocumentPath,
 ): NoteValue {
-  if (!duration) {
-    throw new MusicXMLError('A <note> states neither a <type> nor a <duration>.', {
-      path,
-      line: element.line,
-    })
-  }
-
   // The duration was measured in assumed divisions, and with no written value
   // there is nothing to check the assumption against.
   if (state.divisions?.assumed) {

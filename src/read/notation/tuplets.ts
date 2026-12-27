@@ -311,7 +311,7 @@ export function quantityLength(quantity: NoteValueQuantity): Fraction {
 }
 
 /** A tuplet that starts on the same note as others, as its nesting is read. */
-export interface StartedTogether {
+interface StartedTogether {
   readonly number: string
   /** The written length its ratio counts, for example three eighths. */
   readonly counts: Fraction
@@ -330,8 +330,7 @@ export interface TogetherNested<T extends StartedTogether> {
  * about which is inside. They hold the same notes, `held` in written length,
  * so the one that stops first is the inner one. The stop numbers can be the
  * mistake instead, so the order changes only where the notes fill the last
- * stopping one written. The measure builder and the walk ahead of it both ask
- * here.
+ * stopping one written.
  */
 export function nestedByStops<T extends StartedTogether>(
   { around, innermost }: TogetherNested<T>,
@@ -349,7 +348,7 @@ export function nestedByStops<T extends StartedTogether>(
 /**
  * The tuplets whose start marker opened nothing in a voice, by number. The
  * stop matching one is dropped with it, rather than closing the tuplet around
- * it. The measure builder and the walk ahead of it both ask here.
+ * it.
  */
 export class DroppedStarts {
   readonly #numbers: string[] = []

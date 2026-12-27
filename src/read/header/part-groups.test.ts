@@ -5,10 +5,9 @@
 
 import { describe, expect, test } from 'vitest'
 import { convertValid } from '../../../tests/support/convert.js'
+import { NOTE } from '../../../tests/support/musicxml.js'
 import { MusicXMLError } from '../../errors.js'
 import { convertMusicXML } from '../../index.js'
-
-const NOTE = '<note><pitch><step>C</step><octave>4</octave></pitch><type>whole</type></note>'
 
 function part(id: string): string {
   return `<part id="${id}"><measure number="1">${NOTE}</measure></part>`

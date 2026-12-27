@@ -608,7 +608,9 @@ describe('measure attributes', () => {
   test('rejects an octave outside the range MusicXML allows', () => {
     expect(
       readFailure(
-        measure('<note><pitch><step>C</step><octave>99</octave></pitch><type>whole</type></note>'),
+        measure(
+          '<note><pitch><step>C</step><octave>99</octave></pitch><duration>4</duration><type>whole</type></note>',
+        ),
       ).message,
     ).toContain('octave')
   })
@@ -626,7 +628,7 @@ describe('notes', () => {
     const { score: result } = read(
       measure(
         '<note><pitch><step>B</step><alter>-1</alter><octave>3</octave></pitch>' +
-          '<type>quarter</type></note>',
+          '<duration>1</duration><type>quarter</type></note>',
       ),
     )
 
@@ -640,7 +642,7 @@ describe('notes', () => {
   test('counts augmentation dots', () => {
     const { score: result } = read(
       measure(
-        '<note><pitch><step>C</step><octave>4</octave></pitch><type>half</type><dot/><dot/></note>',
+        '<note><pitch><step>C</step><octave>4</octave></pitch><duration>3.5</duration><type>half</type><dot/><dot/></note>',
       ),
     )
 
@@ -651,28 +653,50 @@ describe('notes', () => {
   })
 
   test('reads a rest as an event with no notes', () => {
-    const { score: result } = read(measure('<note><rest/><type>whole</type></note>'))
+    const { score: result } = read(
+      measure('<note><rest/><duration>4</duration><type>whole</type></note>'),
+    )
     const event = firstEvent(result)
 
     expect(event?.body).toEqual({ kind: 'rest', staffPosition: undefined })
   })
 
   test("spells MusicXML's long as MNX's longa", () => {
-    const { score: result } = read(measure('<note><rest/><type>long</type></note>'))
+    const { score: result } = read(
+      measure('<note><rest/><duration>16</duration><type>long</type></note>'),
+    )
 
     expect(firstEvent(result)?.value.base).toBe('longa')
   })
 
-  test('refuses to guess a rhythm when the note states no length at all', () => {
-    expect(
-      readFailure(measure('<note><pitch><step>C</step><octave>4</octave></pitch></note>')).message,
-    ).toContain('states neither a <type> nor a <duration>')
+  test.each([
+    ['a note', '<note><pitch><step>C</step><octave>4</octave></pitch><type>quarter</type></note>'],
+    ['a rest that fills the measure', '<note><rest measure="yes"/></note>'],
+    [
+      'a cue note',
+      '<note><cue/><pitch><step>C</step><octave>4</octave></pitch><type>quarter</type></note>',
+    ],
+    [
+      'a later note of a chord',
+      '<note><rest/><duration>1</duration></note>\n' +
+        '<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration></note>\n' +
+        '<note><chord/><pitch><step>E</step><octave>4</octave></pitch><type>quarter</type></note>',
+    ],
+  ])('refuses %s that states no <duration>', (_, notes) => {
+    const failure = readFailure(
+      measure(`<attributes><divisions>1</divisions></attributes>${notes}`),
+    )
+
+    expect(failure.detail).toBe('A <note> states no <duration>.')
+    expect(failure.path).toEqual(['score-partwise', 'part P1', 'measure 1'])
+    expect(failure.line).toBe(notes.split('\n').length)
   })
 
   test('rejects a note type it does not know', () => {
-    expect(readFailure(measure('<note><rest/><type>triangle</type></note>')).message).toContain(
-      'Unknown note type "triangle"',
-    )
+    expect(
+      readFailure(measure('<note><rest/><duration>4</duration><type>triangle</type></note>'))
+        .message,
+    ).toContain('Unknown note type "triangle"')
   })
 
   test('rejects a note that is both a rest and a pitch', () => {
@@ -705,7 +729,9 @@ describe('notes', () => {
   test('rejects a pitch step that is not a note name', () => {
     expect(
       readFailure(
-        measure('<note><pitch><step>H</step><octave>4</octave></pitch><type>whole</type></note>'),
+        measure(
+          '<note><pitch><step>H</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>',
+        ),
       ).message,
     ).toContain('Unknown pitch step "H"')
   })
@@ -741,7 +767,7 @@ describe('durations', () => {
       score(
         '<part id="P1">' +
           '<measure number="1"><attributes><divisions>4</divisions></attributes>' +
-          `${NOTE}</measure>` +
+          '<note><rest/><duration>16</duration></note></measure>' +
           '<measure number="2"><note><rest/><duration>8</duration></note></measure>' +
           '</part>',
       ),
@@ -866,18 +892,10 @@ describe('whole-measure rests', () => {
     })
   })
 
-  // A measure rest need not state how long it lasts, because the time
-  // signature says. Nothing then moves the cursor.
-  test('does not need a duration to be understood', () => {
-    const { score: result } = read(measure('<note><rest measure="yes"/></note>'))
-
-    expect(result.parts[0]?.measures[0]?.sequences[0]?.fullMeasure).toEqual({
-      visualDuration: undefined,
-    })
-  })
-
   test('is not confused with an ordinary rest', () => {
-    const { score: result } = read(measure('<note><rest/><type>whole</type></note>'))
+    const { score: result } = read(
+      measure('<note><rest/><duration>4</duration><type>whole</type></note>'),
+    )
 
     expect(result.parts[0]?.measures[0]?.sequences[0]?.fullMeasure).toBeUndefined()
   })
@@ -938,20 +956,6 @@ describe('whole-measure rests', () => {
     // into the measure and states the space before it.
     expect(second?.content.map((item) => item.kind)).toEqual(['space', 'event'])
     expect(warnings.map((w) => w.code).sort()).toEqual(['inconsistent:backup', 'redundant:rest'])
-  })
-
-  // Without a duration the rest lasts its written value, and the drop is the same.
-  test('drops an extra rest that states no duration', () => {
-    const { score: result, warnings } = read(
-      measure(
-        '<attributes><divisions>4</divisions></attributes>' +
-          '<note><rest measure="yes"/><duration>16</duration><voice>1</voice></note>' +
-          '<note><rest/><voice>1</voice><type>quarter</type></note>',
-      ),
-    )
-
-    expect(result.parts[0]?.measures[0]?.sequences[0]?.content).toEqual([])
-    expect(warnings.map((w) => w.code)).toEqual(['redundant:rest'])
   })
 
   // A voice whose measure rest is one line and whose notes are another is
@@ -1098,8 +1102,9 @@ describe('reporting what is not converted', () => {
   test('reports unconverted parts of a note', () => {
     const { warnings } = read(
       measure(
-        '<note><pitch><step>C</step><octave>4</octave></pitch><type>whole</type>' +
-          '<notehead-text><display-text>A</display-text></notehead-text></note>',
+        '<attributes><divisions>1</divisions></attributes>' +
+          '<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration>' +
+          '<type>whole</type><notehead-text><display-text>A</display-text></notehead-text></note>',
       ),
     )
 
@@ -1115,8 +1120,9 @@ describe('reporting what is not converted', () => {
   test('reports what a notations block holds, not the block itself', () => {
     const { warnings } = read(
       measure(
-        '<note><pitch><step>C</step><octave>4</octave></pitch><type>whole</type>' +
-          '<notations><tied type="start"/><technical><harmonic/></technical>' +
+        '<attributes><divisions>1</divisions></attributes>' +
+          '<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration>' +
+          '<type>whole</type><notations><tied type="start"/><technical><harmonic/></technical>' +
           '<ornaments><trill-mark/></ornaments></notations></note>',
       ),
     )

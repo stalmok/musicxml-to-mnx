@@ -1,8 +1,6 @@
 // Settling how a voice's measure rest is written once the measure is whole: on
 // the sequence, as an event, or as a space.
 
-import { MusicXMLError } from '../../errors.js'
-import type { DocumentPath } from '../../errors.js'
 import { compareFractions, fraction, subtractFractions } from '../../fraction.js'
 import type { Fraction } from '../../fraction.js'
 import type {
@@ -64,7 +62,7 @@ export type MeasureRest =
       /** Whether it fills the measure only where nothing follows it. */
       readonly alone: boolean
       readonly onSequence: FullMeasureRest
-      readonly space: Space | undefined
+      readonly space: Space
       /** The event a note value writes the rest as, where one does. */
       readonly asEvent: (() => ReadEvent) | undefined
       readonly at: Fraction
@@ -77,8 +75,6 @@ export type MeasureRest =
        */
       silence: Fraction | undefined
       readonly reports: MeasureRestReports
-      readonly path: DocumentPath
-      readonly line: number
     }
 
 /** A rest that is its voice's measure rest only where it is the whole of the voice. */
@@ -125,7 +121,7 @@ export function settleFillingRest(
   rest: Extract<MeasureRest, { origin: 'fills' }>,
   bound: Fraction | undefined,
 ): MeasureRestForm {
-  if (rest.silence && rest.space) {
+  if (rest.silence) {
     const duration = withinBound(rest.silence, rest.at, bound)
     if (duration) {
       voice.tuplets.replace(rest.space, { kind: 'space', duration })
@@ -138,13 +134,6 @@ export function settleFillingRest(
     return 'sequence'
   }
   const { space, asEvent } = rest
-  if (!space) {
-    throw new MusicXMLError(
-      'A grace note stands beside a rest that fills the measure, and neither a note ' +
-        'value nor a length says how long that rest lasts.',
-      { path: rest.path, line: rest.line },
-    )
-  }
   if (!asEvent) return 'space'
 
   const event = asEvent()

@@ -25,14 +25,8 @@ import { attribute, child, requireChild, trimmedText } from '../../xml/tree.js'
 import { beamCountForValue, beamMarkers } from '../notation/beams.js'
 import { readArpeggio } from '../notation/arpeggios.js'
 import type { BeamedEvent } from '../notation/beams.js'
-import { readDuration } from '../part/divisions.js'
-import {
-  describeLength,
-  describeValue,
-  lengthOf,
-  noteLength,
-  noteValueOf,
-} from '../shared/duration.js'
+import { readDuration, requireDuration } from '../part/divisions.js'
+import { describeLength, describeValue, lengthOf, noteValueOf } from '../shared/duration.js'
 import type { ElementReader } from '../shared/element.js'
 import { readEventNotations, reconcile, writtenFor } from '../notation/eventNotations.js'
 import { reportHidden } from '../shared/unrepresentable.js'
@@ -56,7 +50,7 @@ import {
 } from './rests.js'
 import type { FillsMeasure, MeasureRestCandidate } from './rests.js'
 import { voiceNamed } from '../shared/voiceName.js'
-import type { NoteStatement, VoicedNote } from './noteStatement.js'
+import type { NoteStatement, TimedNote, VoicedNote } from './noteStatement.js'
 import {
   closeTremoloAndTuplets,
   closeTuplets,
@@ -65,7 +59,6 @@ import {
 } from './noteTuplets.js'
 import { readIntegerInRange } from '../shared/numbers.js'
 import { lengthOfTime } from '../part/partSignatures.js'
-import { measureLength } from '../part/state.js'
 import type { PartState } from '../part/state.js'
 import {
   drawnGraceValue,
@@ -109,7 +102,7 @@ export function readNote(
   const opened = openTupletsAndTremolo(note, builder, context)
 
   const rest = readRestToPlace(note, state, builder, context)
-  if (rest.fills && !rest.staysEvent) {
+  if (!note.grace && rest.fills && !rest.staysEvent) {
     reportMarkersOnMeasureRest(opened.markers, context)
     setMeasureRest(note, rest.fills, state, builder, context)
     return
@@ -212,9 +205,12 @@ function readStatement(
   const tieds = notations.flatMap((block) => block.children('tied'))
 
   const namedVoice = voiceNamed(element.child('voice'))
-  const duration = readDuration(element, state, context)
-  const written = readWrittenValue(element, context.path)
   const grace = element.child('grace')
+  // MusicXML requires a <duration> on every note but a grace note.
+  const timing = grace
+    ? { grace, duration: readDuration(element, state, context) }
+    : { grace, duration: requireDuration(element, state, context) }
+  const written = readWrittenValue(element, context.path)
   const voice = beginLine(element, namedVoice, grace !== undefined, builder, context)
   const staff = readStaff(element, state, context)
 
@@ -231,10 +227,9 @@ function readStatement(
     tieds,
     hiddenTuplets,
     namedVoice,
-    duration,
+    ...timing,
     written,
     rest,
-    grace,
     pitch,
     unpitched,
     staff,
@@ -397,12 +392,15 @@ function dropsRestWrittenOver(
   builder: MeasureBuilder,
   context: MeasureContext,
 ): boolean {
-  const { element, rest, grace, voice, duration, written } = note
+  const { element, rest, voice, duration, written } = note
   if (!rest) return false
 
   // Asked first, because a rest that writes the measure a second time can be
   // marked as the measure's, and a second such rest is refused where it is placed.
-  if (builder.repeatedRests.take(element.element, builder.position(), duration, written)) {
+  const at = builder.position()
+  const repeats = builder.repeatedRests.take(element.element, at, duration, written)
+  if (note.grace) return false
+  if (repeats) {
     dropRedundantRest(note, rest, 'rests before', state, builder, context)
     return true
   }
@@ -414,7 +412,7 @@ function dropsRestWrittenOver(
   // its length, is refused where it is placed. One that fills it only by a
   // length no note value writes is read here before its own ratio opens, so
   // that length says nothing, and it is dropped.
-  if (grace || !builder.restIsRedundant(voice)) return false
+  if (!builder.restIsRedundant(voice)) return false
   const reading = readRest(note, state, builder)
   if (reading.kind === 'fills' && reading.unwritableLength === undefined) return false
   dropRedundantRest(note, rest, 'measure rest', state, builder, context)
@@ -464,12 +462,9 @@ function readRestToPlace(
 interface NoteTime {
   value: NoteValue
   scale: NoteScale
-  /** The measure's length, for a rest that fills it. */
-  measure: Fraction | undefined
   /**
-   * How long the source says the note lasts. Where it states no <duration>, or
-   * one longer than the time signature in force, a rest filling the measure lasts
-   * the measure.
+   * How long the source says the note lasts. A rest filling the measure that is
+   * longer than the time signature in force lasts the measure.
    */
   lasts: Fraction | undefined
   /** Whether the note is a rest written as the value it lasts. */
@@ -477,11 +472,12 @@ interface NoteTime {
 }
 
 function readLength(
-  { element, grace, voice, duration, written }: VoicedNote,
+  note: VoicedNote,
   { fills, candidate }: RestToPlace,
   state: PartState,
   context: ReadingContext,
 ): NoteTime {
+  const { element, grace, voice, duration, written } = note
   // What the tuplets and tremolos open around this note scale its written
   // value by. A grace note takes none of the measure's time, so none of them
   // scales the <duration> an exporter writes on one.
@@ -489,8 +485,7 @@ function readLength(
     ? { factor: fraction(1), by: undefined }
     : { factor: voice.noteFactor(), by: voice.scaledBy() }
 
-  const measure = fills ? measureLength(state) : undefined
-  const lasts = (fills?.longerThan ? undefined : duration) ?? measure
+  const lasts = fills?.longerThan ? lengthOfTime(fills.longerThan) : duration
   // A rest that fills the measure, or may, is written as the value it lasts.
   // Inside a tuplet its <duration> is the time the ratio scales its written
   // value to, so the written value stands, as for any other note.
@@ -503,9 +498,10 @@ function readLength(
     (lasting ? restEventValue(written, lasts) : written) ??
     // A grace note carries no <duration> to measure a value from, so where it
     // states no <type> the beams over it are what say how it is drawn.
-    (grace && duration === undefined ? drawnGraceValue(element, grace, context) : undefined) ??
-    measuredValue(element, duration, scale, state, context.path)
-  return { value, scale, measure, lasts, lasting }
+    (note.duration === undefined
+      ? drawnGraceValue(element, note.grace, context)
+      : measuredValue(element, note.duration, scale, state, context.path))
+  return { value, scale, lasts, lasting }
 }
 
 /** The event a note makes, before it is in its voice, and the melisma lines that end at it. */
@@ -639,27 +635,26 @@ function placeGraceNote(
 
 /** Adds an event that takes time to its voice. */
 function placeEvent(
-  { element, eventNotations, voice, duration, staff }: VoicedNote,
+  { element, eventNotations, voice, duration, staff }: TimedNote,
   { fills }: RestToPlace,
   event: ReadEvent,
-  { value, scale, measure }: NoteTime,
+  { scale }: NoteTime,
   builder: MeasureBuilder,
   { path }: ReadingContext,
 ): PlacedEvent {
-  const lasts = noteLength(duration, measure, value, scale.factor)
   const { line } = element
   return fills
     ? builder.addMeasureRestEvent(
         voice,
         event,
         eventNotations,
-        lasts,
+        duration,
         restsAlone(fills),
         path,
         line,
         staff,
       )
-    : builder.addEvent(voice, event, eventNotations, scale.factor, lasts, path, line, staff)
+    : builder.addEvent(voice, event, eventNotations, scale.factor, duration, path, line, staff)
 }
 
 /** Holds a rest that may be the measure's until the voice is whole. */
@@ -711,7 +706,7 @@ function reportMeasureRestValue(
     reportDurationMismatch(element, candidate.written, candidate.duration, scale, context)
   }
   const overlong = cutTo ? candidate : fills
-  if (overlong && !undrawn) reportCutRest(overlong, duration, context)
+  if (overlong && !undrawn) reportCutRest(overlong, context)
 }
 
 /** A note carrying <chord>, joined to the event before it. */

@@ -13,7 +13,7 @@ import { timesInForce } from '../elements/signatures.js'
 // looks into, and is run on every element below.
 const READ_AHEADS: readonly ((element: XmlElement) => unknown)[] = [
   ...Object.values(readAhead),
-  (element) => timesInForce([element]),
+  timesInForce,
 ]
 
 const featureDir = fileURLToPath(new URL('../../../tests/corpus/features', import.meta.url))

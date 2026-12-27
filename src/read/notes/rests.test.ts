@@ -184,18 +184,6 @@ describe('a voice holding only a rest that fills its measure', () => {
     expect(warnings).toEqual([])
   })
 
-  // With no length to hold against the voice, the mark is taken as written
-  // rather than checked once the voice is whole.
-  test('writes a marked rest stating no <duration> on the sequence', () => {
-    const { mnx } = convertValid(
-      inMeasure('<note><rest measure="yes"/><type>whole</type><voice>1</voice></note>'),
-    )
-
-    expect(mnx.parts[0]?.measures[0]?.sequences).toEqual([
-      { voice: '1', content: [], fullMeasure: { visualDuration: { base: 'whole' } } },
-    ])
-  })
-
   // The resting voice sits beside a sounding one. Without the sequence, the
   // measure would say the voice is not there, not that it rests.
   test('keeps the resting voice beside a sounding one', () => {
@@ -804,34 +792,6 @@ describe('a rest dropped over a measure rest', () => {
       expect(warnings.map((w) => [w.code, w.element])).toEqual([['redundant:rest', 'rest']])
     },
   )
-
-  test('refuses a rest stating neither a value nor a duration', () => {
-    expect(() =>
-      convertMusicXML(inMeasure(measureRest + '<note><rest/><voice>1</voice></note>')),
-    ).toThrow('A <note> states neither a <type> nor a <duration>.')
-  })
-
-  // The voice rests the measure, so the rest's own ratio is all that scales
-  // it, and the cursor moves on by the length the ratio gives it.
-  test('moves the cursor past a rest with no duration by its ratio', () => {
-    const { mnx, warnings } = convertValid(
-      '<score-partwise><part id="P1"><measure number="1">' +
-        '<attributes><divisions>12</divisions><time><beats>4</beats><beat-type>4</beat-type>' +
-        '</time></attributes>' +
-        '<note><rest measure="yes"/><duration>48</duration><voice>1</voice></note>' +
-        '<backup><duration>48</duration></backup>' +
-        '<note><rest/><voice>1</voice><type>eighth</type><time-modification>' +
-        '<actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification></note>' +
-        '<backup><duration>4</duration></backup>' +
-        '<note><pitch><step>C</step><octave>4</octave></pitch><duration>48</duration>' +
-        '<voice>2</voice><type>whole</type></note>' +
-        '</measure></part></score-partwise>',
-    )
-
-    const voice2 = mnx.parts[0]?.measures[0]?.sequences[1]?.content
-    expect(voice2?.map((item) => ('type' in item ? item.type : 'event'))).toEqual(['event'])
-    expect(warnings.map((w) => [w.code, w.element])).toEqual([['redundant:rest', 'rest']])
-  })
 })
 
 // A <backup> reaching back further than the measure has run is reported where
@@ -1182,7 +1142,6 @@ describe('a rest filling a measure a grace note leads into', () => {
 
   test.each([
     ['marked', irregularRest, undefined],
-    ['marked with no duration', '<note><rest measure="yes"/><voice>1</voice></note>', undefined],
     [
       'drawn to the measure',
       '<note><rest/><duration>20</duration><voice>1</voice></note>',
@@ -1356,34 +1315,6 @@ describe('a rest filling a measure a grace note leads into', () => {
     }
     return ''
   }
-
-  // Nothing says how long the rest lasts: no <duration>, no time signature
-  // and no written value.
-  const noLength = '<note><rest measure="yes"/><voice>1</voice></note>'
-  test.each([
-    ['before', grace + noLength],
-    ['after', noLength + grace],
-  ])('refuses a rest with grace notes %s it and no length to write a space of', (_, body) => {
-    expect(refusal(body, '')).toContain(
-      'neither a note value nor a length says how long that rest lasts',
-    )
-  })
-
-  // The refusal is about the rest, so it names the rest's line whichever
-  // side the grace notes are written on.
-  test.each([
-    ['before', grace + '\n' + noLength, 2],
-    ['after', noLength + '\n' + grace, 1],
-  ])('names the line of the rest with no length, with grace notes %s it', (_, body, line) => {
-    let thrown: unknown
-    try {
-      convertMusicXML(irregular(body, ''))
-    } catch (error) {
-      thrown = error
-    }
-
-    expect(thrown).toMatchObject({ line })
-  })
 
   const graceMember =
     '<note><grace/><chord/><pitch><step>F</step><octave>5</octave></pitch>' +
@@ -1812,91 +1743,6 @@ describe('a grace rest marked as the measure rest or lasting as long', () => {
     expect(readFailure(inMeasure(unmarked(5) + note)).detail).toBe(
       'A <note> states no <type>, and lasts 5/16 of a whole note, which no note value can write.',
     )
-  })
-})
-
-// MusicXML requires a <duration> on every note that is not a grace note. A
-// measure rest without one lasts its written value, as any other note does.
-describe('a measure rest with no duration', () => {
-  const rest = '<note><rest measure="yes"/><voice>1</voice><type>quarter</type></note>'
-  const grace =
-    '<note><grace/><pitch><step>D</step><octave>5</octave></pitch>' +
-    '<type>eighth</type><voice>1</voice></note>'
-
-  const voiceTwo =
-    '<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration>' +
-    '<voice>2</voice><type>quarter</type></note>'
-  const stated = rest.replace('<voice>', '<duration>4</duration><voice>')
-
-  test.each([
-    ['alone', ''],
-    ['followed by a grace note', grace],
-  ])('converts as the same rest with a duration, %s', (_, after) => {
-    expect(convertValid(inMeasure(rest + after + voiceTwo)).mnx).toEqual(
-      convertValid(inMeasure(stated + after + voiceTwo)).mnx,
-    )
-  })
-
-  // A bar of silence is drawn as a whole rest in any meter, so the rest lasts
-  // the measure the time signature states, not the whole it is drawn as.
-  const inThreeFour = (body: string) =>
-    '<score-partwise><part id="P1"><measure number="1">' +
-    '<attributes><divisions>4</divisions><time><beats>3</beats><beat-type>4</beat-type>' +
-    `</time>${TREBLE}</attributes>${body}</measure></part></score-partwise>`
-  const wholeRest = (body = '') =>
-    `<note><rest measure="yes"/><voice>1</voice><type>whole</type>${body}</note>`
-  const threeQuarters =
-    '<backup><duration>12</duration></backup>' +
-    '<note><pitch><step>C</step><octave>4</octave></pitch><duration>12</duration>' +
-    '<voice>2</voice><type>half</type><dot/></note>'
-
-  test('lasts the measure in 3/4 on the sequence', () => {
-    const withDuration = wholeRest().replace('<voice>', '<duration>12</duration><voice>')
-
-    expect(convertValid(inThreeFour(wholeRest() + threeQuarters)).mnx).toEqual(
-      convertValid(inThreeFour(withDuration + threeQuarters)).mnx,
-    )
-  })
-
-  // A rest kept as an event lasts the measure. An MNX event is drawn as the
-  // value it lasts, so the whole it is drawn as is reported as lost.
-  test.each([
-    ['for its lyric', wholeRest('<lyric><text>la</text></lyric>')],
-    ['with a grace note before', grace + wholeRest()],
-    ['with a grace note after', wholeRest() + grace],
-  ])('writes the measure’s length where the rest is kept as an event %s', (_, body) => {
-    const withDuration = body.replace('<voice>1</voice><type>whole', '<duration>12</duration>$&')
-    const { mnx, warnings } = convertValid(inThreeFour(body))
-    const rest = mnx.parts[0]?.measures[0]?.sequences[0]?.content.find(
-      (item) => !('type' in item && item.type === 'grace'),
-    )
-
-    expect(rest).toMatchObject({ duration: { base: 'half', dots: 1 }, rest: {} })
-    expect(convertValid(inThreeFour(withDuration)).mnx).toEqual(mnx)
-    expect(warnings.map((w) => [w.code, w.message])).toEqual([
-      [
-        'unrepresentable:rest-value',
-        'A rest is drawn as a whole but lasts a dotted half, and stays an event. An MNX ' +
-          'event is drawn as the value it lasts, so the rest is converted as a dotted half, ' +
-          'and the value it is drawn as is not.',
-      ],
-    ])
-  })
-
-  // No note value lasts 5/4, so the rest is written as the whole it is drawn
-  // as, and how long it lasts is what is lost.
-  test('writes the drawn value where no note value lasts the measure', () => {
-    const { mnx, warnings } = convertValid(
-      inThreeFour(wholeRest('<lyric><text>la</text></lyric>')).replace(
-        '<beats>3</beats>',
-        '<beats>5</beats>',
-      ),
-    )
-
-    expect(mnx.parts[0]?.measures[0]?.sequences[0]?.content).toMatchObject([
-      { duration: { base: 'whole' }, rest: {} },
-    ])
-    expect(warnings.map((w) => w.code)).toEqual(['inconsistent:duration'])
   })
 })
 
@@ -2699,17 +2545,17 @@ describe('a rest repeating the rests before it in a multi-measure rest', () => {
   })
 
   test.each([
-    ['a slur stop', '<duration>16</duration>', '<notations><slur type="stop"/></notations>'],
-    ['a lyric and no <duration>', '', '<lyric><text>la</text></lyric>'],
-    ['nothing and no <duration>', '', ''],
-  ])('drops a marked rest repeating a marked rest with %s', (_, duration, carried) => {
+    ['a slur stop', '<notations><slur type="stop"/></notations>'],
+    ['a lyric', '<lyric><text>la</text></lyric>'],
+    ['nothing', ''],
+  ])('drops a marked rest repeating a marked rest with %s', (_, carried) => {
     const { mnx, warnings } = convertValid(
       '<score-partwise><part id="P1"><measure number="1"><attributes><divisions>4</divisions>' +
         '<time><beats>4</beats><beat-type>4</beat-type></time></attributes>' +
         '<note><pitch><step>C</step><octave>4</octave></pitch><duration>16</duration>' +
         '<voice>1</voice><type>whole</type><notations><slur type="start"/></notations></note>' +
         `</measure><measure number="2"><attributes>${multiRest}</attributes>` +
-        `<note><rest measure="yes"/>${duration}<voice>1</voice><type>whole</type>${carried}</note>` +
+        `<note><rest measure="yes"/><duration>16</duration><voice>1</voice><type>whole</type>${carried}</note>` +
         '<note><rest measure="yes"/><duration>16</duration><voice>1</voice></note></measure>' +
         '<measure number="3"><note><rest measure="yes"/><duration>16</duration><voice>1</voice>' +
         '</note></measure></part></score-partwise>',
@@ -2785,7 +2631,10 @@ describe('a rest in a part stating no time signature', () => {
   test.each([
     ['a whole rest', '<note><rest/><duration>3</duration><type>whole</type></note>'],
     ['a rest with no <type>', '<note><rest/><duration>3</duration></note>'],
-    ['a marked rest with no <duration>', '<note><rest measure="yes"/><type>whole</type></note>'],
+    [
+      'a marked whole rest',
+      '<note><rest measure="yes"/><duration>3</duration><type>whole</type></note>',
+    ],
   ])('writes %s lasting the measure on the sequence', (_, rest) => {
     const { sequences, warnings } = secondPart(beside(rest))
 
@@ -2819,7 +2668,7 @@ describe('a rest in a part stating no time signature', () => {
         .map((body, index) => `<measure number="${String(index + 1)}">${body}</measure>`)
         .join('') +
       '</part>'
-    const REST = '<note><rest measure="yes"/></note>'
+    const REST = '<note><rest measure="yes"/><duration>3</duration></note>'
     const GRACE =
       '<note><grace/><pitch><step>C</step><octave>4</octave></pitch><type>eighth</type></note>'
     const NOTE =

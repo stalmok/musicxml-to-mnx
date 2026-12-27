@@ -357,16 +357,6 @@ describe('a hidden rest', () => {
         '5/4',
       ],
       [
-        'that states no duration',
-        hiddenMeasure(0, `<type>whole</type>${held('continue')}`).replace(
-          '<duration>0</duration>',
-          '',
-        ),
-        FIVE_FOUR,
-        60,
-        '5/4',
-      ],
-      [
         'that runs past the time signature',
         hiddenMeasure(60, `<type>whole</type>${held('continue')}`),
         FOUR_FOUR,
@@ -606,12 +596,6 @@ describe('a hidden rest that fills the measure', () => {
     expect(convert(rest, THREE_FOUR)).toMatchObject({ content: [space(3, 4)], warnings: [] })
   })
 
-  test('is a space of its value where no duration or time signature says how long it is', () => {
-    const rest = hiddenMeasure(48, '<type>half</type>').replace('<duration>48</duration>', '')
-
-    expect(convert(rest, '')).toMatchObject({ content: [space(1, 2)], warnings: [] })
-  })
-
   test.each([
     ['marked as the measure’s', hiddenMeasure(1)],
     ['written as a whole rest', hiddenMeasure(1, '<type>whole</type>')],
@@ -655,17 +639,6 @@ describe('a hidden rest that fills the measure', () => {
       '<forward><duration>48</duration></forward>' + hiddenMeasure(48),
     )
 
-    expect(fullMeasure).toEqual({})
-    expect(warnings).toEqual([drawnAnyway])
-  })
-
-  test('stays on the sequence where nothing says how long it lasts', () => {
-    const { content, fullMeasure, warnings } = convert(
-      hiddenMeasure(48).replace('<duration>48</duration>', ''),
-      '',
-    )
-
-    expect(content).toEqual([])
     expect(fullMeasure).toEqual({})
     expect(warnings).toEqual([drawnAnyway])
   })

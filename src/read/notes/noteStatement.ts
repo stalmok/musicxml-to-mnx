@@ -7,21 +7,29 @@ import type { ElementReader } from '../shared/element.js'
 import type { EventNotation } from '../notation/eventNotations.js'
 import type { VoiceLine } from '../measure/voiceLine.js'
 
+/** Every note but a grace note states how long it lasts. */
+type NoteTiming =
+  | { grace: XmlElement; duration: Fraction }
+  | { grace: XmlElement; duration: undefined }
+  | { grace: undefined; duration: Fraction }
+
 /** What a <note> states that says whether it rests its voice's measure. */
-export interface RestNote {
+export type RestNote = RestFields & NoteTiming
+
+interface RestFields {
   element: ElementReader
   notations: readonly ElementReader[]
   rest: XmlElement | undefined
-  grace: XmlElement | undefined
   /** The value the note states in <type>, where it states one. */
   written: NoteValue | undefined
-  duration: Fraction | undefined
   /** The line of its voice the note is written in. */
   voice: VoiceLine
 }
 
 /** What is read from a <note> once and shared by the paths that place it. */
-export interface NoteStatement extends Omit<RestNote, 'voice'> {
+export type NoteStatement = StatementFields & NoteTiming
+
+interface StatementFields extends Omit<RestFields, 'voice'> {
   /** The voice the note names, where it names one. */
   namedVoice: string | undefined
   /** The notations the note writes on its event. */
@@ -49,3 +57,6 @@ export type VoicedNote = NoteStatement &
     /** The pair a rest is drawn in. */
     restEnclosure: Enclosure | undefined
   }
+
+/** A note that takes time, which a grace note does not. */
+export type TimedNote = Extract<VoicedNote, { grace: undefined }>

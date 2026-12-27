@@ -56,7 +56,7 @@ import {
 } from './shared/element.js'
 import type { Stated } from './shared/element.js'
 import { writtenGrouping } from './header/part-groups.js'
-import { compareFractions, fraction, isZero, negate, subtractFractions } from '../fraction.js'
+import { compareFractions, fraction, negate } from '../fraction.js'
 import type { Fraction } from '../fraction.js'
 import { readNote } from './notes/notes.js'
 import { readPartList } from './header/partList.js'
@@ -76,7 +76,6 @@ import { MeasureMarks } from './part/measureMarks.js'
 import type { SoundTempo } from './part/measureMarks.js'
 import { labelsBySystem, NameChanges } from './part/nameChanges.js'
 import { pickupLengths, placeAttributes } from './elements/measureWalk.js'
-import type { TimedPart } from './elements/measureWalk.js'
 import { markNextNotes } from './score/nextNotes.js'
 import { readPrint } from './elements/print.js'
 import { IdGenerator } from './shared/idGenerator.js'
@@ -155,7 +154,9 @@ interface PartReading {
 }
 
 /** A part, with its own time signatures beside the ones its measures are read in. */
-type OwnTimedPart = TimedPart & Pick<PartReading, 'ownTimes'>
+interface TimedPart extends Pick<PartReading, 'element' | 'ownTimes'> {
+  readonly times: readonly (TimeSignature | undefined)[]
+}
 
 interface MeasureExtent {
   /** How long the measure's longest sequence lasts. */
@@ -296,7 +297,7 @@ function readParts(
 ): PartReading[] {
   const partElements = children(root, 'part')
   requireEqualMeasureCounts(partElements, context.path)
-  const partTimes = timesInForce(partElements)
+  const partTimes = partElements.map(timesInForce)
   const scoreTimes = scoreTimesInForce(partTimes.map((times) => times.map(({ stated }) => stated)))
   // A measure is read in the part's own time signature, or else the score's.
   const timedParts = partElements.map((element, part) => {
@@ -310,7 +311,7 @@ function readParts(
   let pickups: ReadonlyMap<number, Fraction> | undefined
   const ahead: ScoreAhead = {
     times: scoreTimes,
-    pickups: () => (pickups ??= pickupLengths(timedParts)),
+    pickups: () => (pickups ??= pickupLengths(partElements)),
     endings: laterEndings(root),
     systems: brokenSystems(root),
   }
@@ -661,7 +662,7 @@ function boundBy(
 }
 
 function readPart(
-  { element, times, ownTimes }: OwnTimedPart,
+  { element, times, ownTimes }: TimedPart,
   partList: PartList,
   ahead: ScoreAhead,
   shared: SharedState,
@@ -740,28 +741,21 @@ function readPart(
 
 /** Reads the measures of a part in document order. */
 function readMeasures(
-  { element, times, ownTimes }: OwnTimedPart,
+  { element, times, ownTimes }: TimedPart,
   scoreTimes: ScoreAhead['times'],
   state: PartState,
   collectors: MeasureCollectors,
   context: PartContext,
 ): MeasureReading[] {
-  const placed = placeAttributes(element, times, ownTimes)
+  const placed = placeAttributes(element)
   return children(element, 'measure').map((measure, index, all) => {
-    const own = ownTimes[index] as MeasureTimes
-    state.transposition.startMeasure(
-      (placed[index] ?? []).map((block) =>
-        own.opening.has(block.element) ? { ...block, position: fraction(0) } : block,
-      ),
-    )
+    state.transposition.startMeasure(placed[index] ?? [])
     // A time signature stated at the start after a <backup> stands where the
     // measure begins, so the notes written before it are measured against it.
     // A part stating no time signature, or one stating it is unmetered, runs to
     // the barline the score states.
     state.time = times[index]
-    state.ownTime = own.inForce
-    state.opening = own.opening
-    state.earlyRests = own.earlyRests
+    state.ownTime = ownTimes[index]?.inForce
     const neighbors = { previous: index > 0, next: index < all.length - 1 }
     return readMeasure(measure, index, neighbors, state, collectors, scoreTimes[index], context)
   })
@@ -982,20 +976,14 @@ function readMeasure(
 
     switch (found.name) {
       case 'attributes': {
-        const opens = state.opening.has(found)
-        const at = opens ? fraction(0) : builder.position()
-        const markedAt = opens ? at : builder.markedAt()
-        const reading = readAttributes(reader, state, markedAt, context)
+        const reading = readAttributes(reader, state, builder.markedAt(), context)
         const place: GracedMark = {}
-        // What opens the measure stands before every grace note.
-        if (!opens) {
-          // MNX states a string tuning for every staff of the part.
-          graceMarks.addBeforeNext([place, ...reading.tunings], undefined)
-          for (const { value: placed } of [...reading.clefs, ...reading.staffConfigs]) {
-            graceMarks.addBeforeNext([placed], placed.staff ?? 1)
-          }
+        // MNX states a string tuning for every staff of the part.
+        graceMarks.addBeforeNext([place, ...reading.tunings], undefined)
+        for (const { value: placed } of [...reading.clefs, ...reading.staffConfigs]) {
+          graceMarks.addBeforeNext([placed], placed.staff ?? 1)
         }
-        signatures.add(reading, at, place)
+        signatures.add(reading, builder.position(), place)
         clefs.push(...reading.clefs)
         staffConfigs.push(...reading.staffConfigs)
         multimeasureRests.push(...reading.multimeasureRests)
@@ -1017,9 +1005,6 @@ function readMeasure(
         state.instruments.reach(state.transposition.inForce)
         atBarline.move()
         readNote(reader, state, builder, context)
-        const lasts = subtractFractions(builder.position(), noteStart)
-        // An early rest that no time signature measures leaves the cursor where it is.
-        if (state.earlyRests.has(written) && !isZero(lasts)) builder.followEarlyRest(lasts)
         // A rest past the score's time signature is refused unless it fills the measure.
         const runsPast = scoreSignature && compareFractions(builder.position(), scoreSignature) > 0
         if (runsPast && child(written, 'rest')) builder.endRestAt(scoreSignature)

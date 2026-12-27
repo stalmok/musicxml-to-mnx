@@ -467,7 +467,7 @@ function tupletDisplayOf(start: XmlElement, hidden: boolean): TupletDisplaySetti
  * in a <tuplet>, so child() is right here. What either leaves out defaults to
  * the <time-modification>, as the spec has it.
  */
-export function statedTupletRatio(
+function statedTupletRatio(
   marker: XmlElement,
   fallback: { inner: NoteValueQuantity; outer: NoteValueQuantity },
   path: DocumentPath,
@@ -525,7 +525,7 @@ const MOST_A_TUPLET_COUNTS = 32
  * long it lasts, or where the ratio needs numbers larger than MusicXML would
  * write in a <time-modification>. The caller then refuses the document.
  */
-export function impliedTupletRatio(
+function impliedTupletRatio(
   written: NoteValue | undefined,
   duration: Fraction | undefined,
 ): { inner: NoteValueQuantity; outer: NoteValueQuantity } | undefined {
@@ -549,10 +549,7 @@ export function impliedTupletRatio(
  * read off the note's duration is reduced, so where its count is odd the
  * space it is played in is doubled instead, for the same ratio.
  */
-export function withoutTremoloShare(quantities: {
-  inner: NoteValueQuantity
-  outer: NoteValueQuantity
-}): {
+function withoutTremoloShare(quantities: { inner: NoteValueQuantity; outer: NoteValueQuantity }): {
   inner: NoteValueQuantity
   outer: NoteValueQuantity
 } {
@@ -566,7 +563,7 @@ export function withoutTremoloShare(quantities: {
  * Whether the count a <time-modification> plays holds the 2:1 of a two-note
  * tremolo. MusicXML multiplies it into the tuplet the pair stands in.
  */
-export function holdsTremoloShare(played: number): boolean {
+function holdsTremoloShare(played: number): boolean {
   return played % 2 === 0
 }
 
@@ -575,7 +572,7 @@ export function holdsTremoloShare(played: number): boolean {
  * opening on the same note takes its share. An odd count holds no 2:1 for the
  * pair, and the whole ratio is the tuplet's own.
  */
-export function pairTupletRatio(
+function pairTupletRatio(
   quantities: { inner: NoteValueQuantity; outer: NoteValueQuantity },
   ratio: XmlElement,
   context: ReadingContext | undefined,

@@ -820,7 +820,7 @@ function readAheadTimeDisagreements(
   if (warnings.some((warning) => TIME_PARTS_WAYS.has(warning.code))) return []
   const inForce = outputTimesInForce(mnx)
   const parts = root.children.filter((part) => part.name === 'part')
-  return timesInForce(parts).flatMap((times, part) =>
+  return parts.map(timesInForce).flatMap((times, part) =>
     times.flatMap(({ inForce: opens }, index) => {
       const output = inForce[index]
       if (opens === undefined || sameTime(opens, output)) return []
@@ -842,7 +842,7 @@ function readAheadScoreTimeDisagreements(mnx: MNXDocument, root: XmlElement): st
   const inForce = outputTimesInForce(mnx)
   const parts = root.children.filter((part) => part.name === 'part')
   return scoreTimesInForce(
-    timesInForce(parts).map((times) => times.map(({ stated }) => stated)),
+    parts.map(timesInForce).map((times) => times.map(({ stated }) => stated)),
   ).flatMap((time, index) => {
     const output = inForce[index]
     if (time === undefined ? output === undefined : sameTime(time, output)) return []

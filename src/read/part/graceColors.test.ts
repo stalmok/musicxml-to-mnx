@@ -75,7 +75,10 @@ describe('the color of a grace group', () => {
 
   // The note the chord opened with decides that the whole chord is grace notes.
   test('counts a chord member that states no <grace>', () => {
-    const { colors, warnings } = convert(grace(RED), grace(RED, '<chord/>', 'F'), QUARTER)
+    const full = member(RED, 'F')
+      .replace('<grace/>', '')
+      .replace('<type>', '<duration>1</duration><type>')
+    const { colors, warnings } = convert(grace(RED), full, QUARTER)
 
     expect(colors).toEqual(['#ff0000'])
     expect(warnings.map(([code]) => code)).toEqual(['inconsistent:grace'])

@@ -259,8 +259,7 @@ function bracketNamed(marker: XmlElement): string {
 /**
  * The <tuplet> markers the notes of one chord state. A marker that several
  * notes state counts once, whether or not the chord's first note states it.
- * Two markers on one note are two, even with one number. The measure builder
- * and the walk ahead of it both ask here.
+ * Two markers on one note are two, even with one number.
  */
 export class ChordTupletMarkers {
   /** The brackets the markers name. See bracketNamed. */

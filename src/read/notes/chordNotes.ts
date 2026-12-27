@@ -47,12 +47,7 @@ export function withChordStatements(
 
 /** The children of a later note that state what the chord does not yet. */
 function lentBy(member: XmlElement, chord: XmlElement): XmlElement[] {
-  // A note stating neither a value nor a length is refused, whatever the
-  // others state.
-  const lendsType =
-    !child(chord, 'type') &&
-    (isGrace(chord) || child(chord, 'duration') !== undefined) &&
-    isGrace(member) === isGrace(chord)
+  const lendsType = !child(chord, 'type') && isGrace(member) === isGrace(chord)
   const lendsDots = lendsType && !child(chord, 'dot')
   return member.children.flatMap((found) => {
     if (found.name === 'stem') return child(chord, 'stem') ? [] : [found]

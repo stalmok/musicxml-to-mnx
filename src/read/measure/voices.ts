@@ -149,11 +149,6 @@ export class MeasureBuilder {
     this.#cursor.endRestAt(barline)
   }
 
-  /** See MeasureCursor.followEarlyRest. */
-  followEarlyRest(lasts: Fraction): void {
-    this.#cursor.followEarlyRest(lasts)
-  }
-
   /**
    * Passes over the time a note takes without writing it, as a note dropped
    * for being written over a rest that already fills the measure is. The note
@@ -486,7 +481,7 @@ export class MeasureBuilder {
   setFullMeasure(
     voice: VoiceLine,
     rest: FullMeasureRest,
-    lasts: Fraction | undefined,
+    lasts: Fraction,
     /** How long the source draws it, where that is longer than the measure. */
     overlong: Fraction | undefined,
     /** Whether it fills the measure only where nothing follows it. */
@@ -514,12 +509,10 @@ export class MeasureBuilder {
     // names is the staff the sequence sits on.
     const placed = { event: undefined, staff }
     builder.placed.push(placed)
-    const space: Space | undefined = lasts && { kind: 'space', duration: lasts }
-    if (space) {
-      builder.tuplets.append(space)
-      builder.end = addFractions(at, overlong ?? space.duration)
-      this.#cursor.moveTo(builder.end)
-    }
+    const space: Space = { kind: 'space', duration: lasts }
+    builder.tuplets.append(space)
+    builder.end = addFractions(at, overlong ?? lasts)
+    this.#cursor.moveTo(builder.end)
     builder.grace = undefined
     this.#lastWritten = 'rest'
     builder.measureRest = {
@@ -532,8 +525,6 @@ export class MeasureBuilder {
       placed,
       silence,
       reports,
-      path,
-      line,
     }
   }
 

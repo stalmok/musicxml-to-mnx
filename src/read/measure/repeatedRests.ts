@@ -2,12 +2,11 @@
 // time. The measure builder and the walk ahead of it both ask here, so both
 // give the measure the same length.
 
-import { addFractions, compareFractions, fraction, isZero } from '../../fraction.js'
+import { addFractions, compareFractions, isZero } from '../../fraction.js'
 import type { Fraction } from '../../fraction.js'
 import type { NoteValue } from '../../model/score.js'
 import type { XmlElement } from '../../xml/parse.js'
 import { child, descendants, peeking } from '../../xml/tree.js'
-import { noteLength } from '../shared/duration.js'
 import { endsTwoNoteTremolo } from '../notation/eventNotations.js'
 import { voiceNamed } from '../shared/voiceName.js'
 import { opensMultimeasureRest, soundingVoices } from '../part/readAhead.js'
@@ -50,22 +49,21 @@ export class RepeatedRests {
     const voice = voiceNamed(child(note, 'voice'))
     if (this.#ruledOut.has(voice)) return false
     const restedTo = this.#restedTo.get(voice)
-    const length = noteLength(duration, undefined, written, fraction(1))
 
-    if (child(note, 'grace') || !length) {
+    if (child(note, 'grace') || !duration) {
       this.#ruledOut.add(voice)
       return false
     }
     if (!written) {
       const repeats =
         restedTo !== undefined &&
-        compareFractions(restedTo, length) === 0 &&
-        compareFractions(at, length) === 0
+        compareFractions(restedTo, duration) === 0 &&
+        compareFractions(at, duration) === 0
       if (!repeats) this.#ruledOut.add(voice)
       return repeats
     }
     const follows = isZero(at) || (restedTo !== undefined && compareFractions(at, restedTo) === 0)
-    if (follows && !isScaled(note)) this.#restedTo.set(voice, addFractions(at, length))
+    if (follows && !isScaled(note)) this.#restedTo.set(voice, addFractions(at, duration))
     else this.#restedTo.delete(voice)
     return false
   }

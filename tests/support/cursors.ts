@@ -6,13 +6,8 @@ import { compareFractions, fraction } from '../../src/fraction.js'
 import type { Fraction } from '../../src/fraction.js'
 import { ASSUMED_DIVISIONS } from '../../src/read/part/divisions.js'
 import { walkMeasure } from '../../src/read/elements/measureWalk.js'
-import { lengthOfTime } from '../../src/read/part/partSignatures.js'
 import { PartTransposition } from '../../src/read/part/partTransposition.js'
-import {
-  MeasureSignatures,
-  scoreTimesInForce,
-  timesInForce,
-} from '../../src/read/elements/signatures.js'
+import { MeasureSignatures } from '../../src/read/elements/signatures.js'
 import { MeasureBuilder } from '../../src/read/measure/voices.js'
 import type { XmlElement } from '../../src/xml/parse.js'
 import { children, peeking } from '../../src/xml/tree.js'
@@ -67,28 +62,19 @@ const inMeasure = (at: Fraction): Fraction =>
 function walkedPositions(root: XmlElement): (MeasurePositions & { name: string })[] {
   const start = fraction(0)
   const parts = children(root, 'part')
-  const partTimes = timesInForce(parts)
-  const scoreTimes = scoreTimesInForce(partTimes.map((times) => times.map(({ stated }) => stated)))
-  return parts.flatMap((part, position) => {
+  return parts.flatMap((part) => {
     let divisions = ASSUMED_DIVISIONS
     return children(part, 'measure').map((measure, index) => {
-      const time = partTimes[position]?.[index]?.inForce ?? scoreTimes[index]
       const at: Fraction[] = []
       let end = start
       let furthest = start
-      divisions = walkMeasure(
-        measure,
-        divisions,
-        () => time && lengthOfTime(time),
-        partTimes[position]?.[index]?.earlyRests ?? new Set(),
-        (found, from, to, runTo) => {
-          if (found.name === 'note' || found.name === 'attributes') {
-            at.push(inMeasure(from))
-          }
-          end = to
-          furthest = runTo
-        },
-      )
+      divisions = walkMeasure(measure, divisions, (found, from, to, runTo) => {
+        if (found.name === 'note' || found.name === 'attributes') {
+          at.push(inMeasure(from))
+        }
+        end = to
+        furthest = runTo
+      })
       at.push(inMeasure(end))
       const name = `part ${part.attributes['id'] ?? ''} measure ${String(index + 1)}`
       return { name, at, furthest }

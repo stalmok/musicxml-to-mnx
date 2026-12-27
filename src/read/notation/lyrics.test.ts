@@ -541,8 +541,8 @@ describe('lyric extender lines', () => {
   // move onto the sequence, which has no id for the line to end at.
   // It then loses the value it is drawn as, which is reported.
   test.each([
-    ['', '<rest/><duration>12</duration>'],
-    [' that states no duration', '<rest measure="yes"/>'],
+    ['', '<rest/>'],
+    [' marked as the measure’s', '<rest measure="yes"/>'],
   ])('keeps a rest%s that a line ends at as an event', (_, rested) => {
     const { mnx, warnings } = convertValid(
       '<score-partwise><part id="P1"><measure number="1">' +
@@ -552,7 +552,7 @@ describe('lyric extender lines', () => {
         note('D') +
         note('E') +
         '</measure><measure number="2">' +
-        `<note>${rested}<type>whole</type>${held(extend('stop'))}</note>` +
+        `<note>${rested}<duration>12</duration><type>whole</type>${held(extend('stop'))}</note>` +
         '</measure></part></score-partwise>',
     )
     const [rest] = events(mnx, 1)

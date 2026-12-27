@@ -9,7 +9,6 @@ import type { LyricLines } from '../notation/lyricLines.js'
 import { MelismaLines } from '../notation/melismaLines.js'
 import type { PitchedClefSign, KitComponent, TimeSignature } from '../../model/score.js'
 import type { Fraction } from '../../fraction.js'
-import type { XmlElement } from '../../xml/parse.js'
 import type { IdGenerator } from '../shared/idGenerator.js'
 import { OpenBeams } from '../notation/beams.js'
 import { InstrumentChanges } from './instrumentChanges.js'
@@ -142,13 +141,6 @@ export interface PartState {
    * states none, or states it is unmetered.
    */
   ownTime: TimeSignature | undefined
-  /**
-   * The <attributes> that open the measure being read although a measure rest
-   * is written before them, as timesInForce finds them.
-   */
-  opening: ReadonlySet<XmlElement>
-  /** The early rests of the measure being read, as timesInForce finds them. */
-  earlyRests: ReadonlySet<XmlElement>
   staves: PartStaves
   /** Shared across the score, so every id in the document is distinct. */
   ids: IdGenerator
@@ -220,8 +212,6 @@ export function newPartState(
     divisions: undefined,
     time: undefined,
     ownTime: undefined,
-    opening: new Set(),
-    earlyRests: new Set(),
     staves: { count: 1, most: 1, several: severalStaves, clefs: new Map(), lines: new Map() },
     spanners: new SpannerResolver(),
     slurs: new SlurResolver(),

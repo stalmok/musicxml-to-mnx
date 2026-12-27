@@ -436,16 +436,6 @@ describe('a grace note stating no <type>', () => {
     expect(warnings[0]?.message).toContain('an eighth, which its beams draw')
   })
 
-  // A note that is not a grace note has a <duration> to measure its value
-  // from, and one stating neither is the source leaving out both.
-  test('leaves a note stating neither a type nor a duration refused', () => {
-    expect(
-      readFailure(
-        measure('<note><pitch><step>C</step><octave>4</octave></pitch><voice>1</voice></note>'),
-      ).message,
-    ).toContain('states neither a <type> nor a <duration>')
-  })
-
   test('converts to MNX the schema accepts', () => {
     convertValid(measure(graceNote() + note('C', 1)))
   })
