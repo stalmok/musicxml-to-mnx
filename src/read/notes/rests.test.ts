@@ -3422,9 +3422,9 @@ describe('a rest marked as the measure’s and longer than the time signature', 
         '<note><pitch><step>C</step><octave>4</octave></pitch><duration>3</duration>' +
         '<type>half</type><dot/><lyric><text>la</text><extend type="start"/></lyric></note>'
       const END = '<lyric><extend type="stop"/></lyric>'
-      const ended = (body: string) => {
+      const ended = (body: string, beats?: number) => {
         const { mnx, warnings } = convertValid(
-          measureOf(SUNG).replace(
+          measureOf(SUNG, beats).replace(
             '</measure></part>',
             `</measure><measure number="2">${body}</measure></part>`,
           ),
@@ -3449,6 +3449,31 @@ describe('a rest marked as the measure’s and longer than the time signature', 
         expect(warnings.map((w) => [w.code, w.element])).toEqual([
           ['unrepresentable:attribute', 'note'],
           ...LOSSES,
+        ])
+      })
+
+      test('reports each loss of a hidden one once in 5/4', () => {
+        const { second, warnings } = ended(rest(WHOLE + END, 6, HIDDEN), 5)
+
+        expect(second).toMatchObject([{ duration: { base: 'whole' }, rest: {} }])
+        expect(warnings.map((w) => [w.code, w.element])).toEqual([
+          ['unrepresentable:attribute', 'note'],
+          ['inconsistent:duration', 'note'],
+          ['unrepresentable:rest-length', 'rest'],
+        ])
+      })
+
+      // Neither rest is longer than the measure, so neither is cut.
+      test('reports the value of one that another marked rest follows', () => {
+        const { second, warnings } = ended(rest(WHOLE + END, 1) + rest(WHOLE, 2))
+
+        expect(second).toMatchObject([
+          { duration: { base: 'quarter' }, rest: {} },
+          { duration: { base: 'half' }, rest: {} },
+        ])
+        expect(warnings.map((w) => w.code)).toEqual([
+          'unrepresentable:rest-value',
+          'unrepresentable:rest-value',
         ])
       })
     })
