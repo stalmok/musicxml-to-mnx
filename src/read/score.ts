@@ -1159,8 +1159,8 @@ function readMeasure(
     (first, other) => first.sound !== other.sound,
   )
   const end: NavigationMark = {
-    location: builder.furthest(),
-    ...(builder.hasGraceNotesAt(builder.furthest()) ? { graceIndex: 0 } : {}),
+    location: builder.end(),
+    ...(builder.hasGraceNotesAt(builder.end()) ? { graceIndex: 0 } : {}),
   }
   // A segno beside a D.S. and a coda beside a to-coda jump draw the jump,
   // and go with it. Where the measure has no other sign, the kept jump's
