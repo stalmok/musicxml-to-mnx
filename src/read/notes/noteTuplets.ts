@@ -12,7 +12,7 @@ import { attribute, child, children, requireChild } from '../../xml/tree.js'
 import { lengthOf } from '../shared/duration.js'
 import { readStopRecord, writtenFor } from '../notation/eventNotations.js'
 import type { EventNotation } from '../notation/eventNotations.js'
-import type { VoicedNote } from './noteStatement.js'
+import type { NoteStatement, VoicedNote } from './noteStatement.js'
 import { requireNoteValueBase } from '../shared/noteValues.js'
 import { readIntegerInRange } from '../shared/numbers.js'
 import { entriesOf } from '../shared/tables.js'
@@ -314,48 +314,52 @@ export function openTupletsAndTremolo(
 }
 
 /**
- * Closes what the note stops around it, once `placed`, its event, stands in
- * the voice: a two-note tremolo, then the tuplets. The tremolo closes first,
- * because the pair sits inside the bracket. A grace note takes none of the
- * pair's time, so it closes no tremolo, but a bracket can stop on one.
+ * Closes the two-note tremolo a note stops, once `placed`, its event, stands in
+ * the voice. A grace note takes none of the pair's time, so it closes none.
  */
-export function closeTremoloAndTuplets(
-  { markers, tremolo }: OpenedAround,
+export function closeTremolo(
+  { tremolo }: OpenedAround,
   placed: PlacedEvent,
-  builder: MeasureBuilder,
   voice: VoiceLine,
   context: ReadingContext,
   line: number,
 ): void {
   const grace = placed.duration === undefined
-  if (!grace && tremolo?.type === 'stop') {
-    voice.closeTremolo(tremolo, context, line)
-  }
-  closeTuplets(builder, voice, markers, context, line)
+  if (!grace && tremolo?.type === 'stop') voice.closeTremolo(tremolo, context, line)
 }
 
+/**
+ * Closes the tuplets that a chord stops, once its last note is read. A tremolo
+ * the chord stops is closed before, because the pair sits inside the bracket.
+ */
 export function closeTuplets(
+  note: NoteStatement,
   builder: MeasureBuilder,
   voice: VoiceLine,
-  markers: readonly XmlElement[],
   context: ReadingContext,
-  line: number,
 ): void {
-  // Which stop is written first inside <notations> is not constrained, so
-  // the note's stops are checked as a batch: each closes the innermost open
-  // tuplet, and only when the numbers the stops state disagree with the
-  // numbers of the tuplets closed, as sets, has the source stated tuplets
-  // that cross, which MNX's nested tuplets cannot.
+  if (!note.chord.endsWith(note)) return
+  // Which stop is written first inside <notations> is not constrained, nor is
+  // which note of a chord states it, so the stops are checked as a batch: each
+  // closes the innermost open tuplet, and only when the numbers the stops state
+  // disagree with the numbers of the tuplets closed, as sets, has the source
+  // stated tuplets that cross, which MNX's nested tuplets cannot.
   const stated: string[] = []
   const closed: string[] = []
   const stops: XmlElement[] = []
-  const stopMarkers = markers
-    .filter((marker) => attribute(marker, 'type') === 'stop')
+  const markers = note.chord.tupletMarkers().map((written) => ({
+    ...written,
+    type: attribute(written.marker, 'type'),
     // A marker that states no number is tuplet 1, as the spec has it.
-    .map((marker) => ({ marker, number: attribute(marker, 'number') ?? '1' }))
+    number: attribute(written.marker, 'number') ?? '1',
+  }))
+  const stopMarkers = markers.filter(({ type }) => type === 'stop')
   voice.nestStoppingTuplets(new Set(stopMarkers.map(({ number }) => number)))
-  for (const { marker, number } of stopMarkers) {
-    readStopRecord(marker)
+  for (const { marker, on, type, number } of markers) {
+    // A start on a later note opens no bracket. Its number is recorded, so that
+    // a stop after it that matches it is dropped too.
+    if (type === 'start' && on !== note.chord.first) voice.dropTupletStart(number)
+    if (type !== 'stop') continue
     // The start this stop matches was dropped where it could not be drawn,
     // and reported there. There is no bracket of its own to close, and
     // closing here would end the bracket around it instead.
@@ -377,7 +381,7 @@ export function closeTuplets(
     }
     // A stop with no bracket to close is reported where it is met and takes
     // no part in the crossing test below: it names no tuplet that ended here.
-    const ended = voice.closeTuplet(context, line, marker)
+    const ended = voice.closeTuplet(context, on.element.line, marker)
     if (ended === undefined) continue
     stated.push(number)
     closed.push(ended)
@@ -403,6 +407,7 @@ export function closeTuplets(
 function tupletMarkers(written: readonly EventNotation[]): readonly XmlElement[] {
   return writtenFor(written, 'tuplet').map(({ found, block }) => {
     block.read(found)
+    if (attribute(found, 'type') === 'stop') readStopRecord(found)
     return found
   })
 }

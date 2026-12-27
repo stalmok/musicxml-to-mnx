@@ -286,7 +286,7 @@ For a new event, the call order is:
 1. Convert a tremolo group the note does not stop as plain notes. Then open tuplets, then tremolo groups.
 2. Add the note to its voice.
 3. Attach notation that refers to the event.
-4. Close tremolo groups, then tuplets.
+4. Close tremolo groups. Then close tuplets, once the last note of the chord is read.
 
 Preserve this order when changing note handling. Nested groups and chord
 members depend on it.

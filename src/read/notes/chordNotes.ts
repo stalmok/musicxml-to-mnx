@@ -11,7 +11,7 @@
 //   on a later note is compared with the n-th on the first.
 // - Tuplet marker: each type and number counts once. A start is the one the
 //   first note states, because the bracket opens before the chord is placed. A
-//   stop counts on any note.
+//   stop counts on any note, and the stops of the chord are read together.
 // - Slur: each type and number counts once, on any note. It is drawn as the
 //   first note that states it says.
 
@@ -114,6 +114,18 @@ export class Chord {
     return this.#counted('beam')
   }
 
+  /** The tuplet markers of the chord, each with the note it is on. */
+  tupletMarkers(): readonly { marker: XmlElement; on: ChordNote }[] {
+    return this.#notes.flatMap((note) =>
+      this.#countedOn(note, 'tuplet').map((marker) => ({ marker, on: note })),
+    )
+  }
+
+  /** Whether `note` is the last of the chord. */
+  endsWith(note: ChordNote): boolean {
+    return this.#notes.at(-1)?.element === note.element
+  }
+
   /**
    * The written value of the chord. A chord is a grace chord or a full one as
    * its first note is, and a note of the other sort states no value for it.
@@ -151,9 +163,11 @@ export class Chord {
 
   /** The statements of a kind that no note before states. */
   #counted(kind: NamedKind): readonly XmlElement[] {
-    return this.#notes.flatMap((note) =>
-      stated(note, kind).filter((found) => this.earlier(kind, found, note).length === 0),
-    )
+    return this.#notes.flatMap((note) => this.#countedOn(note, kind))
+  }
+
+  #countedOn(note: ChordNote, kind: NamedKind): readonly XmlElement[] {
+    return stated(note, kind).filter((found) => this.earlier(kind, found, note).length === 0)
   }
 }
 

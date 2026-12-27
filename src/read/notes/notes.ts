@@ -54,7 +54,7 @@ import type { FillsMeasure, MeasureRestCandidate } from './rests.js'
 import { voiceNamed } from '../shared/voiceName.js'
 import type { NoteStatement, TimedNote, VoicedNote } from './noteStatement.js'
 import {
-  closeTremoloAndTuplets,
+  closeTremolo,
   closeTuplets,
   openTupletsAndTremolo,
   reportChordMemberRatio,
@@ -131,7 +131,8 @@ export function readNote(
     // A bracket can stop on a grace note, and the stop is read here as it is
     // on any other note. Left unread, the bracket would run on past the group
     // and take in whatever sounded next.
-    closeTremoloAndTuplets(opened, placed, builder, voice, context, element.line)
+    closeTremolo(opened, placed, voice, context, element.line)
+    closeTuplets(note, builder, voice, context)
     return
   }
 
@@ -176,7 +177,8 @@ export function readNote(
     })
   } else if (rest.candidate && !held) reportValue(false)
   readEventSpanners(note, placed, undefined, state, builder, context)
-  closeTremoloAndTuplets(opened, placed, builder, voice, context, element.line)
+  closeTremolo(opened, placed, voice, context, element.line)
+  closeTuplets(note, builder, voice, context)
 }
 
 /**
@@ -857,25 +859,21 @@ function readChordMember(
   ).lyrics
   readSlurs(note, placed, chord.voice.name, state, context, joinsGrace, chordNote.id)
   readChordMarks(note, context)
-  // A tuplet stop read again would close a bracket nothing opened.
-  const ownMarkers = readChordTuplets(note, context)
   readTies(note, chordNote, chord.voice.name, placed, graceElement !== undefined, state, context)
-  for (const marker of ownMarkers) {
+  for (const marker of readChordTuplets(note, context)) {
     if (attribute(marker, 'type') !== 'start') continue
     // A bracket the chord's own note did not open cannot open here either:
     // the event a chord member joins is already placed by the time the
     // member is read, so the bracket would begin after the chord it
-    // belongs to. The number is recorded so the stop that matches it is
-    // dropped too, rather than closing the bracket around it.
+    // belongs to.
     context.reportWhole(
       'unsupported:element',
       'A <tuplet> starts on a chord member, where the bracket would begin after the ' +
         'chord it belongs to, so it is not converted yet.',
       marker,
     )
-    chord.voice.dropTupletStart(attribute(marker, 'number') ?? '1')
   }
-  closeTuplets(builder, chord.voice, ownMarkers, context, element.line)
+  closeTuplets(note, builder, chord.voice, context)
 }
 
 /**
