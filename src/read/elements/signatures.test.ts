@@ -2241,6 +2241,201 @@ describe('the time signature worked out ahead of a part', () => {
       ])
     })
 
+    describe('and an <attributes> after the time signature', () => {
+      const block = (content: string) => `<attributes>${content}</attributes>`
+      const key = (fifths: number, staff = '') =>
+        `<key${staff && ` number="${staff}"`}><fifths>${String(fifths)}</fifths></key>`
+      const transpose = (diatonic: number, chromatic: number) =>
+        `<transpose><diatonic>${String(diatonic)}</diatonic>` +
+        `<chromatic>${String(chromatic)}</chromatic></transpose>`
+      const inBFlat = transpose(-1, -2)
+      const bassClef = '<clef><sign>F</sign><line>4</line></clef>'
+      const trebleClef = '<clef><sign>G</sign><line>2</line></clef>'
+      const TWO_STAVES = block('<staves>2</staves>')
+      const WHOLE_REST = '<note><rest measure="yes"/><type>whole</type></note>'
+      const grace =
+        '<note><grace/><pitch><step>D</step><octave>4</octave></pitch><type>eighth</type></note>'
+      const forte =
+        '<direction><direction-type><dynamics><f/></dynamics></direction-type></direction>'
+      const doubleBar = '<barline location="right"><bar-style>light-light</bar-style></barline>'
+      const converted = (...written: string[][]) => {
+        const { mnx, warnings } = convertValid(parts(...written))
+        return {
+          keys: mnx.global.measures.map((measure) => measure.key?.fifths),
+          times: mnx.global.measures.map((measure) => named(measure.time)).join(' '),
+          codes: warnings.map((w) => w.code).filter((code) => code !== 'missing:voice'),
+        }
+      }
+
+      test.each([
+        ['directly', [[REST + time(3) + block(key(2)), REST]]],
+        ['after a whole rest', [[WHOLE_REST + time(3) + block(key(2)), REST]]],
+        ['after a clef', [[REST + time(3) + block(bassClef) + block(key(2)), REST]]],
+        ['after a direction', [[REST + time(3) + forte + block(key(2)), REST]]],
+        ['before another voice', [[REST + time(3) + block(key(2)) + backup(12) + voice(12), REST]]],
+        [
+          'for each staff, in one <attributes>',
+          [[TWO_STAVES + REST + time(3) + block(key(2, '1') + key(2, '2')), REST]],
+        ],
+        [
+          'for each staff, in two <attributes>',
+          [[TWO_STAVES + REST + time(3) + block(key(2, '1')) + block(key(2, '2')), REST]],
+        ],
+        [
+          'for the second staff, after the time signature and the key of the first',
+          [
+            [
+              TWO_STAVES +
+                REST +
+                time(3).replace('</time>', `</time>${key(2, '1')}`) +
+                block(key(2, '2')),
+              REST,
+            ],
+          ],
+        ],
+        [
+          'for the second staff, where the key of the first is before the rest',
+          [[TWO_STAVES + block(key(2, '1')) + REST + time(3) + block(key(2, '2')), REST]],
+        ],
+        [
+          'in each of two parts',
+          [
+            [REST + time(3) + block(key(2)), REST],
+            [REST + time(3) + block(key(2)), REST],
+          ],
+        ],
+        [
+          'before a part that states neither',
+          [
+            [REST + time(3) + block(key(2)), REST],
+            [REST, REST],
+          ],
+        ],
+      ])('takes its key to the start of the measure, stated %s', (_, written) => {
+        expect(converted(...written)).toEqual({
+          keys: [2, undefined],
+          times: '3/4 none',
+          codes: [],
+        })
+      })
+
+      test('takes its key to the start of a measure after one in another key', () => {
+        expect(converted([block(key(1)) + REST, REST + time(3) + block(key(2)), REST])).toEqual({
+          keys: [1, 2, undefined],
+          times: 'none 3/4 none',
+          codes: [],
+        })
+      })
+
+      test('takes the clef beside its key to the start of the measure', () => {
+        const { mnx } = convertValid(parts([REST + time(3) + block(key(2) + bassClef), REST]))
+
+        expect(mnx.parts[0]?.measures[0]?.clefs).toEqual([
+          { clef: { sign: 'F', staffPosition: 2 } },
+        ])
+      })
+
+      // Two sharps written for an instrument in B flat sound as no sharps.
+      test.each([
+        ['in the <attributes> of the key', time(3) + block(key(2) + inBFlat)],
+        ['after the key', time(3) + block(key(2)) + block(inBFlat)],
+        ['before the key', time(3) + block(inBFlat) + block(key(2))],
+        [
+          'after the time signature and the key',
+          time(3).replace('</time>', `</time>${key(2)}`) + block(inBFlat),
+        ],
+      ])('takes its transposition to the start of the measure, stated %s', (_, after) => {
+        expect(converted([REST + after, voice(12)])).toEqual({
+          keys: [0, undefined],
+          times: '3/4 none',
+          codes: [],
+        })
+      })
+
+      test('takes its transposition to the start of the measure, for another voice', () => {
+        const source = parts([REST + time(3) + block(inBFlat) + backup(12) + voice(12), REST])
+        const { parts: read } = readValid(source)
+
+        expect(read).toHaveLength(1)
+        // A written C sounds as B flat.
+        expect(read[0]?.measures[0]?.sequences[1]?.content).toMatchObject([
+          { body: { notes: [{ pitch: { step: 'B', octave: 3, alter: -1 } }] } },
+        ])
+      })
+
+      test.each([
+        ['a key before the rest', block(key(1)) + REST + time(3) + block(key(2)), 1],
+        [
+          'the key of each staff before the rest',
+          TWO_STAVES + block(key(1, '1') + key(1, '2')) + REST + time(3) + block(key(2)),
+          1,
+        ],
+        [
+          'a key for every staff before the rest',
+          TWO_STAVES + block(key(1)) + REST + time(3) + block(key(2, '1') + key(2, '2')),
+          1,
+        ],
+        [
+          'the numbered keys of the same staves',
+          TWO_STAVES +
+            block(key(1, '1') + key(1, '2')) +
+            REST +
+            time(3) +
+            block(key(2, '1') + key(2, '2')),
+          1,
+        ],
+        [
+          'a key beside the time signature',
+          REST + time(3).replace('</time>', `</time>${key(1)}`) + block(key(2)),
+          1,
+        ],
+        ['a key after the time signature', REST + time(3) + block(key(1)) + block(key(2)), 1],
+        ['the notes of another voice', REST + time(3) + backup(12) + voice(12) + block(key(2))],
+        ['the silence of another voice', REST + time(3) + backup(12) + forward(12) + block(key(2))],
+        ['the right barline', REST + time(3) + doubleBar + block(key(2))],
+        ['a change of clef', block(trebleClef) + REST + time(3) + block(bassClef) + block(key(2))],
+        [
+          'a change of transposition',
+          block(inBFlat) + REST + time(3) + block(transpose(0, 0)) + block(key(2)),
+        ],
+      ])('leaves its key to the next measure after %s', (_, first, opening?: number) => {
+        expect(converted([first, REST])).toEqual({
+          keys: [opening, 2],
+          times: '3/4 none',
+          codes: [],
+        })
+      })
+
+      test('leaves its key to the next measure after a grace note', () => {
+        expect(converted([REST + time(3) + grace + block(key(2)), REST])).toEqual({
+          keys: [undefined, 2],
+          times: '3/4 none',
+          codes: ['unrepresentable:grace-beside-rest'],
+        })
+      })
+
+      test('leaves its clef after a grace note where a <backup> takes both to the start', () => {
+        const after = backup(12) + grace + time(3) + block(key(2) + bassClef) + voice(12)
+        const { mnx } = convertValid(parts([REST + after, REST]))
+
+        expect(mnx.global.measures[0]).toEqual({
+          key: { fifths: 2 },
+          time: { count: 3, unit: 4 },
+        })
+        expect(mnx.parts[0]?.measures[0]?.clefs).toEqual([
+          { clef: { sign: 'F', staffPosition: 2 }, position: { fraction: [0, 1], graceIndex: 0 } },
+        ])
+      })
+
+      test('opens the next measure with both where the notes of another part run past', () => {
+        expect(converted([voice(16), voice(12)], [REST + time(3) + block(key(2)), REST])).toEqual({
+          keys: [undefined, 2],
+          times: 'none 3/4',
+          codes: [],
+        })
+      })
+    })
+
     // A bar of silence is drawn as a whole rest in any meter, so the value of
     // the rest says no more about its length than a rest with no value does. The
     // source can count a <backup> by that value or by the length of the measure.

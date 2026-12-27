@@ -14,7 +14,7 @@ import { compareFractions, fraction } from '../../fraction.js'
 import type { Fraction } from '../../fraction.js'
 import type { Key, NoteValue, TimeSignature, Transposition } from '../../model/score.js'
 import type { XmlElement } from '../../xml/parse.js'
-import { child, children, peeking, requireChild } from '../../xml/tree.js'
+import { attribute, child, children, peeking, requireChild } from '../../xml/tree.js'
 import { firstTimeStated } from './attributes.js'
 import type { AttributesReading, StaffSignature } from './attributes.js'
 import type { ReportContext, WarningCollector } from '../shared/collector.js'
@@ -600,7 +600,7 @@ export interface MeasureTimes extends EarlyRests {
   /**
    * The <attributes> that open the measure although a rest marked as the
    * measure's is written before them. The rest states no <duration> and no time
-   * signature was in force, so they say how long it lasts.
+   * signature was in force, so the time signature they state says how long it lasts.
    */
   opening: ReadonlySet<XmlElement>
 }
@@ -701,6 +701,28 @@ function stateSame(some: Iterable<XmlElement>, others: Iterable<XmlElement>): bo
   return STATED_ONCE.some((name) => states(some, name) && states(others, name))
 }
 
+/**
+ * Whether an <attributes> states a key or a transposition, which the notes of the
+ * whole measure follow. A clef alone can stand at the end of the measure.
+ */
+function statesKeyOrTransposition(block: XmlElement): boolean {
+  return child(block, 'key') !== undefined || child(block, 'transpose') !== undefined
+}
+
+/**
+ * Whether an <attributes> states again, for a staff, what an earlier one states. A
+ * statement that names no staff is for every staff.
+ */
+function restates(block: XmlElement, earlier: readonly XmlElement[]): boolean {
+  const staffOf = (statement: XmlElement) => attribute(statement, 'number')
+  return STATED_ONCE.some((name) => {
+    const staves = earlier.flatMap((one) => children(one, name)).map(staffOf)
+    return children(block, name)
+      .map(staffOf)
+      .some((staff) => staves.some((other) => !staff || !other || staff === other))
+  })
+}
+
 /** A time signature written after a rest that no time signature measures. */
 interface TimeAfterRest {
   /** The <attributes> stating it. */
@@ -708,6 +730,8 @@ interface TimeAfterRest {
   readonly time: TimeSignature
   /** The <attributes> between the rest and the time signature, and its own. */
   readonly beside: ReadonlySet<XmlElement>
+  /** The <attributes> after it that open the measure with it. */
+  readonly following: ReadonlySet<XmlElement>
   readonly earlyRests: ReadonlySet<XmlElement>
 }
 
@@ -735,6 +759,11 @@ function readMeasureTimes(
   const beside = new Set<XmlElement>()
   const beforeTime: XmlElement[] = []
   const beforeRest: XmlElement[] = []
+  // The <attributes> after that time signature that open the measure with it. A
+  // note, a move of the cursor, a barline or a change of what the measure opens
+  // with ends them. What follows stands where it is written.
+  const following = new Set<XmlElement>()
+  let followsTime = false
   const earlyRests = new Set(opened?.earlyRests)
   let afterRest: TimeAfterRest | undefined
   let sounding = fraction(0)
@@ -765,15 +794,21 @@ function readMeasureTimes(
     if (found.name === 'note' && !child(found, 'rest') && compareFractions(to, sounding) > 0) {
       sounding = to
     }
+    if (['note', 'backup', 'forward', 'barline'].includes(found.name)) followsTime = false
     if (found.name !== 'attributes') return
     if (!restsUnmeasured) beforeRest.push(found)
     else if (!moved) beforeTime.push(found)
-    if (!child(found, 'time')) return
+    if (!child(found, 'time')) {
+      followsTime &&= !restates(found, [...beforeRest, ...beside, ...following])
+      if (followsTime && statesKeyOrTransposition(found)) following.add(found)
+      return
+    }
     turnsOnScore ||= measuredByScore
     for (const block of beforeTime.splice(0)) beside.add(block)
     const time = unlessRefused(() => firstTimeStated(found))
     if (time && restsUnmeasured && !settledBy && !lastLate) {
-      afterRest = { block: found, time, beside, earlyRests }
+      afterRest = { block: found, time, beside, following, earlyRests }
+      followsTime = beside.has(found)
     }
     if (!isAtStart && !opened?.beside.has(found)) {
       // The last in time, which another voice can write before this one.
@@ -798,7 +833,7 @@ function readMeasureTimes(
     times: {
       inForce: opens,
       stated,
-      opening: opened?.beside ?? new Set(),
+      opening: new Set(opened && [...opened.beside, ...opened.following]),
       earlyRests,
     },
     next: { inForce, converted, held, divisions },
