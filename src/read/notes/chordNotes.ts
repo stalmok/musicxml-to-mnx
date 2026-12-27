@@ -13,7 +13,12 @@
 //   first note states, because the bracket opens before the chord is placed. A
 //   stop counts on any note, and the stops of the chord are read together.
 // - Slur: each type and number counts once, on any note. It is drawn as the
-//   first note that states it says.
+//   first note that states it says. What the others state another way, or what
+//   MNX cannot state, is reported once for the chord.
+// - Lyric: each verse once. See readLyrics.
+// - Ratio: the first note's. See reportChordMemberRatio.
+// - Arpeggio: gathered from all the notes. See Arpeggios.
+// - Tie, slide, tablature, staff, notehead, accidental: each note states its own.
 
 import type { DocumentPath } from '../../errors.js'
 import type { NoteValue } from '../../model/score.js'
@@ -207,7 +212,7 @@ function drawsBeam(beam: XmlElement): boolean {
 }
 
 /** Whether a note before states the value an attribute of `found` has. */
-function restates(found: XmlElement, name: string, before: readonly XmlElement[]): boolean {
+export function restates(found: XmlElement, name: string, before: readonly XmlElement[]): boolean {
   return before.some((one) => peekAttribute(one, name) === peekAttribute(found, name))
 }
 

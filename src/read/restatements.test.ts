@@ -405,6 +405,69 @@ describe('a slur written on a note of a chord', () => {
     ])
   })
 
+  // Each note of a chord writes the slur, with the attributes given for it.
+  const lostOnChord = (type: string, ...drawn: string[]) => {
+    const [own = '', ...others] = drawn.map((one) => notations(slur(type, 1, ` ${one}`)))
+    const chord = note('D', own) + others.map((other) => member('F', other)).join('')
+    if (type === 'start') return slursOf(chord + note('E', notations(slur('stop')))).lost
+    const end = type === 'stop' ? '' : note('E', notations(slur('stop')))
+    return slursOf(note('C', notations(slur('start'))) + chord + end).lost
+  }
+  const undefinedValue = (name: string) => ['unresolved:attribute-value', 'slur', name]
+  const color = ['unrepresentable:attribute', 'slur', 'color']
+  const redrawn = ['inconsistent:marking', 'slur', undefined]
+
+  describe.each([
+    ['every note', (one: string) => [one, one, one]],
+    ['only later notes', (one: string) => ['', one, one]],
+  ])('that %s of a chord draw(s) alike', (_which, each) => {
+    test.each([
+      ['start', 'line-type'],
+      ['start', 'orientation'],
+      ['start', 'placement'],
+      ['stop', 'orientation'],
+      ['stop', 'placement'],
+      ['continue', 'orientation'],
+      ['continue', 'placement'],
+    ])('reports once, on a %s, the undefined value of %s', (type, name) => {
+      expect(lostOnChord(type, ...each(`${name}="x"`))).toEqual([undefinedValue(name)])
+    })
+
+    test('reports once the color of a slur that runs on', () => {
+      expect(lostOnChord('continue', ...each('color="#FF0000"'))).toEqual([color])
+    })
+  })
+
+  test('reports each undefined value that the notes of a chord state', () => {
+    expect(lostOnChord('stop', 'orientation="x"', 'orientation="y"', 'orientation="x"')).toEqual([
+      undefinedValue('orientation'),
+      undefinedValue('orientation'),
+    ])
+  })
+
+  test('reports once a type that MusicXML does not define', () => {
+    expect(lostOnChord('x', 'color="#FF0000"', 'color="#FF0000"')).toEqual([
+      undefinedValue('type'),
+      color,
+    ])
+  })
+
+  test.each([
+    ['start', 'placement="below"', 'placement="above"'],
+    ['start', 'line-type="solid"', 'line-type="dashed"'],
+    ['stop', 'placement="below"', 'placement="above"'],
+  ])('reports once a %s that later notes draw another way', (type, own, other) => {
+    expect(lostOnChord(type, own, other, other)).toEqual([redrawn])
+    expect(lostOnChord(type, '', other, other)).toEqual([redrawn])
+    expect(lostOnChord(type, own, other, own)).toEqual([redrawn])
+  })
+
+  test('reports a line and a side that two later notes draw another way', () => {
+    expect(
+      lostOnChord('start', '', 'placement="above"', 'placement="above" line-type="dashed"'),
+    ).toEqual([redrawn, redrawn])
+  })
+
   test('keeps the order of the slurs that end on one note', () => {
     const { content } = convert(
       note('C', notations(slur('start', 1, ' placement="below"') + slur('start', 2))) +
