@@ -359,9 +359,7 @@ export function reconcile(
       kind === 'tuplet'
         ? written.find((marker) => bracketNamed(marker.found) === bracketNamed(found))
         : written[position]
-    if (own.includes(found)) {
-      notation.block.read(found)
-    } else if (kind === 'tuplet' && !peer && statedAttribute(found, 'type') === 'stop') {
+    if (kind === 'tuplet' && !peer && statedAttribute(found, 'type') === 'stop') {
       // Content that only this marker holds is left for the sweep to report.
       notation.block.read(found)
       readStopRecord(found)

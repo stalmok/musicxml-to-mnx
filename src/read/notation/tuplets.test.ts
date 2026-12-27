@@ -1944,6 +1944,47 @@ describe('a tuplet marker on a chord member', () => {
       ])
     })
 
+    test('reports a dropped start once, whatever a note that repeats it holds', () => {
+      const start = (content: string) => `<tuplet type="start" number="2">${content}</tuplet>`
+      const { warnings } = read(
+        measure(
+          tupletNote('C', 4, 'eighth', 'start') +
+            chordMember(start('')) +
+            chordMember(start('<unknown/>')) +
+            tupletNote('D', 4, 'eighth') +
+            tupletNote('E', 4, 'eighth', 'stop'),
+        ),
+      )
+
+      expect(warnings.map(({ element }) => element)).toEqual(['tuplet'])
+    })
+
+    test('reports a tremolo stop that only a later note states', () => {
+      const { warnings } = read(
+        measure(
+          tupletNote('C', 4, 'eighth', 'start') +
+            tupletNote('D', 4, 'eighth') +
+            tupletNote('E', 4, 'eighth', 'stop') +
+            chordMember('<ornaments><tremolo type="stop">2</tremolo></ornaments>'),
+        ),
+      )
+
+      expect(warnings.map(({ code }) => code)).toEqual(['inconsistent:tremolo'])
+    })
+
+    test('reports a start that only a later note states whole', () => {
+      const { warnings } = read(
+        measure(
+          tupletNote('C', 4, 'eighth') +
+            chordMember('<tuplet type="start"><unknown/></tuplet>') +
+            tupletNote('D', 4, 'eighth') +
+            tupletNote('E', 4, 'eighth', 'stop'),
+        ),
+      )
+
+      expect(warnings.map(({ element }) => element)).toEqual(['tuplet'])
+    })
+
     test('leaves the tuplet around the one that stops open', () => {
       const { content, warnings } = read(
         measures(nested(1, STOP_2) + tupletNote('G', 24, 'quarter', 'stop', '1')),
