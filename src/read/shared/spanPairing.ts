@@ -145,6 +145,11 @@ interface Pairing<T, S, P extends EndPlace> {
   /** Whether grace notes stand between a start and a stop at one point. */
   overGraceNotes?: (open: T, stop: StopEnd<S> & P) => boolean
   /**
+   * The grace index a stop on the beat ends a span with, where the span starts at that
+   * point before grace notes of another voice. Undefined where there are none.
+   */
+  endOverGraceNotes?: (open: T, stop: StopEnd<S> & P) => number | undefined
+  /**
    * Whether a stop that closes nothing states no more than the stop at its
    * instant that closed a span. Where it does, it is not reported.
    */
@@ -181,6 +186,9 @@ interface Pairing<T, S, P extends EndPlace> {
  * ahead is left to it where the stop can close another span, or where one has
  * closed at that point.
  *
+ * Where `endOverGraceNotes` is given, a stop that would close such a start with no
+ * length closes it over the grace notes after the start instead.
+ *
  * A stop at the instant of one that closed a span restates it, as an
  * exporter writing each voice's own directions does. It takes a start of no
  * length only where nothing else would close that start: a start with a stop
@@ -203,6 +211,7 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
     noLength,
     claim = { prefers: () => false, owns: openedIn, reaches: () => true },
     overGraceNotes,
+    endOverGraceNotes,
     repeats,
   }: Pairing<T, S, P> = {},
 ): void {
@@ -253,10 +262,20 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
         continue
       }
     }
-    if (!own && elsewhere && noLength && !end.dropped) {
+    if (!own && elsewhere && !end.dropped) {
       const start = startAtInstant(ordered, index, end, taken)
       const restates = start !== undefined && closedAt.has(pointOf(end)) && hasOwnStop(start)
-      if (start && !restates) {
+      const graceIndex =
+        start && !start.dropped ? endOverGraceNotes?.(start.payload, end) : undefined
+      if (start && !start.dropped && !restates && graceIndex !== undefined) {
+        taken.add(start)
+        end.covers = { measure: start.measure, position: start.position, graceIndex }
+        closing.set(instantOf(end), end)
+        closedAt.add(pointOf(end))
+        join(start.payload, end, start)
+        continue
+      }
+      if (start && !restates && noLength) {
         taken.add(start)
         noLength(start, end)
         continue

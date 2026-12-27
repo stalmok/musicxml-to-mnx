@@ -299,6 +299,13 @@ const overGraceNotes = (open: Place, stop: EndPlace): boolean =>
   stop.graceIndex !== undefined &&
   compareGraceIndexes(open.graceIndex, stop.graceIndex) < 0
 
+/**
+ * Whether a span starts before grace notes at a point, and stops there in a voice that
+ * has none.
+ */
+const stopsPastGraceNotes = (open: Place, { stop }: StopEnd<GracedMark>): boolean =>
+  stop.graceIndex === undefined && open.graceIndex !== undefined && open.graceIndex !== 0
+
 export class SpannerResolver implements PartCollector {
   // Both ends of every hairpin in the part, paired once all of them are in.
   readonly #wedgeEnds: WedgeEnd[] = []
@@ -464,6 +471,8 @@ export class SpannerResolver implements PartCollector {
       },
       {
         overGraceNotes,
+        // It ends on the note after them, which is on the beat.
+        endOverGraceNotes: (open, stop) => (stopsPastGraceNotes(open, stop) ? 0 : undefined),
         claim: {
           prefers: inOneVoice,
           inVoice: inOneVoice,
@@ -745,6 +754,8 @@ export class SpannerResolver implements PartCollector {
       },
       {
         overGraceNotes,
+        // It ends on the last of them, the last note before the beat.
+        endOverGraceNotes: (open, stop) => (stopsPastGraceNotes(open, stop) ? 1 : undefined),
         claim: {
           prefers: (start, stop) => start.directionVoice === stop.directionVoice,
           owns: openedIn,

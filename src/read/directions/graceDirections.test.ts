@@ -974,6 +974,47 @@ describe('a span over grace notes alone', () => {
     })
   })
 
+  // The voice of the stop has no grace notes, so the stop is on the beat.
+  test.each([
+    ['a hairpin', crescendo, stop, 0],
+    ['an octave shift', shift, shiftStop, 1],
+  ])('is kept where another voice stops %s on the beat', (_, start, end, graceIndex) => {
+    const other = inSecond(end + note())
+
+    for (const [first, from] of [
+      [start + grace() + note(), place(0, 1)],
+      [start + grace() + grace() + note(), place(0, 1)],
+      [grace() + start + grace() + note(), place(0, 1, 1)],
+    ] as const) {
+      const expected = { spans: [[from, place(0, 1, graceIndex)]], lost: [] }
+
+      expect(spans(first + back(1) + other)).toEqual(expected)
+      expect(spans(other + back(1) + first)).toEqual(expected)
+    }
+  })
+
+  test('leaves a hairpin over grace notes to its own stop where another voice restates the one before', () => {
+    const first = crescendo + note() + stop + crescendo + grace() + note() + note() + stop
+    const other = inSecond(note() + stop + note() + note())
+
+    for (const body of [first + back(3) + other, other + back(3) + first]) {
+      expect(spans(body)).toEqual({
+        spans: [
+          [place(0, 1), place(1, 4)],
+          [place(1, 4), place(3, 4)],
+        ],
+        lost: [],
+      })
+    }
+  })
+
+  test.each([
+    ['starts after them', grace() + crescendo + note() + back(1) + inSecond(stop + note())],
+    ['stops before them', crescendo + stop + grace() + note()],
+  ])('is reported where it %s', (_, body) => {
+    expect(spans(body)).toEqual({ spans: [], lost: [['unclosed:spanner', 'wedge']] })
+  })
+
   test('is reported where it covers none', () => {
     expect(spans(grace() + crescendo + stop + note())).toEqual({
       spans: [],
