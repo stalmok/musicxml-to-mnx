@@ -10,14 +10,12 @@ import type { XmlElement } from '../../xml/parse.js'
 import { LineBeams } from '../notation/beams.js'
 import type { BeamedEvent } from '../notation/beams.js'
 import { TupletTracker } from './tupletTracker.js'
-import type { MeasureRest } from './restForms.js'
+import type { CandidateRest, MeasureRest } from './restForms.js'
 import type {
   Event,
-  EventRest,
   FullMeasureRest,
   GraceGroup,
   GraceType,
-  NoteValue,
   SequenceItem,
   Space,
 } from '../../model/score.js'
@@ -81,6 +79,9 @@ export function graceGroupToJoin(builder: VoiceBuilder): GraceGroup | undefined 
 function graceTypeOf(builder: VoiceBuilder): GraceType | undefined {
   return graceGroupToJoin(builder)?.graceType
 }
+
+/** A rest that could be its line's measure rest, held until the voice is whole. */
+export type HeldMeasureRest = Omit<CandidateRest, 'origin'>
 
 /** A rest the source hides, read as an event until the measure is whole. */
 export interface HiddenRest {
@@ -377,8 +378,8 @@ export class VoiceLine {
    * Marks the rest just added as one that could be this line's measure rest,
    * to be settled by finish once the voice is whole.
    */
-  markMeasureRest(event: Event, body: EventRest, drawn: NoteValue, reportEvent: () => void): void {
-    this.#layer.measureRest = { origin: 'candidate', event, body, drawn, reportEvent }
+  markMeasureRest(rest: HeldMeasureRest): void {
+    this.#layer.measureRest = { origin: 'candidate', ...rest }
   }
 
   /**

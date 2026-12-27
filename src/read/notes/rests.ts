@@ -52,8 +52,12 @@ export type RestReading =
   | { kind: 'ordinary' }
   | {
       kind: 'candidate'
+      /** The <rest> of the note. */
+      rest: XmlElement
       written: NoteValue
       duration: Fraction
+      /** The time signature in force, where the rest is longer than it says. */
+      longerThan: TimeSignature | undefined
     }
   | {
       kind: 'fills'
@@ -203,11 +207,11 @@ export function readRest(note: RestNote, state: PartState, builder: MeasureBuild
   // beside other notes, so the reading is settled once the voice is whole.
   // Anything the rest carries that only an event can hold keeps it an event.
   const isCandidate =
+    rest !== undefined &&
     written !== undefined &&
     duration !== undefined &&
     (markedCandidate ||
-      (rest !== undefined &&
-        lastsTheMeasure &&
+      (lastsTheMeasure &&
         compareFractions(lengthOf(written), duration) !== 0 &&
         // A slur is paired only once the part is whole, so whether one reaches
         // this rest can be read here and nowhere later. What the event carries
@@ -234,7 +238,7 @@ export function readRest(note: RestNote, state: PartState, builder: MeasureBuild
       marked: markedAsTheMeasure,
     }
   }
-  if (isCandidate) return { kind: 'candidate', written, duration }
+  if (isCandidate) return { kind: 'candidate', rest, written, duration, longerThan }
   return { kind: 'ordinary' }
 }
 
@@ -271,7 +275,7 @@ const longerThanMeasure = ({ count, unit }: TimeSignature): string =>
  * it is written as an event or a space of the measure's length.
  */
 export function reportCutRest(
-  { rest, longerThan }: FillsMeasure,
+  { rest, longerThan }: Pick<FillsMeasure, 'rest' | 'longerThan'>,
   duration: Fraction | undefined,
   context: ReadingContext,
 ): void {

@@ -3352,4 +3352,117 @@ describe('a rest marked as the measure’s and longer than the time signature', 
       expect(readFailure(measureOf(FORWARD + rest(LYRIC))).detail).toContain('past the 3/4')
     })
   })
+
+  // Such a rest can be an ordinary rest beside notes, which is settled once the
+  // voice is whole.
+  describe('with a value stated', () => {
+    const WHOLE = '<type>whole</type>'
+    const LOSSES = [
+      ['unrepresentable:rest-value', 'note'],
+      ['unrepresentable:rest-length', 'rest'],
+    ]
+    const HIDDEN = ' print-object="no"'
+
+    test('writes one alone in its voice on the sequence, and reports nothing', () => {
+      const { sequences, warnings } = read(rest(WHOLE))
+
+      expect(sequences).toEqual([
+        { content: [], fullMeasure: { visualDuration: { base: 'whole' } } },
+      ])
+      expect(warnings).toEqual([])
+    })
+
+    test.each([
+      ['a lyric', rest(WHOLE + LYRIC), { lyrics: ANY }],
+      ['a lyric, where no note value writes its length', rest(WHOLE + LYRIC, 5), { lyrics: ANY }],
+      ['an accent', rest(WHOLE + ACCENT), { markings: { accent: {} } }],
+    ])('writes one that carries %s as an event of the measure', (_, body, carried) => {
+      const { sequences, warnings } = read(body)
+
+      expect(sequences).toEqual([{ content: [{ ...DOTTED_HALF, ...carried }] }])
+      expect(warnings.map((w) => [w.code, w.element])).toEqual(LOSSES)
+    })
+
+    test('writes one before a grace note as an event of the measure', () => {
+      const { sequences, warnings } = read(rest(WHOLE) + GRACE)
+
+      expect(sequences).toEqual([{ content: [DOTTED_HALF, GRACE_GROUP] }])
+      expect(warnings.map((w) => [w.code, w.element])).toEqual(LOSSES)
+    })
+
+    test('writes one after a grace note as an event of the measure', () => {
+      const { sequences, warnings } = read(GRACE + rest(WHOLE))
+
+      expect(sequences).toEqual([{ content: [GRACE_GROUP, DOTTED_HALF] }])
+      expect(warnings.map((w) => [w.code, w.element])).toEqual(LOSSES)
+    })
+
+    // No note value writes 5/4, so the event keeps the value the rest is drawn as.
+    test('keeps the drawn value and the lyric in 5/4, which no note value writes', () => {
+      const { sequences, warnings } = read(rest(WHOLE + LYRIC, 6), 5)
+
+      expect(sequences).toEqual([
+        { content: [{ duration: { base: 'whole' }, rest: {}, lyrics: ANY }] },
+      ])
+      expect(warnings.map((w) => [w.code, w.element])).toEqual([
+        ['inconsistent:duration', 'note'],
+        ['unrepresentable:rest-length', 'rest'],
+      ])
+    })
+
+    test('writes a hidden one beside a grace note as a space, and reports nothing', () => {
+      const { sequences, warnings } = read(GRACE + rest(WHOLE, 4, HIDDEN))
+
+      expect(sequences).toEqual([{ content: [GRACE_GROUP, { type: 'space', duration: [3, 4] }] }])
+      expect(warnings).toEqual([])
+    })
+
+    describe('where a melisma line ends', () => {
+      const SUNG =
+        '<note><pitch><step>C</step><octave>4</octave></pitch><duration>3</duration>' +
+        '<type>half</type><dot/><lyric><text>la</text><extend type="start"/></lyric></note>'
+      const END = '<lyric><extend type="stop"/></lyric>'
+      const ended = (body: string) => {
+        const { mnx, warnings } = convertValid(
+          measureOf(SUNG).replace(
+            '</measure></part>',
+            `</measure><measure number="2">${body}</measure></part>`,
+          ),
+        )
+        const [first, second] = mnx.parts[0]!.measures.map(({ sequences }) => sequences[0]?.content)
+        return { first, second, warnings }
+      }
+
+      test('writes one as an event of the measure', () => {
+        const { first, second, warnings } = ended(rest(WHOLE + END))
+
+        expect(second).toEqual([{ ...DOTTED_HALF, id: expect.any(String) as unknown }])
+        const { id } = second?.[0] as { id: string }
+        expect(JSON.stringify(first)).toContain(`"${id}"`)
+        expect(warnings.map((w) => [w.code, w.element])).toEqual(LOSSES)
+      })
+
+      test('writes a hidden one as an event of the measure', () => {
+        const { second, warnings } = ended(rest(WHOLE + END, 4, HIDDEN))
+
+        expect(second).toEqual([{ ...DOTTED_HALF, id: expect.any(String) as unknown }])
+        expect(warnings.map((w) => [w.code, w.element])).toEqual([
+          ['unrepresentable:attribute', 'note'],
+          ...LOSSES,
+        ])
+      })
+    })
+
+    test.each([
+      ['a note after it', rest(WHOLE) + NOTE],
+      ['a lyric and a note after it', rest(WHOLE + LYRIC) + NOTE],
+      ['a grace note before it and a note after it', GRACE + rest(WHOLE) + NOTE],
+      ['a note before it', NOTE + rest(WHOLE)],
+      ['a lyric and silence before it', FORWARD + rest(WHOLE + LYRIC)],
+    ])('refuses one with %s', (_, body) => {
+      expect(readFailure(measureOf(body)).detail).toContain(
+        'converts to 5/4 of a whole note, past the 3/4',
+      )
+    })
+  })
 })

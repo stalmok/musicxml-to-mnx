@@ -49,6 +49,13 @@ export type MeasureRest =
       readonly body: EventRest
       /** The value the source draws it as, which the sequence states. */
       readonly drawn: NoteValue
+      /** Whether a melisma line can end at it, which needs the id only an event has. */
+      readonly endsLine: boolean
+      /**
+       * Cuts the event to the length of the measure, where the source states a
+       * longer one.
+       */
+      readonly cut: (() => void) | undefined
       /** Reports what it loses where it stays an event. */
       readonly reportEvent: () => void
     }
@@ -73,6 +80,9 @@ export type MeasureRest =
       readonly path: DocumentPath
       readonly line: number
     }
+
+/** A rest that is its voice's measure rest only where it is the whole of the voice. */
+export type CandidateRest = Extract<MeasureRest, { origin: 'candidate' }>
 
 /** A voice's own item list, which the tuplet tracker holds. */
 interface VoiceContent {
@@ -178,7 +188,7 @@ function withinBound(
  */
 export function settleCandidateRest(
   voice: RestingVoice,
-  rest: Extract<MeasureRest, { origin: 'candidate' }>,
+  rest: CandidateRest,
   /** Whether a roll or a bracket marks the rest. */
   marked: boolean,
 ): void {
@@ -188,9 +198,13 @@ export function settleCandidateRest(
     event.stemDirection !== undefined ||
     event.lyrics.size > 0 ||
     Object.keys(event.markings).length > 0 ||
+    rest.endsLine ||
     marked
   const content = voice.tuplets.content()
   if (reached || content.length !== 1 || content[0] !== event) {
+    // Grace notes take none of the measure's time. With anything else beside
+    // the rest, the measure is as long as the source writes it.
+    if (content.every((item) => item === event || item.kind === 'grace')) rest.cut?.()
     rest.reportEvent()
     return
   }

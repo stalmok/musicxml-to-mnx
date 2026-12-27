@@ -58,6 +58,7 @@ import {
   reportChordMemberRatio,
 } from './noteTuplets.js'
 import { readIntegerInRange } from '../shared/numbers.js'
+import { lengthOfTime } from '../part/partSignatures.js'
 import { measureLength } from '../part/state.js'
 import type { PartState } from '../part/state.js'
 import {
@@ -72,7 +73,7 @@ import { holdFill, readRestEnclosure } from '../notation/noteheads.js'
 import { entriesOf } from '../shared/tables.js'
 import { readSlurs, readTies, statesSlurEnd } from './tiesAndSlurs.js'
 import type { MeasureBuilder, PlacedGraceNote } from '../measure/voices.js'
-import type { JoinedEvent, PlacedEvent, VoiceLine } from '../measure/voiceLine.js'
+import type { HeldMeasureRest, JoinedEvent, PlacedEvent, VoiceLine } from '../measure/voiceLine.js'
 import type { MeasureContext, ReadingContext } from '../shared/readingContext.js'
 
 export function readNote(
@@ -113,8 +114,10 @@ export function readNote(
   const undrawn = isUndrawnRest(note, event)
   // A later note can take the line on, so what the rest loses waits until then.
   const held = undrawn && endingLines.length > 0
+  // Set where a rest longer than the measure is cut to its length.
+  let cutTo: Fraction | undefined
   const reportValue = (unseen: boolean) => {
-    reportMeasureRestValue(note, rest, length, unseen, context)
+    reportMeasureRestValue(note, rest, length, cutTo, unseen, context)
   }
   if (note.rest && !undrawn) note.reportHidden()
   if (rest.fills && !held) reportValue(undrawn)
@@ -156,12 +159,18 @@ export function readNote(
     })
   }
   // A melisma line ending at a rest needs its id, which the sequence's rest
-  // does not have, so the rest stays an event.
-  if (endingLines.length === 0) {
-    const reportEvent = () => {
-      reportValue(undrawn)
-    }
-    holdMeasureRest(note, rest, event, reportEvent)
+  // does not have, so the rest stays an event. Its value waits for the voice to
+  // be whole only where it can be cut.
+  if (endingLines.length === 0 || rest.candidate?.longerThan) {
+    holdMeasureRest(note, rest, event, {
+      endsLine: endingLines.length > 0,
+      cutTo: (measure) => {
+        cutTo = measure
+      },
+      reportEvent: () => {
+        if (!held) reportValue(undrawn)
+      },
+    })
   } else if (rest.candidate && !held) reportValue(false)
   readEventSpanners(note, placed, undefined, state, builder, context)
   closeTremoloAndTuplets(opened, placed, builder, voice, context, element.line)
@@ -652,29 +661,46 @@ function holdMeasureRest(
   { voice }: VoicedNote,
   { candidate }: RestToPlace,
   event: ReadEvent,
-  reportValue: () => void,
+  {
+    cutTo,
+    ...settling
+  }: Pick<HeldMeasureRest, 'endsLine' | 'reportEvent'> & {
+    /** Takes the length of the measure, where the rest is cut to it. */
+    cutTo: (measure: Fraction) => void
+  },
 ): void {
   // Only a rest is ever a candidate.
   if (!candidate || event.body.kind !== 'rest') return
-  voice.markMeasureRest(event, event.body, candidate.written, reportValue)
+  const { written, longerThan } = candidate
+  const cut =
+    longerThan &&
+    (() => {
+      const measure = lengthOfTime(longerThan)
+      event.value = restEventValue(written, measure)
+      cutTo(measure)
+    })
+  voice.markMeasureRest({ event, body: event.body, drawn: written, cut, ...settling })
 }
 
 /**
  * Reports what a rest that fills the measure, or may, loses of its value where
- * it stays an event. A rest that is `undrawn` loses nothing drawn.
+ * it stays an event. `cutTo` is the length of the measure, where a rest that may
+ * fill it is cut to that. A rest that is `undrawn` loses nothing drawn.
  */
 function reportMeasureRestValue(
   { element, written, duration }: VoicedNote,
   { fills, candidate }: RestToPlace,
   { lasts, scale, lasting }: NoteTime,
+  cutTo: Fraction | undefined,
   undrawn: boolean,
   context: ReadingContext,
 ): void {
-  if (lasting) reportRestEventValue(element, written, lasts, undrawn, context)
+  if (lasting) reportRestEventValue(element, written, cutTo ?? lasts, undrawn, context)
   else if (candidate) {
     reportDurationMismatch(element, candidate.written, candidate.duration, scale, context)
   }
-  if (fills && !undrawn) reportCutRest(fills, duration, context)
+  const overlong = cutTo ? candidate : fills
+  if (overlong && !undrawn) reportCutRest(overlong, duration, context)
 }
 
 /** A note carrying <chord>, joined to the event before it. */
