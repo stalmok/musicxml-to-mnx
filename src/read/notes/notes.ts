@@ -764,10 +764,11 @@ function readChordMember(
   element.skip('time-modification')
   reportChordMemberRatio(child(element.element, 'time-modification'), chord.last.share, context)
   // A grace member's slash and the side it takes its time from are the
-  // group's, carried from the note that opened it. readChordStatements compares the
-  // slash with the chord's. Both are read here so the sweep does not report a member for restating them; everything else
-  // on the <grace> is left to the sweep. A member naming a side the chord
-  // does not take is the source disagreeing with itself about one group.
+  // group's, carried from the note that opened it. readChordStatements compares
+  // the slash with the chord's. Both are read here so the sweep does not report
+  // a member for restating them; everything else on the <grace> is left to the
+  // sweep. A member naming a side the chord does not take is the source
+  // disagreeing with itself about one group.
   if (graceElement) {
     attribute(graceElement, 'slash')
     const open = chord.voice.graceType()

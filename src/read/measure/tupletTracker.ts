@@ -1,9 +1,9 @@
 // What one sequence of a voice is inside while its measure is read: the
 // tuplets and the two-note tremolo open around the next note, the tuplet
-// starts dropped where no bracket could begin, the markers the chord's own
-// note carried, and the brackets closed and waiting for the measure to be
-// whole. A tuplet and a tremolo share one stack, because each gathers what is
-// written in it and the innermost one takes the next note.
+// starts dropped where no bracket could begin, and the brackets closed and
+// waiting for the measure to be whole. A tuplet and a tremolo share one stack,
+// because each gathers what is written in it and the innermost one takes the
+// next note.
 
 import { MusicXMLError } from '../../errors.js'
 import type { DocumentPath } from '../../errors.js'
