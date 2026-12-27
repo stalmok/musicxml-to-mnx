@@ -10,7 +10,6 @@ import type { PartCollector, PartMeasure } from './partCollector.js'
 import { inTimeOrder, pairSpans, voiceKey } from '../shared/spanPairing.js'
 import type { DroppedStopEnd, SpanEnd, StopEnd } from '../shared/spanPairing.js'
 import type { PartContext } from '../shared/readingContext.js'
-import type { XmlElement } from '../../xml/parse.js'
 
 /** A slur that has begun, waiting to learn which event ends it. */
 interface OpenSlur {
@@ -19,7 +18,6 @@ interface OpenSlur {
   note: string | undefined
   side: CurveSide | undefined
   lineType: LineType | undefined
-  elements: XmlElement[]
 }
 
 /** Where a slur ends. */
@@ -28,15 +26,6 @@ interface SlurStopAt {
   note: string | undefined
   /** The side the slur bends to at its close, for an S-shaped one. */
   sideEnd: CurveSide | undefined
-  elements: XmlElement[]
-}
-
-/** How one end of a slur is drawn, where the source states it. */
-interface DrawnEnd {
-  side: CurveSide | undefined
-  lineType: LineType | undefined
-  /** Each <slur> that states the end, one for each note of a chord that writes it. */
-  elements: XmlElement[]
 }
 
 /**
@@ -236,30 +225,9 @@ export class SlurResolver implements PartCollector {
       voice,
       grace,
       covers: { measure, position },
-      payload: { event, note, side, lineType, elements: [where.element] },
+      payload: { event, note, side, lineType },
       where,
     })
-  }
-
-  /** Where the ends on the event last read start. Its ends are the last ones noted. */
-  #firstOn(event: Event): number {
-    let first = this.#slurEnds.length
-    while (eventOf(this.#slurEnds[first - 1]) === event) first -= 1
-    return first
-  }
-
-  /**
-   * How a slur of this number that starts, or stops, on the event last read
-   * is drawn there. Undefined where none does.
-   */
-  drawnAt(event: Event, type: string | undefined, number: string): DrawnEnd | undefined {
-    const end = this.#slurEnds
-      .slice(this.#firstOn(event))
-      .find((one) => one.kind === type && one.number === number)
-    if (end === undefined || end.dropped) return undefined
-    return end.kind === 'start'
-      ? end.payload
-      : { side: end.stop.sideEnd, lineType: undefined, elements: end.stop.elements }
   }
 
   /**
@@ -279,7 +247,8 @@ export class SlurResolver implements PartCollector {
     grace: boolean,
     where: WrittenAt,
   ): void {
-    let at = this.#firstOn(event)
+    let at = this.#slurEnds.length
+    while (eventOf(this.#slurEnds[at - 1]) === event) at -= 1
     while (this.#slurEnds[at]?.kind === 'stop') at += 1
     this.#slurEnds.splice(at, 0, {
       kind: 'stop',
@@ -290,7 +259,7 @@ export class SlurResolver implements PartCollector {
       grace,
       covers: { measure, position },
       where,
-      stop: { event, note, sideEnd, elements: [where.element] },
+      stop: { event, note, sideEnd },
     })
   }
 

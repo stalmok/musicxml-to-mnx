@@ -12,6 +12,8 @@
 // - Tuplet marker: each type and number counts once. A start is the one the
 //   first note states, because the bracket opens before the chord is placed. A
 //   stop counts on any note.
+// - Slur: each type and number counts once, on any note. It is drawn as the
+//   first note that states it says.
 
 import type { DocumentPath } from '../../errors.js'
 import type { NoteValue } from '../../model/score.js'
@@ -72,9 +74,13 @@ function joinsChord(note: XmlElement): boolean {
 const NAMES = {
   stem: () => '',
   beam: (beam: XmlElement) => String(beamLevelOf(beam)),
-  // A marker that states no number is tuplet 1.
-  tuplet: (marker: XmlElement) =>
-    JSON.stringify([peekAttribute(marker, 'type'), peekAttribute(marker, 'number') ?? '1']),
+  tuplet: numbered,
+  slur: numbered,
+}
+
+/** The type and the number of a tuplet marker or a slur, which is 1 where it states none. */
+function numbered(found: XmlElement): string {
+  return JSON.stringify([peekAttribute(found, 'type'), peekAttribute(found, 'number') ?? '1'])
 }
 
 type NamedKind = keyof typeof NAMES
@@ -129,14 +135,18 @@ export class Chord {
 
   /**
    * What the notes before `note` state under the name of `found`, which is on
-   * `note`. Two on one note are two, even with one name.
+   * `note`. Two on one note are two, even with one name. A slur is the exception: a
+   * later note that writes one twice repeats it.
    */
   earlier(kind: NamedKind, found: XmlElement, note: ChordNote): readonly XmlElement[] {
     const name = NAMES[kind](found)
-    return this.#notes
-      .slice(0, this.#notes.indexOf(note))
-      .flatMap((before) => stated(before, kind))
-      .filter((before) => NAMES[kind](before) === name)
+    const at = this.#notes.findIndex(({ element }) => element === note.element)
+    const before = this.#notes.slice(0, at).flatMap((one) => stated(one, kind))
+    if (kind === 'slur' && at > 0) {
+      const own = stated(note, kind)
+      before.push(...own.slice(0, own.indexOf(found)))
+    }
+    return before.filter((one) => NAMES[kind](one) === name)
   }
 
   /** The statements of a kind that no note before states. */
@@ -191,7 +201,7 @@ function restates(found: XmlElement, name: string, before: readonly XmlElement[]
  * Reads the attributes of `found` that a note before states with the same value.
  * The others stay unread, which is what reports them.
  */
-function readRestatedAttributes(found: XmlElement, before: readonly XmlElement[]): void {
+export function readRestatedAttributes(found: XmlElement, before: readonly XmlElement[]): void {
   for (const name of Object.keys(found.attributes)) {
     if (restates(found, name, before)) attribute(found, name)
   }
