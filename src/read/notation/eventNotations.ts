@@ -6,7 +6,14 @@
 import type { BowDirectionMarking, MarkingKind } from '../../model/score.js'
 import type { WarningCode } from '../../warnings.js'
 import type { XmlElement } from '../../xml/parse.js'
-import { attribute, children, peeking, trimmedText } from '../../xml/tree.js'
+import {
+  attribute,
+  child,
+  children,
+  peeking,
+  readWholeElement,
+  trimmedText,
+} from '../../xml/tree.js'
 import { isPresentationAttribute } from '../shared/element.js'
 import type { ElementReader } from '../shared/element.js'
 import { parseWholeNumber } from '../shared/numbers.js'
@@ -297,14 +304,38 @@ const DISAGREEMENTS: Record<
 }
 
 /**
+ * Reads what a tuplet stop states of its bracket. The tuplet is drawn as its
+ * start says, so the drawing and the ratio on a stop are read only for the
+ * record. MusicXML allows at most one <tuplet-actual> and one <tuplet-normal>
+ * in a <tuplet>.
+ */
+export function readStopRecord(stop: XmlElement): void {
+  for (const name of [
+    'type',
+    'number',
+    'placement',
+    'bracket',
+    'show-number',
+    'show-type',
+    'line-shape',
+  ]) {
+    attribute(stop, name)
+  }
+  for (const name of ['tuplet-actual', 'tuplet-normal']) {
+    const portion = child(stop, name)
+    if (portion) readWholeElement(portion)
+  }
+}
+
+/**
  * Reads a note of a chord against the note it joins. Exporters write a
  * chord's notations on every note of it. A notation the same as the chord's
  * own is read, and loses nothing more: the chord's own note reported any
  * loss. A notation written another way is reported. The n-th notation of a
  * kind is compared with the chord's n-th. A tuplet marker is compared with
  * the chord's marker of the same type and number, which names the same
- * bracket. One that only a later note before this one states is passed over,
- * because that note's marker was converted or reported whole.
+ * bracket. One that only a later note before this one states counts no second
+ * time, because that note's marker was converted or reported whole.
  *
  * Returns the tuplet markers that no note before this one states.
  */
@@ -330,6 +361,10 @@ export function reconcile(
         : written[position]
     if (own.includes(found)) {
       notation.block.read(found)
+    } else if (kind === 'tuplet' && !peer && statedAttribute(found, 'type') === 'stop') {
+      // Content that only this marker holds is left for the sweep to report.
+      notation.block.read(found)
+      readStopRecord(found)
     } else if (peer ? restates(peer, notation) : kind === 'tuplet') {
       notation.block.readWhole(found)
     } else if (kind === 'tuplet' || position === 0) {

@@ -8,10 +8,10 @@ import { compareFractions, divideFractions, fraction, multiplyFractions } from '
 import type { Fraction } from '../../fraction.js'
 import type { NoteValue, NoteValueQuantity, TupletDisplay } from '../../model/score.js'
 import type { XmlElement } from '../../xml/parse.js'
-import { attribute, child, children, readWholeElement, requireChild } from '../../xml/tree.js'
+import { attribute, child, children, requireChild } from '../../xml/tree.js'
 import { lengthOf } from '../shared/duration.js'
 import type { ElementReader } from '../shared/element.js'
-import { writtenFor } from '../notation/eventNotations.js'
+import { readStopRecord, writtenFor } from '../notation/eventNotations.js'
 import type { EventNotation } from '../notation/eventNotations.js'
 import type { VoicedNote } from './noteStatement.js'
 import { requireNoteValueBase } from '../shared/noteValues.js'
@@ -357,16 +357,7 @@ export function closeTuplets(
     .map((marker) => ({ marker, number: attribute(marker, 'number') ?? '1' }))
   voice.nestStoppingTuplets(new Set(stopMarkers.map(({ number }) => number)))
   for (const { marker, number } of stopMarkers) {
-    // The tuplet is drawn as its start says, so what a stop states of the
-    // drawing and the ratio is read only for the record. MusicXML allows at
-    // most one <tuplet-actual> and one <tuplet-normal> in a <tuplet>.
-    for (const name of ['placement', 'bracket', 'show-number', 'show-type', 'line-shape']) {
-      attribute(marker, name)
-    }
-    for (const name of ['tuplet-actual', 'tuplet-normal']) {
-      const portion = child(marker, name)
-      if (portion) readWholeElement(portion)
-    }
+    readStopRecord(marker)
     // The start this stop matches was dropped where it could not be drawn,
     // and reported there. There is no bracket of its own to close, and
     // closing here would end the bracket around it instead.

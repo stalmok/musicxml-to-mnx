@@ -1928,6 +1928,22 @@ describe('a tuplet marker on a chord member', () => {
       ])
     })
 
+    test('reports what the reader does not read in a stop that repeats one', () => {
+      const { warnings } = read(
+        measure(
+          tupletNote('C', 4, 'eighth', 'start') +
+            tupletNote('D', 4, 'eighth') +
+            tupletNote('E', 4, 'eighth') +
+            chordMember('<tuplet type="stop" line-shape="curved"/>') +
+            chordMember('<tuplet type="stop" line-shape="curved"><unknown/></tuplet>'),
+        ),
+      )
+
+      expect(warnings.map(({ code, element }) => ({ code, element }))).toEqual([
+        { code: 'unsupported:element', element: 'unknown' },
+      ])
+    })
+
     test('leaves the tuplet around the one that stops open', () => {
       const { content, warnings } = read(
         measures(nested(1, STOP_2) + tupletNote('G', 24, 'quarter', 'stop', '1')),
