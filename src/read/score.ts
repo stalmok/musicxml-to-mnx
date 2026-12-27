@@ -1029,13 +1029,7 @@ function readMeasure(
       }
 
       case 'direction': {
-        const reading = readDirection(
-          reader,
-          (offset) => builder.markedAt(offset),
-          (at, staff) => builder.hasGraceNotesAt(at, staff),
-          state,
-          context,
-        )
+        const reading = readDirection(reader, (offset) => builder.markedAt(offset), state, context)
         graceMarks.addBeforeNext(reading.atCursor, reading.staff)
         for (const stop of reading.wedgeStops) stop.graceNotesBefore = graceMarks.written
         takeMarks(reading, reading.measure)

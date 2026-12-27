@@ -333,7 +333,6 @@ export class SpannerResolver implements PartCollector {
     number: string,
     measure: number,
     position: Fraction,
-    afterGraceNotes: boolean,
     staff: number | undefined,
     directionVoice: string | undefined,
     where: WrittenAt,
@@ -346,7 +345,6 @@ export class SpannerResolver implements PartCollector {
       measure,
       position,
       covers: { measure, position },
-      afterGraceNotes,
       staff,
       directionVoice,
       where,
@@ -552,7 +550,6 @@ export class SpannerResolver implements PartCollector {
     measure: number,
     position: Fraction,
     cursor: Fraction,
-    afterGraceNotes: boolean,
     staff: number | undefined,
     directionVoice: string | undefined,
     where: WrittenAt,
@@ -569,7 +566,6 @@ export class SpannerResolver implements PartCollector {
       // below reads the covered event from it once the measure is whole, and
       // it stands as written where the measure holds no event before it.
       covers: { measure, position: cursor },
-      afterGraceNotes,
       where,
       stop,
     })
@@ -596,8 +592,8 @@ export class SpannerResolver implements PartCollector {
    *
    * Each voice numbers its own grace notes, so the stop counts those of the voice
    * it is written in. One whose voice has none there ends where the same stop
-   * in another voice does, on the last note where those differ, or else after the
-   * grace notes written before it.
+   * in another voice does, on the last note where those differ. Where no other
+   * voice states it, it has no grace notes before it, whichever voice comes first.
    *
    * A stop with no grace notes before it keeps the place it was written for a
    * hairpin, and for an octave shift moves back to the last event the cursor
@@ -621,7 +617,7 @@ export class SpannerResolver implements PartCollector {
           .map(({ stop }) => stop.graceIndex)
           .filter((index) => index !== undefined)
           .sort(compareGraceIndexes)
-        return inOtherVoices.at(-1) ?? (end.afterGraceNotes ? 0 : undefined)
+        return inOtherVoices.at(-1)
       })
       ends.forEach((end, at) => {
         const index = indexes[at]

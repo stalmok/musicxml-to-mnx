@@ -13,9 +13,6 @@ import type { SpanStop } from '../../model/score.js'
  */
 export type CoveredEvent = Omit<SpanStop, 'measure'>
 
-/** Whether grace notes stand at a point, on the staff given or any. */
-export type HasGraceNotesAt = (position: Fraction, staff?: number) => boolean
-
 /** What the end of a span asks of the events of its measure. */
 export interface EventTimeline {
   /** The last event of the measure before a point, on the staff given or any. */
@@ -62,20 +59,10 @@ export class MeasureTimeline implements EventTimeline {
     return lastOn
   }
 
-  /**
-   * Whether grace notes stand at a point, on a staff or across them all. Asked
-   * about a span's stop at the cursor while the measure is being read, so
-   * only the grace notes written before the stop count.
-   *
-   * A staff narrows it to that staff's own events, as an octave shift's end
-   * does, so grace notes under the other hand do not answer for this one.
-   */
-  hasGraceNotesAt(position: Fraction, staff?: number): boolean {
+  /** Whether grace notes stand at a point, on any staff. */
+  hasGraceNotesAt(position: Fraction): boolean {
     return this.#starts.some(
-      (event) =>
-        event.grace &&
-        (staff === undefined || (event.staff ?? 1) === staff) &&
-        compareFractions(event.start, position) === 0,
+      (event) => event.grace && compareFractions(event.start, position) === 0,
     )
   }
 

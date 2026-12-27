@@ -42,7 +42,7 @@ export type WedgeReading =
  */
 export function readWedge(
   found: XmlElement,
-  { cursor, offset, staysAtCursor, graceAtCursor, staff, placement, voice }: DirectionPlace,
+  { cursor, offset, staff, placement, voice }: DirectionPlace,
   /** How many dynamics the measure holds before this one. */
   slot: number,
   state: PartState,
@@ -63,7 +63,6 @@ export function readWedge(
       number,
       measure,
       position,
-      staysAtCursor && graceAtCursor,
       staff,
       voice?.value,
       where,

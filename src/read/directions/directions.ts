@@ -23,7 +23,6 @@ import type { ElementReader, Stated } from '../shared/element.js'
 import { voiceNamed } from '../shared/voiceName.js'
 import type { PartCollector, PartMeasure } from '../part/partCollector.js'
 import { parseDecimal, readIntegerInRange } from '../shared/numbers.js'
-import type { HasGraceNotesAt } from '../shared/timeline.js'
 import type { OpenHairpin, PlacedPoint, WedgeStop } from '../part/spanners.js'
 import { placementOf } from '../notation/marks.js'
 import type { SoundTempo, StatedTempo } from '../part/measureMarks.js'
@@ -73,11 +72,10 @@ export interface DirectionReading {
 export function readDirection(
   element: ElementReader,
   markedAt: MarkedAt,
-  hasGraceNotesAt: HasGraceNotesAt,
   state: PartState,
   context: MeasureContext,
 ): DirectionReading {
-  const place = readDirectionPlace(element, markedAt, hasGraceNotesAt, state, context)
+  const place = readDirectionPlace(element, markedAt, state, context)
   const direction = new DirectionMarks(element, place, state, context)
   for (const directionType of element.blocks('direction-type')) direction.readType(directionType)
   direction.reportSignsBelow()

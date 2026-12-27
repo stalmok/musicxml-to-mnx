@@ -30,11 +30,6 @@ export interface EndPlace extends PartPosition {
    */
   covers: SpanStop
   /**
-   * Whether grace notes of its staff stand where a stop is written, before it in
-   * the document, in any voice.
-   */
-  afterGraceNotes?: boolean
-  /**
    * Which note at its position a stop is written before, where it follows grace
    * notes there. Counted as SpanStop says, once the measure is whole.
    */

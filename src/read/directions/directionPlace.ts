@@ -17,7 +17,6 @@ import { voiceNamed } from '../shared/voiceName.js'
 import { parseDecimal, parseExactDecimal, readIntegerInRange } from '../shared/numbers.js'
 import type { MeasureContext, ReadingContext } from '../shared/readingContext.js'
 import type { PartState } from '../part/state.js'
-import type { HasGraceNotesAt } from '../shared/timeline.js'
 
 /** Where a direction is. */
 export interface DirectionPlace {
@@ -49,16 +48,6 @@ export interface DirectionPlace {
    * DirectionVoices decides which marks keep it.
    */
   readonly voice: Stated<string> | undefined
-  /**
-   * Whether grace notes stand at the cursor and were written before this
-   * direction. A span stopping there is drawn over them, so its end names the
-   * last of them rather than the place they all share. An octave shift reads
-   * its end from the cursor whatever an <offset> says, so it looks for them
-   * either way. A hairpin is drawn where the offset puts it, and looks for
-   * them only where that is the cursor: the source says nothing about
-   * which grace note an offset falls beside, so none is named.
-   */
-  readonly graceAtCursor: boolean
 }
 
 /** Where a mark at the cursor stands, or one drawn `offset` from it. */
@@ -67,7 +56,6 @@ export type MarkedAt = (offset?: Fraction) => Fraction
 export function readDirectionPlace(
   element: ElementReader,
   markedAt: MarkedAt,
-  hasGraceNotesAt: HasGraceNotesAt,
   state: PartState,
   context: MeasureContext,
 ): DirectionPlace {
@@ -103,7 +91,6 @@ export function readDirectionPlace(
     staff,
     placement,
     voice: voiceElement && stated(voiceNamed(voiceElement), voiceElement),
-    graceAtCursor: hasGraceNotesAt(position, staff),
   }
 }
 

@@ -79,7 +79,7 @@ export type OctaveShiftReading =
  */
 export function readOctaveShift(
   found: XmlElement,
-  { cursor, offset, graceAtCursor, staff, placement, voice }: DirectionPlace,
+  { cursor, offset, staff, placement, voice }: DirectionPlace,
   state: PartState,
   context: ReadingContext,
 ): OctaveShiftReading | undefined {
@@ -104,7 +104,6 @@ export function readOctaveShift(
       measure,
       position,
       cursor.position,
-      graceAtCursor,
       staff,
       voice?.value,
       where,

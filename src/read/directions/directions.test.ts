@@ -5644,10 +5644,9 @@ describe('hairpins', () => {
       expect(warnings).toEqual([])
     })
 
-    // A <backup> writes the other voice after the grace notes, so the event
-    // read last is not the one the stop stands on. The grace notes are still
-    // where the stop is, and still written before it.
-    test('counts the grace notes where another voice is written after them', () => {
+    // The voice of the stop has no grace notes, so where the source writes those of
+    // another voice does not move the end.
+    test('says nothing where only another voice has grace notes, written before it', () => {
       const voiced = (step: string, voice: string) =>
         `<note><voice>${voice}</voice><pitch><step>${step}</step><octave>4</octave></pitch>` +
         '<duration>4</duration><type>quarter</type></note>'
@@ -5660,11 +5659,7 @@ describe('hairpins', () => {
           wedge('stop'),
       )
 
-      expect(hairpins(dynamics[0])[0]?.end).toEqual({
-        measure: 0,
-        position: { num: 1, den: 4 },
-        graceIndex: 1,
-      })
+      expect(hairpins(dynamics[0])[0]?.end).toEqual({ measure: 0, position: { num: 1, den: 4 } })
       expect(warnings).toEqual([])
     })
 

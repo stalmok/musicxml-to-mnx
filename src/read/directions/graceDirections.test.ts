@@ -666,13 +666,26 @@ describe('the end of a span among the grace notes of two voices', () => {
     expect(ends).toEqual([place(1, 4)])
   })
 
-  test('is on the last one before it where the voice of the stop has none', () => {
-    const [, start, stop] = SPANS[0]
-    const later = back(2) + OTHER.replaceAll('<voice>2<', '<voice>3<')
+  // A hairpin ends at the beat, and an octave shift on the last note before it.
+  test.each([
+    [...SPANS[0], place(1, 4)],
+    [...SPANS[1], place(0, 1)],
+  ])('is before those of another voice where its own has none, for %s', (_, start, stop, end) => {
+    const plain = start + note() + stop + note()
 
-    expect(
-      spanOf(note() + grace() + note() + back(2) + start + note(1, 2) + stop + note(1, 2) + later),
-    ).toEqual({ ends: [place(1, 4, 1)], lost: [] })
+    expect(spanOf(plain + back(2) + OTHER)).toEqual({ ends: [end], lost: [] })
+    expect(spanOf(OTHER + back(2) + plain)).toEqual({ ends: [end], lost: [] })
+  })
+
+  test.each([
+    [...SPANS[0], place(1, 4)],
+    [...SPANS[1], place(0, 1)],
+  ])('is before them where only a <backup> leads back to the stop of %s', (_, start, stop, end) => {
+    const named = stop.replace('</direction>', '<voice>2</voice></direction>')
+
+    for (const written of [stop, named]) {
+      expect(spanOf(start + OTHER + back(1) + written)).toEqual({ ends: [end], lost: [] })
+    }
   })
 
   test('is its own where two voices end a hairpin on different grace notes', () => {
@@ -906,7 +919,7 @@ describe('a span over grace notes alone', () => {
     )
 
     expect(found).toEqual([
-      [place(0, 1), place(1, 4, 1)],
+      [place(0, 1), place(1, 4)],
       [place(1, 4), place(3, 4)],
     ])
     expect(lost).toEqual([])
