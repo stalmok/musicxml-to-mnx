@@ -993,6 +993,26 @@ describe('a span over grace notes alone', () => {
     }
   })
 
+  test('takes one stop on the beat where two other voices state it', () => {
+    const [second, third] = [2, 3].map((voice) =>
+      inSecond(stop + note() + note()).replaceAll('<voice>2<', `<voice>${String(voice)}<`),
+    )
+    const next = crescendo.replace('crescendo', 'diminuendo')
+    const others = [second, third].join(back(2))
+
+    expect(spans(crescendo + grace() + note() + note() + back(2) + others)).toEqual({
+      spans: [[place(0, 1), place(0, 1, 0)]],
+      lost: [],
+    })
+    expect(spans(crescendo + grace() + next + note() + stop + note() + back(2) + others)).toEqual({
+      spans: [
+        [place(0, 1), place(0, 1, 0)],
+        [place(0, 1, 0), place(1, 4)],
+      ],
+      lost: [],
+    })
+  })
+
   test('leaves a hairpin over grace notes to its own stop where another voice restates the one before', () => {
     const first = crescendo + note() + stop + crescendo + grace() + note() + note() + stop
     const other = inSecond(note() + stop + note() + note())

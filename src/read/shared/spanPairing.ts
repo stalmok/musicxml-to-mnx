@@ -269,8 +269,9 @@ export function pairSpans<T, S, P extends EndPlace = EndPlace>(
         start && !start.dropped ? endOverGraceNotes?.(start.payload, end) : undefined
       if (start && !start.dropped && !restates && graceIndex !== undefined) {
         taken.add(start)
-        end.covers = { measure: start.measure, position: start.position, graceIndex }
+        // Another voice that restates the stop has no grace notes either.
         closing.set(instantOf(end), end)
+        end.covers = { measure: start.measure, position: start.position, graceIndex }
         closedAt.add(pointOf(end))
         join(start.payload, end, start)
         continue
