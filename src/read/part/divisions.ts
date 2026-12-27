@@ -75,7 +75,7 @@ export function readDuration(
   return lengthOfDuration(durationElement, divisions, context.path)
 }
 
-/** The duration of a <backup> or <forward>, which must state one. */
+/** The duration of an element that must state one: a <backup>, a <forward>, or a note other than a grace note. */
 export function requireDuration(
   element: ElementReader,
   state: PartState,
