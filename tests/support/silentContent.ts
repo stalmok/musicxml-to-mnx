@@ -32,8 +32,6 @@ export interface AcceptedSilence {
    * taking the piece out too must change something, or it is not accepted.
    */
   readonly restatedBy?: readonly string[]
-  /** Whether only the note, or other child of the measure, that holds the piece restates it. */
-  readonly inSameNote?: boolean
   /** The one song the kinds are accepted in, where they must change something in others. */
   readonly song?: string
 }
@@ -265,13 +263,12 @@ class SongProbe {
   }
 
   /** Whether the piece changes something once all that restates it is out. */
-  isRestated(piece: Piece, restatedBy: readonly RegExp[], inSameNote: boolean): boolean {
+  isRestated(piece: Piece, restatedBy: readonly RegExp[]): boolean {
     const others = this.#pieces.filter(
       (other) =>
         !holds(other, piece) &&
         !holds(piece, other) &&
         other.measure === piece.measure &&
-        (!inSameNote || other.chain[2] === piece.chain[2]) &&
         (other.kind === piece.kind || restatedBy.some((pattern) => pattern.test(other.kind))),
     )
     return this.#excerptChanges([piece], others) || this.#songChanges([piece], others)
@@ -349,13 +346,12 @@ export function probeSilentContent(
   accepted: readonly AcceptedSilence[],
   most: number,
 ): ProbeResult {
-  const entries = accepted.flatMap(({ kinds, restatedBy, inSameNote = false, song }) =>
+  const entries = accepted.flatMap(({ kinds, restatedBy, song }) =>
     kinds.map((kind) => ({
       kind,
       song,
       matches: matcher(kind),
       restatedBy: restatedBy?.map(matcher),
-      inSameNote,
     })),
   )
   const used = new Set<string>()
@@ -379,8 +375,7 @@ export function probeSilentContent(
       const entry = entries.find(
         (one) => one.matches.test(kind) && (one.song ?? song.name) === song.name,
       )
-      const contradicted =
-        entry?.restatedBy && !probe.isRestated(piece, entry.restatedBy, entry.inSameNote)
+      const contradicted = entry?.restatedBy && !probe.isRestated(piece, entry.restatedBy)
       // An accepted kind is confirmed on a whole song once, to know it is used.
       if (entry && !contradicted && used.has(entry.kind)) continue
       if (probe.accountsFor(piece)) continue

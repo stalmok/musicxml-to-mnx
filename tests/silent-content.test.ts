@@ -10,12 +10,6 @@ import type { AcceptedSilence } from './support/silentContent.js'
 const ACCEPTED: readonly AcceptedSilence[] = [
   // === Stated again in the same measure ===
   {
-    reason: 'A written value and a duration each give the other.',
-    kinds: ['note/type*', 'note/duration*'],
-    restatedBy: ['note/type*', 'note/duration*'],
-    inSameNote: true,
-  },
-  {
     reason: 'A tie is stated at both of its ends, by <tie> and by <tied>.',
     kinds: ['note*/tie[*', 'notations/tied[start]', 'notations/tied[stop]'],
     restatedBy: ['note*/tie[*', 'notations/tied[*'],
@@ -150,14 +144,14 @@ const ACCEPTED: readonly AcceptedSilence[] = [
   // === Follows from the rest of the score ===
   {
     reason:
+      'A note states its duration, which gives its value. A type of another value is reported.',
+    kinds: ['note/type*'],
+  },
+  {
+    reason:
       'A later note of a chord is in the voice of the first, as long, and written as the same ' +
       'value. Another duration is refused, and another voice, ratio or type is reported.',
-    kinds: [
-      'note(chord)/duration*',
-      'note(chord)/voice*',
-      'note(chord)/time-modification',
-      'note(chord)/type*',
-    ],
+    kinds: ['note(chord)/voice*', 'note(chord)/time-modification', 'note(chord)/type*'],
   },
   {
     reason: 'An ending takes its number from its start. A stop that gives another is reported.',
