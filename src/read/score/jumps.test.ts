@@ -1372,6 +1372,21 @@ describe('a sign on the right barline of a measure', () => {
     expect(codas).toStrictEqual([at(1, 2)])
   })
 
+  test.each([
+    ['a right barline that draws no sign', right('<bar-style>light-light</bar-style>')],
+    ['a barline inside the measure', '<barline location="middle"><segno/></barline>'],
+  ])('leaves a jump beside %s where it is written', (_, barline) => {
+    expect(convert([SHORT_LAST + DA_CAPO + barline]).jumps).toStrictEqual([at(1, 4)])
+  })
+
+  test('is another sign than one after the grace notes that a left barline stands before', () => {
+    const left = '<barline location="left"><segno/></barline>'
+
+    expect(convert([left + GRACE + SEGNO + NOTE_1]).warnings).toEqual([
+      expect.stringContaining('more than one segno'),
+    ])
+  })
+
   test('does not count the grace notes of a part that ends before the measure does', () => {
     const { segnos } = convert([NOTE_1 + GRACE + right('<segno/>')], [NOTE_1 + NOTE_1])
 
