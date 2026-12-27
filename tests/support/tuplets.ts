@@ -138,18 +138,18 @@ export function randomTuplets(seed: number, count: number): string[] {
       const note = (step: string, chord: string, stated: string, markers: string) =>
         `<note>${chord}<pitch><step>${step}</step><octave>4</octave></pitch><voice>1</voice>` +
         `<type>${written}</type>${stated}<notations>${markers}</notations></note>`
-      const [onFirst, onLater] = oneOf([
-        [stops, undefined],
+      const [onFirst, ...onLater] = oneOf([
+        [stops],
         [stops, stops],
         ['', stops],
+        ['', stops, stops],
       ])
+      const startsLater = onLater.length > 0 && below(6) === 0 ? start() : ''
       const skip = below(8) === 0 ? '<forward><duration>1</duration></forward>' : ''
       return (
         (first ? '' : skip) +
         note('C', '', ratio, onFirst + starts) +
-        (onLater === undefined
-          ? ''
-          : note('E', '<chord/>', '', onLater + (below(6) === 0 ? start() : '')))
+        onLater.map((markers) => note('E', '<chord/>', '', markers + startsLater)).join('')
       )
     }
     return Array.from({ length: 3 + below(8) }, (_, index) => noteOf(index === 0)).join('')
