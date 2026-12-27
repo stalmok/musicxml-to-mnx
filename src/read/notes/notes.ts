@@ -92,8 +92,8 @@ export function readNote(
   // belongs to the event it joins. It has no line of its own: it takes its
   // chord's.
   if (!voice) {
-    readChordStatements(written, statement.written, context)
-    readChordMember(written, statement, state, builder, context)
+    readChordStatements(statement, statement.written, context)
+    readChordMember(statement, state, builder, context)
     return
   }
   const note: VoicedNote = {
@@ -184,11 +184,12 @@ export function readNote(
  * its voice it is written in. A note of a chord has no line of its own.
  */
 function readStatement(
-  { element, notations, eventNotations, chord }: ChordNote,
+  note: ChordNote,
   state: PartState,
   builder: MeasureBuilder,
   context: MeasureContext,
 ): { statement: NoteStatement; voice: VoiceLine | undefined } {
+  const { element, notations, eventNotations, chord } = note
   const { rest, pitch, unpitched } = readPitchOrRest(element, context)
 
   // A hidden rest written as a space loses nothing drawn. That is settled only
@@ -226,10 +227,7 @@ function readStatement(
   const staffPosition = rest && restStaffPosition(rest, hidden, staff, state, context)
 
   const statement: NoteStatement = {
-    element,
-    chord,
-    notations,
-    eventNotations,
+    ...note,
     tieds,
     hiddenTuplets,
     namedVoice,
@@ -726,7 +724,6 @@ function reportMeasureRestValue(
 
 /** A note carrying <chord>, joined to the event before it. */
 function readChordMember(
-  member: ChordNote,
   note: NoteStatement,
   state: PartState,
   builder: MeasureBuilder,
@@ -858,10 +855,10 @@ function readChordMember(
     context,
     event.lyrics,
   ).lyrics
-  readSlurs(notations, placed, chord.voice.name, state, context, joinsGrace, chordNote.id)
-  readChordMarks(member, context)
+  readSlurs(note, placed, chord.voice.name, state, context, joinsGrace, chordNote.id)
+  readChordMarks(note, context)
   // A tuplet stop read again would close a bracket nothing opened.
-  const ownMarkers = readChordTuplets(member, context)
+  const ownMarkers = readChordTuplets(note, context)
   readTies(note, chordNote, chord.voice.name, placed, graceElement !== undefined, state, context)
   for (const marker of ownMarkers) {
     if (attribute(marker, 'type') !== 'start') continue
@@ -915,7 +912,7 @@ function readEventSpanners(
   for (const note of body.kind === 'notes' ? [...body.notes, ...body.kitNotes] : []) {
     readTies(statement, note, voice.name, placed, inGraceGroup, state, context)
   }
-  readSlurs(notations, placed, voice.name, state, context, inGraceGroup)
+  readSlurs(statement, placed, voice.name, state, context, inGraceGroup)
   builder.addBeamMarkers(
     voice,
     event.id,

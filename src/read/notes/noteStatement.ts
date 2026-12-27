@@ -4,8 +4,7 @@ import type { Fraction } from '../../fraction.js'
 import type { Enclosure, NoteValue } from '../../model/score.js'
 import type { XmlElement } from '../../xml/parse.js'
 import type { ElementReader } from '../shared/element.js'
-import type { EventNotation } from '../notation/eventNotations.js'
-import type { Chord } from './chordNotes.js'
+import type { ChordNote } from './chordNotes.js'
 import type { VoiceLine } from '../measure/voiceLine.js'
 
 /** Every note but a grace note states how long it lasts. */
@@ -30,12 +29,9 @@ interface RestFields {
 /** What is read from a <note> once and shared by the paths that place it. */
 export type NoteStatement = StatementFields & NoteTiming
 
-interface StatementFields extends Omit<RestFields, 'voice'> {
-  chord: Chord
+interface StatementFields extends ChordNote, Omit<RestFields, 'voice' | keyof ChordNote> {
   /** The voice the note names, where it names one. */
   namedVoice: string | undefined
-  /** The notations the note writes on its event. */
-  eventNotations: readonly EventNotation[]
   tieds: readonly XmlElement[]
   /** The <tuplet> markers in a block hidden with print-object="no". */
   hiddenTuplets: ReadonlySet<XmlElement>
