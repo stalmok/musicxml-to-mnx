@@ -90,6 +90,12 @@ describe('the language of a verse line', () => {
     expect(lost).toEqual([])
   })
 
+  test('is stated without the spaces around it', () => {
+    expect(convert(sing(lyric('Du', '', ' de '))).lyrics?.lineMetadata).toEqual({
+      1: { lang: 'de' },
+    })
+  })
+
   test('is the first stated, and another one is reported', () => {
     const { lyrics, lost } = convert(
       sing(lyric('Du', '', 'de')) + sing(lyric('bist', '', 'de')) + sing(lyric('Rex', '', 'la')),

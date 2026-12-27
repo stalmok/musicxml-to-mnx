@@ -958,6 +958,86 @@ describe('a part that changes instrument inside a measure', () => {
     expect(sounded).toEqual(['G5 -', 'F5 -', '- C5'])
   })
 
+  const strike = (type: string, body: string) =>
+    '<note><unpitched><display-step>C</display-step><display-octave>5</display-octave>' +
+    `</unpitched>${body}<voice>2</voice><type>${type}</type></note>`
+  const PERCUSSION = attributes('<clef><sign>percussion</sign></clef>')
+
+  test('changes at the pitched note where a kit note is written before it', () => {
+    const drum = strike('half', '<duration>2</duration>')
+    const { mnx, losses } = convert(
+      PERCUSSION +
+        drum +
+        drum +
+        '<backup><duration>4</duration></backup>' +
+        HALF +
+        attributes(IN_B_FLAT) +
+        HALF,
+    )
+
+    expect(mnx.performers?.[0]?.instrumentChanges?.[1].location).toEqual(at('m1', 1, 2))
+    expect(losses).toEqual([])
+  })
+
+  test('changes before a grace note of the kit that opens a measure', () => {
+    const { mnx, losses } = convert(
+      PERCUSSION + note('C'),
+      attributes(IN_B_FLAT) +
+        strike('eighth', '').replace('<note>', '<note><grace/>').replace('<voice>2', '<voice>1') +
+        note('D'),
+    )
+
+    expect(mnx.performers?.[0]?.instrumentChanges?.[1].location).toEqual(at('m2', 0, 1))
+    expect(losses).toEqual([])
+  })
+
+  test('changes after a grace note of a voice written after the one that changes', () => {
+    const on = (instrument: string) =>
+      HALF.replace('<voice>', `<instrument id="${instrument}"/><voice>`)
+    const { mnx, losses } = convertParts(
+      `<score-part id="P1"><part-name>Flute</part-name>${setUp('I1', 'Flute')}` +
+        `${setUp('I2', 'Piccolo')}</score-part>`,
+      partOf('P1', [
+        on('I1') +
+          on('I2') +
+          '<backup><duration>4</duration></backup>' +
+          inVoice(
+            2,
+            on('I1') + GRACE.replace('<voice>', '<instrument id="I1"/><voice>') + on('I2'),
+          ),
+      ]),
+    )
+
+    expect(mnx.performers?.[0]?.instrumentChanges?.[1].location).toEqual({
+      measure: 'm1',
+      position: { fraction: [1, 2], graceIndex: 0 },
+    })
+    expect(losses).toEqual([])
+  })
+
+  test('leaves a hairpin over the barline of the change with the first instrument', () => {
+    const { mnx, losses } = convert(
+      note('C') + wedge('crescendo'),
+      wedge('stop') + attributes(IN_B_FLAT) + note('D'),
+    )
+
+    expect(mnx.parts.map(({ measures }) => measures.map(({ dynamics }) => dynamics))).toEqual([
+      [
+        [
+          {
+            type: 'gradual',
+            wedgeType: 'increasing',
+            position: { fraction: [1, 1] },
+            end: at('m2', 0, 1),
+          },
+        ],
+        undefined,
+      ],
+      [undefined, undefined],
+    ])
+    expect(losses).toEqual([])
+  })
+
   test('gives a kit note to the instrument playing where it is struck', () => {
     const drum =
       '<note><unpitched><display-step>C</display-step><display-octave>5</display-octave>' +

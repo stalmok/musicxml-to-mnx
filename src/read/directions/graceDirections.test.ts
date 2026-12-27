@@ -825,6 +825,26 @@ describe('a span over grace notes alone', () => {
     })
   })
 
+  test('ends the hairpin already open where one that starts before the grace notes has a later stop', () => {
+    const onStaff = (type: string) => direction(`<wedge type="${type}"/>`, '<staff>1</staff>')
+    const { spans: found, lost } = spans(
+      direction('<wedge type="crescendo"/>') +
+        note() +
+        onStaff('diminuendo') +
+        grace() +
+        onStaff('stop') +
+        note() +
+        onStaff('stop'),
+      2,
+    )
+
+    expect(found).toEqual([
+      [place(0, 1), place(1, 4, 1)],
+      [place(1, 4), place(1, 2)],
+    ])
+    expect(lost).toEqual([])
+  })
+
   // MNX ends an octave shift on the last note it covers, and a hairpin at a point.
   test.each([
     ['a hairpin at the note after it', crescendo, stop, 0],
