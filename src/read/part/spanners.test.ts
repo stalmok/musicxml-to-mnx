@@ -1623,6 +1623,149 @@ describe('a tie stated only as <tied>', () => {
   })
 })
 
+// A note can state one end of a tie in <tie> and the other end in <tied> alone.
+// The <tied> end is read as it is on a note with no <tie>.
+describe('a <tied> end beside a <tie> of the other end', () => {
+  const STOP_BESIDE_START =
+    '<tie type="start"/><notations><tied type="stop" orientation="under"/></notations>'
+  const START_BESIDE_STOP =
+    '<tie type="stop"/><notations><tied type="start" orientation="under"/></notations>'
+
+  test.each([
+    ['a stop beside a <tie> start', STOP_BESIDE_START, ['down', undefined]],
+    ['a start beside a <tie> stop', START_BESIDE_STOP, [undefined, 'down']],
+    [
+      'a stop beside a start stated in both',
+      '<tie type="start"/><notations><tied type="start"/><tied type="stop"/></notations>',
+      [undefined, undefined],
+    ],
+    [
+      'a start beside a stop stated in both',
+      '<tie type="stop"/><notations><tied type="start"/><tied type="stop"/></notations>',
+      [undefined, undefined],
+    ],
+  ])('follows a chain through %s', (_what, middle, sides) => {
+    const { notes, warnings } = read(
+      measures(DIVISIONS + note('C', tied('start')), note('C', middle), note('C', tied('stop'))),
+    )
+    const [first, second, third] = notes
+
+    expect(notes.map((one) => one.ties)).toEqual([
+      [expect.objectContaining({ kind: 'target', target: second?.id })],
+      [expect.objectContaining({ kind: 'target', target: third?.id })],
+      [],
+    ])
+    expect([first?.ties[0]?.side, second?.ties[0]?.side]).toEqual(sides)
+    expect(warnings).toEqual([])
+  })
+
+  test.each([
+    ['stop', STOP_BESIDE_START],
+    ['start', START_BESIDE_STOP],
+  ])('reports a %s that finds no other end', (type, middle) => {
+    const { notes, warnings } = read(
+      measures(
+        DIVISIONS +
+          note('C', type === 'start' ? tied('start') : '') +
+          note('C', middle) +
+          note('C', type === 'stop' ? tied('stop') : ''),
+      ),
+    )
+
+    expect(notes.flatMap((one) => one.ties)).toHaveLength(1)
+    expect(warnings.map((w) => [w.code, w.element, w.message])).toEqual([
+      [
+        'unclosed:spanner',
+        'tied',
+        type === 'stop'
+          ? 'A tie ends on a note where none had started, and is not carried over.'
+          : 'A tie starts on a note that nothing ties to, and is not carried over.',
+      ],
+    ])
+  })
+
+  test('joins a stop on one note of a chord to the note of its pitch', () => {
+    const chordNote = (step: string, body: string) =>
+      note(step, body).replace('<note>', '<note><chord/>')
+    const { notes, warnings } = read(
+      measures(
+        DIVISIONS +
+          note('C', tied('start')) +
+          chordNote('E', tied('start')) +
+          note('C', tied('stop')) +
+          chordNote('E', STOP_BESIDE_START) +
+          note('E', tied('stop')),
+      ),
+    )
+    const [c, e, nextC, nextE, last] = notes
+
+    expect([c, e, nextC, nextE].map((one) => one?.ties)).toEqual([
+      [expect.objectContaining({ target: nextC?.id })],
+      [expect.objectContaining({ target: nextE?.id, side: 'down' })],
+      [],
+      [expect.objectContaining({ target: last?.id })],
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  test('joins a stop to a start of another voice across the barline', () => {
+    const { notes, warnings } = readAllVoices(
+      measures(
+        DIVISIONS + note('C', tied('start')),
+        note('C', STOP_BESIDE_START, '2') + note('C', tied('stop'), '2'),
+      ),
+    )
+    const [first, second, third] = notes
+
+    expect(first?.ties).toEqual([
+      expect.objectContaining({ target: second?.id, crossVoice: true, side: 'down' }),
+    ])
+    expect(second?.ties).toEqual([
+      expect.objectContaining({ target: third?.id, crossVoice: false }),
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  test('joins a start beside a <tie> stop and a let-ring', () => {
+    const { notes, warnings } = read(
+      measures(
+        DIVISIONS +
+          note('C', tied('start')) +
+          note(
+            'C',
+            '<tie type="stop"/><notations><tied type="stop"/><tied type="start"/>' +
+              '<tied type="let-ring" orientation="over"/></notations>',
+          ) +
+          note('C', tied('stop')),
+      ),
+    )
+
+    expect(notes[1]?.ties).toHaveLength(2)
+    expect(notes[1]?.ties).toContainEqual({ kind: 'letRing', side: 'up' })
+    expect(notes[1]?.ties).toContainEqual(
+      expect.objectContaining({ kind: 'target', target: notes[2]?.id }),
+    )
+    expect(warnings).toEqual([])
+  })
+
+  // A "continue" is a point partway along the drawn tie. Beside a <tie> it
+  // draws the ends that <tie> states, and adds none.
+  test.each(['start', 'stop'])('adds no end for a continue beside a <tie> %s', (type) => {
+    const middle = `<tie type="${type}"/><notations><tied type="continue"/></notations>`
+    const { notes, warnings } = read(
+      measures(
+        DIVISIONS +
+          (type === 'start'
+            ? note('C', middle) + note('C', tied('stop'))
+            : note('C', tied('start')) + note('C', middle)),
+      ),
+    )
+
+    expect(notes.map((one) => one.ties.length)).toEqual([1, 0])
+    expect(warnings).toEqual([])
+  })
+})
+
 // A tie whose notes state <tie> and no <tied> sounds but is not drawn. MNX's
 // tie is always drawn.
 describe('a tie stated only as <tie>', () => {

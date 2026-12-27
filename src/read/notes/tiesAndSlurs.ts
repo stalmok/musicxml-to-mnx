@@ -86,10 +86,11 @@ export function readTies(
  * The tie edges a note carries, in the order they apply: a note in the middle
  * of a chain ends the tie before it and then starts the next.
  *
- * <tie> is the sounded tie and <tied> the drawn one, so a document stating
- * both is read from <tie>. A note that is not sounded, such as a cue, states
- * the tie in <tied> alone and is read from that instead. An edge is drawn
- * where the note states it in <tied>.
+ * <tie> is the sounded tie and <tied> the drawn one, so an edge the note
+ * states in both is read from <tie>. An edge stated in <tied> alone is read
+ * from that: a note that is not sounded, such as a cue, states no <tie>, and
+ * a note can state one edge in <tie> and the other only in <tied>. An edge is
+ * drawn where the note states it in <tied>.
  */
 function tieEdges(
   ties: readonly XmlElement[],
@@ -111,18 +112,24 @@ function tieEdges(
   const drawnStart = tiedTypes.includes('start') || tiedTypes.includes('continue')
   const drawnStop = tiedTypes.includes('stop') || tiedTypes.includes('continue')
 
-  // Read from <tied> only where no <tie> stated an edge. A note whose only
-  // <tie> is a let-ring still states its drawn tie in <tied>.
-  const statedByTie = starts.length > 0 || stops.length > 0
+  // Each edge is read from <tied> only where no <tie> states it. A let-ring
+  // <tie> states no edge.
+  const startInTie = starts.length > 0
+  const stopInTie = stops.length > 0
   for (const tied of tieds) {
     const type = attribute(tied, 'type')
-    if (type === 'start' || type === 'stop' || type === 'continue') {
-      if (statedByTie) continue
-      // A "continue" is the middle of a chain, which <tie> writes as a stop
-      // and a start on the one note.
+    if (type === 'start') {
+      if (!startInTie) starts.push(context.writtenAt(tied))
+    } else if (type === 'stop') {
+      if (!stopInTie) stops.push(context.writtenAt(tied))
+    } else if (type === 'continue') {
+      // With no <tie>, a "continue" is the middle of a chain, which <tie>
+      // writes as a stop and a start on the one note. Beside a <tie> it draws
+      // the edges that <tie> states, and adds none.
+      if (startInTie || stopInTie) continue
       const where = context.writtenAt(tied)
-      if (type !== 'start') stops.push(where)
-      if (type !== 'stop') starts.push(where)
+      stops.push(where)
+      starts.push(where)
     } else if (type !== 'let-ring') {
       context.reportUndefinedAttribute(tied, 'type', 'and is not carried over.')
     }
