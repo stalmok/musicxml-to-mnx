@@ -482,6 +482,24 @@ describe('ties', () => {
     },
   )
 
+  // The measure between writes the voice in two lines, so neither one says which staff
+  // the voice is on.
+  test('leaves a tie open across a measure that writes other lines of its voice', () => {
+    const line = (step: string, type: string) =>
+      note(step, tied(type)).replace('</voice>', '</voice><staff>1</staff>')
+    const BACK = '<backup><duration>4</duration></backup>'
+    const { warnings } = read(
+      measures(
+        '<attributes><divisions>4</divisions><staves>2</staves></attributes>' +
+          [line('G', 'start'), line('E', 'start'), line('C', 'start')].join(BACK),
+        [line('E', 'stop'), line('C', 'stop')].join(BACK),
+        line('G', 'stop'),
+      ),
+    )
+
+    expect(warnings.filter(({ code }) => code === 'unclosed:spanner')).toHaveLength(2)
+  })
+
   // A voice written on two staves lays its line on one over its line on the
   // other. The one line on a staff neither end is on is not the tie's.
   test.each([
