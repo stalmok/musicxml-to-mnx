@@ -1043,16 +1043,37 @@ describe('an output that cannot be written', () => {
   })
 })
 
+describe('a --report whose path runs through a file', () => {
+  test.each([
+    ['directly below it', 'plain-file/report.json', 'plain-file'],
+    ['with more directories below it', 'plain-file/new/report.json', 'plain-file'],
+    ['through a link to it', 'link/report.json', 'link'],
+    ['below an input', 'song.xml/report.json', 'song.xml'],
+  ])('is refused, %s, and nothing is written', async (_, given, through) => {
+    const file = input('song.xml', LOSSLESS)
+    input('plain-file', '')
+    symlinkSync('plain-file', join(dir, 'link'))
+    const report = join(dir, given)
+    const before = snapshot(dir)
+
+    expect(await run([file, '--report', report], io)).toBe(2)
+    expect(snapshot(dir)).toEqual(before)
+    expect(lines).toEqual([`--report ${report} runs through the file ${join(dir, through)}.`])
+  })
+})
+
 describe('a report that cannot be written', () => {
   test('is reported after the outputs are written, and the run fails', async () => {
     const file = input('song.xml', LOSSLESS)
-    const reportPath = join(input('plain-file', ''), 'report.json')
+    const reportPath = join(dir, `${'long'.repeat(100)}.json`)
 
     const code = await run(['to-mnx', file, '--report', reportPath], io)
 
     expect(code).toBe(1)
     expect(() => readFileSync(join(dir, 'song.mnx'))).not.toThrow()
-    expect(lines).toContainEqual(expect.stringMatching(/^could not write the report .*EEXIST/))
+    expect(lines).toContainEqual(
+      expect.stringMatching(/^could not write the report .*ENAMETOOLONG/),
+    )
   })
 })
 

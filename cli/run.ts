@@ -8,6 +8,7 @@
 
 import {
   closeSync,
+  existsSync,
   mkdirSync,
   openSync,
   readFileSync,
@@ -68,6 +69,11 @@ function isDirectory(path: string): boolean {
   } catch {
     return false
   }
+}
+
+/** Whether something other than a directory is at path, so nothing can go below it. */
+function isFile(path: string): boolean {
+  return existsSync(path) && !isDirectory(path)
 }
 
 /**
@@ -224,6 +230,11 @@ export async function run(
     })
     if (crossed !== undefined) {
       io.log(`--report ${reportTo.given} runs through the output ${crossed.outPath}.`)
+      return 2
+    }
+    const file = above.find(isFile)
+    if (file !== undefined) {
+      io.log(`--report ${reportTo.given} runs through the file ${file}.`)
       return 2
     }
     const named = inputs.nameAt(reportTo.path)
