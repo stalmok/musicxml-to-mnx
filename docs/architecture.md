@@ -219,14 +219,14 @@ settles the measure once it is whole. The way in is `measure/voices.ts`.
 `elements/` reads the other elements of a measure: `<attributes>`, `<barline>` and
 `<print>`. It also walks a measure ahead of the reader.
 
-| Module                       | Responsibility                                                                                                                                                           |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `elements/attributes.ts`     | Read divisions, staves, keys, time signatures, clefs, and measure styles.                                                                                                |
-| `elements/signatures.ts`     | Settle key and time signatures per measure, per part, and across parts. Read ahead the time signatures each measure opens with, for each part and for the score.         |
-| `elements/measureWalk.ts`    | Walk the cursor through a measure ahead of the reader. Give where in time each `<attributes>` that can change the transposition stands. Give how long each pickup lasts. |
-| `elements/measureRepeats.ts` | Mark each measure a measure repeat sign starts a pattern on, once the part is read.                                                                                      |
-| `elements/barlines.ts`       | Read barlines and repeats. Move a repeat sign written on the far edge of a measure. Join each ending's start and stop across the part.                                   |
-| `elements/print.ts`          | Read layout breaks.                                                                                                                                                      |
+| Module                       | Responsibility                                                                                                                                                                                                                         |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `elements/attributes.ts`     | Read divisions, staves, keys, time signatures, clefs, and measure styles.                                                                                                                                                              |
+| `elements/signatures.ts`     | Settle key and time signatures per measure, per part, and across parts. Drop one held from the measure before that only restates the score's. Read ahead the time signatures each measure opens with, for each part and for the score. |
+| `elements/measureWalk.ts`    | Walk the cursor through a measure ahead of the reader. Give where in time each `<attributes>` that can change the transposition stands. Give how long each pickup lasts.                                                               |
+| `elements/measureRepeats.ts` | Mark each measure a measure repeat sign starts a pattern on, once the part is read.                                                                                                                                                    |
+| `elements/barlines.ts`       | Read barlines and repeats. Move a repeat sign written on the far edge of a measure. Join each ending's start and stop across the part.                                                                                                 |
+| `elements/print.ts`          | Read layout breaks.                                                                                                                                                                                                                    |
 
 `header/` reads what stands before the first part: the part list, `<defaults>` and
 `<identification>`.

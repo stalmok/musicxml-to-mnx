@@ -22,7 +22,7 @@ import { ASSUMED_DIVISIONS } from '../part/divisions.js'
 import type { KeysAcrossParts, ReadGlobalMeasure, TimeDifference } from '../part/globalMeasures.js'
 import { walkMeasure } from './measureWalk.js'
 import { KEY, reportLate, sameMeter, TIME } from '../part/partSignatures.js'
-import type { HeldSignature, SignatureKind } from '../part/partSignatures.js'
+import type { HeldSignature, HeldSignatures, SignatureKind } from '../part/partSignatures.js'
 import type { PartState } from '../part/state.js'
 import {
   concertFifths,
@@ -65,6 +65,7 @@ export interface SettledSignatures {
    */
   lateKeys: readonly LateSignature<Key>[]
   time: TimeSignature | undefined
+  held: HeldSignatures
 }
 
 /**
@@ -194,6 +195,10 @@ export class MeasureSignatures {
 
     // A measure stating none, or one MNX cannot carry, leaves the one before
     // in force.
+    const held = {
+      key: this.#keySettled ? undefined : signatures.heldKey,
+      time: this.#timeSettled ? undefined : signatures.heldTime,
+    }
     const key = opening(
       KEY,
       signatures.heldKey,
@@ -239,7 +244,7 @@ export class MeasureSignatures {
     const afterGraceNotes = this.#startKeys
       .filter(({ place }) => place.graceIndex === 0)
       .map(({ stated }) => stated)
-    return { key, lateKeys: [...afterGraceNotes, ...lateKeys], time }
+    return { key, lateKeys: [...afterGraceNotes, ...lateKeys], time, held }
   }
 
   #statedAt<T>(groups: StatedAt<T>[], at: Fraction, first: XmlElement): StatedAt<T> {
@@ -262,8 +267,8 @@ function inTime<T extends { at: Fraction }>(stated: readonly T[]): T[] {
 
 /**
  * The signature a measure opens with: its own, stated at its start, or else
- * the one the measure before held for it. The held one is reported where it
- * is a loss.
+ * the one the measure before held for it. A held one the measure states too is
+ * reported where it is a loss. reportMoved reports the others.
  */
 function opening<T>(
   kind: SignatureKind<T>,
@@ -271,15 +276,32 @@ function opening<T>(
   own: { settled: boolean; value: T | undefined },
   warnings: WarningCollector,
 ): T | undefined {
-  if (held && own.settled && !(own.value && kind.same(own.value, held.value))) {
+  if (!own.settled) return held?.value
+  if (held && !(own.value && kind.same(own.value, held.value))) {
     reportLate(kind, held, 'The next measure states its own, so it is not converted.', warnings)
-  } else if (held?.partway) {
-    reportLate(kind, held, 'It is converted at the next measure.', warnings)
-  }
-  if (held && own.value && kind.same(own.value, held.value)) {
+  } else if (held) {
+    if (held.partway) reportLate(kind, held, CONVERTED_NEXT, warnings)
     if (recolors(kind, held.value, own.value)) reportLateColor(held, warnings)
   }
-  return held && !own.settled ? held.value : own.value
+  return own.value
+}
+
+const CONVERTED_NEXT = 'It is converted at the next measure.'
+
+/**
+ * Reports each signature a part states partway through a measure and the next
+ * measure takes. `held` and `changes` are the part's, by measure. One that
+ * changes nothing in the score loses nothing.
+ */
+export function reportMoved<T>(
+  kind: SignatureKind<T>,
+  held: readonly (HeldSignature<T> | undefined)[],
+  changes: readonly (T | undefined)[],
+  warnings: WarningCollector,
+): void {
+  held.forEach((late, index) => {
+    if (late?.partway && changes[index]) reportLate(kind, late, CONVERTED_NEXT, warnings)
+  })
 }
 
 /**
@@ -556,11 +578,52 @@ function reportSecondAtStart<T>(
   )
 }
 
+/** The signature a part states for a measure. */
+export interface StatedForMeasure<T> {
+  readonly stated: T | undefined
+  /** Whether it is stated after the start of the measure before. */
+  readonly held: boolean
+}
+
+/**
+ * The signatures each part states for each measure, without the ones that only
+ * restate the score's. A part can state one after the start of a measure where
+ * another part has it in force already, and the next measure does not change to
+ * it. One stated at the start of a measure stays, and so does a key in another
+ * color.
+ */
+export function changesToScore<T>(
+  kind: SignatureKind<T>,
+  perPart: readonly (readonly StatedForMeasure<T>[])[],
+): (T | undefined)[][] {
+  const changes = perPart.map((): (T | undefined)[] => [])
+  let inForce: T | undefined
+  for (let index = 0; index < (perPart[0]?.length ?? 0); index += 1) {
+    const before = inForce
+    for (const [part, measures] of perPart.entries()) {
+      const { stated, held } = measures[index] as StatedForMeasure<T>
+      const restates =
+        held && stated && kind.same(stated, before) && !recolors(kind, stated, before)
+      changes[part]?.push(restates ? undefined : stated)
+    }
+    inForce = firstStated(changes, index) ?? before
+  }
+  return changes
+}
+
+/** What the first part to state one at a measure gives the score. */
+function firstStated<T>(
+  perPart: readonly (readonly (T | undefined)[])[],
+  index: number,
+): T | undefined {
+  return perPart.map((stated) => stated[index]).find((stated) => stated !== undefined)
+}
+
 /**
  * The time signature in force at each measure of the score: the first part's
- * that states one there, or else the one before. Takes what each part states
- * at each measure. The score's measures merge them by the same rule, so this
- * is the time signature MNX states for the measure.
+ * that states one there, or else the one before. Takes what each part changes
+ * at each measure, as changesToScore gives it. The score's measures merge them
+ * by the same rule, so this is the time signature MNX states for the measure.
  */
 export function scoreTimesInForce(
   perPart: readonly (readonly (TimeSignature | undefined)[])[],
@@ -569,24 +632,12 @@ export function scoreTimesInForce(
   let inForce: TimeSignature | undefined
   return Array.from(
     { length: longest },
-    (_, index) =>
-      (inForce = scoreTime(
-        perPart.map((times) => times[index]),
-        inForce,
-      )),
+    (_, index) => (inForce = firstStated(perPart, index) ?? inForce),
   )
 }
 
-/** The time signature the first part to state one gives the score, or else the one before. */
-function scoreTime(
-  stated: readonly (TimeSignature | undefined)[],
-  before: TimeSignature | undefined,
-): TimeSignature | undefined {
-  return stated.find((time) => time !== undefined) ?? before
-}
-
 /** The time signatures a part has at the start of a measure. */
-export interface MeasureTimes {
+export interface MeasureTimes extends StatedForMeasure<TimeSignature> {
   /** The part's own: stated at the start, or carried from the measure before. */
   inForce: TimeSignature | undefined
   /**
@@ -594,7 +645,7 @@ export interface MeasureTimes {
    * at the start, or else stated after the start of the measure before where
    * it changes the time signature.
    */
-  stated: TimeSignature | undefined
+  readonly stated: TimeSignature | undefined
 }
 
 /** The time signatures a part carries from one measure to the next. */
@@ -650,7 +701,7 @@ function readMeasureTimes(
   const converted = stated ?? carried.converted
   const changed = lastLate?.time
   return {
-    times: { inForce: opens, stated },
+    times: { inForce: opens, stated, held: !atStart && carried.held !== undefined },
     next: {
       inForce: lastLate ? lastLate.time : opens,
       converted,
@@ -788,9 +839,11 @@ export function timeDifferences(
 export function settleKeysAcrossParts(
   parts: readonly {
     globals: readonly Keyed[]
+    held: readonly HeldSignatures[]
     instruments: KeyedInstruments
     strikesKit: boolean
   }[],
+  warnings: WarningCollector,
 ): { parts: KeysAcrossParts[]; keys: (Key | undefined)[] } {
   const score: Keyed[] = []
   const settled: KeysAcrossParts[] = []
@@ -802,15 +855,30 @@ export function settleKeysAcrossParts(
     return transposing.includes(false) ? 1 : 2
   }
   const order = [...parts.keys()].sort((a, b) => rank(a) - rank(b))
+  const partAt = (index: number) => parts[index] as (typeof parts)[number]
+  const stated: StatedForMeasure<Key>[][] = []
   for (const index of order) {
-    const { globals, instruments } = parts[index] as (typeof parts)[number]
+    const { globals, held, instruments } = partAt(index)
     const { contributed, ...keys } = settlePartKeys(score, globals, instruments)
     contributed.forEach((key, at) => {
       score[at] = { key: score[at]?.key ?? key }
     })
     settled[index] = keys
+    // A key that disagrees with the score's restates nothing.
+    stated.push(
+      contributed.map((key, at) => ({
+        stated: key,
+        held: held[at]?.key !== undefined && !keys.keyDisagreesAt(at),
+      })),
+    )
   }
-  return { parts: settled, keys: score.map((measure) => measure.key) }
+  // Compared once every part is settled, in the spelling of the score.
+  const changes = changesToScore(KEY, stated)
+  order.forEach((index, place) => {
+    const held = partAt(index).held.map(({ key }) => key)
+    reportMoved(KEY, held, changes[place] ?? [], warnings)
+  })
+  return { parts: settled, keys: score.map((_, index) => firstStated(changes, index)) }
 }
 
 /** The pair at the measure nearest `index` that has one, the earlier where two are as near. */
