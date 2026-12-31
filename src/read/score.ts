@@ -1122,7 +1122,7 @@ function readMeasure(
   state.transposition.settleMeasure(context)
   state.hiddenStaves.endMeasure(index, builder.end())
   state.instruments.endMeasure(state.transposition.inForce, element, context.location)
-  const { key, lateKeys, time } = signatures.settle(builder.furthest(), scoreTime)
+  const { key, lateKeys, time } = signatures.settle(builder.end(), scoreTime)
   atBarline.move()
   const end: NavigationMark = {
     location: builder.end(),
