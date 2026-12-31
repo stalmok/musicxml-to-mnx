@@ -29,7 +29,7 @@ import type {
 import { chordNotesOf } from './notes/chordNotes.js'
 import type { WarningCollector } from './shared/collector.js'
 import type { XmlElement } from '../xml/parse.js'
-import { attribute, child, children, peekAttribute, requireAttribute } from '../xml/tree.js'
+import { attribute, children, peekAttribute, requireAttribute } from '../xml/tree.js'
 import { readAttributes } from './elements/attributes.js'
 import type { MeasureRepeatReading } from './elements/attributes.js'
 import { Endings, RepeatsAcrossEdges, readBarline } from './elements/barlines.js'
@@ -933,14 +933,15 @@ function readMeasure(
   let repeatEnd: Stated<RepeatEnd> | undefined
   let fermata: Stated<Fermata> | undefined
 
+  const scoreSignature = scoreTime && lengthOfTime(scoreTime)
   const builder = new MeasureBuilder(
     state.carried,
     soundingVoices(element),
     state.lines,
     new RepeatedRests(element),
+    scoreSignature,
   )
 
-  const scoreSignature = scoreTime && lengthOfTime(scoreTime)
   let noteStart = builder.position()
   let markStart = noteStart
   const notes = chordNotesOf(element)
@@ -972,9 +973,6 @@ function readMeasure(
       state.instruments.reach(state.transposition.inForce)
       atBarline.move()
       readNote(note, state, builder, context)
-      // A rest past the score's time signature is refused unless it fills the measure.
-      const runsPast = scoreSignature && compareFractions(builder.position(), scoreSignature) > 0
-      if (runsPast && child(found, 'rest')) builder.endRestAt(scoreSignature)
       state.instruments.sound(noteStart, builder.position())
       const reading = readNoteDynamics(note.element, markStart, state, context)
       graceMarks.add(found, [...reading.dynamics, ...reading.texts])
