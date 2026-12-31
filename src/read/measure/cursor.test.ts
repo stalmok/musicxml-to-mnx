@@ -20,6 +20,7 @@ const F = direction(FORTE)
 const attributes = (body: string) => `<attributes>${body}</attributes>`
 const KEY = attributes('<key><fifths>2</fifths></key>')
 const TIME = attributes('<time><beats>3</beats><beat-type>4</beat-type></time>')
+const TRANSPOSE = '<transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose>'
 
 const BARLINE = { fraction: [1, 2] }
 
@@ -214,5 +215,35 @@ describe('what a measure states at its end', () => {
 
     expect(score[1]).toMatchObject({ key: { fifths: 2 }, time: { count: 3, unit: 4 } })
     expect(codes.filter((code) => code.startsWith('unrepresentable:mid-measure'))).toEqual([])
+  })
+
+  // A string sounds a step lower than the source writes it.
+  test.each(PAST)('tunes the strings by the transposition stated with it after %s', (_, past) => {
+    const strings = ['E', 'A', 'D']
+      .map(
+        (step, at) =>
+          `<staff-tuning line="${String(at + 1)}"><tuning-step>${step}</tuning-step>` +
+          '<tuning-octave>3</tuning-octave></staff-tuning>',
+      )
+      .join('')
+    const { part } = convert([
+      past +
+        attributes(
+          `${TRANSPOSE}<staff-details><staff-lines>3</staff-lines>${strings}</staff-details>`,
+        ),
+    ])
+
+    expect(part[0]?.stringConfigs).toMatchObject([
+      {
+        position: BARLINE,
+        config: {
+          strings: [
+            { pitch: { step: 'C', octave: 3 } },
+            { pitch: { step: 'G', octave: 3 } },
+            { pitch: { step: 'D', octave: 3 } },
+          ],
+        },
+      },
+    ])
   })
 })

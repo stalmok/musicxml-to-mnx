@@ -86,7 +86,12 @@ export class StringTunings {
    * its other strings from the one before it in time. A tuning on a staff that
    * stays apart from the one the part takes is reported.
    */
-  settleMeasure(transposition: PartTransposition, context: ReadingContext): StringConfig[] {
+  settleMeasure(
+    transposition: PartTransposition,
+    /** Where the music of the measure ends. */
+    end: Fraction,
+    context: ReadingContext,
+  ): StringConfig[] {
     // Where the transposition changes, a string sounds another pitch for the
     // same written one, so the tuning in force on a staff moves too: at the
     // next note, or at the next tuning, which can name only some strings.
@@ -102,7 +107,9 @@ export class StringTunings {
     )
     for (const each of inTime) {
       if ('tuning' in each) {
-        const inForce = transposition.at(each.position)
+        // The source can state the last transposition past the barline.
+        const atEnd = compareFractions(each.position, end) >= 0
+        const inForce = atEnd ? transposition.inForce : transposition.at(each.position)
         move(each.staff, each, inForce)
         stated.push({ ...each, transposition: inForce })
       } else {
