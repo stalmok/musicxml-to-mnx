@@ -176,7 +176,7 @@ export class MeasureSignatures {
 
   /**
    * Settles what the measure converts and reports what it loses. `end` is
-   * the furthest the measure's cursor ran, and `scoreTime` the time signature
+   * where the music of the measure ends, and `scoreTime` the time signature
    * MNX has in force in the measure, whichever part states it.
    */
   settle(end: Fraction, scoreTime: TimeSignature | undefined): SettledSignatures {

@@ -18,6 +18,8 @@ const direction = (type: string, offset?: number) =>
 const FORTE = '<dynamics><f/></dynamics>'
 const F = direction(FORTE)
 const attributes = (body: string) => `<attributes>${body}</attributes>`
+const KEY = attributes('<key><fifths>2</fifths></key>')
+const TIME = attributes('<time><beats>3</beats><beat-type>4</beat-type></time>')
 
 const BARLINE = { fraction: [1, 2] }
 
@@ -199,4 +201,18 @@ test('a mark after a rest that repeats the rest before it stands at the barline'
   ])
 
   expect(dynamics).toEqual([['1/2'], []])
+})
+
+describe('what a measure states at its end', () => {
+  const PAST = [
+    ['a <forward>', HALF + forward(1)],
+    ['a measure rest', '<note><rest measure="yes"/><duration>3</duration><voice>1</voice></note>'],
+  ] as const
+
+  test.each(PAST)('is not partway through it after %s past the barline', (_, past) => {
+    const { score, codes } = convert([past + back(3) + LOWER_HALF + KEY + TIME, note(3, 'half')])
+
+    expect(score[1]).toMatchObject({ key: { fifths: 2 }, time: { count: 3, unit: 4 } })
+    expect(codes.filter((code) => code.startsWith('unrepresentable:mid-measure'))).toEqual([])
+  })
 })
