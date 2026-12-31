@@ -1175,7 +1175,7 @@ function readMeasure(
     measure: {
       clefs: dedupeClefs(clefs, context),
       staffConfigs: dedupeStaffConfigs(staffConfigs, context),
-      stringConfigs: state.tunings.settleMeasure(state.transposition, context),
+      stringConfigs: state.tunings.settleMeasure(state.transposition, builder.end(), context),
       // Beams are stated over the measure in MNX rather than on the notes,
       // and each voice is beamed on its own.
       beams: state.openBeams.measure(finished.beamedRuns, context.warnings),
