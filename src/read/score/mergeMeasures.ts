@@ -1,7 +1,7 @@
 // Merges the measures each part states into the score's measures, and reports
 // where the parts disagree.
 
-import type { Ending, Key } from '../../model/score.js'
+import type { Ending, Key, TimeSignature } from '../../model/score.js'
 import type { XmlElement } from '../../xml/parse.js'
 import type { ReportContext, WarningCollector } from '../shared/collector.js'
 import type { Stated } from '../shared/element.js'
@@ -30,6 +30,8 @@ import type { ReadFine, ReadTempo } from '../shared/unfinished.js'
 export interface AcrossParts extends KeysAcrossParts {
   /** The key the score is in at each measure, settled over every part. */
   keys: readonly (Key | undefined)[]
+  /** The time signature the part changes the score to at each measure, if it does. */
+  times: readonly (TimeSignature | undefined)[]
   /** How the part's time signature differs from the score's at a measure, if it does. */
   timeDifferenceAt: (index: number) => TimeDifference | undefined
 }
@@ -45,7 +47,7 @@ export function mergeGlobalMeasures(
   found: readonly ReadGlobalMeasure[],
   measures: readonly XmlElement[],
   part: string,
-  { keys, keyDisagreesAt, timeDifferenceAt }: AcrossParts,
+  { keys, keyDisagreesAt, times, timeDifferenceAt }: AcrossParts,
   warnings: WarningCollector,
 ): void {
   // The barline's rule below holds for every mark MNX states once on the
@@ -197,7 +199,7 @@ export function mergeGlobalMeasures(
     )
     target[index] = {
       key: keys[index],
-      time: existing?.time ?? measure.time,
+      time: existing?.time ?? times[index],
       tempos: mergeTempos(existing?.tempos ?? [], measure.tempos, warnings),
       number: existing?.number ?? measure.number,
       barline: existing?.barline ?? measure.barline,

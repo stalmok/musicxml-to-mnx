@@ -81,6 +81,12 @@ export interface HeldSignature<T> {
   element: XmlElement
 }
 
+/** The held signatures a measure opens with. */
+export interface HeldSignatures {
+  readonly key: HeldSignature<Key> | undefined
+  readonly time: HeldSignature<TimeSignature> | undefined
+}
+
 /**
  * The key and time signature state a part carries from one measure to the
  * next. MNX states a signature only where a measure begins, so one stated

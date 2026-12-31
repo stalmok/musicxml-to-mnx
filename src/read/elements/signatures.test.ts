@@ -1841,3 +1841,220 @@ describe('the time signature worked out ahead of a part', () => {
     expect(readFailure(source).detail).toMatch(/^<duration> is -4, outside the range/)
   })
 })
+
+// A part that opens with a rest can write its first key and time signature
+// after that rest. Where the score has them in force from another part, the
+// next measure does not state them again.
+describe('a signature stated after the measure start that another part has in force', () => {
+  const attributes = (content: string) => `<attributes>${content}</attributes>`
+  const key = (fifths: number, color = '') =>
+    `<key${color && ` color="${color}"`}><fifths>${String(fifths)}</fifths></key>`
+  const time = (beats: number, unit = 4, symbol = '') =>
+    `<time${symbol && ` symbol="${symbol}"`}><beats>${String(beats)}</beats>` +
+    `<beat-type>${String(unit)}</beat-type></time>`
+  const note = (duration: number, voice = 1, staff = 1) =>
+    '<note><pitch><step>C</step><octave>4</octave></pitch>' +
+    `<duration>${String(duration)}</duration><voice>${String(voice)}</voice>` +
+    `<staff>${String(staff)}</staff></note>`
+  const rest = (duration: number, marked = '') =>
+    `<note><rest${marked}/><duration>${String(duration)}</duration></note>`
+  const back = (duration: number) => `<backup><duration>${String(duration)}</duration></backup>`
+  const divisions = attributes('<divisions>1</divisions>')
+  const both = attributes(key(1) + time(2))
+
+  function convert(...parts: string[][]) {
+    const source =
+      '<score-partwise><part-list>' +
+      parts
+        .map((_, at) => `<score-part id="P${String(at + 1)}"><part-name>P</part-name></score-part>`)
+        .join('') +
+      '</part-list>' +
+      parts
+        .map(
+          (measures, at) =>
+            `<part id="P${String(at + 1)}">` +
+            measures
+              .map((body, index) => `<measure number="${String(index + 1)}">${body}</measure>`)
+              .join('') +
+            '</part>',
+        )
+        .join('') +
+      '</score-partwise>'
+    const { mnx, warnings } = convertValid(source)
+    return {
+      signatures: mnx.global.measures.map((measure) => {
+        const { count, unit, display } = measure.time ?? {}
+        return [
+          ...(measure.key ? [`key ${String(measure.key.fifths)}`] : []),
+          ...(measure.time ? [`${String(count)}/${String(unit)}${display ?? ''}`] : []),
+        ].join(' ')
+      }),
+      warnings: warnings.map(({ code, context }) => `${code} ${String(context.part)}`),
+      messages: warnings.map(({ message }) => message),
+    }
+  }
+  const opening = [divisions + both + note(2), note(2), note(2)]
+  const resting = [divisions + rest(2) + both, note(2), note(2)]
+
+  test.each([
+    ['a key and a time signature after a rest', both, both, rest(2), ['key 1 2/4', '', '']],
+    [
+      'a key and a time signature after a rest marked as the measure',
+      both,
+      both,
+      rest(2, ' measure="yes"'),
+      ['key 1 2/4', '', ''],
+    ],
+    ['only a key', attributes(key(1)), attributes(key(1)), rest(2), ['key 1', '', '']],
+    ['only a time signature', attributes(time(2)), attributes(time(2)), rest(2), ['2/4', '', '']],
+    ['another key', both, attributes(key(3) + time(2)), rest(2), ['key 1 2/4', 'key 3', '']],
+    [
+      'the same meter drawn another way',
+      both,
+      attributes(key(1) + time(2, 4, 'cut')),
+      rest(2),
+      ['key 1 2/4', '2/4cut', ''],
+    ],
+  ])('states what changes in the score, with %s', (_, first, late, before, expected) => {
+    const parts = [
+      [divisions + first + note(2), note(2), note(2)],
+      [divisions + before + late, note(2), note(2)],
+    ]
+
+    expect(convert(...parts).signatures).toEqual(expected)
+    expect(convert(...parts.reverse()).signatures).toEqual(expected)
+  })
+
+  test('loses nothing in either order of the parts', () => {
+    expect(convert(opening, resting).warnings).toEqual([])
+    expect(convert(resting, opening).warnings).toEqual([])
+  })
+
+  test('is stated at the next measure where no part has it in force', () => {
+    expect(convert(resting).signatures).toEqual(['', 'key 1 2/4', ''])
+    expect(convert(resting, resting).signatures).toEqual(['', 'key 1 2/4', ''])
+  })
+
+  test('is not reported as moved where it is stated partway through the measure', () => {
+    const partway = [divisions + rest(1) + both + rest(1), note(2), note(2)]
+
+    expect(convert(opening, partway)).toMatchObject({
+      signatures: ['key 1 2/4', '', ''],
+      warnings: [],
+    })
+    expect(convert(partway)).toMatchObject({
+      signatures: ['', 'key 1 2/4', ''],
+      warnings: ['unrepresentable:mid-measure-key P1', 'unrepresentable:mid-measure-time P1'],
+      messages: [
+        expect.stringContaining('It is converted at the next measure.'),
+        expect.stringContaining('It is converted at the next measure.'),
+      ],
+    })
+  })
+
+  // The late statement changes nothing, so the change at the next measure
+  // stands whichever part states it.
+  test('leaves the change another part states at the next measure', () => {
+    const changing = [divisions + both + note(2), attributes(key(2) + time(3)) + note(3), note(3)]
+    const late = [divisions + rest(2) + both, note(3), note(3)]
+    const expected = ['key 1 2/4', 'key 2 3/4', '']
+
+    const after = convert(changing, late)
+    expect(after.signatures).toEqual(expected)
+    expect(after.warnings).toEqual([
+      'unrepresentable:cross-part-key P2',
+      'unrepresentable:cross-part-time P2',
+    ])
+    const before = convert(late, changing)
+    expect(before.signatures).toEqual(expected)
+    expect(before.warnings).toEqual(['unrepresentable:cross-part-key P2'])
+  })
+
+  test('is compared with the signature in force, not with the first one', () => {
+    const changing = [opening[0]!, attributes(key(2) + time(3)) + note(3), note(3), note(3)]
+    const following = [opening[0]!, rest(3) + attributes(key(2) + time(3)), note(3), note(3)]
+    const returning = [opening[0]!, attributes(key(2) + time(3)) + note(3) + both, note(2), note(2)]
+
+    expect(convert(changing, following).signatures).toEqual(['key 1 2/4', 'key 2 3/4', '', ''])
+    expect(convert(returning, returning).signatures).toEqual([
+      'key 1 2/4',
+      'key 2 3/4',
+      'key 1 2/4',
+      '',
+    ])
+  })
+
+  // The part writes E flat minor for an instrument in B flat, which sounds in
+  // D flat minor. The score spells that C sharp minor.
+  test('is the same key where a transposing part spells it the other way', () => {
+    const instrument = '<transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose>'
+    const concert = [divisions + attributes(key(4)) + note(2), note(2), note(2)]
+    const transposing = [
+      attributes('<divisions>1</divisions>' + instrument) + rest(2) + attributes(key(-6)),
+      note(2),
+      note(2),
+    ]
+
+    const expected = { signatures: ['key 4', '', ''], warnings: [] }
+    expect(convert(concert, transposing)).toMatchObject(expected)
+    expect(convert(transposing, concert)).toMatchObject(expected)
+  })
+
+  test('leaves a measure held to the time signature where the score states it', () => {
+    const silent = [divisions + note(2), note(3), note(2)]
+
+    expect(() => convert(opening, resting, silent)).toThrow(
+      'past the 2/4 in force from measure 1 of part P1',
+    )
+  })
+
+  test('keeps a key in another color', () => {
+    const colored = [divisions + rest(2) + attributes(key(1, '#FF0000')), note(2), note(2)]
+
+    expect(convert(opening, colored).signatures).toEqual(['key 1 2/4', 'key 1', ''])
+  })
+
+  // The part writes voices 1 and 2, a hidden rest in voice 3, and the time
+  // signature again before voice 4.
+  test('restates a time signature only where a measure states it at its start', () => {
+    const whole = [divisions + attributes(time(3, 2)) + note(6), note(6), note(6)]
+    const hidden =
+      '<note print-object="no"><rest measure="yes"/><duration>6</duration><voice>3</voice>' +
+      '<type>whole</type><staff>1</staff></note>'
+    const twice =
+      attributes('<divisions>1</divisions>' + time(3, 2) + '<staves>2</staves>') +
+      note(6) +
+      back(6) +
+      note(6, 2) +
+      back(6) +
+      hidden +
+      back(6) +
+      attributes(time(3, 2)) +
+      note(6, 4, 2)
+
+    expect(convert(whole, [twice, note(6), note(6)])).toMatchObject({
+      signatures: ['3/2', '', ''],
+      warnings: [],
+    })
+    expect(convert(whole, [twice, attributes(time(3, 2)) + note(6), note(6)])).toMatchObject({
+      signatures: ['3/2', '3/2', ''],
+      warnings: [],
+    })
+  })
+
+  test('gives way to the time signature the next measure states', () => {
+    const cut = [
+      divisions +
+        attributes(time(4, 4, 'common')) +
+        rest(4, ' measure="yes"') +
+        attributes(time(2, 2, 'cut')),
+      attributes(time(4)) + note(4),
+      note(4),
+    ]
+
+    expect(convert(cut, cut)).toMatchObject({
+      signatures: ['4/4common', '4/4', ''],
+      warnings: ['unrepresentable:mid-measure-time P1', 'unrepresentable:mid-measure-time P2'],
+    })
+  })
+})
