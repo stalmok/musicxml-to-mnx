@@ -176,7 +176,8 @@ These are usage errors, and nothing is written:
 - A report whose name does not end in `.json`.
 - A report that names an input, a directory, the `--out` directory or a
   directory above it.
-- A report whose path runs through an output, as in `song.mnx/report.json`.
+- A report whose path runs through an output, as in `song.mnx/report.json`, or through
+  another file.
 
 Where the file system ignores letter case, two names that differ only in case
 count as one name. They also do in a directory where no entry shows whether it
