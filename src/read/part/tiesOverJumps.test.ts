@@ -98,6 +98,22 @@ describe('a tie into a later ending', () => {
     expect(lost).toEqual([['unrepresentable:attribute', 'tied', 1]])
   })
 
+  test('is stated where a continue beside a start ends it', () => {
+    const continuing = START.replace('<tie type="start"/>', '').replace(
+      '<tied type="start"/>',
+      '<tied type="start"/><tied type="continue"/>',
+    )
+
+    expect(convert([START, ending(1, STOP), ending(2, continuing), STOP])).toEqual({
+      ties: [
+        [1, 2, 'nextNote'],
+        [1, 3, 'crossJump'],
+        [3, 4, 'nextNote'],
+      ],
+      lost: [],
+    })
+  })
+
   test('is stated where the first ending ties nothing', () => {
     expect(convert([START, ending(1, note({ step: 'D' })), ending(2, STOP)])).toEqual({
       ties: [[1, 3, 'crossJump']],

@@ -50,6 +50,7 @@ export function readTies(
         voice,
         stopSides,
         edge.drawn,
+        edge.inferred,
         context.measureIndex,
         at,
         grace,
@@ -91,15 +92,17 @@ export function readTies(
  * states in both is read from <tie>. An edge stated in <tied> alone is read
  * from that: a note that is not sounded, such as a cue, states no <tie>, and
  * a note can state one edge in <tie> and the other only in <tied>. An edge is
- * drawn where the note states it in <tied>.
+ * drawn where the note states it in <tied>. A stop is `inferred` where only a
+ * <tied> continue beside a start implies it.
  */
 function tieEdges(
   ties: readonly XmlElement[],
   tieds: readonly XmlElement[],
   context: ReadingContext,
-): { kind: 'start' | 'stop'; where: WrittenAt; drawn: boolean }[] {
+): { kind: 'start' | 'stop'; where: WrittenAt; drawn: boolean; inferred: boolean }[] {
   const starts: WrittenAt[] = []
   const stops: WrittenAt[] = []
+  let inferredStop = false
   for (const tie of ties) {
     const type = attribute(tie, 'type')
     if (type === 'stop') stops.push(context.writtenAt(tie))
@@ -126,11 +129,16 @@ function tieEdges(
     } else if (type === 'continue') {
       // With no <tie>, a "continue" is the middle of a chain, which <tie>
       // writes as a stop and a start on the one note. Beside a <tie> it draws
-      // the edges that <tie> states, and adds none.
+      // the edges that <tie> states, and adds none. Beside another <tied> it
+      // adds the edge that one does not state. The note can be the first of
+      // the chain where that one is a start, so the stop can lead nowhere.
       if (startInTie || stopInTie) continue
       const where = context.writtenAt(tied)
-      stops.push(where)
-      starts.push(where)
+      if (!tiedTypes.includes('start')) starts.push(where)
+      if (!tiedTypes.includes('stop')) {
+        stops.push(where)
+        inferredStop = tiedTypes.includes('start')
+      }
     } else if (type !== 'let-ring') {
       context.reportUndefinedAttribute(tied, 'type', 'and is not carried over.')
     }
@@ -141,8 +149,18 @@ function tieEdges(
   // before it and then starts the next. Taken as written, a note stating its
   // start first would close that tie and be tied to itself.
   return [
-    ...stops.map((where) => ({ kind: 'stop' as const, where, drawn: drawnStop })),
-    ...starts.map((where) => ({ kind: 'start' as const, where, drawn: drawnStart })),
+    ...stops.map((where) => ({
+      kind: 'stop' as const,
+      where,
+      drawn: drawnStop,
+      inferred: inferredStop,
+    })),
+    ...starts.map((where) => ({
+      kind: 'start' as const,
+      where,
+      drawn: drawnStart,
+      inferred: false,
+    })),
   ]
 }
 

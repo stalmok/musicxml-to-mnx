@@ -51,6 +51,8 @@ interface TieStopAt {
   sides: readonly TieSide[]
   /** Whether the stop states the tie in <tied>, not in <tie> alone. */
   drawn: boolean
+  /** Whether the source only implies the stop, so that nothing is lost where no tie reaches it. */
+  inferred: boolean
 }
 
 /** A side a <tied> states, with the attribute and the element that state it. */
@@ -534,6 +536,7 @@ export class TieResolver implements PartCollector {
     voice: string | undefined,
     sides: readonly TieSide[],
     drawn: boolean,
+    inferred: boolean,
     measure: number,
     position: Fraction,
     grace: boolean,
@@ -549,7 +552,7 @@ export class TieResolver implements PartCollector {
       grace,
       covers: { measure, position },
       where,
-      stop: { note, sides, drawn },
+      stop: { note, sides, drawn, inferred },
       ...this.#soundedIn(voice),
     })
   }
@@ -676,14 +679,18 @@ export class TieResolver implements PartCollector {
     const joined = pairTouching(ends, owns, (start, stop) => {
       join(start.payload, stop, start)
     })
-    const unpaired = new Map<object, { where: WrittenAt; message: string }>()
+    const unpaired = new Map<object, { where: WrittenAt; message: string | undefined }>()
     // Two ties of one pitch can be open at once, as when two hands each
     // sustain it, so each pitch holds a stack rather than a single open tie.
     pairSpans<OpenTie, TieStopAt, LinedTiePlace>(
       ends.filter((end) => !joined.has(end)),
       join,
       (reason, end) => {
-        unpaired.set(end, { where: end.where, message: messages[reason] })
+        const inferred = end.kind === 'stop' && end.stop.inferred
+        unpaired.set(end, {
+          where: end.where,
+          message: inferred ? undefined : messages[reason],
+        })
       },
       {
         atSamePoint: 'as-written',
@@ -702,7 +709,7 @@ export class TieResolver implements PartCollector {
       join,
     )
     for (const [end, { where, message }] of unpaired) {
-      if (!overJumps.has(end))
+      if (message !== undefined && !overJumps.has(end))
         warnings.add('unclosed:spanner', message, where.context, where.element)
     }
     markArpeggios(inOneLine)
