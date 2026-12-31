@@ -698,12 +698,34 @@ describe('the end of a span among the grace notes of two voices', () => {
     }
   })
 
-  test('is that of the newest hairpin where the stop names no voice', () => {
+  describe('where the stop names no voice and two hairpins are open', () => {
     const [, start, stop] = SPANS[0]
-    const named = (body: string) => body.replace('</direction>', '<voice>2</voice></direction>')
-    const body = start + note() + named(start) + note() + stop + note() + named(stop) + note()
+    const named = (body: string, voice = 2) =>
+      body.replace('</direction>', `<voice>${String(voice)}</voice></direction>`)
+    const over = (...directions: string[]) => directions.map((each) => each + note()).join('')
 
-    expect(spanOf(body)).toEqual({ ends: [place(3, 4), place(1, 2)], lost: [] })
+    test.each([
+      ['has no later stop', over(start, named(start), stop, stop)],
+      ['has a later stop of another voice', over(start, named(start), stop, named(stop, 3))],
+      [
+        'has a later stop, as the older one has',
+        over(named(start, 1), named(start), stop, named(stop, 1), named(stop)),
+      ],
+    ])('is that of the newest one where it %s', (_, body) => {
+      expect(spanOf(body).ends).toEqual([place(3, 4), place(1, 2)])
+    })
+
+    test('is that of the older one where the voice of the newest stops it later', () => {
+      const body = over(start, named(start), stop, named(stop))
+
+      expect(spanOf(body)).toEqual({ ends: [place(1, 2), place(3, 4)], lost: [] })
+    })
+
+    test('is that of the newest of those that no later stop is for', () => {
+      const body = over(start, named(start, 3), named(start), stop, stop, named(stop))
+
+      expect(spanOf(body)).toEqual({ ends: [place(1, 1), place(3, 4), place(5, 4)], lost: [] })
+    })
   })
 
   test('states its wording once where another voice restates the stop', () => {

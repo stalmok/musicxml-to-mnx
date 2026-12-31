@@ -126,13 +126,16 @@ export type SamePoint = 'stop-first' | 'as-written'
  * `owns` and `prefers`, then the most recently opened one it owns, and where
  * it owns none, the most recently opened one it `reaches`.
  *
- * Where `inVoice` is given, a stop takes a start it prefers over a newer one
- * only where the newer one has a stop ahead that is of its voice. Otherwise a
- * start that nothing stops would take the stop of a later span.
+ * Where `voiceOf` is given, a start with a stop ahead that is of its voice is left
+ * to that stop where the stop owns another start: one it prefers, or else the most
+ * recently opened one with no such stop. A stop takes the most recently opened
+ * start where that has no such stop, even over one it prefers. Otherwise a start
+ * that nothing stops would take the stop of a later span.
  */
 interface Claim<P extends EndPlace> {
   prefers: (start: P, stop: P) => boolean
-  inVoice?: (end: P, start: P) => boolean
+  /** Names the voice and the staff of an end, where it states a voice. */
+  voiceOf?: (end: P) => string | undefined
   owns: (start: P, stop: P) => boolean
   reaches: (start: P, stop: P) => boolean
 }
@@ -328,17 +331,38 @@ function findOwn<Start extends P, P extends EndPlace>(
   index: number,
   waiting: readonly Start[],
   stop: P,
-  { prefers, inVoice, owns }: Claim<P>,
+  { prefers, voiceOf, owns }: Claim<P>,
 ): Start | undefined {
   const newest = findLastOpened(waiting, (start) => owns(start, stop))
   if (!newest || prefers(newest, stop)) return newest
-  if (inVoice) {
-    const next = ordered
-      .slice(index + 1)
-      .find((end) => end.number === newest.number && owns(newest, end) && inVoice(end, newest))
-    if (next?.kind !== 'stop') return newest
+  const waits = voiceOf && waitsForItsVoice(ordered, index, voiceOf)
+  if (waits && !waits(newest)) return newest
+  return (
+    findLastOpened(waiting, (start) => prefers(start, stop) && owns(start, stop)) ??
+    (waits && findLastOpened(waiting, (start) => owns(start, stop) && !waits(start))) ??
+    newest
+  )
+}
+
+/**
+ * Says of a start whether the next end of its number and voice after `index` is a
+ * stop. One pass finds the answer for every voice.
+ */
+function waitsForItsVoice<P extends EndPlace>(
+  ordered: readonly (P & { kind: 'start' | 'stop' })[],
+  index: number,
+  voiceOf: (end: P) => string | undefined,
+): (start: P) => boolean {
+  const { number } = ordered[index] as P
+  const next = new Map<string, 'start' | 'stop'>()
+  for (const end of ordered.slice(index + 1)) {
+    const voice = end.number === number ? voiceOf(end) : undefined
+    if (voice !== undefined && !next.has(voice)) next.set(voice, end.kind)
   }
-  return findLastOpened(waiting, (start) => prefers(start, stop) && owns(start, stop)) ?? newest
+  return (start) => {
+    const voice = voiceOf(start)
+    return voice !== undefined && next.get(voice) === 'stop'
+  }
 }
 
 /**
