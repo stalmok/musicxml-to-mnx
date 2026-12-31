@@ -131,7 +131,7 @@ The reader modules are:
 | `shared/wording.ts`         | Define dynamic wording. Hold wording until the mark it qualifies, and make text of wording that qualifies no mark.                                                                                                                              |
 | `shared/element.ts`         | Track consumed XML content and report unhandled content.                                                                                                                                                                                        |
 | `shared/unrepresentable.ts` | Record notation that the pinned MNX schema cannot express.                                                                                                                                                                                      |
-| `shared/places.ts`          | Define a place in the score by its measure, its position and which note there, compare places, and settle a place among grace notes as MNX states it.                                                                                           |
+| `shared/places.ts`          | Define a place in the score by its measure, its position and which note there, and where a measure ends. Compare places, and settle a place among grace notes as MNX states it.                                                                 |
 | `shared/unfinished.ts`      | Define the shapes of the model that the reader still fills in: the events, spaces, tuplets and grace groups of a measure, the melisma lines, the marks whose place, voice or wording is open, and the measures, parts and score that hold them. |
 | `shared/draft.ts`           | Give a model shape without readonly, for a builder to fill.                                                                                                                                                                                     |
 
@@ -183,7 +183,7 @@ settles the measure once it is whole. The way in is `measure/voices.ts`.
 | Module                       | Responsibility                                                                                                                                                                                                        |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `measure/voices.ts`          | Put each note in a line of its voice. Open a line laid over the voice where it still sounds.                                                                                                                          |
-| `measure/cursor.ts`          | Track the cursor through a measure. Give where the measure ends, and where a mark at the cursor stands, which is no later. Report a `<backup>` that reaches before the measure start once something is written there. |
+| `measure/cursor.ts`          | Track the cursor through a measure. Give where a mark at the cursor stands, which is no later than the end of the measure. Report a `<backup>` that reaches before the measure start once something is written there. |
 | `measure/voiceLine.ts`       | Hold what each line of a voice writes in a measure. Define the `VoiceLine` a note writes through, which closes the tuplets and two-note tremolos open in its line.                                                    |
 | `measure/finishedMeasure.ts` | Settle a measure once it is whole. Close what is still open at the barline, settle brackets and measure rests, write or hold hidden rests as spaces, and state each line as a sequence.                               |
 | `measure/restForms.ts`       | Settle how each voice's measure rest is written once the measure is whole.                                                                                                                                            |
@@ -219,14 +219,14 @@ settles the measure once it is whole. The way in is `measure/voices.ts`.
 `elements/` reads the other elements of a measure: `<attributes>`, `<barline>` and
 `<print>`. It also walks a measure ahead of the reader.
 
-| Module                       | Responsibility                                                                                                                                                           |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `elements/attributes.ts`     | Read divisions, staves, keys, time signatures, clefs, and measure styles.                                                                                                |
-| `elements/signatures.ts`     | Settle key and time signatures per measure, per part, and across parts. Read ahead the time signatures each measure opens with, for each part and for the score.         |
-| `elements/measureWalk.ts`    | Walk the cursor through a measure ahead of the reader. Give where in time each `<attributes>` that can change the transposition stands. Give how long each pickup lasts. |
-| `elements/measureRepeats.ts` | Mark each measure a measure repeat sign starts a pattern on, once the part is read.                                                                                      |
-| `elements/barlines.ts`       | Read barlines and repeats. Move a repeat sign written on the far edge of a measure. Join each ending's start and stop across the part.                                   |
-| `elements/print.ts`          | Read layout breaks.                                                                                                                                                      |
+| Module                       | Responsibility                                                                                                                                                                                        |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `elements/attributes.ts`     | Read divisions, staves, keys, time signatures, clefs, and measure styles.                                                                                                                             |
+| `elements/signatures.ts`     | Settle key and time signatures per measure, per part, and across parts. Read ahead the time signatures each measure opens with, for each part and for the score.                                      |
+| `elements/measureWalk.ts`    | Walk the cursor through a measure ahead of the reader. Give where in time each `<attributes>` that can change the transposition stands. Give where each measure ends, and how long each pickup lasts. |
+| `elements/measureRepeats.ts` | Mark each measure a measure repeat sign starts a pattern on, once the part is read.                                                                                                                   |
+| `elements/barlines.ts`       | Read barlines and repeats. Move a repeat sign written on the far edge of a measure. Join each ending's start and stop across the part.                                                                |
+| `elements/print.ts`          | Read layout breaks.                                                                                                                                                                                   |
 
 `header/` reads what stands before the first part: the part list, `<defaults>` and
 `<identification>`.

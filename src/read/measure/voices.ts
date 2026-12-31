@@ -19,6 +19,7 @@ import type { PartLines } from '../part/lines.js'
 import type { CarriedOverBarline, CarriedTupletStop, TupletStart } from '../notation/tuplets.js'
 import { MeasureTimeline } from '../shared/timeline.js'
 import { MeasureCursor } from './cursor.js'
+import type { MeasureEnds } from '../shared/places.js'
 import type { EventTimeline } from '../shared/timeline.js'
 import { Arpeggios } from '../notation/arpeggios.js'
 import type { MeasureRestReports } from './restForms.js'
@@ -98,10 +99,9 @@ export class MeasureBuilder {
     lines: PartLines,
     /** The rests of the measure, to find one that writes it a second time. */
     readonly repeatedRests: RepeatedRests,
-    /** Where the score's time signature puts the barline, if one is in force. */
-    barline: Fraction | undefined,
+    ends: MeasureEnds,
   ) {
-    this.#cursor = new MeasureCursor(barline)
+    this.#cursor = new MeasureCursor(ends)
     this.#lines = lines
     this.#carriedStops = [...carried.tupletStops]
     this.#carriedTremolos = new Set(carried.tremolos)
@@ -350,8 +350,7 @@ export class MeasureBuilder {
     this.#timeline.add(start, staff, false)
     builder.tuplets.addTremoloNote(event, duration)
     builder.end = addFractions(start, duration)
-    if (event.body.kind === 'rest') this.#cursor.moveTo(builder.end)
-    else this.#cursor.moveToNoteEnd(builder.end)
+    this.#cursor.moveTo(builder.end)
     return { event, start, duration }
   }
 

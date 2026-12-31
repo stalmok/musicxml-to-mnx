@@ -74,7 +74,7 @@ import type { LyricLines } from './notation/lyricLines.js'
 import { MeasureMarks } from './part/measureMarks.js'
 import type { SoundTempo } from './part/measureMarks.js'
 import { labelsBySystem, NameChanges } from './part/nameChanges.js'
-import { pickupLengths, placeAttributes } from './elements/measureWalk.js'
+import { measureEnds, pickupLengths, placeAttributes } from './elements/measureWalk.js'
 import { markNextNotes } from './score/nextNotes.js'
 import { readPrint } from './elements/print.js'
 import { IdGenerator } from './shared/idGenerator.js'
@@ -939,7 +939,7 @@ function readMeasure(
     soundingVoices(element),
     state.lines,
     new RepeatedRests(element),
-    scoreSignature,
+    measureEnds(element, state.divisions?.value, scoreSignature),
   )
 
   let noteStart = builder.position()
