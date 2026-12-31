@@ -9,6 +9,8 @@ import type { ReadingContext } from '../shared/readingContext.js'
 
 const earlier = (one: Fraction, other: Fraction): Fraction =>
   compareFractions(one, other) < 0 ? one : other
+const later = (one: Fraction, other: Fraction): Fraction =>
+  compareFractions(one, other) > 0 ? one : other
 
 export class MeasureCursor {
   #at: Fraction = fraction(0)
@@ -18,13 +20,19 @@ export class MeasureCursor {
    * silence it draws nothing for.
    */
   #furthest: Fraction = fraction(0)
+  /** Where the last of the notes ends. Rests and <forward>s do not count. */
+  #notesEnd: Fraction = fraction(0)
   /**
    * The <backup> that carried the cursor before the measure start, held until
    * something is written out there or a <forward> brings the cursor back.
    */
   #reached: { context: ReadingContext; backup: XmlElement } | undefined
-  /** The barline of the measure, where a rest that fills the measure runs past it. */
-  #barline: Fraction | undefined
+  /** Where the score's time signature puts the barline, if one is in force. */
+  readonly #barline: Fraction | undefined
+
+  constructor(barline: Fraction | undefined) {
+    this.#barline = barline
+  }
 
   /** Where the cursor stands, before the measure start where a <backup> took it there. */
   at(): Fraction {
@@ -48,27 +56,27 @@ export class MeasureCursor {
 
   /**
    * Where a mark written at the cursor stands, or one drawn `offset` from it. A
-   * rest that fills the measure ends at the barline, however long the source
-   * draws it. A mark after it stands no later than the barline, and an offset past
-   * the end of the source's measure is counted from there.
+   * mark stands no later than the end of the measure, and an offset past the end
+   * of the source's measure is counted from there.
    */
   markedAt(offset = fraction(0)): Fraction {
     const at = addFractions(this.position(), offset)
-    if (!this.#barline) return at
-    const past = subtractFractions(at, this.#furthest)
+    // A rest that is skipped can take the cursor further than the measure runs.
+    const past = subtractFractions(at, later(this.#furthest, this.position()))
     return compareFractions(past, fraction(0)) > 0
-      ? addFractions(this.#barline, past)
-      : earlier(at, this.#barline)
+      ? addFractions(this.end(), past)
+      : earlier(at, this.end())
   }
 
-  /** Where the music of the measure ends, which is its barline at the latest after such a rest. */
+  /**
+   * Where the music of the measure ends. A rest or a <forward> past the barline
+   * ends at the barline, however long the source makes it. Only notes make a
+   * measure longer than its time signature.
+   */
   end(): Fraction {
-    return this.#barline ? earlier(this.#furthest, this.#barline) : this.#furthest
-  }
-
-  /** Takes in that the rest just written fills the measure and runs past its `barline`. */
-  endRestAt(barline: Fraction): void {
-    this.#barline = barline
+    return this.#barline
+      ? earlier(this.#furthest, later(this.#barline, this.#notesEnd))
+      : this.#furthest
   }
 
   /**
@@ -126,6 +134,12 @@ export class MeasureCursor {
   moveTo(position: Fraction): void {
     this.#at = position
     if (compareFractions(position, this.#furthest) > 0) this.#furthest = position
+  }
+
+  /** Moves the cursor to the end of a note. */
+  moveToNoteEnd(position: Fraction): void {
+    this.moveTo(position)
+    this.#notesEnd = later(this.#notesEnd, position)
   }
 
   /** Moves the cursor on without the measure growing by it. */

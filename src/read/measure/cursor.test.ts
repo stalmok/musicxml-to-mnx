@@ -1,0 +1,202 @@
+// Marks after a <forward> or a rest that runs past the barline. A mark never
+// stands past the end of its measure.
+
+import { describe, expect, test } from 'vitest'
+import { convertValid } from '../../../tests/support/convert.js'
+import { score } from '../../../tests/support/musicxml.js'
+
+const note = (duration: number, type: string, voice = 1) =>
+  `<note><pitch><step>C</step><octave>4</octave></pitch><duration>${String(duration)}</duration>` +
+  `<voice>${String(voice)}</voice><type>${type}</type></note>`
+const HALF = note(2, 'half')
+const LOWER_HALF = note(2, 'half', 2)
+const forward = (duration: number) => `<forward><duration>${String(duration)}</duration></forward>`
+const back = (duration: number) => `<backup><duration>${String(duration)}</duration></backup>`
+const direction = (type: string, offset?: number) =>
+  `<direction><direction-type>${type}</direction-type>` +
+  `${offset === undefined ? '' : `<offset>${String(offset)}</offset>`}</direction>`
+const FORTE = '<dynamics><f/></dynamics>'
+const F = direction(FORTE)
+const attributes = (body: string) => `<attributes>${body}</attributes>`
+
+const BARLINE = { fraction: [1, 2] }
+
+/** Converts measures of 2/4, or of `beats` quarter notes, in one division to the quarter note. */
+function convert(measures: readonly string[], beats: number | undefined = 2, start = '') {
+  const time = `<time><beats>${String(beats)}</beats><beat-type>4</beat-type></time>`
+  const { mnx, warnings } = convertValid(
+    score(
+      '<part id="P1">' +
+        measures
+          .map(
+            (body, at) =>
+              `<measure number="${String(at + 1)}"${at === 0 ? start : ''}>` +
+              (at === 0 ? attributes(`<divisions>1</divisions>${time}`) : '') +
+              `${body}</measure>`,
+          )
+          .join('') +
+        '</part>',
+    ),
+  )
+  const part = mnx.parts[0]!.measures
+  return {
+    part,
+    score: mnx.global.measures,
+    dynamics: part.map((measure) =>
+      (measure.dynamics ?? []).map(({ position }) => position.fraction.join('/')),
+    ),
+    codes: warnings.map(({ code }) => code),
+  }
+}
+
+describe('a mark after a <forward> past the barline', () => {
+  test.each([
+    ['at the end of the measure', HALF + forward(1) + F],
+    ['before a second voice', HALF + forward(1) + F + back(3) + LOWER_HALF],
+    ['after two <forward>s', HALF + forward(1) + forward(1) + F],
+    ['after a <backup> short of the barline', HALF + forward(2) + back(1) + F],
+    ['with an offset back past the barline', HALF + forward(2) + direction(FORTE, -1)],
+    ['with an offset of 0', HALF + forward(1) + direction(FORTE, 0)],
+  ])('stands at the barline %s, and nothing is reported', (_, body) => {
+    const { dynamics, codes } = convert([body])
+
+    expect(dynamics).toEqual([['1/2']])
+    expect(codes).toEqual([])
+  })
+
+  test('stands inside the measure where its offset draws it there', () => {
+    expect(convert([HALF + forward(1) + direction(FORTE, -2)]).dynamics).toEqual([['1/4']])
+  })
+
+  test('is counted into the next measure from the barline', () => {
+    expect(convert([HALF + forward(1) + direction(FORTE, 1), HALF]).dynamics).toEqual([[], ['1/4']])
+  })
+
+  test('is counted back from the next measure from the barline', () => {
+    expect(convert([HALF + forward(1), direction(FORTE, -1) + HALF]).dynamics).toEqual([
+      ['1/4'],
+      [],
+    ])
+  })
+
+  test('ends a hairpin and an octave shift at the barline', () => {
+    const { part, score } = convert([
+      direction('<wedge type="crescendo"/>') +
+        direction('<octave-shift type="down" size="8"/>') +
+        HALF +
+        forward(1) +
+        direction('<wedge type="stop"/>') +
+        direction('<octave-shift type="stop" size="8"/>'),
+    ])
+
+    expect(part[0]?.dynamics).toMatchObject([
+      { position: { fraction: [0, 1] }, end: { measure: score[0]?.id, position: BARLINE } },
+    ])
+    expect(JSON.stringify(part[0]?.ottavas)).not.toContain('[3,4]')
+  })
+
+  test('starts a hairpin at the barline', () => {
+    const { part } = convert([
+      HALF + forward(1) + direction('<wedge type="crescendo"/>'),
+      HALF + direction('<wedge type="stop"/>'),
+    ])
+
+    expect(part[0]?.dynamics).toMatchObject([{ position: BARLINE }])
+  })
+
+  test('stands at the barline whatever its kind', () => {
+    const { part, score } = convert([
+      HALF +
+        forward(1) +
+        direction('<words>dolce</words>') +
+        direction(
+          '<metronome><beat-unit>quarter</beat-unit><per-minute>60</per-minute></metronome>',
+        ) +
+        attributes('<clef><sign>F</sign><line>4</line></clef>') +
+        direction('<segno/>') +
+        direction('<coda/>') +
+        '<sound fine="yes"/><sound dacapo="yes"/>',
+    ])
+
+    expect(part[0]?.text).toMatchObject([{ position: BARLINE }])
+    expect(part[0]?.clefs).toMatchObject([{ position: BARLINE }])
+    expect(score[0]).toMatchObject({
+      tempos: [{ location: BARLINE }],
+      segno: { location: BARLINE },
+      coda: { location: BARLINE },
+      fine: { location: BARLINE },
+      jump: { location: BARLINE },
+    })
+  })
+
+  // The rest that ends the measure is drawn as a whole, and states twice that.
+  test('stands at the barline before a rest that runs past it too', () => {
+    const { part } = convert(
+      [
+        HALF +
+          HALF +
+          forward(8) +
+          direction('<words>Set by an editor</words>') +
+          back(8) +
+          '<note><rest/><duration>8</duration><voice>1</voice><type>whole</type></note>',
+      ],
+      8,
+    )
+
+    expect(part[0]?.text).toMatchObject([{ position: { fraction: [2, 1] } }])
+    expect(part[0]?.sequences[0]?.content).toMatchObject([
+      { duration: { base: 'half' } },
+      { duration: { base: 'half' } },
+      { duration: { base: 'whole' }, rest: {} },
+    ])
+  })
+})
+
+test('a <backup> after a <forward> past the barline leaves the notes and marks after it in place', () => {
+  const { part, dynamics } = convert([
+    note(1, 'quarter') + forward(4) + back(4) + F + note(1, 'quarter'),
+  ])
+
+  expect(dynamics).toEqual([['1/4']])
+  expect(part[0]?.sequences).toMatchObject([
+    { content: [{ duration: { base: 'quarter' } }, { duration: { base: 'quarter' } }] },
+  ])
+  expect(part[0]?.sequences[0]?.content).toHaveLength(2)
+})
+
+test('a mark after a <forward> inside a pickup stands where the <forward> ends', () => {
+  const { dynamics } = convert([note(1, 'quarter') + forward(1) + F, HALF], 4, ' implicit="yes"')
+
+  expect(dynamics).toEqual([['1/2'], []])
+})
+
+// Three eighth notes fit the measure, though the source gives each a half's time.
+describe('in a measure its notes run past the time signature of', () => {
+  const long = note(2, 'eighth', 2)
+  const REST = '<note><rest measure="yes"/><duration>7</duration><voice>1</voice></note>'
+
+  test.each([
+    ['with no <forward>', long + long + F + long],
+    ['before a <forward>', long + long + F + long + forward(3)],
+    ['after a <forward> past them', HALF + forward(5) + back(7) + long + long + F + long],
+    ['after a rest past them', REST + back(7) + long + long + F + long],
+  ])('a mark at a note keeps its place %s', (_, body) => {
+    expect(convert([body]).dynamics).toEqual([['1/1']])
+  })
+
+  test('a mark after a <forward> past the notes stands where they end', () => {
+    expect(convert([long + long + long + forward(1) + F]).dynamics).toEqual([['3/2']])
+  })
+})
+
+// The rest that writes the measure a second time makes it no longer.
+test('a mark after a rest that repeats the rest before it stands at the barline', () => {
+  const rest = (type: string) => `<note><rest/><duration>2</duration><voice>1</voice>${type}</note>`
+  const multi = attributes('<measure-style><multiple-rest>2</multiple-rest></measure-style>')
+  const { dynamics } = convert([
+    multi + rest('<type>half</type>') + rest('') + F,
+    '<note><rest measure="yes"/><duration>2</duration></note>',
+  ])
+
+  expect(dynamics).toEqual([['1/2'], []])
+})
