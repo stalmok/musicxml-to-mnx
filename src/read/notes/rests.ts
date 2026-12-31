@@ -157,7 +157,16 @@ export function readRest(note: RestNote, state: PartState, builder: MeasureBuild
   const carriesLyric = element.element.children.some((c) => c.name === 'lyric')
   const carriesSlurEnd = statesSlurEnd(element.element)
   const lasts = longerThan ? lengthOfTime(longerThan) : duration
-  const eventValue = written ?? (state.divisions?.assumed ? undefined : noteValueOf(lasts))
+  // No event holds a rest whose length no note value writes and whose drawn value
+  // is longer than the measure.
+  const drawnTooLong =
+    written !== undefined &&
+    measure !== undefined &&
+    noteValueOf(compareFractions(duration, measure) > 0 ? measure : duration) === undefined &&
+    compareFractions(lengthOf(written), measure) > 0
+  const eventValue = drawnTooLong
+    ? undefined
+    : (written ?? (state.divisions?.assumed ? undefined : noteValueOf(lasts)))
 
   // A rest the source marks as the measure's is the measure's rest only where
   // it is the whole of its voice. Early-music editions bar their parts at
@@ -169,12 +178,17 @@ export function readRest(note: RestNote, state: PartState, builder: MeasureBuild
   const markedCandidate =
     markedAsTheMeasure &&
     written !== undefined &&
+    !drawnTooLong &&
     !carriesSlurEnd &&
     !builder.restsTheMeasure(voice)
 
+  // Such a rest written over one that rests the measure already says it again.
+  const saidAgain = drawnTooLong && builder.restsTheMeasure(voice)
+
   const fillsMeasure =
-    (markedAsTheMeasure && !markedCandidate) ||
+    (markedAsTheMeasure && !markedCandidate && !saidAgain) ||
     drawnToTheMeasure ||
+    (drawnTooLong && lastsTheMeasure && soundsFirst && !saidAgain) ||
     unwritableLength !== undefined ||
     (longerThan !== undefined && !markedAsTheMeasure)
 

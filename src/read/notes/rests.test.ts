@@ -3344,3 +3344,87 @@ describe('a rest marked as the measure’s and longer than the time signature', 
     })
   })
 })
+
+// No note value writes 5/8 or 5/4, and the value the rest is drawn as is longer
+// than the measure, so no event can hold the rest.
+describe('a measure rest drawn as a value longer than a measure no note value writes', () => {
+  const GRACE =
+    '<note><grace/><pitch><step>C</step><octave>4</octave></pitch><type>eighth</type></note>'
+  const LYRIC = '<lyric><text>la</text></lyric>'
+  const ACCENT = '<notations><articulations><accent/></articulations></notations>'
+  const SLUR = '<notations><slur type="start"/></notations>'
+  const MARK = ' measure="yes"'
+  const inFive = (unit: number, body: string) =>
+    '<score-partwise><part id="P1"><measure number="1"><attributes><divisions>4</divisions>' +
+    `<time><beats>5</beats><beat-type>${String(unit)}</beat-type></time></attributes>` +
+    `${body}</measure></part></score-partwise>`
+  const read = (unit: number, body: string) => {
+    const { mnx, warnings } = convertValid(inFive(unit, body))
+    return {
+      sequences: mnx.parts[0]?.measures[0]?.sequences,
+      lost: warnings.map(({ code, element }) => [code, element]),
+    }
+  }
+
+  describe.each([
+    ['5/8, lasting the measure', 8, 10, 'whole', MARK],
+    ['5/8, lasting a whole', 8, 16, 'whole', MARK],
+    ['5/8, lasting the measure and not marked', 8, 10, 'whole', ''],
+    ['5/4, lasting the measure', 4, 20, 'breve', MARK],
+    ['5/4, lasting a breve', 4, 32, 'breve', MARK],
+  ])('in %s', (_, unit, duration, type, mark) => {
+    const rest = (carried: string, stated = `<type>${type}</type>`) =>
+      `<note><rest${mark}/><duration>${String(duration)}</duration>${stated}${carried}</note>`
+
+    test.each([
+      ['a lyric', LYRIC],
+      ['an accent', ACCENT],
+      ['the start of a slur', SLUR],
+    ])('is written on the sequence, and %s is reported', (_carries, carried) => {
+      const typed = read(unit, rest(carried))
+
+      expect(typed.sequences).toEqual([
+        { content: [], fullMeasure: { visualDuration: { base: type } } },
+      ])
+      expect(typed.lost).toEqual(read(unit, rest(carried, '')).lost)
+      expect(typed.lost).not.toEqual([])
+    })
+
+    test('is written once where its voice writes it again', () => {
+      const again = `<backup><duration>${String(duration)}</duration></backup>${rest('')}`
+      const { sequences, lost } = read(unit, rest('') + again)
+
+      expect(sequences).toEqual([{ content: [], fullMeasure: { visualDuration: { base: type } } }])
+      expect(lost).toContainEqual(['redundant:rest', 'rest'])
+    })
+
+    test.each([
+      ['before', GRACE, ''],
+      ['after', '', GRACE],
+    ])('is a space of the measure with a grace note %s it', (_side, before, after) => {
+      const typed = read(unit, before + rest('') + after)
+
+      expect(typed.sequences).toMatchObject([
+        {
+          content: (before ? ['grace', 'space'] : ['space', 'grace']).map((item) =>
+            item === 'space' ? { type: 'space', duration: [5, unit] } : { type: 'grace' },
+          ),
+        },
+      ])
+      expect(typed).toEqual(read(unit, before + rest('', '') + after))
+    })
+  })
+
+  // The event is as long as the source draws it, and no time signature bounds it.
+  test('stays an event with its lyric where no time signature is in force', () => {
+    const { mnx } = convertValid(
+      '<score-partwise><part id="P1"><measure number="1"><attributes><divisions>4</divisions>' +
+        `</attributes><note><rest${MARK}/><duration>10</duration><type>whole</type>${LYRIC}</note>` +
+        '</measure></part></score-partwise>',
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.sequences[0]?.content).toMatchObject([
+      { duration: { base: 'whole' }, rest: {} },
+    ])
+  })
+})
