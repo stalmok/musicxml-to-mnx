@@ -3441,6 +3441,24 @@ describe('a measure rest drawn as a value longer than a measure no note value wr
     expect(lost).toEqual([['inconsistent:voice', 'note']])
   })
 
+  // Two rests that fill half the measure each are not one rest of the measure.
+  test.each([
+    ['a rest', `<note><rest${MARK}/><duration>5</duration><type>whole</type></note>`],
+    [
+      'a note',
+      '<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration>' +
+        '<type>quarter</type></note>',
+    ],
+  ])('is refused where it lasts half the measure and %s follows it', (_, after) => {
+    const half =
+      `<note><rest${MARK}/><duration>5</duration><type>whole</type>` +
+      '<notations><fermata/></notations></note>'
+
+    expect(() => convertMusicXML(inFive(8, half + after))).toThrow(
+      /past the 5\/8 its time signature allows/,
+    )
+  })
+
   // A note value writes how long the rest lasts, or the value it is drawn as fits.
   test.each([
     ['5/8 lasting a half', 5, 8, 8, { base: 'half' }],

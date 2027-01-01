@@ -159,12 +159,13 @@ export function readRest(note: RestNote, state: PartState, builder: MeasureBuild
   const carriesLyric = element.element.children.some((c) => c.name === 'lyric')
   const carriesSlurEnd = statesSlurEnd(element.element)
   const lasts = longerThan ? lengthOfTime(longerThan) : duration
-  // No event holds a rest whose length no note value writes and whose drawn value
-  // is longer than the measure.
+  // No event holds a rest that lasts a measure no note value writes, where its
+  // drawn value is longer than the measure.
   const drawnTooLong =
     written !== undefined &&
     measure !== undefined &&
-    noteValueOf(compareFractions(duration, measure) > 0 ? measure : duration) === undefined &&
+    compareFractions(duration, measure) >= 0 &&
+    noteValueOf(measure) === undefined &&
     compareFractions(lengthOf(written), measure) > 0
   const eventValue = drawnTooLong
     ? undefined
