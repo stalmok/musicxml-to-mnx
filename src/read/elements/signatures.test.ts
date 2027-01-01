@@ -1862,25 +1862,26 @@ describe('a signature stated after the measure start that another part has in fo
   const divisions = attributes('<divisions>1</divisions>')
   const both = attributes(key(1) + time(2))
 
+  const scoreOf = (...parts: string[][]) =>
+    '<score-partwise><part-list>' +
+    parts
+      .map((_, at) => `<score-part id="P${String(at + 1)}"><part-name>P</part-name></score-part>`)
+      .join('') +
+    '</part-list>' +
+    parts
+      .map(
+        (measures, at) =>
+          `<part id="P${String(at + 1)}">` +
+          measures
+            .map((body, index) => `<measure number="${String(index + 1)}">${body}</measure>`)
+            .join('') +
+          '</part>',
+      )
+      .join('') +
+    '</score-partwise>'
+  const convertedParts = (...parts: string[][]) => convertValid(scoreOf(...parts)).mnx.parts
   function convert(...parts: string[][]) {
-    const source =
-      '<score-partwise><part-list>' +
-      parts
-        .map((_, at) => `<score-part id="P${String(at + 1)}"><part-name>P</part-name></score-part>`)
-        .join('') +
-      '</part-list>' +
-      parts
-        .map(
-          (measures, at) =>
-            `<part id="P${String(at + 1)}">` +
-            measures
-              .map((body, index) => `<measure number="${String(index + 1)}">${body}</measure>`)
-              .join('') +
-            '</part>',
-        )
-        .join('') +
-      '</score-partwise>'
-    const { mnx, warnings } = convertValid(source)
+    const { mnx, warnings } = convertValid(scoreOf(...parts))
     return {
       signatures: mnx.global.measures.map((measure) => {
         const { count, unit, display } = measure.time ?? {}
@@ -1952,6 +1953,48 @@ describe('a signature stated after the measure start that another part has in fo
     })
   })
 
+  // The first part holds its 3/4 for measure 3, and the second states it in measure 2.
+  describe('where the next measure of the first part only restates it', () => {
+    const first = [divisions + attributes(time(4)) + note(4), note(3) + attributes(time(3))]
+    const second = [divisions + attributes(time(4)) + note(4), attributes(time(3)) + note(3)]
+    const reported = (last: string) =>
+      convert([...first, note(3), note(3)], [...second, note(3), last]).warnings
+
+    test('reports another part that leaves it', () => {
+      expect(reported(attributes(time(4)) + note(4))).toEqual([
+        'unrepresentable:cross-part-time P2',
+        'unrepresentable:cross-part-time P2',
+      ])
+    })
+
+    test('reports nothing of another part that restates it', () => {
+      expect(reported(attributes(time(3)) + note(3))).toEqual([
+        'unrepresentable:cross-part-time P2',
+      ])
+    })
+  })
+
+  // A hidden rest is a space no longer than the time signature the score has.
+  test('leaves the length of a measure to the part that changes its time signature', () => {
+    const hidden = '<note print-object="no"><rest measure="yes"/><duration>4</duration></note>'
+    const four = attributes(time(4))
+    const three = attributes(time(3))
+    const spaces = (...parts: string[][]) =>
+      JSON.stringify(convertedParts(...parts)[0]?.measures[1]?.sequences)
+
+    // Held for measure 2, where it changes nothing.
+    expect(
+      spaces([divisions + rest(4) + four, hidden], [divisions + four + note(4), three + note(3)]),
+    ).toContain('[3,4]')
+    // Stated at the start of measure 2.
+    expect(
+      spaces(
+        [divisions + four + rest(4), four + hidden],
+        [divisions + four + note(4), three + note(3)],
+      ),
+    ).toContain('[1,1]')
+  })
+
   // The late statement changes nothing, so the change at the next measure
   // stands whichever part states it.
   test('leaves the change another part states at the next measure', () => {
@@ -1959,15 +2002,13 @@ describe('a signature stated after the measure start that another part has in fo
     const late = [divisions + rest(2) + both, note(3), note(3)]
     const expected = ['key 1 2/4', 'key 2 3/4', '']
 
-    const after = convert(changing, late)
-    expect(after.signatures).toEqual(expected)
-    expect(after.warnings).toEqual([
-      'unrepresentable:cross-part-key P2',
-      'unrepresentable:cross-part-time P2',
-    ])
-    const before = convert(late, changing)
-    expect(before.signatures).toEqual(expected)
-    expect(before.warnings).toEqual(['unrepresentable:cross-part-key P2'])
+    for (const read of [convert(changing, late), convert(late, changing)]) {
+      expect(read.signatures).toEqual(expected)
+      expect(read.warnings).toEqual([
+        'unrepresentable:cross-part-key P2',
+        'unrepresentable:cross-part-time P2',
+      ])
+    }
   })
 
   test('is compared with the signature in force, not with the first one', () => {

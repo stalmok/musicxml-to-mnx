@@ -381,12 +381,15 @@ function settleGlobalMeasures(
   { warnings, path }: ScoreContext,
 ): GlobalMeasure[] {
   const merged: ReadGlobalMeasure[] = []
+  // What the parts before state, with the time signatures that only restate the score's.
+  let statedTimes: readonly Pick<ReadGlobalMeasure, 'time'>[] = []
   const ends = (readings[0]?.ends ?? []).map((_, index) =>
     longest(readings.map((reading) => reading.ends[index] as Fraction)),
   )
   readings.forEach(({ element, globals: read, part, ends: partEnds }, index) => {
     const globals = marksAtScoreEnds(read, partEnds, ends)
-    const differences = timeDifferences(merged, globals)
+    const differences = timeDifferences(statedTimes, globals)
+    statedTimes = globals.map(({ time }, at) => ({ time: statedTimes[at]?.time ?? time }))
     mergeGlobalMeasures(
       merged,
       globals,

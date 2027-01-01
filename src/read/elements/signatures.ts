@@ -701,7 +701,7 @@ function readMeasureTimes(
   const converted = stated ?? carried.converted
   const changed = lastLate?.time
   return {
-    times: { inForce: opens, stated, held: !atStart && carried.held !== undefined },
+    times: { inForce: opens, stated, held: !atStart },
     next: {
       inForce: lastLate ? lastLate.time : opens,
       converted,
@@ -807,8 +807,8 @@ function keysInForce(
  * the measure.
  */
 export function timeDifferences(
-  target: readonly ReadGlobalMeasure[],
-  found: readonly ReadGlobalMeasure[],
+  target: readonly Pick<ReadGlobalMeasure, 'time'>[],
+  found: readonly Pick<ReadGlobalMeasure, 'time'>[],
 ): (TimeDifference | undefined)[] {
   let inScore: TimeSignature | undefined
   let inPart: TimeSignature | undefined
