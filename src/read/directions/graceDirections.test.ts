@@ -705,14 +705,24 @@ describe('the end of a span among the grace notes of two voices', () => {
     const over = (...directions: string[]) => directions.map((each) => each + note()).join('')
 
     test.each([
-      ['has no later stop', over(start, named(start), stop, stop)],
-      ['has a later stop of another voice', over(start, named(start), stop, named(stop, 3))],
+      ['has no later stop', over(start, named(start), stop, stop), 0],
+      ['has a later stop of another voice', over(start, named(start), stop, named(stop, 3)), 0],
       [
         'has a later stop, as the older one has',
         over(named(start, 1), named(start), stop, named(stop, 1), named(stop)),
+        1,
       ],
-    ])('is that of the newest one where it %s', (_, body) => {
-      expect(spanOf(body).ends).toEqual([place(3, 4), place(1, 2)])
+      [
+        'names no voice and the stop names another',
+        over(named(start), start, named(stop, 3), stop),
+        0,
+      ],
+    ])('is that of the newest one where it %s', (_, body, left) => {
+      const { ends, lost } = spanOf(body)
+
+      expect(ends).toEqual([place(3, 4), place(1, 2)])
+      // A stop left with no hairpin to end is reported.
+      expect(lost).toHaveLength(left)
     })
 
     test('is that of the older one where the voice of the newest stops it later', () => {

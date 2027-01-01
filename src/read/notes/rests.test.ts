@@ -3441,6 +3441,23 @@ describe('a measure rest drawn as a value longer than a measure no note value wr
     expect(lost).toEqual([['inconsistent:voice', 'note']])
   })
 
+  // A note value writes how long the rest lasts, or the value it is drawn as fits.
+  test.each([
+    ['5/8 lasting a half', 5, 8, 8, { base: 'half' }],
+    ['4/4 lasting five eighths', 4, 4, 10, { base: 'whole' }],
+  ])('stays an event with its lyric in %s', (_, beats, unit, duration, value) => {
+    const { mnx } = convertValid(
+      '<score-partwise><part id="P1"><measure number="1"><attributes><divisions>4</divisions>' +
+        `<time><beats>${String(beats)}</beats><beat-type>${String(unit)}</beat-type></time>` +
+        `</attributes><note><rest${MARK}/><duration>${String(duration)}</duration>` +
+        `<type>whole</type>${LYRIC}</note></measure></part></score-partwise>`,
+    )
+
+    expect(mnx.parts[0]?.measures[0]?.sequences[0]?.content).toMatchObject([
+      { duration: value, rest: {}, lyrics: {} },
+    ])
+  })
+
   // The event is as long as the source draws it, and no time signature bounds it.
   test('stays an event with its lyric where no time signature is in force', () => {
     const { mnx } = convertValid(

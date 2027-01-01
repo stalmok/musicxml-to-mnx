@@ -237,13 +237,19 @@ describe('in a measure its notes run past the time signature of', () => {
 })
 
 // The rest that writes the measure a second time makes it no longer.
-test('a mark after a rest that repeats the rest before it stands at the barline', () => {
+test.each([
+  ['at the barline', 2],
+  ['at the end of a shorter measure', 4],
+])('a mark after a rest that repeats the rest before it stands %s', (_, beats) => {
   const rest = (type: string) => `<note><rest/><duration>2</duration><voice>1</voice>${type}</note>`
   const multi = attributes('<measure-style><multiple-rest>2</multiple-rest></measure-style>')
-  const { dynamics } = convert([
-    multi + rest('<type>half</type>') + rest('') + F,
-    '<note><rest measure="yes"/><duration>2</duration></note>',
-  ])
+  const { dynamics } = convert(
+    [
+      multi + rest('<type>half</type>') + rest('') + F,
+      `<note><rest measure="yes"/><duration>${String(beats)}</duration></note>`,
+    ],
+    beats,
+  )
 
   expect(dynamics).toEqual([['1/2'], []])
 })
