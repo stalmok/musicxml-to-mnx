@@ -3390,12 +3390,19 @@ describe('a measure rest drawn as a value longer than a measure no note value wr
       expect(typed.lost).not.toEqual([])
     })
 
-    test('is written once where its voice writes it again', () => {
-      const again = `<backup><duration>${String(duration)}</duration></backup>${rest('')}`
+    test.each([
+      ['as it is', `<type>${type}</type>`],
+      ['with no value', ''],
+    ])('keeps a second one %s as a line of its own', (_second, stated) => {
+      const again = `<backup><duration>${String(duration)}</duration></backup>${rest('', stated)}`
       const { sequences, lost } = read(unit, rest('') + again)
 
-      expect(sequences).toEqual([{ content: [], fullMeasure: { visualDuration: { base: type } } }])
-      expect(lost).toContainEqual(['redundant:rest', 'rest'])
+      expect(sequences).toMatchObject([
+        { content: [], fullMeasure: { visualDuration: { base: type } } },
+        { content: [], fullMeasure: {} },
+      ])
+      expect(lost).toContainEqual(['inconsistent:voice', 'note'])
+      expect(lost.map(([code]) => code)).not.toContain('redundant:rest')
     })
 
     test.each([
@@ -3413,6 +3420,25 @@ describe('a measure rest drawn as a value longer than a measure no note value wr
       ])
       expect(typed).toEqual(read(unit, before + rest('', '') + after))
     })
+  })
+
+  test('keeps the rest its voice writes on another staff, and the fermata on it', () => {
+    const rest = (staff: number, carried = '') =>
+      `<note><rest${MARK}/><duration>10</duration><voice>1</voice><type>whole</type>` +
+      `<staff>${String(staff)}</staff>${carried}</note>`
+    const { sequences, lost } = read(
+      8,
+      '<attributes><staves>2</staves></attributes>' +
+        rest(1) +
+        '<backup><duration>10</duration></backup>' +
+        rest(2, '<notations><fermata/></notations>'),
+    )
+
+    expect(sequences).toMatchObject([
+      { staff: 1, content: [], fullMeasure: {} },
+      { staff: 2, content: [], fullMeasure: { fermata: {} } },
+    ])
+    expect(lost).toEqual([['inconsistent:voice', 'note']])
   })
 
   // The event is as long as the source draws it, and no time signature bounds it.

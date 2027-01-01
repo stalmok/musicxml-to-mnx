@@ -78,6 +78,8 @@ export type RestReading =
       unwritableLength: Fraction | undefined
       /** The time signature in force, where the rest is longer than it says. */
       longerThan: TimeSignature | undefined
+      /** Whether the value it is drawn as is longer than a measure no note value writes. */
+      drawnTooLong: boolean
       /** Whether the source marks the rest as the measure's. */
       marked: boolean
     }
@@ -182,13 +184,10 @@ export function readRest(note: RestNote, state: PartState, builder: MeasureBuild
     !carriesSlurEnd &&
     !builder.restsTheMeasure(voice)
 
-  // Such a rest written over one that rests the measure already says it again.
-  const saidAgain = drawnTooLong && builder.restsTheMeasure(voice)
-
   const fillsMeasure =
-    (markedAsTheMeasure && !markedCandidate && !saidAgain) ||
+    (markedAsTheMeasure && !markedCandidate) ||
     drawnToTheMeasure ||
-    (drawnTooLong && lastsTheMeasure && soundsFirst && !saidAgain) ||
+    (drawnTooLong && lastsTheMeasure && soundsFirst) ||
     unwritableLength !== undefined ||
     (longerThan !== undefined && !markedAsTheMeasure)
 
@@ -226,6 +225,7 @@ export function readRest(note: RestNote, state: PartState, builder: MeasureBuild
       needsEvent: carriesLyric || carriesSlurEnd,
       unwritableLength,
       longerThan,
+      drawnTooLong,
       marked: markedAsTheMeasure,
     }
   }
@@ -254,8 +254,13 @@ function reportRestLength(
  * A note value writes how long it lasts, so with more after it the source can
  * mean a longer measure. A rest marked as the measure's fills it whatever follows.
  */
-export function restsAlone({ longerThan, unwritableLength, marked }: FillsMeasure): boolean {
-  return longerThan !== undefined && unwritableLength === undefined && !marked
+export function restsAlone({
+  longerThan,
+  unwritableLength,
+  drawnTooLong,
+  marked,
+}: FillsMeasure): boolean {
+  return drawnTooLong || (longerThan !== undefined && unwritableLength === undefined && !marked)
 }
 
 const longerThanMeasure = ({ count, unit }: TimeSignature): string =>
