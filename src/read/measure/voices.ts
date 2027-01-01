@@ -76,7 +76,7 @@ export class MeasureBuilder {
    */
   readonly #carriedTremolos: Set<string | undefined>
   readonly #timeline = new MeasureTimeline()
-  readonly #cursor = new MeasureCursor()
+  readonly #cursor: MeasureCursor
   /**
    * What a chord member joins: the event written last, in whatever voice. A
    * rest written last, whether it fills the measure or is passed over,
@@ -98,7 +98,10 @@ export class MeasureBuilder {
     lines: PartLines,
     /** The rests of the measure, to find one that writes it a second time. */
     readonly repeatedRests: RepeatedRests,
+    /** Where the score's time signature puts the barline, if one is in force. */
+    barline: Fraction | undefined,
   ) {
+    this.#cursor = new MeasureCursor(barline)
     this.#lines = lines
     this.#carriedStops = [...carried.tupletStops]
     this.#carriedTremolos = new Set(carried.tremolos)
@@ -128,11 +131,6 @@ export class MeasureBuilder {
   /** See MeasureCursor.end. */
   end(): Fraction {
     return this.#cursor.end()
-  }
-
-  /** See MeasureCursor.endRestAt. */
-  endRestAt(barline: Fraction): void {
-    this.#cursor.endRestAt(barline)
   }
 
   /**
@@ -352,7 +350,8 @@ export class MeasureBuilder {
     this.#timeline.add(start, staff, false)
     builder.tuplets.addTremoloNote(event, duration)
     builder.end = addFractions(start, duration)
-    this.#cursor.moveTo(builder.end)
+    if (event.body.kind === 'rest') this.#cursor.moveTo(builder.end)
+    else this.#cursor.moveToNoteEnd(builder.end)
     return { event, start, duration }
   }
 
@@ -615,7 +614,8 @@ export class MeasureBuilder {
       lines: this.#lines,
       carriedStops: this.#carriedStops,
       unnamedNote: this.#unnamedNote,
-      furthest: this.#cursor.end(),
+      furthest: this.#cursor.furthest(),
+      end: this.#cursor.end(),
     }
     return finishMeasure(measure, opening, settleSpanCovers, kit, context, line)
   }

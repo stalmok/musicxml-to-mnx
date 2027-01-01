@@ -27,8 +27,10 @@ export interface ReadMeasure {
   readonly carriedStops: readonly CarriedTupletStop[]
   /** The first note naming no voice, for the report where others name one. */
   readonly unnamedNote: XmlElement | undefined
-  /** The furthest the cursor ran in the measure. See MeasureCursor.end. */
+  /** The furthest the cursor ran in the measure. */
   readonly furthest: Fraction
+  /** Where the music of the measure ends. See MeasureCursor.end. */
+  readonly end: Fraction
 }
 
 /**
@@ -88,12 +90,10 @@ export function finishMeasure(
 
   // A pickup measure's beats line up with the barline it ends on, and it
   // has no silence past its own end.
-  const furthest = measure.furthest
+  const { furthest, end } = measure
   const { anchor, signature, scoreSignature } = opening
   const length =
-    anchor === 'start' && signature && compareFractions(signature, furthest) > 0
-      ? signature
-      : furthest
+    anchor === 'start' && signature && compareFractions(signature, end) > 0 ? signature : end
   settleFillingRests(measure, scoreSignature)
   // A bracket takes in no silence past the score's time signature, since a
   // measure that runs past it is refused.
@@ -102,7 +102,7 @@ export function finishMeasure(
   settleBrackets(
     measure,
     {
-      beatsFrom: anchor === 'end' ? length : fraction(0),
+      beatsFrom: anchor === 'end' ? furthest : fraction(0),
       bound,
       written: scoreSignature,
     },

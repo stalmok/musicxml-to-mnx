@@ -180,15 +180,15 @@ its last measure is read. It also holds the reads that look ahead over a part.
 `measure/` holds the measure builder, which puts each note in a line of its voice and
 settles the measure once it is whole. The way in is `measure/voices.ts`.
 
-| Module                       | Responsibility                                                                                                                                                                          |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `measure/voices.ts`          | Put each note in a line of its voice. Open a line laid over the voice where it still sounds.                                                                                            |
-| `measure/cursor.ts`          | Track the cursor through a measure. Report a `<backup>` that reaches before the measure start once something is written there.                                                          |
-| `measure/voiceLine.ts`       | Hold what each line of a voice writes in a measure. Define the `VoiceLine` a note writes through, which closes the tuplets and two-note tremolos open in its line.                      |
-| `measure/finishedMeasure.ts` | Settle a measure once it is whole. Close what is still open at the barline, settle brackets and measure rests, write or hold hidden rests as spaces, and state each line as a sequence. |
-| `measure/restForms.ts`       | Settle how each voice's measure rest is written once the measure is whole.                                                                                                              |
-| `measure/repeatedRests.ts`   | Find the rest that writes the first measure of a multi-measure rest a second time, for the measure builder and the walk ahead of it.                                                    |
-| `measure/tupletTracker.ts`   | Track the tuplets and two-note tremolos open in a voice.                                                                                                                                |
+| Module                       | Responsibility                                                                                                                                                                                                        |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `measure/voices.ts`          | Put each note in a line of its voice. Open a line laid over the voice where it still sounds.                                                                                                                          |
+| `measure/cursor.ts`          | Track the cursor through a measure. Give where the measure ends, and where a mark at the cursor stands, which is no later. Report a `<backup>` that reaches before the measure start once something is written there. |
+| `measure/voiceLine.ts`       | Hold what each line of a voice writes in a measure. Define the `VoiceLine` a note writes through, which closes the tuplets and two-note tremolos open in its line.                                                    |
+| `measure/finishedMeasure.ts` | Settle a measure once it is whole. Close what is still open at the barline, settle brackets and measure rests, write or hold hidden rests as spaces, and state each line as a sequence.                               |
+| `measure/restForms.ts`       | Settle how each voice's measure rest is written once the measure is whole.                                                                                                                                            |
+| `measure/repeatedRests.ts`   | Find the rest that writes the first measure of a multi-measure rest a second time, for the measure builder and the walk ahead of it.                                                                                  |
+| `measure/tupletTracker.ts`   | Track the tuplets and two-note tremolos open in a voice.                                                                                                                                                              |
 
 `notes/` reads a `<note>` into the measure builder. The way in is `notes/notes.ts`.
 
