@@ -475,7 +475,8 @@ export class SpannerResolver implements PartCollector {
         endOverGraceNotes: (open, stop) => (stopsPastGraceNotes(open, stop) ? 0 : undefined),
         claim: {
           prefers: inOneVoice,
-          inVoice: inOneVoice,
+          voiceOf: ({ directionVoice, staff }) =>
+            directionVoice === undefined ? undefined : `${String(staff)} ${directionVoice}`,
           owns: openedIn,
           reaches: () => true,
         },
