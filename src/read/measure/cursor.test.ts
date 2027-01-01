@@ -173,6 +173,50 @@ test('a mark after a <forward> inside a pickup stands where the <forward> ends',
   expect(dynamics).toEqual([['1/2'], []])
 })
 
+// A mark can be written before what runs past the barline, and drawn after it.
+describe('a mark with an offset before a rest longer than the measure', () => {
+  const rest = (stated: string, duration = 4) =>
+    `<note><rest${stated}/><duration>${String(duration)}</duration><voice>1</voice></note>`
+  const MARKED = rest(' measure="yes"')
+
+  test.each([
+    ['to the barline', 2, [['1/2'], []]],
+    ['past the barline, inside the rest', 3, [['1/2'], []]],
+    ['to the end of the rest', 4, [['1/2'], []]],
+    ['past the end of the rest', 5, [[], ['1/4']]],
+    ['inside the measure', 1, [['1/4'], []]],
+  ])('is counted %s', (_, offset, dynamics) => {
+    expect(convert([direction(FORTE, offset) + MARKED, HALF]).dynamics).toEqual(dynamics)
+  })
+
+  test('stands at the barline before a rest that no note value writes', () => {
+    expect(convert([direction(FORTE, 3) + rest('', 5), HALF]).dynamics).toEqual([['1/2'], []])
+  })
+
+  test('stands at the barline where another voice writes the rest', () => {
+    const { dynamics } = convert([direction(FORTE, 3) + LOWER_HALF + back(2) + MARKED, HALF])
+
+    expect(dynamics).toEqual([['1/2'], []])
+  })
+
+  test('ends a hairpin at the barline', () => {
+    const { part, score } = convert([
+      direction('<wedge type="crescendo"/>') + direction('<wedge type="stop"/>', 3) + MARKED,
+      HALF,
+    ])
+
+    expect(part[0]?.dynamics).toMatchObject([{ end: { measure: score[0]?.id, position: BARLINE } }])
+  })
+})
+
+// The measure is full where the <forward> starts, so it draws nothing in it.
+test.each([
+  ['before', direction(FORTE, 3) + HALF + forward(2)],
+  ['after', HALF + forward(2) + back(2) + direction(FORTE, 1)],
+])('a <forward> from the barline moves no mark %s it', (_, body) => {
+  expect(convert([body, HALF]).dynamics).toEqual([[], ['1/4']])
+})
+
 // Three eighth notes fit the measure, though the source gives each a half's time.
 describe('in a measure its notes run past the time signature of', () => {
   const long = note(2, 'eighth', 2)

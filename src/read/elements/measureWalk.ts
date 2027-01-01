@@ -1,8 +1,8 @@
 // The cursor through a measure, walked ahead of the reader to find where the
-// measure's statements stand in time, and where a pickup ends. The cursor moves
-// by the rules the measure builder's does. The part reader reports or refuses whatever is
-// broken, so nothing here reports anything, and a value it cannot read counts
-// as nothing.
+// measure's statements stand in time, and where a measure and a pickup end. The
+// cursor moves by the rules the measure builder's does. The part reader reports
+// or refuses whatever is broken, so nothing here reports anything, and a value
+// it cannot read counts as nothing.
 
 import { unlessRefused } from '../../errors.js'
 import { addFractions, compareFractions, fraction, isZero, negate } from '../../fraction.js'
@@ -10,6 +10,8 @@ import type { Fraction } from '../../fraction.js'
 import type { XmlElement } from '../../xml/parse.js'
 import { attribute, child, children, peeking } from '../../xml/tree.js'
 import { ASSUMED_DIVISIONS, lengthOfDuration, readDivisions } from '../part/divisions.js'
+import { later } from '../shared/places.js'
+import type { MeasureEnds } from '../shared/places.js'
 import type { PlacedAttributes } from '../part/partTransposition.js'
 import { RepeatedRests } from '../measure/repeatedRests.js'
 import { writtenValueOf } from '../notes/writtenValues.js'
@@ -63,6 +65,31 @@ export function walkMeasure(
     reach(found, from, cursor, furthest)
   }
   return inForce
+}
+
+/**
+ * Where a measure that opens in `divisions` ends. The score's time signature puts
+ * its barline at `barline`, if one is in force.
+ */
+export function measureEnds(
+  measure: XmlElement,
+  divisions: Fraction | undefined,
+  barline: Fraction | undefined,
+): MeasureEnds {
+  return peeking(() => {
+    let music = fraction(0)
+    let source = fraction(0)
+    walkMeasure(measure, divisions ?? ASSUMED_DIVISIONS, (found, from, to, furthest) => {
+      // The measure does not grow by a rest that repeats the rests before it.
+      if (compareFractions(to, furthest) > 0) return
+      // A grace note takes no time, so it makes no measure longer.
+      const sounds = found.name === 'note' && !child(found, 'rest') && !child(found, 'grace')
+      const inMeasure = !barline || sounds || compareFractions(to, barline) <= 0
+      music = later(music, inMeasure ? to : barline)
+      if (inMeasure || compareFractions(from, barline) < 0) source = later(source, to)
+    })
+    return { music, source: later(source, music) }
+  })
 }
 
 /** Whether an <attributes> can change the transposition the notes follow. */

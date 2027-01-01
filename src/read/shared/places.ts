@@ -75,3 +75,26 @@ export function graceIndexOf<Index extends GraceIndex>({
 export function settleGraceIndex(graceIndex: GraceIndex | undefined): { graceIndex?: number } {
   return graceIndex === undefined || graceIndex === 'before all' ? {} : { graceIndex }
 }
+
+/** The earlier of two points in a measure. */
+export const earlier = (one: Fraction, other: Fraction): Fraction =>
+  compareFractions(one, other) < 0 ? one : other
+
+/** The later of two points in a measure. */
+export const later = (one: Fraction, other: Fraction): Fraction =>
+  compareFractions(one, other) > 0 ? one : other
+
+/** Where a measure ends, which the walk ahead of the reader finds. */
+export interface MeasureEnds {
+  /**
+   * Where the music of the measure ends. A rest or a <forward> past the barline
+   * ends at the barline, however long the source makes it. Only notes make a
+   * measure longer than its time signature.
+   */
+  readonly music: Fraction
+  /**
+   * Where the source's measure ends, which is as far as a rest or a <forward>
+   * that starts before the barline runs.
+   */
+  readonly source: Fraction
+}
