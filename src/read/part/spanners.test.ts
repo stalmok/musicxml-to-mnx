@@ -1534,6 +1534,39 @@ describe('a tie stated only as <tied>', () => {
     expect(third?.ties).toEqual([])
   })
 
+  // The start says where the tie begins. A "continue" beside it can also end a
+  // tie from the note before, and says nothing more where there is none.
+  test.each([
+    ['after the start', '<tied type="start"/><tied type="continue"/>'],
+    ['before the start', '<tied type="continue"/><tied type="start"/>'],
+  ])('starts one tie for a continue written %s', (_, tieds) => {
+    const both = note('C', `<notations>${tieds}</notations>`)
+    const first = read(measures(DIVISIONS + both + note('C', tiedOnly('stop'))))
+    expect(first.notes.map((one) => one.ties.length)).toEqual([1, 0])
+    expect(first.warnings).toEqual([])
+
+    const middle = read(
+      measures(DIVISIONS + note('C', tiedOnly('start')) + both + note('C', tiedOnly('stop'))),
+    )
+    expect(middle.notes.map((one) => one.ties.length)).toEqual([1, 1, 0])
+    expect(middle.warnings).toEqual([])
+  })
+
+  test('ends one tie and starts one for a continue beside a stop', () => {
+    const both = note('C', '<notations><tied type="stop"/><tied type="continue"/></notations>')
+    const joined = read(
+      measures(DIVISIONS + note('C', tiedOnly('start')) + both + note('C', tiedOnly('stop'))),
+    )
+    expect(joined.notes.map((one) => one.ties.length)).toEqual([1, 1, 0])
+    expect(joined.warnings).toEqual([])
+
+    const leadingNowhere = read(measures(DIVISIONS + note('C', tiedOnly('start')) + both))
+    expect(leadingNowhere.notes.map((one) => one.ties.length)).toEqual([1, 0])
+    expect(leadingNowhere.warnings.map((w) => w.message)).toEqual([
+      'A tie starts on a note that nothing ties to, and is not carried over.',
+    ])
+  })
+
   test('carries the side it is drawn on, as a sounded tie does', () => {
     const { notes } = read(
       measures(
@@ -3613,7 +3646,7 @@ describe('pairing ties by time', () => {
             drawn: true,
           },
         }
-      : { ...place, kind, stop: { note, sides: [], drawn: true } }
+      : { ...place, kind, stop: { note, sides: [], drawn: true, inferred: false } }
   }
   const joined = (...ends: LinedTieEnd[]): string[][] => joinedOwning(() => false, ...ends)
   const joinedOwning = (
