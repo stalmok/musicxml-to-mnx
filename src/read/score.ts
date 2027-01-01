@@ -100,10 +100,13 @@ import { MeasureRepeats } from './elements/measureRepeats.js'
 import { MultimeasureRests, settleMultimeasureRests } from './score/multimeasureRests.js'
 import type { PartCollector } from './part/partCollector.js'
 import { canShareNote, settleGraceIndex } from './shared/places.js'
-import { lengthOfTime, sameMeter } from './part/partSignatures.js'
+import { lengthOfTime, sameMeter, TIME } from './part/partSignatures.js'
+import type { HeldSignatures } from './part/partSignatures.js'
 import { RepeatedRests } from './measure/repeatedRests.js'
 import {
+  changesToScore,
   MeasureSignatures,
+  reportMoved,
   scoreTimesInForce,
   timesInForce,
   settleKeysAcrossParts,
@@ -137,6 +140,8 @@ interface PartReading {
   globals: readonly ReadGlobalMeasure[]
   /** The keys each measure writes after its start. */
   lateKeys: readonly (readonly LateSignature<Key>[])[]
+  /** The signatures each measure takes from the one before. */
+  held: readonly HeldSignatures[]
   /** The instruments the part is split into, where it changes between them. */
   instruments: PlayedInstruments | undefined
   /** The staves of the part the source hides. */
@@ -181,6 +186,7 @@ interface MeasureReading {
   measure: ReadPartMeasure
   global: ReadGlobalMeasure
   lateKeys: readonly LateSignature<Key>[]
+  held: HeldSignatures
   /**
    * The <sound tempo> statements this measure made, held until every part has
    * been read and the marks the score draws are known.
@@ -207,10 +213,11 @@ export function readScore(root: XmlElement, warnings: WarningCollector): Score {
   reader.reportUnread(context)
 
   const readings = readParts(root, partList, lyricLines, context)
-  const keys = settleKeys(readings)
+  const keys = settleKeys(readings, warnings)
+  const times = settleTimes(readings, warnings)
   const flips = keys.parts.map((part) => part.flips)
-  const globalMeasures = settleGlobalMeasures(readings, keys, context)
-  requireMeasuresWithinTime(readings)
+  const globalMeasures = settleGlobalMeasures(readings, keys, times, context)
+  requireMeasuresWithinTime(readings, times)
   reportUnwrittenParts(partList, readings, warnings)
 
   // MNX reads a measure stating no key, and none before it, as C major.
@@ -297,7 +304,7 @@ function readParts(
   const partElements = children(root, 'part')
   requireEqualMeasureCounts(partElements, context.path)
   const partTimes = partElements.map(timesInForce)
-  const scoreTimes = scoreTimesInForce(partTimes.map((times) => times.map(({ stated }) => stated)))
+  const scoreTimes = scoreTimesInForce(changesToScore(TIME, partTimes))
   // A measure is read in the part's own time signature, or else the score's.
   const timedParts = partElements.map((element, part) => {
     const ownTimes = partTimes[part] as MeasureTimes[]
@@ -319,13 +326,17 @@ function readParts(
 }
 
 /** Settles the keys the parts state against each other. */
-function settleKeys(readings: readonly PartReading[]): ReturnType<typeof settleKeysAcrossParts> {
+function settleKeys(
+  readings: readonly PartReading[],
+  warnings: WarningCollector,
+): ReturnType<typeof settleKeysAcrossParts> {
   // Held by position rather than by part id, which two parts can share.
   return settleKeysAcrossParts(
-    readings.map(({ globals, lateKeys, part, instruments }) => {
+    readings.map(({ globals, held, lateKeys, part, instruments }) => {
       const stretches = instruments && new Stretches(instruments)
       return {
         globals,
+        held,
         instruments: {
           transpositions: instruments?.instruments.map(({ transposition }) => transposition) ?? [
             part.transposition,
@@ -337,7 +348,26 @@ function settleKeys(readings: readonly PartReading[]): ReturnType<typeof settleK
         strikesKit: part.kit.size > 0,
       }
     }),
+    warnings,
   )
+}
+
+/** The time signatures each part changes the score to, by part and measure. */
+type TimeChanges = readonly (readonly (TimeSignature | undefined)[])[]
+
+/** Settles the time signatures the parts state against each other. */
+function settleTimes(readings: readonly PartReading[], warnings: WarningCollector): TimeChanges {
+  const held = readings.map((reading) => reading.held.map(({ time }) => time))
+  const changes = changesToScore(
+    TIME,
+    readings.map(({ globals }, part) =>
+      globals.map(({ time }, at) => ({ stated: time, held: held[part]?.[at] !== undefined })),
+    ),
+  )
+  held.forEach((times, part) => {
+    reportMoved(TIME, times, changes[part] ?? [], warnings)
+  })
+  return changes
 }
 
 /**
@@ -347,6 +377,7 @@ function settleKeys(readings: readonly PartReading[]): ReturnType<typeof settleK
 function settleGlobalMeasures(
   readings: readonly PartReading[],
   keys: ReturnType<typeof settleKeysAcrossParts>,
+  timeChanges: TimeChanges,
   { warnings, path }: ScoreContext,
 ): GlobalMeasure[] {
   const merged: ReadGlobalMeasure[] = []
@@ -355,7 +386,7 @@ function settleGlobalMeasures(
   )
   readings.forEach(({ element, globals: read, part, ends: partEnds }, index) => {
     const globals = marksAtScoreEnds(read, partEnds, ends)
-    const times = timeDifferences(merged, globals)
+    const differences = timeDifferences(merged, globals)
     mergeGlobalMeasures(
       merged,
       globals,
@@ -364,7 +395,8 @@ function settleGlobalMeasures(
       {
         ...(keys.parts[index] as KeysAcrossParts),
         keys: keys.keys,
-        timeDifferenceAt: (at) => times[at],
+        times: timeChanges[index] ?? [],
+        timeDifferenceAt: (at) => differences[at],
       },
       warnings,
     )
@@ -619,8 +651,11 @@ function requireEqualMeasureCounts(parts: readonly XmlElement[], path: DocumentP
 // error. The score's time signature is the one in force, not the part's. The
 // length is the converted sequence's, which runs longer than the source's
 // where a written value or a tuplet's ratio is converted over a <duration>.
-function requireMeasuresWithinTime(readings: readonly PartReading[]): void {
-  const times = scoreTimesInForce(readings.map(({ globals }) => globals.map(({ time }) => time)))
+function requireMeasuresWithinTime(
+  readings: readonly PartReading[],
+  timeChanges: TimeChanges,
+): void {
+  const times = scoreTimesInForce(timeChanges)
   for (const reading of readings) {
     reading.extents.forEach(({ lasts, path, line }, index) => {
       const time = times[index]
@@ -629,7 +664,7 @@ function requireMeasuresWithinTime(readings: readonly PartReading[]): void {
       }
       throw new MusicXMLError(
         `This measure converts to ${describeLength(lasts)}, past the ` +
-          `${String(time.count)}/${String(time.unit)} ${boundBy(time, readings, reading, index)}. ` +
+          `${String(time.count)}/${String(time.unit)} ${boundBy(time, readings, timeChanges, reading, index)}. ` +
           'MNX treats a measure that runs past its time signature as an error.',
         { path, line },
       )
@@ -645,14 +680,15 @@ function requireMeasuresWithinTime(readings: readonly PartReading[]): void {
 function boundBy(
   time: TimeSignature,
   readings: readonly PartReading[],
+  timeChanges: TimeChanges,
   part: PartReading,
   index: number,
 ): string {
   const own = part.ownTimes[index]?.inForce
   if (own && sameMeter(own, time)) return 'its time signature allows'
   // The last measure each part states one at.
-  const stating = readings.map(({ globals }) =>
-    Math.max(...globals.slice(0, index + 1).flatMap(({ time }, at) => (time ? [at] : []))),
+  const stating = timeChanges.map((changes) =>
+    Math.max(...changes.slice(0, index + 1).flatMap((time, at) => (time ? [at] : []))),
   )
   const from = Math.max(...stating)
   const source = readings[stating.indexOf(from)] as PartReading
@@ -731,6 +767,7 @@ function readPart(
     ownTimes,
     globals: readings.map((reading) => reading.global),
     lateKeys: readings.map((reading) => reading.lateKeys),
+    held: readings.map((reading) => reading.held),
     soundTempos: readings.map((reading) => reading.soundTempos),
     undrawn: readings.map((reading) => reading.undrawn),
     ends: readings.map((reading) => reading.end),
@@ -1124,7 +1161,7 @@ function readMeasure(
   state.transposition.settleMeasure(context)
   state.hiddenStaves.endMeasure(index, builder.end())
   state.instruments.endMeasure(state.transposition.inForce, element, context.location)
-  const { key, lateKeys, time } = signatures.settle(builder.furthest(), scoreTime)
+  const { key, lateKeys, time, held } = signatures.settle(builder.furthest(), scoreTime)
   atBarline.move()
   const end: NavigationMark = {
     location: builder.end(),
@@ -1190,6 +1227,7 @@ function readMeasure(
       sequences: finished.sequences,
     },
     lateKeys,
+    held,
     global: {
       key,
       time,
